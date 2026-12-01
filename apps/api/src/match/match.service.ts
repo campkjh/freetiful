@@ -244,6 +244,12 @@ export class MatchService {
       // 선택한 전문가가 있으면 해당 전문가에게만, 없으면 카테고리 일치 전문가에게 fan-out.
       // 퀵매칭은 고른 사람만이 아니라 사회자 전원에게(261111 사장 '모든 사회자가 매칭되게, 모두에게 알림') — 고른 사람이 자동 승인 앞줄.
       // 전달 레코드가 만들어진 뒤 성공 응답을 보내야 전문가 홈/새요청에 즉시 보인다.
+      // 1:1 문의 대상 — 방을 바로 열면 autoAcceptDelivery 가 '새 고객과 채팅이 시작됐어요' 를 보내므로 '새로운 섭외 요청' 은 빼고,
+      //   방을 못 열었을 때만 아래에서 '새로운 섭외 요청' 을 따로 보낸다(알림이 0개가 되지 않게).
+      const directTarget = directInquiry
+        ? await this.prisma.proProfile.findUnique({ where: { id: directIds[0] }, select: { userId: true } })
+        : null;
+      const directUserId = directTarget?.userId && directTarget.userId !== userId ? directTarget.userId : null;
       await this.fanoutMatchRequestToPros(
         matchRequest.id,
         category.id,
@@ -256,17 +262,21 @@ export class MatchService {
           excludeBlocked: quickMatch || !(data.selectedProProfileIds || []).length,
           firstProProfileIds: quickMatch ? data.selectedProProfileIds : undefined,
           skipAutoOpen: directInquiry,
+          skipNotifyUserIds: directUserId ? [directUserId] : undefined,
         },
       );
-      if (directInquiry) {
-        const target = await this.prisma.proProfile.findUnique({ where: { id: directIds[0] }, select: { userId: true } });
-        if (target?.userId && target.userId !== userId) {
-          roomId = await this.chatService
-            .autoAcceptDelivery(target.userId, userId, matchRequest.id, { force: true })
-            .catch((error) => {
-              this.logger.warn(`[match] 1:1 문의 방 열기 실패 (matchRequestId=${matchRequest.id}): ${error?.message || error}`);
-              return null;
-            });
+      if (directUserId) {
+        roomId = await this.chatService
+          .autoAcceptDelivery(directUserId, userId, matchRequest.id, { force: true })
+          .catch((error) => {
+            this.logger.warn(`[match] 1:1 문의 방 열기 실패 (matchRequestId=${matchRequest.id}): ${error?.message || error}`);
+            return null;
+          });
+        if (!roomId) {
+          const delivered = await this.prisma.matchDelivery
+            .findFirst({ where: { matchRequestId: matchRequest.id, proProfileId: directIds[0] }, select: { id: true } })
+            .catch(() => null);
+          if (delivered) this.notifyNewRequest(directUserId, matchRequest.id, customerName);
         }
       }
     }
@@ -434,6 +444,22 @@ export class MatchService {
     return { ...clean, ...resolved };
   }
 
+  /** 모두에게 가는 '새로운 섭외 요청' 알림(푸시 + 알림톡 A0003) — 방이 안 열린 사회자에게만 */
+  private notifyNewRequest(proUserId: string, matchRequestId: string, customerName?: string) {
+    this.notificationService
+      .createNotification(
+        proUserId,
+        'system' as any,
+        '새로운 섭외 요청',
+        `${customerName || '고객'}님에게 새로운 섭외 요청이 도착했습니다.`,
+        // bizTalkTemplate 은 알림톡 템플릿을 '명시'로 지정한다.
+        // 제목 문자열로 추론하던 시절엔 '새로운 섭외 요청' 이 '새 매칭 요청' 규칙에 안 걸려
+        // 알림톡이 조용히 한 건도 안 나갔다(A00081 사문화). 문구를 바꿔도 안 깨지도록 마커 사용.
+        { type: 'match_request', matchRequestId, bizTalkTemplate: 'PARTNER_MATCH_CONFIRM', matchAlimtalkEvent: 'new_quote_request' },
+      )
+      .catch(() => {});
+  }
+
   /** 새 매칭 요청을 카테고리 일치하는 approved 사회자에게 분배 + 알림 */
   private async fanoutMatchRequestToPros(
     matchRequestId: string,
@@ -442,7 +468,7 @@ export class MatchService {
     selectedProProfileIds?: string[],
     customerName?: string,
     customerUserId?: string,
-    opts: { excludeBlocked?: boolean; firstProProfileIds?: string[]; skipAutoOpen?: boolean } = {},
+    opts: { excludeBlocked?: boolean; firstProProfileIds?: string[]; skipAutoOpen?: boolean; skipNotifyUserIds?: string[] } = {},
   ) {
     let deliveryTargets: Array<{ proProfileId: string; userId: string }> = [];
 
@@ -509,54 +535,52 @@ export class MatchService {
       skipDuplicates: true,
     });
 
-    // 2) 알림은 fire-and-forget — 응답 이후(setImmediate)에 시작해 DB 풀/이벤트루프 경쟁도 차단
-    setImmediate(() => {
-    for (const pc of validTargets) {
-      const proUserId = pc.userId;
-      this.notificationService
-        .createNotification(
-          proUserId,
-          'system' as any,
-          '새로운 섭외 요청',
-          `${customerName || '고객'}님에게 새로운 섭외 요청이 도착했습니다.`,
-          // bizTalkTemplate 은 알림톡 템플릿을 '명시'로 지정한다.
-          // 제목 문자열로 추론하던 시절엔 '새로운 섭외 요청' 이 '새 매칭 요청' 규칙에 안 걸려
-          // 알림톡이 조용히 한 건도 안 나갔다(A00081 사문화). 문구를 바꿔도 안 깨지도록 마커 사용.
-          { type: 'match_request', matchRequestId, bizTalkTemplate: 'PARTNER_MATCH_CONFIRM', matchAlimtalkEvent: 'new_quote_request' },
-        )
-        .catch(() => {});
-    }
-    });
-
+    // 2) 자동 승인 → 3) 나머지 사회자 알림. 응답 이후(setImmediate)에 시작해 DB 풀/이벤트루프 경쟁도 차단(fire-and-forget).
+    //
     // 자동 승인을 켠 사회자는 기다리지 않고 바로 방을 열고 인사말을 보낸다.
     // 요청 하나에 AUTO_OPEN_PER_REQUEST(3)명만 — 261112 사장 '퀵매칭하면 랜덤으로 3명 정도가 AI 답장, 추천·선택한 사회자 위주'.
     //   (전원에게 열면 고객 한 명에게 방이 수십 개 열린다.) 나머지 사회자는 알림만 받고 직접 수락하면 방이 열린다.
-    //   뽑는 차례 = 고객이 고른 사회자 → 퀵매칭 추천(지정) 사회자 → 나머지, 묶음 안에선 무작위.
-    // 한 번에 몰리지 않게 하나씩 순서대로.
+    //   뽑는 차례 = 고객이 고른 사회자 → 퀵매칭 추천(지정) 사회자 → 나머지, 묶음 안에선 무작위. 한 번에 몰리지 않게 하나씩 순서대로.
+    // 방을 연 사회자는 autoAcceptDelivery 가 '새 고객과 채팅이 시작됐어요'(채팅방으로 연결 + 알림톡 A00081)를 따로 보내므로
+    //   '새로운 섭외 요청'(문의 목록으로 연결 — 열린 방은 목록에서 빠져 빈 화면이었다)에서 뺀다(261201 사장 '사회자한테 알람이 안 온다').
+    //   그래서 방 열기를 먼저 끝내고 알림을 보낸다. 방 열기가 어디서 실패해도 알림은 finally 에서 반드시 나간다.
     setImmediate(() => {
       void (async () => {
-        if (!customerUserId || opts.skipAutoOpen) return;
-        const picked = new Set(opts.firstProProfileIds || []);
-        const featured = await this.quickRoster.roster().then((r) => r.ids).catch(() => new Set<string>());
-        const tier = (id: string) => (picked.has(id) ? 0 : featured.has(id) ? 1 : 2);
-        const queue = validTargets
-          .map((target) => ({ target, key: tier(target.proProfileId) + Math.random() }))
-          .sort((a, b) => a.key - b.key)
-          .map((row) => row.target);
-        let opened = 0;
-        for (const target of queue) {
-          if (opened >= AUTO_OPEN_PER_REQUEST) break;
-          // 고객이 루프 도중에 어느 사회자와 결제/매칭되면(요청이 'open' 이 아니게 되면),
-          // 남은 사회자에게는 자동 인사(=고객에게 가는 알림)를 더 이상 보내지 않는다.
-          const cur = await this.prisma.matchRequest.findUnique({
-            where: { id: matchRequestId },
-            select: { status: true },
-          });
-          if (cur?.status !== 'open') break;
-          try {
-            if (await this.chatService.autoAcceptDelivery(target.userId, customerUserId, matchRequestId)) opened += 1;
-          } catch {
-            // 한 명이 실패해도 나머지는 계속
+        const openedUserIds = new Set<string>();
+        try {
+          if (customerUserId && !opts.skipAutoOpen) {
+            const picked = new Set(opts.firstProProfileIds || []);
+            const featured = await this.quickRoster.roster().then((r) => r.ids).catch(() => new Set<string>());
+            const tier = (id: string) => (picked.has(id) ? 0 : featured.has(id) ? 1 : 2);
+            const queue = validTargets
+              .map((target) => ({ target, key: tier(target.proProfileId) + Math.random() }))
+              .sort((a, b) => a.key - b.key)
+              .map((row) => row.target);
+            for (const target of queue) {
+              if (openedUserIds.size >= AUTO_OPEN_PER_REQUEST) break;
+              // 고객이 루프 도중에 어느 사회자와 결제/매칭되면(요청이 'open' 이 아니게 되면),
+              // 남은 사회자에게는 자동 인사(=고객에게 가는 알림)를 더 이상 보내지 않는다.
+              const cur = await this.prisma.matchRequest.findUnique({
+                where: { id: matchRequestId },
+                select: { status: true },
+              });
+              if (cur?.status !== 'open') break;
+              try {
+                if (await this.chatService.autoAcceptDelivery(target.userId, customerUserId, matchRequestId)) {
+                  openedUserIds.add(target.userId);
+                }
+              } catch {
+                // 한 명이 실패해도 나머지는 계속
+              }
+            }
+          }
+        } catch (error: any) {
+          this.logger.warn(`[match] 자동 승인 루프 중단 (matchRequestId=${matchRequestId}): ${error?.message || error}`);
+        } finally {
+          const skip = new Set(opts.skipNotifyUserIds || []);
+          for (const pc of validTargets) {
+            if (openedUserIds.has(pc.userId) || skip.has(pc.userId)) continue;
+            this.notifyNewRequest(pc.userId, matchRequestId, customerName);
           }
         }
       })();

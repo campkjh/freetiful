@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AutoReplyAiService } from './auto-reply-ai.service';
 import { AUTO_REPLY_TOPICS, TOPIC_BY_ID, isTopicRowId, topicNeedsFollowUp, topicOfRowId, type TopicId } from './auto-reply-topics';
 import { LEARNED_KIND, LEARNED_PROFILE_KIND, type LearnedProfile } from './auto-reply-learn.service';
+import { fixedReplyFor } from './fixed-reply';
 import {
   AI_BLOCKING_RISKS,
   CALL_LABELS,
@@ -209,7 +210,8 @@ export class AutoReplyService {
       }),
       this.prisma.proAutoReply.createMany({
         data: [
-          ...(greeting
+          // 인사말을 비워 둔 채 '끔' 으로 저장해도 끔이 남게(빈 문구 + isEnabled false) — 예전엔 행이 안 생겨 기본 인사가 계속 나갔다
+          ...(greeting || !greetingEnabled
             ? [{ proProfileId, kind: 'greeting', answer: greeting, isEnabled: greetingEnabled, displayOrder: 0 }]
             : []),
           ...items.map((item, index) => ({
@@ -856,43 +858,22 @@ export class AutoReplyService {
    * 사회자가 자기 설정을 신뢰하려면 즉시 확인할 수 있어야 한다.
    */
   async previewForMe(userId: string, text: string) {
+    // 261201 부터 채팅 자동응답은 고정 안내 한 줄뿐(fixed-reply.ts) — 미리보기도 실제로 나가는 그 한 줄을 보여 준다
     const proProfileId = await this.proProfileIdOf(userId);
     const body = String(text || '').trim();
     if (!body) return { willReply: false, reason: '질문을 입력해주세요' };
-
-    const [user, persona] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
-      this.getPersona(proProfileId),
-    ]);
-    const risks = screenRisks(body);
-    const decided = await this.decideReply({
-      proProfileId,
-      proName: user?.name,
-      roomId: `preview:${proProfileId}`,
-      customerName: '홍길동',
-      text: body,
-    });
-
-    if (!decided) {
-      return {
-        willReply: false,
-        risks,
-        reason: isTrivialMessage(body)
-          ? '짧은 인사나 단답에는 답하지 않아요'
-          : risks.length
-            ? '민감한 내용이라 자동으로 답하지 않고 사회자님께 알려드려요'
-            : '맞는 답변을 못 찾았어요. 자주 묻는 질문에 추가해보세요',
-      };
+    const persona = await this.getPersona(proProfileId);
+    if (!persona.aiEnabled) {
+      return { willReply: false, risks: [], reason: '자동 안내를 꺼 두셨어요. 고객이 말을 걸면 알림만 보내드려요' };
     }
-    if (decided.needsHuman) {
-      return { willReply: false, risks, reason: '사회자님이 직접 답해야 하는 내용이라 알림만 보내드려요' };
-    }
+    const answer = fixedReplyFor(body);
+    if (!answer) return { willReply: false, risks: [], reason: '이모지만 온 말에는 답하지 않아요' };
     return {
       willReply: true,
-      answer: decided.answer,
-      why: decided.why,
-      risks,
-      aiUsed: decided.why.startsWith('ai:'),
+      answer,
+      why: 'fixed',
+      risks: [],
+      aiUsed: false,
       persona: { tone: persona.tone, call: persona.call },
     };
   }

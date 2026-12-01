@@ -329,7 +329,15 @@ export class NotificationService {
   ) {
     try {
       if (!(await this.isPushAllowed(userId, type))) return;
+      // 푸시만 — 알림톡은 다른 알림이 이미 맡았다(예: 자동 안내를 보냈다는 알림은 고객 메시지 알림의 customer_reply 가 알림톡).
+      //   옛 경로(sendForNotification)는 제목·본문 글자로 템플릿을 짐작해 엉뚱한 알림톡을 보내므로 여기서 끊는다.
+      if (data.skipBizTalk) return;
       if (this.matchAlimtalk.enabled) {
+        // 사회자 대신 방이 열렸다(자동 승인·1:1 문의) — A00081 '새로운 고객님께서 의뢰 메세지를 보냈습니다'(261201)
+        if (data.matchAlimtalkEvent === 'chat_started' && typeof data.matchRequestId === 'string') {
+          await this.matchAlimtalk.enqueue('chat_started', userId, data.matchRequestId);
+          return;
+        }
         if (data.matchAlimtalkEvent === 'new_quote_request' && typeof data.matchRequestId === 'string') {
           await this.matchAlimtalk.enqueue('new_quote_request', userId, data.matchRequestId);
           return;

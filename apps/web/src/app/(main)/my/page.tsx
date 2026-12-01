@@ -331,7 +331,7 @@ export default function MyPage() {
       title: '설정',
       rows: [
         { k: 'profile', icon: 'account', title: '프로필 설정', desc: isProUser ? '사회자 프로필 · 소개' : '사진 · 이름 · 연락처', href: profileHref },
-        ...(isProUser ? [{ k: 'autoreply', icon: 'chat', title: '자동응답 관리', desc: '견적 문의에 자동 답장', href: '/pro-dashboard/auto-reply' }] : []),
+        ...(isProUser ? [{ k: 'autoreply', icon: 'chat', title: '자동응답 관리', desc: '인사말 · 첫 안내 한 줄', href: '/pro-dashboard/auto-reply' }] : []),
         { k: 'notif', icon: 'alarm', title: '알림 설정', desc: '푸시 · 소식 받기', href: '/my/notifications' },
       ],
     },

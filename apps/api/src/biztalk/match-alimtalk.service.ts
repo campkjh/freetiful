@@ -23,6 +23,7 @@ const notice: Record<MatchAlimtalkKind, string> = {
   no_reply_reminder: '사회자에게 답장이 필요한 대화가 있습니다.',
   new_quote_request: '새로운 견적 요청이 도착했습니다.',
   customer_reply: '고객의 답장이 도착했습니다.',
+  chat_started: '고객과 채팅이 시작되었습니다.',
 };
 
 function metadata(value: unknown) {
@@ -61,7 +62,7 @@ export class MatchAlimtalkService implements OnModuleInit {
 
   private get replyDelay() { return this.delay('NCP_MATCH_NO_REPLY_MINUTES', 1440); }
 
-  async enqueue(kind: 'request_received' | 'new_quote_request', userId: string, requestId: string) {
+  async enqueue(kind: 'request_received' | 'new_quote_request' | 'chat_started', userId: string, requestId: string) {
     if (!this.enabled || !userId || !requestId || isTestLeadUserId(userId)) return;
     await this.insert([{ kind, userId, subjectId: requestId, dueAt: new Date() }]);
   }
@@ -139,12 +140,21 @@ export class MatchAlimtalkService implements OnModuleInit {
     const cooldown = isReminder(job.kind) ? DAY : ['pro_message', 'customer_reply'].includes(job.kind) ? 10 * MINUTE : 0;
     return this.prisma.$transaction(async tx => {
       if (cooldown) {
-        const key = `match-alimtalk:${job.userId}:${job.kind}`;
+        // 사회자에게 가는 고객 답장(customer_reply)은 방마다 따로 센다 — 사회자 한 명 기준으로 세면 10분 안에 두 번째 고객이 말을 걸어도
+        //   알림톡이 안 갔다(261201 사장 '자동응답되면 사회자한테 알람이 안 온다'). 같은 방 연타만 10분에 한 번.
+        const roomId = job.kind === 'customer_reply'
+          ? (await tx.message.findUnique({ where: { id: job.subjectId }, select: { roomId: true } }))?.roomId ?? null
+          : null;
+        const key = `match-alimtalk:${job.userId}:${job.kind}${roomId ? `:${roomId}` : ''}`;
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
-        const previous = await tx.matchAlimtalkDelivery.findFirst({
+        const recent = await tx.matchAlimtalkDelivery.findMany({
           where: { id: { not: job.id }, userId: job.userId, kind: job.kind, status: { in: ['accepted', 'processing'] }, updatedAt: { gte: new Date(now.getTime() - cooldown) } },
-          select: { id: true },
+          select: { subjectId: true },
+          take: 200,
         });
+        const previous = roomId && recent.length
+          ? await tx.message.findFirst({ where: { id: { in: recent.map(row => row.subjectId) }, roomId }, select: { id: true } })
+          : recent[0];
         if (previous) {
           await tx.matchAlimtalkDelivery.updateMany({ where: { id: job.id, status: 'pending' }, data: { status: 'skipped', reason: 'cooldown' } });
           return false;
@@ -211,12 +221,29 @@ export class MatchAlimtalkService implements OnModuleInit {
     });
     const phone = koreanMobile(user?.phone);
     if (!user?.isActive || user.isBanned || user.deletedAt || user.mergedToUserId || !phone) return null;
-    const matchEvent = job.kind === 'request_received' || job.kind === 'new_quote_request';
-    if (user.notificationSettings?.[matchEvent ? 'systemPush' : 'chatPush'] === false) return null;
+    const matchEvent = job.kind === 'request_received' || job.kind === 'new_quote_request' || job.kind === 'chat_started';
+    // chat_started 는 새 요청 알림을 대신한다 — 채팅·시스템 알림을 둘 다 끈 사회자에게만 안 보낸다
+    if (job.kind === 'chat_started') {
+      if (user.notificationSettings?.chatPush === false && user.notificationSettings?.systemPush === false) return null;
+    } else {
+      const settingKey = job.kind === 'request_received' || job.kind === 'new_quote_request' ? 'systemPush' : 'chatPush';
+      if (user.notificationSettings?.[settingKey] === false) return null;
+    }
     if (matchEvent) {
       const request = await this.prisma.matchRequest.findUnique({ where: { id: job.subjectId }, select: REQUEST });
       if (!request || !validRequest(request)) return null;
       if (job.kind === 'request_received' ? request.userId !== job.userId : request.userId === job.userId) return null;
+      if (job.kind === 'chat_started') {
+        // 이 요청으로 열린 이 사회자의 방 — 방을 지웠거나·알림을 껐거나·이미 방을 열어 봤으면 보내지 않는다
+        const room = await this.prisma.chatRoom.findFirst({
+          where: { matchRequestId: request.id, proProfile: { userId: job.userId } },
+          select: { id: true, proDeletedAt: true, members: { where: { userId: job.userId }, select: { isMuted: true, lastReadAt: true } } },
+        });
+        const member = room?.members[0];
+        if (!room || room.proDeletedAt || !member || member.isMuted) return null;
+        if (member.lastReadAt && member.lastReadAt >= job.createdAt) return null;
+        return { phone, context: this.context(job, user.name, request.user.name, user.name, request, `/chat/${encodeURIComponent(room.id)}`, room.id) };
+      }
       if (job.kind === 'new_quote_request') {
         const delivery = await this.prisma.matchDelivery.findFirst({
           where: { matchRequestId: request.id, proProfile: { userId: job.userId }, status: { in: ['pending', 'viewed', 'replied'] } }, select: { id: true },

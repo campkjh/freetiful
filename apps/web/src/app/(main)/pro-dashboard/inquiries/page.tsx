@@ -11,7 +11,6 @@ import { matchApi } from '@/lib/api/match.api';
 import { useAuthStore } from '@/lib/store/auth.store';
 import { preWarmExistingRoom } from '@/lib/chat-prewarm';
 import { useEntranceWindow, useListEntrance, useTabEntrance } from '@/lib/hooks/useTabEntrance';
-import AiQuoteFab from './AiQuoteFab';
 import TitleFilterMenu from '@/components/ui/TitleFilterMenu';
 import AiIcon from '@/components/icons/AiIcon';
 
@@ -575,11 +574,10 @@ export default function ProRequestsPage() {
                     >
                       {single ? '개인요청' : '모두에게'}
                     </span>
-                    {/* AI 응답이 대신 대화 중이면 — 같은 배지 모양, AI 별 */}
+                    {/* 사회자 쪽 마지막 말이 자동 안내뿐이면(아직 직접 답 안 함) — 같은 배지 모양, 빨강 */}
                     {request.aiReplying && (
-                      <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[6px] bg-[#EEF1FF] px-[7px] text-[13.5px] font-semibold tracking-[-0.2px] text-[#5B6CF6]">
-                        <AiIcon size={14} tile={false} />
-                        AI 답변중
+                      <span className="inline-flex h-6 shrink-0 items-center rounded-[6px] bg-[#FFEEEE] px-[7px] text-[13.5px] font-semibold tracking-[-0.2px] text-[#F04452]">
+                        답장 필요
                       </span>
                     )}
                   </div>
@@ -655,9 +653,6 @@ export default function ProRequestsPage() {
           </div>
         )}
       </div>
-
-      {/* AI 응답설정 — 하단 탭 위 플로팅(견적가·추가 비용 → 견적 자동 답장) */}
-      <AiQuoteFab />
 
       {rejectTarget && (
         <div className="ft-scrim" onClick={() => setRejectTarget(null)}>

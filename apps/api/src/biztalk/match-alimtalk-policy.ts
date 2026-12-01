@@ -5,6 +5,8 @@ export const NCP_MATCH_TEMPLATES = {
   no_reply_reminder: { key: 'NCP_MATCH_TEMPLATE_NO_REPLY', fallback: '' },
   new_quote_request: { key: 'NCP_MATCH_TEMPLATE_NEW_QUOTE', fallback: 'A0003' },
   customer_reply: { key: 'NCP_MATCH_TEMPLATE_CUSTOMER_REPLY', fallback: 'A00051' },
+  // 사회자 대신 방이 열림(자동 승인·1:1 문의) — 승인된 A00081 [파트너스_매칭확인_메세지_01] 변수 없음(261201)
+  chat_started: { key: 'NCP_MATCH_TEMPLATE_CHAT_STARTED', fallback: 'A00081' },
 } as const;
 
 export type MatchAlimtalkKind = keyof typeof NCP_MATCH_TEMPLATES;

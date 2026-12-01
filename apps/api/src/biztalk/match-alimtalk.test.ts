@@ -11,8 +11,12 @@ const context: MatchAlimtalkContext = {
   requestId: 'request-1', roomId: 'room-1', notice: '메시지가 도착했습니다.', path: '/chat/room-1',
 };
 
-test('six distinct event mappings and chat direction uses room membership, not account role', () => {
-  assert.equal(new Set(Object.values(NCP_MATCH_TEMPLATES).map(t => t.key)).size, 6);
+test('seven distinct event mappings and chat direction uses room membership, not account role', () => {
+  assert.equal(new Set(Object.values(NCP_MATCH_TEMPLATES).map(t => t.key)).size, 7);
+  // 사회자 대신 열린 방 알림 = 승인된 A00081, 고객 메시지 = A00051, 새 요청 = A0003
+  assert.equal(NCP_MATCH_TEMPLATES.chat_started.fallback, 'A00081');
+  assert.equal(NCP_MATCH_TEMPLATES.customer_reply.fallback, 'A00051');
+  assert.equal(NCP_MATCH_TEMPLATES.new_quote_request.fallback, 'A0003');
   assert.equal(chatAlimtalkKind('p', 'c', 'c', 'p'), 'pro_message');
   assert.equal(chatAlimtalkKind('c', 'p', 'c', 'p'), 'customer_reply');
   assert.equal(chatAlimtalkKind('p', 'x', 'c', 'p'), null);
@@ -106,4 +110,9 @@ test('SENS will not post a dormant or unapproved template, or treat a failed rec
   assert.equal(post.mock.callCount(), 0);
   assert.deepEqual(await client.send('new_quote_request', '01012345678', context, async () => true),
     { status: 'failed', reason: 'ncp_A002' });
+});
+
+test('A00081 chat_started template has no variables and renders as-is', () => {
+  const content = '파트너스님, 새로운 고객님께서 파트너스님께 의뢰 메세지를 보냈습니다.\n지금 프리티풀 앱에서 메세지 내용을 확인해주세요.';
+  assert.deepEqual(matchTemplateVariables({ content }, context), { variables: {}, unknown: [] });
 });

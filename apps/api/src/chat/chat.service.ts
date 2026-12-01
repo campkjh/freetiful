@@ -13,6 +13,7 @@ import { VideoCompressService } from '../image/video-compress.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ChatRealtimeService } from './chat-realtime.service';
 import { AutoReplyService } from '../auto-reply/auto-reply.service';
+import { FIXED_REPLY_KEY, fixedReplyFor, isHumanProMessage } from '../auto-reply/fixed-reply';
 import { customerContactMethod, rawForPro, sharedCustomerPhone } from '../match/quick-match.config';
 import { isTestLeadUserId } from '../match/test-lead';
 import { VOICE_MAX_BYTES, looksLikeVoiceUpload, normalizeVoiceMime, transcodeVoiceToM4a } from './chat-voice';
@@ -1500,10 +1501,14 @@ export class ChatService implements OnModuleInit {
     if (!roomId) return null;
 
     // 이미 이 사회자와 이야기하던 방이 다시 열린 것이면(같은 고객이 또 문의) 인사를 또 하지 않는다
-    const spoke = await this.prisma.message.findFirst({
-      where: { roomId, senderId: proUserId, type: { not: 'system' as any } },
-      select: { id: true },
+    // (사회자가 직접 보낸 견적서 카드도 '이야기함' — 방 여는 안내(type system, metadata 없음)만 뺀다)
+    const spokeRows = await this.prisma.message.findMany({
+      where: { roomId, senderId: proUserId },
+      select: { type: true, metadata: true },
+      orderBy: { createdAt: 'desc' },
+      take: 40,
     });
+    const spoke = spokeRows.some((m) => isHumanProMessage(m as any));
     const greeting = spoke ? null : await this.autoReplyService.greetingFor(proProfile.id, proProfile.user?.name);
     if (greeting) {
       // 사람 속도로 치면 인사말 하나에 수십 초 — 기다리면 여러 사회자에게 차례로 도는 자동 승인 루프가 몇 분씩 밀린다.
@@ -1512,6 +1517,35 @@ export class ChatService implements OnModuleInit {
         await this.sendAsHuman(roomId, proUserId, greeting, { autoReply: true, autoReplyId: 'greeting' });
       });
     }
+
+    // 사회자 대신 방을 열었으면 사회자에게 알린다(261201 사장 '자동응답되면 사회자한테 알람이 안 온다').
+    //   예전엔 고객에게만 알림이 가고, 사회자는 모두에게 가는 '새로운 섭외 요청'(문의 목록으로 연결 — 열린 방은 목록에서 빠져 빈 화면)만 받았다.
+    //   이 사회자는 match.service 가 '새로운 섭외 요청' 에서 빼므로 이 알림이 하나뿐인 알림이다.
+    //   알림톡 = chat_started(A00081 '새로운 고객님께서 의뢰 메세지를 보냈습니다') — matchRequestId 로 묶여 요청마다 한 번.
+    const customerName = (room as any)?.otherUser?.name || '고객';
+    // 새 요청 알림(예전 '새로운 섭외 요청')을 대신하므로 채팅 알림만 꺼 둔 사회자에게도 가야 한다 — 그땐 시스템 알림으로 보낸다
+    const settings = await this.prisma.notificationSettings
+      .findUnique({ where: { userId: proUserId }, select: { chatPush: true, systemPush: true } })
+      .catch(() => null);
+    const startedType = settings?.chatPush === false && settings?.systemPush !== false ? 'system' : 'chat';
+    this.notificationService.createNotification(
+      proUserId,
+      startedType as any,
+      spoke ? '고객이 다시 문의했어요' : '새 고객과 채팅이 시작됐어요',
+      spoke
+        ? `${customerName}님이 새 섭외 요청을 보냈어요. 채팅방에서 확인하고 답장해 주세요.`
+        : greeting
+          ? `${customerName}님 문의로 채팅방이 열리고 인사말이 자동으로 나갔어요. 채팅방에서 직접 이어서 답장해 주세요.`
+          : `${customerName}님 문의로 채팅방이 열렸어요. 채팅방에서 직접 답장해 주세요.`,
+      {
+        roomId,
+        matchRequestId,
+        url: `/chat/${roomId}`,
+        matchAlimtalkEvent: 'chat_started',
+        // 매칭 알림톡(SENS)이 꺼져 있을 때 옛 경로가 고르는 템플릿 — 같은 A00081
+        bizTalkTemplate: 'PARTNER_MATCH_CONFIRM',
+      },
+    ).catch(() => {});
     return roomId;
   }
 
@@ -1540,12 +1574,13 @@ export class ChatService implements OnModuleInit {
   /** 자동응답을 치는 사이 사회자가 직접 말했는지 — 그러면 남은 자동응답은 멈춘다 */
   private async proSpokeSince(roomId: string, proUserId: string, since: Date) {
     const rows = await this.prisma.message.findMany({
-      where: { roomId, senderId: proUserId, type: { not: 'system' as any }, createdAt: { gte: since } },
-      select: { metadata: true },
+      where: { roomId, senderId: proUserId, createdAt: { gte: since } },
+      select: { type: true, metadata: true },
       orderBy: { createdAt: 'desc' },
       take: 5,
     });
-    return rows.some((m) => (m.metadata as any)?.autoReply !== true);
+    // 사회자가 직접 보낸 견적서 카드(type system + metadata.system)도 '직접 말함' — 방 여는 안내·자동응답만 뺀다
+    return rows.some((m) => isHumanProMessage(m as any));
   }
 
   // 방마다 자동응답을 한 줄로 세운다. 사람 속도로 치느라 한 번에 수십 초가 걸리는데, 그 사이 고객이 또 말하면
@@ -1620,8 +1655,8 @@ export class ChatService implements OnModuleInit {
   /**
    * 고객이 보낸 말에 사회자 자동응답을 대신 내보낸다(백그라운드).
    *
-   * 사람이 붙어 있으면 끼어들지 않는다 — 사회자가 최근 3분 안에 직접 보낸 게 있으면 건너뛴다.
-   * 같은 답을 반복하지 않도록 방마다 항목당 1회, 답장 8번까지만(티키타카로 4→8).
+   * 261201 부터는 고정 안내 한 줄(fixed-reply.ts)만, 방마다 한 번 — 사회자가 그 방에서 직접 말한 적이 있거나
+   * 지금 방을 보고 있으면 보내지 않는다. 보냈으면 사회자에게 '고객이 답장을 기다려요' 푸시.
    */
   private maybeAutoRespondInBackground(roomId: string, senderId: string, content?: string | null) {
     const text = (content || '').trim();
@@ -1671,168 +1706,68 @@ export class ChatService implements OnModuleInit {
         // 사회자가 지금 방을 보고 있으면 끼어들지 않는다.
         // AI 왕복 + 타이핑 연출로 최대 십수 초가 비는데, 그 사이 사회자가 직접 답하면
         // 같은 이름·같은 사진이 30초 안에 서로 다른 말을 하게 된다(금액이 다르면 그 자리에서 분쟁).
-        const watching = await this.prisma.chatRoomMember.findFirst({
-          where: {
-            roomId,
-            userId: proUserId,
-            lastReadAt: { gte: new Date(Date.now() - 60_000) },
-          },
-          select: { userId: true },
+        const proMember = await this.prisma.chatRoomMember.findFirst({
+          where: { roomId, userId: proUserId },
+          select: { lastReadAt: true, isMuted: true },
         });
-        if (watching) return;
+        if (proMember?.lastReadAt && proMember.lastReadAt.getTime() >= Date.now() - 60_000) return;
 
-        // 사회자가 직접 대화 중이면 끼어들지 않는다.
-        // Prisma 의 JSON NOT 필터는 metadata 에 autoReply 키가 아예 없을 때(웹 클라가 보내는
-        // 일반 메시지) NULL 이 되어 조건에서 빠질 수 있어, JS 에서 직접 가른다.
-        // 방을 열 때 사회자 이름으로 들어가는 안내('…먼저 연락드렸습니다', type system)는 사람 말이 아니다 —
-        //   이걸 세면 방이 열리고 3분 동안(고객이 가장 많이 묻는 때) AI 가 한마디도 안 했다(261112 '중간에 끊김').
-        const recentPro = await this.prisma.message.findMany({
-          where: { roomId, senderId: proUserId, type: { not: 'system' as any }, createdAt: { gte: new Date(Date.now() - 3 * 60_000) } },
-          select: { metadata: true },
+        // 채팅 자동응답 = 고정 안내 한 줄, 방마다 한 번(261201 사장 — AI 가 고르던 답이 말이 안 맞는 상담을 남겼다).
+        //   예전 AI 라우터·학습 답·받아 두는 말·짧은 맞장구·견적서 자동 발송은 이 경로에서 뺐다(코드는 auto-reply 에 남아 있지만 안 부른다).
+        // 사회자가 이 방에서 한 번이라도 직접 말했으면 끼어들지 않는다 — 대화 중간에 '날짜·시간·장소 남겨 달라' 가 나가면
+        //   사회자가 '위 메시지는 자동전송이라 무시하세요' 하고 수습하던 일(261201 이승진 방)이 생긴다. 알림은 메시지 알림으로 그대로 간다.
+        // Prisma 의 JSON NOT 필터는 metadata 에 autoReply 키가 아예 없을 때(웹 클라가 보내는 일반 메시지) NULL 이 되어
+        //   조건에서 빠질 수 있어, JS 에서 직접 가른다. 방을 열 때 들어가는 안내(type system)는 사람 말이 아니라 뺀다.
+        //   자동 행은 방마다 많아야 30여 개라 최근 40개 안에 사람 말이 있으면 반드시 걸린다.
+        //   사회자가 직접 보낸 견적서 카드(type system + metadata.system)는 직접 말한 것으로 센다(견적서 밑에 '날짜·장소 알려 달라' 가 붙지 않게).
+        const proSaid = await this.prisma.message.findMany({
+          where: { roomId, senderId: proUserId },
+          select: { type: true, metadata: true },
           orderBy: { createdAt: 'desc' },
-          take: 5,
+          take: 40,
         });
-        if (recentPro.some((m) => (m.metadata as any)?.autoReply !== true)) return;
+        if (proSaid.some((m) => isHumanProMessage(m as any))) return;
 
-        const sentAuto = await this.prisma.message.findMany({
-          where: { roomId, senderId: proUserId, metadata: { path: ['autoReply'], equals: true } },
-          select: { metadata: true },
+        const fixedSent = await this.prisma.message.findFirst({
+          where: { roomId, senderId: proUserId, metadata: { path: ['autoReplyId'], equals: FIXED_REPLY_KEY } },
+          select: { id: true },
+        });
+        if (fixedSent) return;
+
+        // 사회자가 '자동 안내 한 줄 보내기'(옛 'AI가 알아서 답하기', ai 행)를 직접 꺼 두었으면 보내지 않는다 — 행이 없으면 켜짐(261111 전원 켜기)
+        const persona = await this.autoReplyService.getPersona(room.proProfileId);
+        if (!persona.aiEnabled) return;
+
+        // 고객이 날짜·시간·장소를 여러 말로 나눠 보내는 일이 흔해 몇 분 안에 보낸 말을 같이 본다(이미 적었으면 다시 묻지 않는 한 줄로)
+        const recentCustomer = await this.prisma.message.findMany({
+          where: { roomId, senderId, type: 'text' as any, isDeleted: false, createdAt: { gte: new Date(Date.now() - 5 * 60_000) } },
+          select: { content: true },
           orderBy: { createdAt: 'desc' },
-          take: 30,
+          take: 6,
         });
-        // 캡은 '메시지 행' 이 아니라 '답장 횟수' 로 센다.
-        // sendAsHuman 이 문단마다 행을 만들고 기본 인사말이 문단 3개라, 행으로 세면
-        // 인사말만으로 예산을 다 먹어 실제 답변이 한두 번밖에 못 나간다.
-        const turns = sentAuto.filter(
-          (m) => ((m.metadata as any)?.autoReplyPart ?? 0) === 0
-            && (m.metadata as any)?.autoReplyId !== 'greeting',
-        );
-        if (turns.length >= 8 || sentAuto.length >= 28) return;
-        const usedIds = new Set(
-          sentAuto.map((row) => (row.metadata as any)?.autoReplyId).filter(Boolean),
-        );
+        const answer = fixedReplyFor(text, recentCustomer.map((m) => m.content || '').join('\n'));
+        if (!answer) return;
 
-        const eventInfo = [
-          room.matchRequest?.eventCategory?.name ? `분야: ${room.matchRequest.eventCategory.name}` : '',
-          room.matchRequest?.eventDate ? `날짜: ${new Date(room.matchRequest.eventDate).toISOString().slice(0, 10)}` : '',
-          room.matchRequest?.eventLocation ? `장소: ${room.matchRequest.eventLocation}` : '',
-        ].filter(Boolean).join(' / ');
-
-        // 이 방의 최근 대화 — '그럼 2부도 돼요?' 처럼 앞말을 받아 묻는 걸 AI 가 알아듣게(다른 방 대화는 절대 섞지 않는다).
-        // 연락처·이메일은 가리고, 방금 받은 말은 [고객 메시지] 로 따로 가니 뺀다.
-        const recent = await this.prisma.message.findMany({
-          where: { roomId, type: 'text' as any, isDeleted: false },
-          select: { senderId: true, content: true },
-          orderBy: { createdAt: 'desc' },
-          take: 13,
+        await this.sendAsHuman(roomId, proUserId, answer, {
+          autoReply: true,
+          autoReplyId: FIXED_REPLY_KEY,
+          autoReplyWhy: 'fixed',
         });
-        const lines = recent.reverse();
-        const last = lines[lines.length - 1];
-        if (last && last.senderId === senderId && (last.content || '').trim() === text) lines.pop();
-        const history = lines
-          .slice(-12)
-          .map((m) => {
-            const who = m.senderId === proUserId ? '사회자' : m.senderId === room.userId ? '고객' : '';
-            const said = (m.content || '')
-              .replace(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/g, '[연락처]')
-              .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[이메일]')
-              .replace(/<<<|>>>/g, ' ')
-              .replace(/\[C\d+\]/gi, ' ')
-              .replace(/\s+/g, ' ')
-              .trim()
-              .slice(0, 160);
-            return who && said ? `${who}: ${said}` : '';
-          })
-          .filter(Boolean)
-          .join('\n');
 
-        const match = await this.autoReplyService.decideReply({
-          proProfileId: room.proProfileId,
-          proName: room.proProfile?.user?.name,
-          roomId,
-          customerName: room.user?.name,
-          text,
-          history,
-          eventInfo,
-          eventCategoryName: room.matchRequest?.eventCategory?.name,
-          alreadySentKeys: Array.from(usedIds) as string[],
-          alreadySentSummary: Array.from(usedIds).join(', '),
+        // 사람 속도로 치는 사이 사회자가 직접 말하면 sendAsHuman 이 멈춘다 — 실제로 나갔을 때만 사회자에게 '직접 답장해 달라' 고 알린다.
+        // 알림톡은 고객 메시지 알림(customer_reply · A00051)이 맡으므로 여기선 푸시·알림함만(skipBizTalk — 옛 경로가 제목으로 템플릿을 짐작해 엉뚱한 알림톡을 보내지 않게).
+        const delivered = await this.prisma.message.findFirst({
+          where: { roomId, senderId: proUserId, metadata: { path: ['autoReplyId'], equals: FIXED_REPLY_KEY } },
+          select: { id: true },
         });
-        if (!match) return;
-
-        // 사람이 봐야 하는 내용이면 사회자에게 알린다. 받아 두는 한 줄(방마다 1번)이 있으면 그것만 보낸다
-        if (match.needsHuman) {
+        // 사회자가 이 방 알림을 꺼 뒀으면(isMuted) 푸시는 보내지 않는다 — 고객에게 가는 안내 한 줄은 그대로
+        if (delivered && !proMember?.isMuted) {
           this.notificationService.createNotification(
             proUserId,
-            'system' as any,
-            '직접 답변이 필요한 문의',
-            `${(room.user?.name || '고객')}님 문의: ${text.slice(0, 60)}`,
-            { roomId },
-          ).catch(() => {});
-          if (!match.answer) return;
-        }
-
-        const memberIds = await this.sendAsHuman(roomId, proUserId, match.answer, {
-          autoReply: true,
-          autoReplyId: match.key,
-          autoReplyWhy: match.why,
-        });
-
-        // 견적서 자동발송은 AI 판단으로 트리거하지 않는다.
-        // 사회자가 지정한 키워드나 견적 정규식에 걸린 경우에만 — 오늘과 같은 조건이다.
-        const quoteAllowed = match.why === 'keyword' || match.why === 'intent:quote';
-        if (quoteAllowed && match.kind === 'quote' && match.amount && match.amount > 0) {
-          const already = await this.prisma.quotation.findFirst({
-            where: { chatRoomId: roomId, proProfileId: room.proProfileId },
-            select: { id: true },
-          });
-          if (already) return;
-          const eventName = room.matchRequest?.eventCategory?.name
-            ? `${room.user?.name || '고객'}님의 ${room.matchRequest.eventCategory.name}`
-            : '행사 진행';
-          const quotation = await this.prisma.quotation.create({
-            data: {
-              proProfileId: room.proProfileId,
-              userId: room.userId,
-              amount: match.amount,
-              title: eventName,
-              description: '자동응답으로 발송된 견적서입니다.',
-              eventDate: room.matchRequest?.eventDate ?? undefined,
-              eventTime: room.matchRequest?.eventTime ?? undefined,
-              eventLocation: room.matchRequest?.eventLocation ?? undefined,
-              chatRoomId: roomId,
-            },
-            select: { id: true },
-          });
-          const quoteMessage = await this.sendMessage(roomId, proUserId, {
-            type: 'system' as any,
-            content: '견적서 발송',
-            metadata: {
-              autoReply: true,
-              autoReplyId: `${match.key}:quote`,
-              system: {
-                kind: 'quote',
-                eventName,
-                amount: match.amount,
-                quotationId: quotation.id,
-                eventDate: room.matchRequest?.eventDate ?? undefined,
-                eventLocation: room.matchRequest?.eventLocation ?? undefined,
-                proImage: room.proProfile?.user?.profileImageUrl ?? undefined,
-              },
-            },
-          } as any);
-          await this.chatRealtimeService.emitPersistedMessage(roomId, (quoteMessage as any).id, {
-            notifyUserIds: memberIds,
-            roomUpdatedUserIds: memberIds,
-            unreadUserIds: memberIds.filter((id) => id !== proUserId),
-            dashboardUserIds: memberIds,
-          });
-          this.notificationService.createNotification(
-            room.userId,
-            'system' as any,
-            '견적서가 도착했습니다',
-            `${match.amount.toLocaleString()}원 견적서가 도착했습니다.`,
-            { quotationId: quotation.id, roomId },
+            'chat' as any,
+            '고객이 답장을 기다려요',
+            `${room.user?.name || '고객'}님께 자동 안내 한 줄을 보냈어요. 채팅방에서 직접 답장해 주세요.`,
+            { roomId, url: `/chat/${roomId}`, skipBizTalk: true },
           ).catch(() => {});
         }
       } catch (error) {
