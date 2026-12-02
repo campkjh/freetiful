@@ -5,10 +5,14 @@ import type { MatchAlimtalkDelivery, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { isTestLeadUserId } from '../match/test-lead';
 import { MatchAlimtalkProvider } from './match-alimtalk-provider';
-import { chatAlimtalkKind, isMatchAlimtalkKind, isReminder, koreanMobile, nextReminderHour, reminderDecision, type MatchAlimtalkContext, type MatchAlimtalkKind } from './match-alimtalk-policy';
+import { chatAlimtalkKind, isMatchAlimtalkKind, isReminder, koreanMobile, matchEventRegion, nextReminderHour, reminderDecision, type MatchAlimtalkContext, type MatchAlimtalkKind } from './match-alimtalk-policy';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
+const KST_MESSAGE_DATE = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
 const REQUEST = {
   id: true, userId: true, status: true, rawUserInput: true, eventDate: true, eventTime: true, eventLocation: true,
   category: { select: { name: true } }, eventCategory: { select: { name: true } }, user: { select: { name: true } },
@@ -51,8 +55,8 @@ export class MatchAlimtalkService implements OnModuleInit {
 
   onModuleInit() {
     const missing = this.provider.missingSettings();
-    if (missing.length) this.logger.log(`NCP SENS matching Alimtalk inactive: ${missing.join(', ')}`);
-    else this.logger.log('NCP SENS matching Alimtalk enabled');
+    if (missing.length) this.logger.log(`Matching Alimtalk inactive (${this.provider.providerName}): ${missing.join(', ')}`);
+    else this.logger.log(`Matching Alimtalk enabled (${this.provider.providerName})`);
   }
 
   private delay(key: string, fallback: number) {
@@ -119,11 +123,11 @@ export class MatchAlimtalkService implements OnModuleInit {
         await Promise.all(jobs.slice(i, i + 5).map(async job => {
           if (!isMatchAlimtalkKind(job.kind)) return;
           try { await this.process({ ...job, kind: job.kind }); }
-          catch { this.logger.warn(`NCP SENS job processing failed kind=${job.kind}`); }
+          catch { this.logger.warn(`Matching Alimtalk job processing failed kind=${job.kind}`); }
         }));
       }
     } catch {
-      this.logger.warn('NCP SENS delivery queue unavailable');
+      this.logger.warn('Matching Alimtalk delivery queue unavailable');
     } finally {
       this.draining = false;
     }
@@ -133,7 +137,7 @@ export class MatchAlimtalkService implements OnModuleInit {
   async cleanHistory() {
     if (!this.enabled) return;
     await this.prisma.matchAlimtalkDelivery.deleteMany({ where: { updatedAt: { lt: new Date(Date.now() - 30 * DAY) } } })
-      .catch(() => this.logger.warn('NCP SENS delivery history cleanup failed'));
+      .catch(() => this.logger.warn('Matching Alimtalk delivery history cleanup failed'));
   }
 
   private async claim(job: Job, now: Date) {
@@ -196,18 +200,48 @@ export class MatchAlimtalkService implements OnModuleInit {
         reason: result.status === 'accepted' ? null : result.reason,
       },
     });
-    if (result.status === 'failed') this.logger.warn(`NCP SENS ${job.kind}: ${result.reason}${'unknown' in result && result.unknown?.length ? ` (${result.unknown.join(', ')})` : ''}`);
+    if (result.status === 'failed') this.logger.warn(`Matching Alimtalk ${job.kind}: ${result.reason}${'unknown' in result && result.unknown?.length ? ` (${result.unknown.join(', ')})` : ''}`);
   }
 
-  private context(job: Job, recipientName: string, customerName: string, proName: string, request: RequestInfo | null, path: string, roomId = ''): MatchAlimtalkContext {
+  private context(job: Job, recipientName: string, customerName: string, proName: string, request: RequestInfo | null, path: string,
+    details: { roomId?: string; proCount?: number; lastMessageAt?: Date } = {}): MatchAlimtalkContext {
+    const raw = metadata(request?.rawUserInput);
     return {
-      recipientName, customerName, proName, path, roomId, requestId: request?.id ?? '',
+      recipientName, customerName, proName, path, roomId: details.roomId ?? '', requestId: request?.id ?? '',
       category: request?.eventCategory?.name ?? request?.category.name ?? '사회자 섭외',
       eventDate: request?.eventDate?.toISOString().slice(0, 10).replace(/-/g, '.') ?? '미정',
       eventTime: request?.eventTime?.toISOString().slice(11, 16) ?? '미정',
       eventLocation: request?.eventLocation?.trim() || '미정',
+      eventRegion: matchEventRegion(raw.eventRegion, raw.region, raw.sido, raw.address, raw.location, request?.eventLocation),
+      proCount: details.proCount,
+      lastMessageAt: details.lastMessageAt && KST_MESSAGE_DATE.format(details.lastMessageAt),
       notice: notice[job.kind],
     };
+  }
+
+  private async unreadProCount(requestId: string, customerId: string) {
+    const rooms = await this.prisma.chatRoom.findMany({
+      where: {
+        matchRequestId: requestId, userId: customerId, userDeletedAt: null, lastMessageId: { not: null },
+        members: { some: { userId: customerId, isMuted: false } },
+        quotations: { none: { status: 'paid' } },
+      },
+      select: { lastMessageId: true, proProfileId: true, proProfile: { select: { userId: true } },
+        members: { where: { userId: customerId }, select: { lastReadAt: true } } },
+    });
+    const ids = rooms.flatMap(room => room.lastMessageId ? [room.lastMessageId] : []);
+    if (!ids.length) return 1;
+    const messages = await this.prisma.message.findMany({
+      where: { id: { in: ids }, isDeleted: false, type: { not: 'system' } },
+      select: { id: true, senderId: true, createdAt: true },
+    });
+    const byId = new Map(messages.map(message => [message.id, message]));
+    return Math.max(1, new Set(rooms.flatMap(room => {
+      const message = room.lastMessageId && byId.get(room.lastMessageId);
+      const readAt = room.members[0]?.lastReadAt;
+      return message && message.senderId === room.proProfile.userId && (!readAt || readAt < message.createdAt)
+        ? [room.proProfileId] : [];
+    })).size);
   }
 
   private async target(job: Job, now: Date): Promise<Target | Date | null> {
@@ -242,7 +276,7 @@ export class MatchAlimtalkService implements OnModuleInit {
         const member = room?.members[0];
         if (!room || room.proDeletedAt || !member || member.isMuted) return null;
         if (member.lastReadAt && member.lastReadAt >= job.createdAt) return null;
-        return { phone, context: this.context(job, user.name, request.user.name, user.name, request, `/chat/${encodeURIComponent(room.id)}`, room.id) };
+        return { phone, context: this.context(job, user.name, request.user.name, user.name, request, `/chat/${encodeURIComponent(room.id)}`, { roomId: room.id }) };
       }
       if (job.kind === 'new_quote_request') {
         const delivery = await this.prisma.matchDelivery.findFirst({
@@ -251,7 +285,15 @@ export class MatchAlimtalkService implements OnModuleInit {
         if (!delivery) return null;
       }
       const path = job.kind === 'request_received' ? '/inquiries' : '/pro-dashboard/inquiries';
-      return { phone, context: this.context(job, user.name, request.user.name, job.kind === 'new_quote_request' ? user.name : '사회자', request, path) };
+      let proCount: number | undefined;
+      if (job.kind === 'request_received' && this.provider.usesSolapi(job.kind)) {
+        const recipients = await this.prisma.matchDelivery.findMany({
+          where: { matchRequestId: request.id }, select: { proProfileId: true }, distinct: ['proProfileId'],
+        });
+        proCount = recipients.length;
+        if (!proCount) return null;
+      }
+      return { phone, context: this.context(job, user.name, request.user.name, job.kind === 'new_quote_request' ? user.name : '사회자', request, path, { proCount }) };
     }
 
     const message = await this.prisma.message.findUnique({
@@ -273,6 +315,7 @@ export class MatchAlimtalkService implements OnModuleInit {
     const member = room.members[0];
     if (!member || member.isMuted) return null;
 
+    let lastMessageAt = message.createdAt;
     if (isReminder(job.kind)) {
       const [latest, paid] = await Promise.all([
         this.prisma.message.findFirst({
@@ -282,6 +325,7 @@ export class MatchAlimtalkService implements OnModuleInit {
         this.prisma.quotation.findFirst({ where: { chatRoomId: room.id, status: 'paid' }, select: { id: true } }),
       ]);
       if (!latest || paid || latest.senderId !== message.senderId) return null;
+      lastMessageAt = latest.createdAt;
       const latestMeta = metadata(latest.metadata);
       // A segmented automated reply belongs to the first message for scheduling.
       const sameReply = Number(latestMeta.autoReplyPart || 0) > 0 && latestMeta.autoReplyId &&
@@ -298,6 +342,9 @@ export class MatchAlimtalkService implements OnModuleInit {
     } else if (member.lastReadAt && member.lastReadAt >= message.createdAt) {
       return null;
     }
-    return { phone, context: this.context(job, user.name, room.user.name, room.proProfile.user.name, room.matchRequest, `/chat/${encodeURIComponent(room.id)}`, room.id) };
+    const proCount = job.kind === 'unread_reminder' && this.provider.usesSolapi(job.kind)
+      ? room.matchRequest ? await this.unreadProCount(room.matchRequest.id, job.userId) : 1
+      : undefined;
+    return { phone, context: this.context(job, user.name, room.user.name, room.proProfile.user.name, room.matchRequest, `/chat/${encodeURIComponent(room.id)}`, { roomId: room.id, proCount, lastMessageAt }) };
   }
 }

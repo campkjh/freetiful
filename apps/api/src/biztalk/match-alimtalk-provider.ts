@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
-import { NCP_MATCH_TEMPLATES, matchTemplateVariables, type MatchAlimtalkContext, type MatchAlimtalkKind } from './match-alimtalk-policy';
+import { NCP_MATCH_TEMPLATES, SOLAPI_MATCH_TEMPLATES, matchTemplateVariables, type MatchAlimtalkContext, type MatchAlimtalkKind } from './match-alimtalk-policy';
 import { ncpAlimtalkConfig, ncpSensHeaders } from './ncp-alimtalk';
+import { SolapiMatchAlimtalk } from './match-alimtalk-solapi';
 
 type NcpButton = Partial<Record<'type' | 'name' | 'linkMobile' | 'linkPc' | 'schemeIos' | 'schemeAndroid', string>>;
 type NcpItemText = { title: string; description: string };
@@ -24,16 +25,33 @@ type NcpTemplate = {
 @Injectable()
 export class MatchAlimtalkProvider {
   private readonly templates = new Map<string, { at: number; pending: Promise<NcpTemplate | undefined> }>();
+  private readonly solapi: SolapiMatchAlimtalk;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: ConfigService) {
+    this.solapi = new SolapiMatchAlimtalk(config);
+  }
+
+  get providerName() {
+    return this.config.get<string>('MATCH_ALIMTALK_PROVIDER')?.trim().toLowerCase() === 'solapi' ? 'solapi' : 'ncp';
+  }
+
+  usesSolapi(kind: MatchAlimtalkKind): kind is keyof typeof SOLAPI_MATCH_TEMPLATES {
+    return this.providerName === 'solapi' && kind !== 'chat_started';
+  }
 
   templateCode(kind: MatchAlimtalkKind) {
+    if (this.usesSolapi(kind)) return SOLAPI_MATCH_TEMPLATES[kind];
+    if (this.providerName === 'solapi' && this.missingNcpSettings().length) return null;
     const { key, fallback } = NCP_MATCH_TEMPLATES[kind];
     const value = this.config.get<string>(key)?.trim() || fallback;
     return /^[A-Za-z0-9_-]{1,40}$/.test(value) ? value : null;
   }
 
   missingSettings() {
+    return this.providerName === 'solapi' ? this.solapi.missingSettings() : this.missingNcpSettings();
+  }
+
+  private missingNcpSettings() {
     const { accessKey, secretKey, serviceId, channelId } = ncpAlimtalkConfig(this.config);
     return [
       !accessKey && 'NCP_ACCESS_KEY',
@@ -61,8 +79,9 @@ export class MatchAlimtalkProvider {
   }
 
   async send(kind: MatchAlimtalkKind, to: string, context: MatchAlimtalkContext, stillAllowed: () => Promise<boolean>) {
+    if (this.usesSolapi(kind)) return this.solapi.send(SOLAPI_MATCH_TEMPLATES[kind], to, context, stillAllowed);
     const cfg = ncpAlimtalkConfig(this.config);
-    if (this.missingSettings().length) return { status: 'failed', reason: 'disabled' } as const;
+    if (this.missingNcpSettings().length) return { status: 'failed', reason: 'disabled' } as const;
     const code = this.templateCode(kind);
     if (!code) return { status: 'skipped', reason: 'template_not_configured' } as const;
     const root = `/alimtalk/v2/services/${encodeURIComponent(cfg.serviceId!)}`;

@@ -11,6 +11,16 @@ export const NCP_MATCH_TEMPLATES = {
 
 export type MatchAlimtalkKind = keyof typeof NCP_MATCH_TEMPLATES;
 
+export const SOLAPI_MATCH_CHANNEL = 'KA01PF261102031305056ZNdauPtckFU';
+export const SOLAPI_MATCH_TEMPLATES = {
+  request_received: 'KA01TP261102031430411h01gWQPohr7',
+  pro_message: 'KA01TP261102031430475TgKU5fyLR1d',
+  unread_reminder: 'KA01TP261102031430528nLDjOaGkckX',
+  no_reply_reminder: 'KA01TP261102031430558y67iAqMt1WS',
+  new_quote_request: 'KA01TP261102031430605On8LOHIBJYi',
+  customer_reply: 'KA01TP2611020314306490oOatPnRfdX',
+} satisfies Partial<Record<MatchAlimtalkKind, string>>;
+
 export function isMatchAlimtalkKind(value: string): value is MatchAlimtalkKind {
   return Object.prototype.hasOwnProperty.call(NCP_MATCH_TEMPLATES, value);
 }
@@ -55,11 +65,24 @@ export type MatchAlimtalkContext = {
   eventDate: string;
   eventTime: string;
   eventLocation: string;
+  eventRegion?: string;
+  proCount?: number;
+  lastMessageAt?: string;
   requestId: string;
   roomId: string;
   notice: string;
   path: string;
 };
+
+export function matchEventRegion(...sources: unknown[]) {
+  const region = /(?:^|[\s,(])((?:서울|부산|대구|인천|광주|대전|울산)(?:특별시|광역시)?|세종(?:특별자치시)?|경기(?:도)?|강원(?:특별자치도|도)?|충청[남북]도|전라[남북]도|전북특별자치도|경상[남북]도|제주(?:특별자치도|도)?|충[남북]|전[남북]|경[남북])(?=$|[\s,)])/u;
+  for (const source of sources) {
+    if (typeof source !== 'string') continue;
+    const match = source.trim().match(region);
+    if (match) return match[1];
+  }
+  return '미정';
+}
 
 // Use the approved template as the source of truth, including button and header variables.
 export function matchTemplateVariables(template: unknown, context: MatchAlimtalkContext) {
@@ -73,6 +96,11 @@ export function matchTemplateVariables(template: unknown, context: MatchAlimtalk
   alias(context.eventTime, '행사시간', '예식시간', 'eventtime');
   alias([context.eventDate, context.eventTime].filter(Boolean).join(' '), '행사일시', '예식일시', 'eventdatetime');
   alias(context.eventLocation, '행사장소', '예식장소', '장소', '웨딩홀', 'eventlocation');
+  alias(context.eventRegion || '미정', '지역', '예식지역', '행사지역', 'eventregion');
+  if (typeof context.proCount === 'number' && Number.isInteger(context.proCount) && context.proCount > 0) {
+    alias(String(context.proCount), '사회자수', '사회자인원', 'procount');
+  }
+  if (context.lastMessageAt) alias(context.lastMessageAt, '마지막메시지일시', '마지막메시지시간', 'lastmessageat');
   alias(context.requestId, '요청번호', '신청번호', '접수번호', '요청id', '신청id', 'requestid', 'matchrequestid');
   alias(context.roomId, '채팅방id', '채팅방번호', 'roomid', 'chatroomid');
   alias(context.notice, '메시지', '메세지', '내용', 'message');

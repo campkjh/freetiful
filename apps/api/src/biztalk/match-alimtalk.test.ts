@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { MatchAlimtalkProvider } from './match-alimtalk-provider';
-import { NCP_MATCH_TEMPLATES, chatAlimtalkKind, koreanMobile, matchTemplateVariables, nextReminderHour, reminderDecision, type MatchAlimtalkContext } from './match-alimtalk-policy';
+import { NCP_MATCH_TEMPLATES, SOLAPI_MATCH_CHANNEL, SOLAPI_MATCH_TEMPLATES, chatAlimtalkKind, koreanMobile, matchEventRegion, matchTemplateVariables, nextReminderHour, reminderDecision, type MatchAlimtalkContext } from './match-alimtalk-policy';
 
 const context: MatchAlimtalkContext = {
   recipientName: '고객', customerName: '고객', proName: '사회자',
@@ -34,6 +34,55 @@ test('only approved template placeholders are populated, including button URLs',
   });
   assert.deepEqual(matchTemplateVariables({ content: '#{새 변수}' }, context), { variables: {}, unknown: ['#{새 변수}'] });
   assert.deepEqual(matchTemplateVariables({ content: '#{링크}', buttons: [{ linkMo: 'https://freetiful.com/#{링크}' }] }, context).unknown, ['#{링크}']);
+});
+
+test('Solapi invitation and reminder templates require real event metadata', () => {
+  assert.equal(matchEventRegion('호텔 예식장', '서울특별시 강남구'), '서울특별시');
+  assert.equal(matchEventRegion('제주컨벤션'), '미정');
+  assert.deepEqual(matchTemplateVariables(
+    { content: '#{예식일} #{예식시간} #{지역} #{장소} #{사회자수} #{마지막메시지일시}', buttons: [{ linkMo: 'https://freetiful.com/#{링크}' }] },
+    { ...context, eventRegion: '서울', proCount: 3, lastMessageAt: '2026. 12. 03. 12:00' },
+  ), {
+    variables: {
+      '#{예식일}': '2026.12.13', '#{예식시간}': '15:00', '#{지역}': '서울', '#{장소}': '행사장',
+      '#{사회자수}': '3', '#{마지막메시지일시}': '2026. 12. 03. 12:00', '#{링크}': 'chat/room-1',
+    },
+    unknown: [],
+  });
+  assert.deepEqual(matchTemplateVariables('#{사회자수}', { ...context, proCount: 0 }).unknown, ['#{사회자수}']);
+});
+
+test('the Solapi switch sends one approved matching notification and keeps the existing room-open template', async t => {
+  const config = new ConfigService({
+    MATCH_ALIMTALK_PROVIDER: 'solapi', SOLAPI_API_KEY: 'fixture-key', SOLAPI_API_SECRET: 'fixture-secret',
+    NCP_ACCESS_KEY: 'fixture', NCP_SECRET_KEY: 'fixture', NCP_ALIMTALK_CHANNEL_ID: '@freetiful',
+    NCP_ALIMTALK_SERVICE_ID: 'fixture', NCP_MATCH_ALIMTALK_ENABLED: 'true',
+  });
+  const templateId = SOLAPI_MATCH_TEMPLATES.pro_message;
+  const get = t.mock.method(axios, 'get', async (_url: string, _options: unknown) => ({
+    data: [{ templateId, channelId: SOLAPI_MATCH_CHANNEL, status: 'APPROVED', content: '#{사회자명} 메시지',
+      buttons: [{ linkMo: 'https://freetiful.com/#{링크}' }] }],
+  }));
+  const post = t.mock.method(axios, 'post', async (_url: string, _payload: unknown) => ({
+    data: { failedMessageList: [], groupInfo: { count: { registeredSuccess: 1 } }, messageList: [{ messageId: 'fixture' }] },
+  }));
+  const provider = new MatchAlimtalkProvider(config);
+  assert.equal(provider.templateCode('chat_started'), 'A00081');
+  assert.equal(provider.templateCode('request_received'), SOLAPI_MATCH_TEMPLATES.request_received);
+  assert.equal(Object.values(SOLAPI_MATCH_TEMPLATES).length, 6);
+  assert.deepEqual(await provider.send('pro_message', '01012345678', context, async () => false),
+    { status: 'skipped', reason: 'recipient_or_state_changed' });
+  assert.deepEqual(await provider.send('pro_message', '01012345678', context, async () => true),
+    { status: 'accepted', providerId: 'fixture' });
+  assert.equal(get.mock.callCount(), 1);
+  assert.match(get.mock.calls[0].arguments[0], /^https:\/\/api\.solapi\.com\//);
+  assert.deepEqual(post.mock.calls[0].arguments[1], { messages: [{
+    to: '01012345678', type: 'ATA',
+    kakaoOptions: { pfId: SOLAPI_MATCH_CHANNEL, templateId, disableSms: true, variables: { '#{사회자명}': '사회자', '#{링크}': 'chat/room-1' } },
+  }] });
+  assert.deepEqual(await provider.send('new_quote_request', '01012345678', context, async () => true),
+    { status: 'failed', reason: 'template_unavailable' });
+  assert.equal(post.mock.callCount(), 1);
 });
 
 test('reminders distinguish unread and read-without-reply and respect the KST night window', () => {
