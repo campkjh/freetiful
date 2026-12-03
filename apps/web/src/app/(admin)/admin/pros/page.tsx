@@ -57,7 +57,7 @@ export default function AdminProsPage() {
   const [total, setTotal] = useState(0);
   const [lastError, setLastError] = useState<{ status?: number; message?: string } | null>(null);
   const [dateRange, setDateRange] = useState<AdminDateRange>({ startDate: '', endDate: '' });
-  /* 퀵매칭 노출(지정 사회자, 261005 사장 '퀵매칭에 노출시킬 사회자 토글') — 칩 = 지정만 보기 + 지금 몇 명 */
+  /* 프라임 사회자(=퀵매칭 지정 사회자, 261005 사장 '퀵매칭에 노출시킬 사회자 토글' · 261204 '프라임 사회자로 분류') — 칩 = 프라임만 보기 + 지금 몇 명 */
   const [quickOnly, setQuickOnly] = useState(false);
   const [quickCount, setQuickCount] = useState<number | null>(null);
   /** 서버가 명단 표가 있다(quickMatchEditable true)고 할 때만 스위치를 바꿀 수 있다 — 표가 없거나(SQL 전) 옛 API(값 없음)면 보기만 */
@@ -176,7 +176,7 @@ export default function AdminProsPage() {
       setRow(saved);
       if (typeof res?.quickMatchCount === 'number') setQuickCount(res.quickMatchCount);
       else if (saved !== next) setQuickCount((c) => (c == null ? c : Math.max(0, c + (saved ? 1 : -1))));
-      toast.success(saved ? `${name} 님을 퀵매칭 첫 화면에 넣었어요` : `${name} 님을 퀵매칭 첫 화면에서 뺐어요`);
+      toast.success(saved ? `${name} 님을 프라임 사회자로 넣었어요` : `${name} 님을 프라임 사회자에서 뺐어요`);
     } catch (e: any) {
       setRow(!next);
       setQuickCount((c) => (c == null ? c : Math.max(0, c + (next ? -1 : 1))));
@@ -186,7 +186,7 @@ export default function AdminProsPage() {
         mark(false);
         const go = await adminConfirm({
           title: '성별을 먼저 정해 주세요',
-          description: `퀵매칭 첫 화면은 남/여로 나눠 보여 줘요. ${name} 님 프로필에 성별이 비어 있어요.`,
+          description: `프라임 사회자는 퀵매칭 첫 화면에 남/여로 나눠 보여 줘요. ${name} 님 프로필에 성별이 비어 있어요.`,
           confirmText: '사회자 수정',
           cancelText: '닫기',
         });
@@ -194,7 +194,7 @@ export default function AdminProsPage() {
         return;
       }
       const msg = data?.message || e?.message || '';
-      toast.error(`퀵매칭 노출 변경 실패${msg ? `: ${msg}` : ''}`);
+      toast.error(`프라임 사회자 변경 실패${msg ? `: ${msg}` : ''}`);
     } finally {
       mark(false);
     }
@@ -236,7 +236,7 @@ export default function AdminProsPage() {
         { header: '파트너로고 노출', value: (row) => row.showPartnersLogo },
         { header: '추천 노출', value: (row) => row.isFeatured },
         { header: '프로필 숨김', value: (row) => row.isProfileHidden },
-        { header: '퀵매칭 노출', value: (row) => !!row.quickMatchDesignated },
+        { header: '프라임 사회자', value: (row) => !!row.quickMatchDesignated },
       ]);
       toast.success(`${rows.length.toLocaleString()}명 엑셀 다운로드 완료`);
     } catch (e: any) {
@@ -306,10 +306,10 @@ export default function AdminProsPage() {
                 aria-pressed={quickOnly}
                 onClick={() => { const next = !quickOnly; setQuickOnly(next); setPage(1); fetchPros(1, search, filterStatus, dateRange, false, next); }}
                 className={`adm-chip adm-chip-qm ${quickOnly ? 'on' : ''}`}
-                title="퀵매칭 첫 화면(지정 사회자)에 나오는 사회자만 보기"
+                title="프라임 사회자(퀵매칭 첫 화면·고객 번호 공개)만 보기"
               >
                 <span className="adm-chip-qm-dot" aria-hidden="true" />
-                <span>퀵매칭 노출{quickCount != null && <> <RollingNumber value={quickCount} />명</>}</span>
+                <span>프라임 사회자{quickCount != null && <> <RollingNumber value={quickCount} />명</>}</span>
               </button>
             </div>
             <span className="adm-count">총 <b><RollingNumber value={shownTotal} /></b>명</span>
@@ -333,7 +333,7 @@ export default function AdminProsPage() {
                 <th className="text-center px-4 py-3"><AdminTerm term="프로필상태">상태</AdminTerm></th>
                 <th className="text-center px-4 py-3">평점</th>
                 <th className="text-center px-4 py-3">리뷰</th>
-                <th className="text-center px-3 py-3"><AdminTerm term="퀵매칭 노출">퀵매칭</AdminTerm></th>
+                <th className="text-center px-3 py-3"><AdminTerm term="프라임 사회자">프라임</AdminTerm></th>
                 <th className="text-center px-3 py-3"><AdminTerm term="로고">로고</AdminTerm></th>
                 <th className="text-center px-3 py-3"><AdminTerm term="추천">추천</AdminTerm></th>
                 <th className="text-center px-3 py-3"><AdminTerm term="프로필상태">숨김</AdminTerm></th>
@@ -357,7 +357,7 @@ export default function AdminProsPage() {
                   </tr>
                 ))
               ) : rows.length === 0 ? (
-                <tr><td colSpan={9} className="adm-empty">{quickOnly ? '퀵매칭 첫 화면에 넣은 사회자가 없어요' : '검색 결과가 없어요'}</td></tr>
+                <tr><td colSpan={9} className="adm-empty">{quickOnly ? '프라임 사회자가 없어요' : '검색 결과가 없어요'}</td></tr>
               ) : rows.map((pro) => (
                 <tr key={pro.id} className={`hover:bg-gray-50 transition-[background-color,opacity] ${quickOnly && !pro.quickMatchDesignated ? 'opacity-50' : ''}`}>
                   <td className="adm-col-person px-4 py-3">
@@ -380,15 +380,15 @@ export default function AdminProsPage() {
                   <td className="px-3 py-3">
                     {typeof pro.quickMatchDesignated !== 'boolean' ? (
                       // 옛 API(퀵매칭 값을 아직 안 줌) — 모르는 값을 '꺼짐'으로 보이지 않게
-                      <span className="block text-center text-[#C4CCD4]" title="퀵매칭 노출 값을 아직 받지 못했어요">-</span>
+                      <span className="block text-center text-[#C4CCD4]" title="프라임 사회자 값을 아직 받지 못했어요">-</span>
                     ) : (
-                      <div className="flex flex-col items-center gap-1" title={quickEditable ? undefined : '퀵매칭 명단 표가 아직 준비되지 않아 지금은 바꿀 수 없어요'}>
+                      <div className="flex flex-col items-center gap-1" title={quickEditable ? undefined : '프라임 사회자 명단 표가 아직 준비되지 않아 지금은 바꿀 수 없어요'}>
                         <AdminSwitch
                           checked={pro.quickMatchDesignated}
                           onChange={(next) => handleToggleQuickMatch(pro.id, next)}
                           disabled={!quickEditable}
                           busy={quickSaving.has(pro.id)}
-                          ariaLabel={`${pro.name} 퀵매칭 첫 화면 노출`}
+                          ariaLabel={`${pro.name} 프라임 사회자`}
                         />
                         {/* 켜 두어도 첫 화면은 승인·노출 중인 사회자만 보여 준다 */}
                         {pro.quickMatchDesignated && (pro.status !== 'approved' || pro.isProfileHidden) && (
