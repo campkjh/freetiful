@@ -74,10 +74,14 @@ export class SolapiMatchAlimtalk {
     if (unknown.length) return { status: 'failed', reason: 'unmapped_template_variable', unknown } as const;
     if (!(await stillAllowed())) return { status: 'skipped', reason: 'recipient_or_state_changed' } as const;
     try {
-      const { data } = await axios.post(`${HOST}/messages/v4/send-many/detail`, { messages: [{
-        to, type: 'ATA', ...(from ? { from } : {}),
-        kakaoOptions: { pfId: SOLAPI_MATCH_CHANNEL, templateId, disableSms: true, variables },
-      }] }, { headers: this.headers(key, secret), timeout: 8000, maxRedirects: 0 });
+      const { data } = await axios.post(`${HOST}/messages/v4/send-many/detail`, {
+        strict: true,
+        showMessageList: true,
+        messages: [{
+          to, type: 'ATA', ...(from ? { from } : {}),
+          kakaoOptions: { pfId: SOLAPI_MATCH_CHANNEL, templateId, disableSms: true, variables },
+        }],
+      }, { headers: this.headers(key, secret), timeout: 8000, maxRedirects: 0 });
       const result = data?.messageList?.[0];
       if (!data?.failedMessageList?.length && Number(data?.groupInfo?.count?.registeredSuccess) === 1 && result?.messageId) {
         return { status: 'accepted', providerId: String(result.messageId) } as const;

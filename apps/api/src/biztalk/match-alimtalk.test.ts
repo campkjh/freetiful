@@ -63,8 +63,11 @@ test('the Solapi switch sends one approved matching notification and keeps the e
     data: [{ templateId, channelId: SOLAPI_MATCH_CHANNEL, status: 'APPROVED', content: '#{사회자명} 메시지',
       buttons: [{ linkMo: 'https://freetiful.com/#{링크}' }] }],
   }));
-  const post = t.mock.method(axios, 'post', async (_url: string, _payload: unknown) => ({
-    data: { failedMessageList: [], groupInfo: { count: { registeredSuccess: 1 } }, messageList: [{ messageId: 'fixture' }] },
+  const post = t.mock.method(axios, 'post', async (_url: string, payload: { showMessageList?: boolean }) => ({
+    data: {
+      failedMessageList: [], groupInfo: { count: { registeredSuccess: 1 } },
+      ...(payload.showMessageList ? { messageList: [{ messageId: 'fixture' }] } : {}),
+    },
   }));
   const provider = new MatchAlimtalkProvider(config);
   assert.equal(provider.templateCode('chat_started'), 'A00081');
@@ -76,7 +79,7 @@ test('the Solapi switch sends one approved matching notification and keeps the e
     { status: 'accepted', providerId: 'fixture' });
   assert.equal(get.mock.callCount(), 1);
   assert.match(get.mock.calls[0].arguments[0], /^https:\/\/api\.solapi\.com\//);
-  assert.deepEqual(post.mock.calls[0].arguments[1], { messages: [{
+  assert.deepEqual(post.mock.calls[0].arguments[1], { strict: true, showMessageList: true, messages: [{
     to: '01012345678', type: 'ATA',
     kakaoOptions: { pfId: SOLAPI_MATCH_CHANNEL, templateId, disableSms: true, variables: { '#{사회자명}': '사회자', '#{링크}': 'chat/room-1' } },
   }] });
