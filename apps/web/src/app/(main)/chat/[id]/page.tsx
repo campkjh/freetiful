@@ -2259,12 +2259,15 @@ export default function ChatRoomPage({
                       // Korean IME: composition 중 Enter 는 마지막 자모 결합 trigger 라 send 하면 글자 중복 발생
                       // (예: "테스트" + Enter → composition 의 "트" 가 한 번 더 인풋에 남아 다음 send 에 포함됨)
                       // Shift+Enter 는 줄바꿈(기본동작 유지), Enter 만 전송.
+                      // 폰(터치 키보드)은 Enter = 줄바꿈, 보내기는 화살표 버튼만(261204 고객 요청 — 카톡처럼). PC 는 그대로 Enter 전송.
                       if (e.key !== 'Enter' || e.shiftKey) return;
                       if (e.nativeEvent.isComposing || (e as any).keyCode === 229) return;
+                      try { if (window.matchMedia('(pointer: coarse)').matches) return; } catch { /* 판별 못 하면 PC 처럼 */ }
                       e.preventDefault();
                       handleSend();
                     }}
                     placeholder="메시지 보내기"
+                    enterKeyHint="enter"
                     className="flex-1 min-w-0 resize-none self-center bg-transparent py-[3px] text-[16px] leading-[1.35] text-[#191F28] focus:outline-none placeholder:text-[#8B95A1] max-h-[120px] overflow-y-auto"
                   />
                   <button
