@@ -142,6 +142,20 @@ async function verifyAccount(account: SavedAccount): Promise<Verified | 'expired
   }
 }
 
+/** 저장된 다른 계정의 토큰을 살려 온다(계정은 그대로 — 합치기 확인용, 261207). 다른 계정에 이미 합쳐졌거나 죽었으면 목록에서 빼고 null */
+export async function freshSavedAccountToken(id: string): Promise<string | null> {
+  const account = useAccountsStore.getState().accounts.find((a) => a.id === id);
+  if (!account) return null;
+  const verified = await verifyAccount(account);
+  if (verified === 'offline') return null;
+  if (verified === 'expired' || verified.user.id !== id) {
+    useAccountsStore.getState().forget(id);
+    return null;
+  }
+  useAccountsStore.getState().upsert(verified.user, verified.accessToken, verified.refreshToken);
+  return verified.accessToken;
+}
+
 export type SwitchResult = 'ok' | 'current' | 'missing' | 'expired' | 'offline' | 'busy';
 
 let switching = false;

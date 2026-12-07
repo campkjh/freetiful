@@ -11,6 +11,7 @@ import { consumeAuthReturnTo, rememberAuthReturnTo, startOAuth } from '@/lib/aut
 import { requestNativeLoginSheet } from '@/lib/auth/native-login';
 import GuestLoginForm from '@/components/GuestLoginForm';
 import AccountSwitcher, { SavedAccountsQuickList, noteNativeNavigate, noteTabTap } from '@/components/AccountSwitcher';
+import GuestMergePrompt from '@/components/GuestMergePrompt';
 import BizHeaderButton from '@/components/BizHeaderButton';
 import WeddingRunRescue from '@/components/WeddingRunRescue';
 import { WEDDING_PARTNER_CATEGORIES, WEDDING_PARTNER_CATEGORY_ICONS } from '@/lib/business-categories';
@@ -781,6 +782,8 @@ export default function MainLayout({ children }: { children: ReactNode }) {
       )}
       {/* 계정 전환 시트 — 마이 두 번 누름 */}
       <AccountSwitcher />
+      {/* 같은 번호로 쓰던 비회원 계정 합치기 팝업(261207) */}
+      <GuestMergePrompt />
       {/* Login Modal — 공통 모달(웨딩숲 톤 · 버튼 56/17/17), 하단 안전영역은 ft-sheet 가 처리 */}
       {showLoginModal && (
         <div className="ft-scrim" onClick={closeLoginModal}>

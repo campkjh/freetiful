@@ -47,6 +47,21 @@ export type ReferralEventStatus = {
   }>;
 };
 
+/* 같은 번호로 쓰던 비회원 계정 합치기(261207) */
+export type MergeGuestSummary = {
+  name: string;
+  phone: string | null;
+  createdAt: string;
+  counts: { requests: number; chats: number; quotations: number; payments: number };
+};
+export type MergeGuestCheck = { eligible: true; guest: MergeGuestSummary } | { eligible: false; reason: string };
+export type MergeGuestResult = {
+  merged: true;
+  phoneMoved: boolean;
+  moved: { requests: number; chats: number; quotations: number; payments: number };
+  user: User;
+};
+
 export const usersApi = {
   getProfile: () =>
     apiClient.get<User & { proProfile?: any; businessProfile?: any }>(`${BASE}/profile`).then((r) => r.data),
@@ -84,4 +99,19 @@ export const usersApi = {
 
   submitReferralEventClaim: (data: { bankName: string; accountHolder: string; accountNumber: string }) =>
     apiClient.post<ReferralEventStatus>(`${BASE}/referral-event/claim`, data).then((r) => r.data),
+
+  mergeGuestCheck: (guestToken: string) =>
+    apiClient.post<MergeGuestCheck>(`${BASE}/me/merge-guest/check`, { guestToken }).then((r) => r.data),
+
+  mergeGuest: (guestToken: string) =>
+    apiClient.post<MergeGuestResult>(`${BASE}/me/merge-guest`, { guestToken }).then((r) => r.data),
+
+  mergeGuestPhoneCandidate: (phone: string) =>
+    apiClient.post<{ candidate: boolean; phone: string | null }>(`${BASE}/me/merge-guest/phone`, { phone }).then((r) => r.data),
+
+  mergeGuestPhoneSend: (phone: string) =>
+    apiClient.post<{ sent: true; phone: string | null; expiresIn: number }>(`${BASE}/me/merge-guest/phone/send`, { phone }).then((r) => r.data),
+
+  mergeGuestPhoneVerify: (phone: string, code: string) =>
+    apiClient.post<MergeGuestResult>(`${BASE}/me/merge-guest/phone/verify`, { phone, code }).then((r) => r.data),
 };

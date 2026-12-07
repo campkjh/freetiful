@@ -339,6 +339,15 @@ export class BizTalkService implements OnModuleInit {
     return this.sendTemplateToPhone(user.phone, templateKey, ctx);
   }
 
+  /** 인증번호 알림톡(A0011 '프리티풀 회원가입 인증번호는 #{Randomcode}입니다.') — 계정 합치기 본인 확인(261207) */
+  async sendAuthCode(phone: string, code: string) {
+    const ctx: BizTalkContext = {
+      recipientName: '', customerName: '', proName: '', amount: '', eventDate: '', eventTime: '', eventDateTime: '',
+      eventLocation: '', message: code, serviceName: '프리티풀', inquiryType: '', company: '',
+    };
+    return this.sendTemplateToPhone(phone, 'GENERAL_SMS_AUTH', ctx);
+  }
+
   /** 고객별 마지막 채팅 알림톡 시각(서버 기억 — 재시작하면 비워진다) */
   private readonly chatTalkSentAt = new Map<string, number>();
 

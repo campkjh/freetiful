@@ -14,6 +14,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { UsersService } from './users.service';
+import { AccountMergeService } from './account-merge.service';
 import { Request } from 'express';
 
 @ApiTags('users')
@@ -21,7 +22,36 @@ import { Request } from 'express';
 @UseGuards(JwtAuthGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly accountMerge: AccountMergeService,
+  ) {}
+
+  /* 같은 번호로 쓰던 비회원 계정 합치기(261207) — ① 이 기기에 저장된 비회원 토큰 ② 카카오 알림톡 인증번호 */
+  @Post('me/merge-guest/check')
+  mergeGuestCheck(@Req() req: Request, @Body() body: { guestToken?: string }) {
+    return this.accountMerge.checkByToken((req.user as any).id, body?.guestToken);
+  }
+
+  @Post('me/merge-guest')
+  mergeGuest(@Req() req: Request, @Body() body: { guestToken?: string }) {
+    return this.accountMerge.mergeByToken((req.user as any).id, body?.guestToken);
+  }
+
+  @Post('me/merge-guest/phone')
+  mergeGuestPhone(@Req() req: Request, @Body() body: { phone?: string }) {
+    return this.accountMerge.phoneCandidate((req.user as any).id, body?.phone);
+  }
+
+  @Post('me/merge-guest/phone/send')
+  mergeGuestPhoneSend(@Req() req: Request, @Body() body: { phone?: string }) {
+    return this.accountMerge.sendPhoneCode((req.user as any).id, body?.phone);
+  }
+
+  @Post('me/merge-guest/phone/verify')
+  mergeGuestPhoneVerify(@Req() req: Request, @Body() body: { phone?: string; code?: string }) {
+    return this.accountMerge.verifyPhoneCode((req.user as any).id, body?.phone, body?.code);
+  }
 
   @Get('profile')
   async getProfile(@Req() req: Request) {

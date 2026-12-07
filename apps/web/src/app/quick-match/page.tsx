@@ -6,6 +6,7 @@ import { discoveryApi, type ProListItem } from '@/lib/api/discovery.api';
 import { captureUtm, landingSessionKey, trackLandingVisit, trackLandingConversion } from '@/lib/landing-track';
 import ProToneCard, { type ProToneCardData } from '@/components/pros/ProToneCard';
 import { useRouter } from 'next/navigation';
+import { MERGE_PHONE_HINT_KEY } from '@/components/GuestMergePrompt';
 import { useAuthStore } from '@/lib/store/auth.store';
 import MetaPixel, { META_PIXEL_ID } from '@/components/landing/MetaPixel';
 import { isTestLeadSubmission } from '@/lib/test-lead';
@@ -1228,6 +1229,14 @@ export default function QuickMatchPage({ searchParams }: { searchParams?: { from
         res = await matchApi.quickRequest(payload);
       }
       if (useAuthStore.getState().accessToken) ssFlag(QM_TEST_LOCK_KEY, false);
+      // 로그인한 채 계정에 없는(다른) 번호로 신청 — 그 번호가 예전 비회원 계정이면 메인 화면에서 '합칠까요?'(GuestMergePrompt, 261207)
+      {
+        const after = useAuthStore.getState();
+        const mine = (after.user?.phone || before.user?.phone || '').replace(/\D/g, '');
+        if (before.accessToken && after.accessToken && after.user?.id === before.user?.id && digits !== mine) {
+          try { sessionStorage.setItem(MERGE_PHONE_HINT_KEY, digits); } catch {}
+        }
+      }
       // 사회자에게 보냈는지는 서버 판정이 진실 — createMatchRequest 가 테스트 의뢰에만 suppressedAsTestLead 를 남겨 돌려준다
       const suppressed = res?.matchRequest?.rawUserInput?.suppressedAsTestLead === true;
       setDoneSuppressed(suppressed);

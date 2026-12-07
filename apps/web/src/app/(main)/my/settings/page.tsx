@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, Lock, Wallet, Camera } from 'lucide-react';
 import { CameraIcon, LockIcon, AccountIcon } from '@/components/icons/mono';
+import { askMergeByPhone } from '@/components/GuestMergePrompt';
 import { useAuthStore } from '@/lib/store/auth.store';
 import { usersApi } from '@/lib/api/users.api';
 import toast from 'react-hot-toast';
@@ -199,8 +200,10 @@ export default function SettingsPage() {
       }
       toast.success('저장되었습니다');
     } catch (e: any) {
-      // 409 = 다른 계정에 등록된 번호 — 서버 문구를 그대로 보여 준다
+      // 409 = 다른 계정에 등록된 번호 — 서버 문구를 그대로 보여 준다.
+      // 그 번호가 예전 비회원(퀵매칭) 계정이면 '합칠까요?' 팝업이 뜬다(GuestMergePrompt, 261207)
       toast.error(e?.response?.data?.message && e?.response?.status === 409 ? e.response.data.message : '저장에 실패했습니다');
+      if (e?.response?.status === 409) askMergeByPhone(phone);
     } finally {
       setSaving(false);
     }
