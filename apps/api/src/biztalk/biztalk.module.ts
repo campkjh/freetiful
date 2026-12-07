@@ -8,6 +8,6 @@ import { MatchAlimtalkService } from './match-alimtalk.service';
 @Module({
   imports: [PrismaModule, ConfigModule],
   providers: [BizTalkService, MatchAlimtalkProvider, MatchAlimtalkService],
-  exports: [BizTalkService, MatchAlimtalkService],
+  exports: [BizTalkService, MatchAlimtalkService, MatchAlimtalkProvider],
 })
 export class BizTalkModule {}

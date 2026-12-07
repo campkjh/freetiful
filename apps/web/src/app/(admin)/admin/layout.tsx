@@ -56,6 +56,13 @@ const NAV: Array<{ label: string; items: NavItem[] }> = [
     ],
   },
   {
+    label: '운영',
+    items: [
+      // (261207 사장 '알림톡이 제대로 발송이 되었는지 어드민에서 확인') — NCP·Solapi 대행사 기록 그대로(실제 도착·못 받은 이유)
+      { href: '/admin/alimtalk', label: '알림톡 발송', icon: 'bell-ring', desc: '카카오 알림톡이 누구에게 언제 갔는지, 실제로 카카오톡에 도착했는지 대행사 기록으로 확인해요' },
+    ],
+  },
+  {
     label: '분석 · 콘텐츠',
     items: [
       { href: '/admin/landing-analytics', label: '페이지별 유입 분석', icon: 'graph', desc: '모든 화면의 방문자·체류시간 인사이트와 퀵매칭·웨딩MC·비즈MC 광고·UTM 유입·견적 전환을 봐요' },

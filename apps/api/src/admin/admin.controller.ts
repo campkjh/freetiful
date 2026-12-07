@@ -22,6 +22,7 @@ import { AdminOperatorService } from './admin-operator.service';
 import { AdminAuditService, actorFrom } from './admin-audit.service';
 import { AdminFunnelService } from './admin-funnel.service';
 import { AdminDailyBriefingService } from './admin-daily-briefing.service';
+import { AdminAlimtalkService } from './admin-alimtalk.service';
 import { AdminGuard } from '../common/guards/admin.guard';
 import { checkGeminiHealth } from '../ai/ai-health';
 
@@ -41,6 +42,7 @@ export class AdminController {
     private audit: AdminAuditService,
     private funnelService: AdminFunnelService,
     private dailyBriefing: AdminDailyBriefingService,
+    private alimtalk: AdminAlimtalkService,
   ) {}
 
   @Get('daily-briefing')
@@ -58,6 +60,21 @@ export class AdminController {
   @Get('visits')
   visits() {
     return this.funnelService.visitsToday();
+  }
+
+  // 알림톡 발송 확인 — NCP·Solapi 대행사 발송 기록(실제 도착·실패 사유) + 대행사 전 실패(261207)
+  @Get('alimtalk')
+  alimtalkList(
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('result') result?: string,
+    @Query('template') template?: string,
+    @Query('reason') reason?: string,
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.alimtalk.list({ startDate, endDate, result, template, reason, q, page: page ? Number(page) : 1, limit: limit ? Number(limit) : 50 });
   }
 
   // 홈 '새 퀵매칭' — /quick-match 견적 요청 최근 순(261005)

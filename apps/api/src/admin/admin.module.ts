@@ -8,6 +8,7 @@ import { AdminAuditService } from './admin-audit.service';
 import { AdminFunnelService } from './admin-funnel.service';
 import { AdminDailyBriefingService } from './admin-daily-briefing.service';
 import { AdminOperatorService } from './admin-operator.service';
+import { AdminAlimtalkService } from './admin-alimtalk.service';
 import { AdminTestMetricsService } from './admin-test-metrics.service';
 import { AdminTestMetricsController } from './admin-test-metrics.controller';
 import { TestMetricsEnvGuard } from '../common/guards/test-metrics-env.guard';
@@ -19,11 +20,12 @@ import { ImageModule } from '../image/image.module';
 import { UsersModule } from '../users/users.module';
 import { AdminGuard } from '../common/guards/admin.guard';
 import { QuickMatchRosterModule } from '../match/quick-match-roster.module';
+import { BizTalkModule } from '../biztalk/biztalk.module';
 
 @Module({
-  imports: [PrismaModule, NotificationModule, ProModule, DiscoveryModule, ImageModule, UsersModule, QuickMatchRosterModule, JwtModule.register({}), ConfigModule],
+  imports: [PrismaModule, NotificationModule, ProModule, DiscoveryModule, ImageModule, UsersModule, QuickMatchRosterModule, BizTalkModule, JwtModule.register({}), ConfigModule],
   controllers: [AdminController, AdminTestMetricsController],
-  providers: [AdminService, AdminCommunityService, AdminAuditService, AdminOperatorService, AdminTestMetricsService, AdminFunnelService, AdminDailyBriefingService, AdminGuard, TestMetricsEnvGuard],
+  providers: [AdminService, AdminCommunityService, AdminAuditService, AdminOperatorService, AdminTestMetricsService, AdminFunnelService, AdminDailyBriefingService, AdminAlimtalkService, AdminGuard, TestMetricsEnvGuard],
   exports: [AdminService],
 })
 export class AdminModule {}
