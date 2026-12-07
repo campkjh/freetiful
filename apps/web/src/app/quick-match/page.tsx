@@ -1014,7 +1014,10 @@ export default function QuickMatchPage({ searchParams }: { searchParams?: { from
   const router = useRouter();
   // 신청 완료 뒤 갈 곳 — 일반 회원은 매칭 탭(내 신청이 보이는 곳), 그 밖(사회자·업체·비로그인)은 홈(261005 사장)
   const authUser = useAuthStore((st) => st.user);
-  const doneDest = authUser?.role === 'general' ? '/inquiries' : '/main';
+  /** 비로그인인데 이미 가입된 번호로 신청 — 서버가 토큰을 안 준다(번호만으로 남의 계정에 들어가던 구멍, 261207).
+   *  완료 화면은 '그 계정으로 로그인하면 견적을 볼 수 있어요' + 매칭 탭(로그인 필요 → 로그인 창이 뜬다) */
+  const [doneNeedsLogin, setDoneNeedsLogin] = useState(false);
+  const doneDest = authUser?.role === 'general' || doneNeedsLogin ? '/inquiries' : '/main';
   const leaveDone = useCallback(() => router.replace(doneDest), [router, doneDest]);
   const accessToken = useAuthStore((st) => st.accessToken);
   // 점검용 테스트 계정(lib/test-lead, 261008 사장) — 서버가 토큰으로 판정해 사회자에게 안 보낸다.
@@ -1240,6 +1243,8 @@ export default function QuickMatchPage({ searchParams }: { searchParams?: { from
       // 사회자에게 보냈는지는 서버 판정이 진실 — createMatchRequest 가 테스트 의뢰에만 suppressedAsTestLead 를 남겨 돌려준다
       const suppressed = res?.matchRequest?.rawUserInput?.suppressedAsTestLead === true;
       setDoneSuppressed(suppressed);
+      // 토큰은 이 화면에서 쓰지 않는다(예전부터) — 기존 계정이면 아예 안 오므로 로그인 안내만 켠다
+      setDoneNeedsLogin(res?.existingAccount === true && !useAuthStore.getState().accessToken);
       // 점검용 신청은 광고 전환으로 세지 않는다 — 메타 학습·어드민 전환 퍼널이 가짜 전환으로 오염된다(wedding-mc 와 같은 규칙).
       // 서버가 테스트로 받았거나, 보낸 사람이 테스트 계정이면(API 배포 전이라 서버가 아직 모르는 경우 포함) 건너뛴다
       if (!suppressed && !testHint) {
@@ -1549,6 +1554,12 @@ export default function QuickMatchPage({ searchParams }: { searchParams?: { from
             {doneSuppressed
               ? <p className="qm-done-sub">테스트 신청이라 <b className="blue">사회자에게는 전달하지 않았어요.</b><br />실제 고객이라면 선택한 {selected.size}명을 포함해 사회자 모두에게 전달돼요.</p>
               : <p className="qm-done-sub">선택하신 <b className="blue">{selected.size}명</b>을 포함해 프리티풀 사회자 모두에게 신청이 전달됐어요.<br />{contact}(으)로 곧 연락드릴게요.</p>}
+            {doneNeedsLogin && (
+              <div className="qm-done-login" role="status">
+                <b>이 번호로 가입한 계정이 있어요</b>
+                <span>도착한 견적은 그 계정으로 로그인하면 볼 수 있어요.</span>
+              </div>
+            )}
             <div className="qm-summary">
               <div><span>예식 일시</span><b>{handoff?.dateUndecided ? '미정' : [date ? formatKDate(date) : '', formatKTime(time)].filter(Boolean).join(' ') || '-'}</b></div>
               <div><span>지역</span><b>{[group?.label, venue.trim()].filter(Boolean).join(' ') || '-'}</b></div>
@@ -1556,7 +1567,7 @@ export default function QuickMatchPage({ searchParams }: { searchParams?: { from
               <div><span>연락방식</span><b>{contact}</b></div>
             </div>
           </div>
-          <Cta onClick={leaveDone}>{doneDest === '/inquiries' ? '매칭 현황 보기' : '홈으로'}</Cta>
+          <Cta onClick={leaveDone}>{doneNeedsLogin ? '로그인하고 견적 보기' : doneDest === '/inquiries' ? '매칭 현황 보기' : '홈으로'}</Cta>
         </div>
       )}
     </div>
@@ -1802,6 +1813,9 @@ const CSS = `
 .qm-done-ic{width:84px;height:84px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;}
 .qm-done-sub{margin-top:14px;font-size:15px;line-height:1.6;color:var(--t-weak);}
 .qm-done-sub .blue,.blue{color:var(--blue);}
+.qm-done-login{margin-top:22px;width:100%;max-width:330px;background:#E8F3FF;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:4px;text-align:left;}
+.qm-done-login b{font-size:15px;font-weight:700;color:var(--t);line-height:1.4;}
+.qm-done-login span{font-size:14px;color:var(--t-sub);line-height:1.5;}
 .qm-summary{margin-top:30px;width:100%;max-width:330px;background:#F9FAFB;border-radius:16px;padding:6px 18px;}
 .qm-summary>div{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--divider);}
 .qm-summary>div:last-child{border-bottom:0;}

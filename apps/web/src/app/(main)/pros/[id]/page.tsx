@@ -1503,10 +1503,13 @@ export default function ProDetailPage() {
           selectedProProfileIds: [pro.id],
           rawUserInput,
         });
-        if (res?.accessToken && res?.refreshToken && res?.user) {
-          const { useAuthStore } = await import('@/lib/store/auth.store');
-          useAuthStore.getState().setAuth(res.user, res.accessToken, res.refreshToken);
+        // 이미 가입된 번호 — 서버가 토큰을 주지 않는다(번호만으로 남의 계정에 들어가던 구멍, 261207). 문의는 그 계정으로 전달됐다
+        if (res?.existingAccount || !res?.accessToken || !res?.refreshToken || !res?.user) {
+          window.dispatchEvent(new Event('freetiful:match-requests-changed'));
+          return 'ok';
         }
+        const { useAuthStore } = await import('@/lib/store/auth.store');
+        useAuthStore.getState().setAuth(res.user, res.accessToken, res.refreshToken);
         window.dispatchEvent(new Event('freetiful:match-requests-changed'));
         return 'ok:signed';
       } catch (e: any) {

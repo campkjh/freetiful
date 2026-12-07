@@ -1064,8 +1064,16 @@ export class MatchService {
   }
 
   /**
-   * 랜딩 페이지 익명 제출 — 전화번호로 User upsert + 토큰 발급 + 다수견적 생성.
+   * 랜딩 페이지 익명 제출 — 전화번호로 User 찾기/만들기 + 다수견적 생성.
    * Bearer 토큰이 있으면 그 user 재사용 (소셜 로그인된 케이스).
+   *
+   * 토큰은 '이 계정의 주인'임이 확인된 경우에만 준다(261207 보안):
+   *  - 헤더로 로그인한 본인, 또는 이 요청에서 새로 만든 비회원 계정.
+   *  - 번호로 찾은 기존 계정(비회원·소셜·사회자 가리지 않음)은 신청만 그 계정에 붙이고 토큰·계정 정보는 돌려주지 않는다
+   *    → { existingAccount: true, matchRequest: { id, rawUserInput(테스트 표시만) } }. 화면은 '로그인하면 견적을 볼 수 있어요'.
+   *    예전엔 남의 번호만 적으면 그 계정 토큰이 나와(견적·채팅·결제) 그대로 들어가졌고,
+   *    그 토큰은 '기기에 있는 비회원 토큰'을 증거로 삼는 계정 합치기(account-merge)도 뚫었다.
+   *  - 번호로 찾은 계정은 고치지도 않는다(예전 '이름 비어 있으면 채우기') — 남이 이름을 정해 두고 비회원 로그인(번호+이름)으로 들어가는 길이었다.
    */
   async createQuickRequest(
     authorizationHeader: string | undefined,
@@ -1092,6 +1100,8 @@ export class MatchService {
 
     let userId = await this.resolveUserIdFromAuthHeader(authorizationHeader);
     let resolvedUser: any = null;   // 마지막 중복 findUnique 제거용
+    // 번호로 찾은 기존 계정 — 주인 확인이 안 됐으니 토큰·계정 정보를 돌려주지 않는다
+    let existingAccount = false;
 
     if (userId) {
       // 로그인 상태 — 전화번호가 비어있으면 채워주기만 함
@@ -1111,29 +1121,61 @@ export class MatchService {
       if (!name) {
         throw new BadRequestException('이름을 입력해주세요.');
       }
-      const byPhone = await this.prisma.user.findUnique({ where: { phone } });
+      // 번호로 찾은 계정 — 신청은 그 계정에 붙여 고객 문의를 잃지 않되(사회자 발송·접수 알림톡은 그대로) 토큰은 안 준다.
+      const byPhone = await this.prisma.user.findUnique({
+        where: { phone },
+        select: { id: true, mergedToUserId: true },
+      });
       if (byPhone) {
         userId = byPhone.mergedToUserId || byPhone.id;
-        resolvedUser = byPhone;
-        if (!byPhone.name || byPhone.name.startsWith('[merged]')) {
-          this.prisma.user
-            .update({ where: { id: userId }, data: { name } })
-            .then((u) => { resolvedUser = u; })
-            .catch(() => {});
-        }
+        existingAccount = true;
       } else {
-        const created = await this.prisma.user.create({
-          data: {
-            role: 'general',
-            name,
-            phone,
-            profileImageUrl: randomAnimalAvatar(),
-            referralCode: `FT${uuid().replace(/-/g, '').slice(0, 8).toUpperCase()}`,
-          },
-        });
-        userId = created.id;
-        resolvedUser = created;
+        try {
+          const created = await this.prisma.user.create({
+            data: {
+              role: 'general',
+              name,
+              phone,
+              profileImageUrl: randomAnimalAvatar(),
+              referralCode: `FT${uuid().replace(/-/g, '').slice(0, 8).toUpperCase()}`,
+            },
+          });
+          userId = created.id;
+          resolvedUser = created;
+        } catch (e: any) {
+          // 같은 번호로 거의 동시에 두 번 낸 경우 — 먼저 만든 쪽이 있으면 기존 계정과 똑같이(토큰 없이) 받는다
+          if (e?.code !== 'P2002') throw e;
+          const raced = await this.prisma.user.findUnique({
+            where: { phone },
+            select: { id: true, mergedToUserId: true },
+          });
+          if (!raced) throw e;
+          userId = raced.mergedToUserId || raced.id;
+          existingAccount = true;
+        }
       }
+    }
+
+    if (existingAccount) {
+      const matchRequest = await this.createMatchRequest(userId, {
+        categoryId: body.categoryId,
+        eventCategoryId: body.eventCategoryId,
+        eventDate: body.eventDate,
+        eventTime: body.eventTime,
+        eventLocation: body.eventLocation,
+        type: body.type || (body.selectedProProfileIds?.length ? 'single' : 'multi'),
+        selectedProProfileIds: body.selectedProProfileIds,
+        rawUserInput: body.rawUserInput,
+      });
+      const suppressed = (matchRequest.rawUserInput as Record<string, unknown> | null)?.suppressedAsTestLead === true;
+      // 그 계정의 id·이름·번호·채팅방(roomId) 등은 싣지 않는다 — 화면이 쓰는 건 신청 id 와 테스트 표시뿐
+      return {
+        existingAccount: true as const,
+        matchRequest: {
+          id: matchRequest.id,
+          rawUserInput: suppressed ? { suppressedAsTestLead: true } : {},
+        },
+      };
     }
 
     // 매칭 생성과 토큰 발급은 독립 — 병렬 실행으로 응답 단축
@@ -1152,7 +1194,9 @@ export class MatchService {
     ]);
     const user = resolvedUser ?? (await this.prisma.user.findUnique({ where: { id: userId } }));
 
+    // 여기까지 오면 헤더로 로그인한 본인이거나 이 요청에서 새로 만든 계정이다
     return {
+      existingAccount: false as const,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       expiresIn: tokens.expiresIn,
