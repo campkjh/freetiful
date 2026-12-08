@@ -59,6 +59,12 @@ export class UsersController {
     return this.usersService.getStanding((req.user as any).id);
   }
 
+  /* 경고 팝업 '확인했어요'(261208) — 본인 확인 기록, 그 뒤로는 안 뜬다 */
+  @Post('me/standing/ack-warning')
+  async ackWarning(@Req() req: Request) {
+    return this.usersService.ackWarning((req.user as any).id);
+  }
+
   @Get('profile')
   async getProfile(@Req() req: Request) {
     const userId = (req.user as any).id;

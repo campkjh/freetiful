@@ -54,12 +54,52 @@ export class UsersService {
         .catch(() => null);
       since = log?.createdAt ?? null;
     }
+    // 경고(261208 사장 '노유재 정지 풀어 주는데 경고문 알럿은 확실하게'): 운영 기록 pro.warn 이 있고
+    // 본인이 그 뒤로 확인(pro.warn.ack)을 안 눌렀으면 앱이 열릴 때마다 경고 팝업을 띄운다 — 확인 기록은 서버에 남겨 기기를 바꿔도 다시 뜬다.
+    let warning: { id: string; reason: string; since: Date; suspendedAt: string | null; count: number } | null = null;
+    if (!suspended && pro) {
+      const warn = await this.prisma.adminAuditLog
+        .findFirst({ where: { targetType: 'proProfile', targetId: pro.id, action: 'pro.warn' }, orderBy: { createdAt: 'desc' }, select: { id: true, createdAt: true, reason: true, afterState: true } })
+        .catch(() => null);
+      if (warn) {
+        const acked = await this.prisma.adminAuditLog
+          .count({ where: { targetType: 'proProfile', targetId: pro.id, action: 'pro.warn.ack', createdAt: { gte: warn.createdAt } } })
+          .catch(() => 1);
+        if (!acked) {
+          const count = await this.prisma.adminAuditLog.count({ where: { targetType: 'proProfile', targetId: pro.id, action: 'pro.warn' } }).catch(() => 1);
+          const after = (warn.afterState ?? {}) as { suspendedAt?: string };
+          warning = { id: warn.id, reason: warn.reason?.trim() || '운영 정책 위반', since: warn.createdAt, suspendedAt: after.suspendedAt ?? null, count };
+        }
+      }
+    }
     return {
       suspended,
       reason: suspended ? user?.banReason?.trim() || '운영 정책 위반' : null,
       since,
       blockedCount,
+      warning,
     };
+  }
+
+  /** 경고 팝업에서 '확인했어요' — 마지막 경고에 대한 본인 확인을 운영 기록으로 남긴다(한 번만) */
+  async ackWarning(userId: string) {
+    const pro = await this.prisma.proProfile.findUnique({ where: { userId }, select: { id: true } });
+    if (!pro) return { ok: true };
+    const warn = await this.prisma.adminAuditLog.findFirst({
+      where: { targetType: 'proProfile', targetId: pro.id, action: 'pro.warn' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, createdAt: true },
+    });
+    if (!warn) return { ok: true };
+    const acked = await this.prisma.adminAuditLog.count({
+      where: { targetType: 'proProfile', targetId: pro.id, action: 'pro.warn.ack', createdAt: { gte: warn.createdAt } },
+    });
+    if (!acked) {
+      await this.prisma.adminAuditLog.create({
+        data: { adminId: userId, action: 'pro.warn.ack', targetType: 'proProfile', targetId: pro.id, beforeState: { warnId: warn.id }, reason: '사회자 본인이 경고 내용 확인' },
+      });
+    }
+    return { ok: true };
   }
 
   async getProfile(userId: string) {
