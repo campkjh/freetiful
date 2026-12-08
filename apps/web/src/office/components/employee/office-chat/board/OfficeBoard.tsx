@@ -93,7 +93,8 @@ const CSS = `
 const sortKey = (t: Todo) => t.done_at ?? t.last_date ?? t.created_at
 const md = (d: string | null | undefined) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}` : '')
 const ymd = (d: string | null | undefined) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(2, 4)}.${d.slice(5, 7)}.${d.slice(8, 10)}` : '')
-const roleKey = (t: { exec_role: string | null }) => t.exec_role || OTHER
+/** 묶음 열쇠 = 직함 · 직함이 없으면 사람 이름(예전 이사 등) · 둘 다 없으면 '기타' */
+const roleKey = (t: { exec_role: string | null; assignee?: string }) => t.exec_role || t.assignee?.trim() || OTHER
 
 export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
   employeeId: string
@@ -167,10 +168,11 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
 
   const roles = useMemo(() => {
     const base = data?.roles ?? ['CEO', 'COO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장']
-    const extra = new Set<string>()
-    for (const t of data?.todos ?? []) if (t.exec_role && !base.includes(t.exec_role)) extra.add(t.exec_role)
-    const hasOther = (data?.todos ?? []).some((t) => !t.exec_role)
-    return [...base, ...extra, ...(hasOther ? [OTHER] : [])]
+    const extra = new Map<string, number>()
+    for (const t of data?.todos ?? []) { const k = roleKey(t); if (!base.includes(k) && k !== OTHER) extra.set(k, (extra.get(k) ?? 0) + 1) }
+    const hasOther = (data?.todos ?? []).some((t) => roleKey(t) === OTHER)
+    // 직함 없는 사람은 할 일 많은 순
+    return [...base, ...[...extra].sort((a, b) => b[1] - a[1]).map(([k]) => k), ...(hasOther ? [OTHER] : [])]
   }, [data])
   const openCount = useMemo(() => {
     const m = new Map<string, number>()
@@ -186,9 +188,9 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
     const m = data?.members.find((x) => x.exec_role === r)
     if (m) return m.name
     const p = data?.brief?.people.find((x) => x.exec_role === r)
-    return p?.person ?? ''
+    return p?.person ?? (data?.roles.includes(r) ? '' : r)
   }, [data])
-  const personOf = useCallback((r: string) => data?.brief?.people.find((x) => (x.exec_role || OTHER) === r) ?? null, [data])
+  const personOf = useCallback((r: string) => data?.brief?.people.find((x) => (x.exec_role || x.person || OTHER) === r) ?? null, [data])
 
   if (!data) {
     return (
@@ -235,8 +237,8 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
         {role !== 'all' && (
           <div className="ob-card" style={{ padding: '16px 18px' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={{ fontSize: 18, fontWeight: 700 }}>{role === OTHER ? '직함 없는 사람' : nameOfRole(role) || role}</span>
-              {role !== OTHER && <span className="ob-tag">{role}</span>}
+              <span style={{ fontSize: 18, fontWeight: 700 }}>{role === OTHER ? '담당자 없는 일' : nameOfRole(role) || role}</span>
+              {role !== OTHER && roles.slice(0, 7).includes(role) && <span className="ob-tag">{role}</span>}
             </div>
             {sel?.title && <div style={{ marginTop: 4, fontSize: 13, color: 'var(--k-t3)' }}>{sel.title}</div>}
             {sel?.summary && <div className="ob-p" style={{ marginTop: 10, fontSize: 14 }}>{sel.summary}</div>}
@@ -484,7 +486,7 @@ function StatusView({ data, onRole, nameOfRole, openCount }: { data: BoardResp; 
         <div className="ob-sec">이사진</div>
         <div className="ob-card" style={{ marginTop: 0 }}>
           {people.map((p, i) => {
-            const r = p.exec_role || OTHER
+            const r = p.exec_role || p.person || OTHER
             const n = openCount.get(r) ?? 0
             return (
               <button key={i} type="button" className="ob-row k-press" onClick={() => onRole(r)}>
