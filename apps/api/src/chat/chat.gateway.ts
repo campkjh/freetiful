@@ -11,6 +11,7 @@ import {
 import { Ack } from '@nestjs/websockets/decorators/ack.decorator';
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
+import { HttpException } from '@nestjs/common';
 import { ChatService } from './chat.service';
 import { ChatRealtimeService } from './chat-realtime.service';
 import { SendMessageDto } from './dto/chat.dto';
@@ -109,7 +110,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
   async handleSendMessage(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() data: { roomId: string } & SendMessageDto,
-    @Ack() ack?: (response: { ok: boolean; message?: unknown; error?: string }) => void,
+    @Ack() ack?: (response: { ok: boolean; message?: unknown; error?: string; code?: string; kind?: string; label?: string; warnings?: number }) => void,
   ) {
     if (!client.userId) {
       ack?.({ ok: false, error: '인증이 필요합니다' });
@@ -135,8 +136,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : '메시지 전송에 실패했습니다';
-      ack?.({ ok: false, error: message });
-      client.emit('messageError', { roomId: data.roomId, error: message });
+      // 연락처 막힘·거래 정지(261208) — 웹이 경고창을 띄우도록 code·횟수를 같이 돌려준다
+      const body = error instanceof HttpException ? error.getResponse() : null;
+      const extra = body && typeof body === 'object' && typeof (body as any).code === 'string'
+        ? { code: (body as any).code, kind: (body as any).kind, label: (body as any).label, warnings: (body as any).warnings }
+        : {};
+      ack?.({ ok: false, error: message, ...extra });
+      client.emit('messageError', { roomId: data.roomId, error: message, ...extra });
     }
   }
 

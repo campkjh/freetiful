@@ -734,6 +734,20 @@ model Message {
   @@map("messages")
 }
 
+/// 채팅 연락처·외부 유도로 막힌 글(261208) — 상대에게 가지 않은 글. 누가 몇 번 시도했나(경고 횟수·제재 근거)를 본다.
+model ChatBlockedMessage {
+  id        String   @id @default(uuid())
+  roomId    String
+  senderId  String
+  kind      String
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([senderId, createdAt])
+  @@index([createdAt])
+  @@map("chat_blocked_messages")
+}
+
 model MessageRead {
   messageId String
   userId    String

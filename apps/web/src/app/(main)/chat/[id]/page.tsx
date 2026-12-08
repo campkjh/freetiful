@@ -28,6 +28,7 @@ import { openPhoneCall } from '@/components/AppLinkSheet';
 import { useListEntrance, useTabEntrance } from '@/lib/hooks/useTabEntrance';
 import AiIcon from '@/components/icons/AiIcon';
 import { SearchIcon as MonoSearchIcon, CloseIcon as MonoCloseIcon } from '@/components/icons/mono';
+import { isChatGuardError } from '@/lib/chat/chat-guard';
 
 const ChatExtras = lazy(() => import('./ChatExtras'));
 const SystemMessageCard = lazy(() => import('./ChatExtras').then((m) => ({ default: m.SystemMessageCard })));
@@ -891,7 +892,13 @@ export default function ChatRoomPage({
           if (withoutOptimistic.some((m) => m.id === persisted.id)) return withoutOptimistic;
           return [...withoutOptimistic, persisted];
         });
-      }).catch(() => {
+      }).catch((err) => {
+        // 연락처·외부 유도로 막힌 글(261208) — 상대에게 안 갔으니 말풍선을 지우고 글을 입력칸에 되돌린다(경고창은 레이아웃이 띄운다)
+        if (isChatGuardError(err)) {
+          setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+          setInput((cur) => (cur ? cur : text));
+          return;
+        }
         setMessages((prev) => prev.map((m) => (
           m.id === optimistic.id ? { ...m, isNew: false } : m
         )));

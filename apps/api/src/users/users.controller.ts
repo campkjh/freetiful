@@ -53,6 +53,12 @@ export class UsersController {
     return this.accountMerge.verifyPhoneCode((req.user as any).id, body?.phone, body?.code);
   }
 
+  /* 내 이용 상태(261208) — 거래 정지면 앱이 정지 안내 팝업을 띄운다 · 막힌 채팅 글 횟수(경고) */
+  @Get('me/standing')
+  async getStanding(@Req() req: Request) {
+    return this.usersService.getStanding((req.user as any).id);
+  }
+
   @Get('profile')
   async getProfile(@Req() req: Request) {
     const userId = (req.user as any).id;

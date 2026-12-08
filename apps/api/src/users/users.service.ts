@@ -39,6 +39,29 @@ export class UsersService {
     private readonly chatRealtime: ChatRealtimeService,
   ) {}
 
+  /** 거래 정지 여부·사유·정지일과 채팅에서 막힌 글 횟수(261208) */
+  async getStanding(userId: string) {
+    const [user, pro, blockedCount] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { banReason: true } }),
+      this.prisma.proProfile.findUnique({ where: { userId }, select: { id: true, status: true } }),
+      this.prisma.chatBlockedMessage.count({ where: { senderId: userId } }).catch(() => 0),
+    ]);
+    const suspended = pro?.status === 'suspended';
+    let since: Date | null = null;
+    if (suspended && pro) {
+      const log = await this.prisma.adminAuditLog
+        .findFirst({ where: { targetType: 'proProfile', targetId: pro.id, action: 'pro.suspend' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
+        .catch(() => null);
+      since = log?.createdAt ?? null;
+    }
+    return {
+      suspended,
+      reason: suspended ? user?.banReason?.trim() || '운영 정책 위반' : null,
+      since,
+      blockedCount,
+    };
+  }
+
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

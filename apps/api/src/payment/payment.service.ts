@@ -118,6 +118,14 @@ export class PaymentService {
       customerPhone?: string;
     },
   ) {
+    // 거래 정지 사회자에게는 새 결제를 받지 않는다(261208)
+    const payee = data.proProfileId
+      ? await this.prisma.proProfile.findUnique({ where: { id: data.proProfileId }, select: { status: true } })
+      : null;
+    if (payee?.status === 'suspended') {
+      throw new BadRequestException('이 사회자는 운영 정책 위반으로 거래가 정지되어 결제할 수 없어요. 고객센터로 문의해 주세요.');
+    }
+
     // 결제 당시 연락처. 클라이언트가 안 보내면 계정에 등록된 번호로 폴백한다.
     const customerPhone = await this.resolveCustomerPhone(userId, data.customerPhone);
 

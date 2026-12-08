@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { io, Socket } from 'socket.io-client';
 import { chatApi, type ChatRoomItem, type MessageItem } from '../api/chat.api';
 import { useAuthStore } from './auth.store';
+import { ChatGuardError, announceChatGuard, readChatGuard, type ChatGuardInfo } from '@/lib/chat/chat-guard';
 
 const ROOM_CACHE_KEY = 'freetiful-chat-rooms-cache-v2';
 const HAS_ROOMS_ONCE_KEY = 'freetiful-chat-has-rooms-once';
@@ -78,6 +79,10 @@ type SendMessageAck = {
   ok: boolean;
   message?: MessageItem;
   error?: string;
+  code?: string;
+  kind?: string;
+  label?: string;
+  warnings?: number;
 };
 
 function currentUserId() {
@@ -894,16 +899,29 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }, hasRoomInList ? 250 : 0);
     };
 
+    // 서버가 연락처·외부 유도 글이나 거래 정지 방을 막으면(261208) 경고창을 띄우고 ChatGuardError 로 끝낸다 — REST 로 다시 보내지 않는다
+    const stopWithGuard = (info: ChatGuardInfo): never => {
+      announceChatGuard(info);
+      throw new ChatGuardError(info);
+    };
+
     const sendViaRest = async () => {
-      const res = await chatApi.sendMessage(roomId, payload);
-      applyPersistedMessage(res.data);
-      return res.data;
+      try {
+        const res = await chatApi.sendMessage(roomId, payload);
+        applyPersistedMessage(res.data);
+        return res.data;
+      } catch (e) {
+        const guard = readChatGuard(e);
+        if (guard) stopWithGuard(guard);
+        throw e;
+      }
     };
 
     if (!socket || !socket.connected) {
       return sendViaRest();
     }
 
+    const ackGuard: { info: ChatGuardInfo | null } = { info: null };
     const ackMessage = await new Promise<MessageItem | null>((resolve) => {
       let settled = false;
       const timer = window.setTimeout(() => {
@@ -916,9 +934,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
         if (settled) return;
         settled = true;
         window.clearTimeout(timer);
+        if (ack && !ack.ok) ackGuard.info = readChatGuard(ack);
         resolve(ack?.ok && ack.message ? ack.message : null);
       });
     });
+    if (ackGuard.info) stopWithGuard(ackGuard.info);
 
     if (ackMessage) {
       applyPersistedMessage(ackMessage);

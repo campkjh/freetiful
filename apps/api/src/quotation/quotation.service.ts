@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
+import { checkOutboundContact } from '../chat/contact-guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notification/notification.service';
 import { ChatRealtimeService } from '../chat/chat-realtime.service';
@@ -113,6 +114,14 @@ export class QuotationService {
     });
     if (!proProfile) {
       throw new NotFoundException('전문가 프로필을 찾을 수 없습니다.');
+    }
+    // 거래 정지 사회자는 견적을 못 보낸다 · 견적서 글에도 연락처·외부 유도는 못 넣는다(261208)
+    if (proProfile.status === 'suspended') {
+      throw new ForbiddenException('운영 정책 위반으로 거래가 정지되어 견적을 보낼 수 없어요. 고객센터로 문의해 주세요.');
+    }
+    const contactHit = checkOutboundContact([data.title, data.description].filter(Boolean).join('\n'));
+    if (contactHit) {
+      throw new BadRequestException(`견적서에 ${contactHit.label}처럼 프리티풀 밖으로 연락을 옮기는 내용은 넣을 수 없어요.`);
     }
 
     // 대상 유저 확인

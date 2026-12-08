@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   OnModuleInit,
   Logger,
 } from '@nestjs/common';
@@ -454,6 +455,9 @@ export class ProService implements OnModuleInit {
     if (currentProfile && currentProfile.id !== target.id && currentProfile.status === 'approved') {
       throw new ConflictException('이미 승인된 프로필이 연결되어 있습니다.');
     }
+    if (currentProfile?.status === 'suspended') {
+      throw new ForbiddenException('운영 정책 위반으로 거래가 정지된 계정이에요. 고객센터로 문의해 주세요.');
+    }
 
     const oldUserId = target.userId;
     const profileImageUrl = target.images[0]?.imageUrl || target.user?.profileImageUrl || null;
@@ -879,7 +883,11 @@ export class ProService implements OnModuleInit {
       where: { userId },
       select: { status: true },
     });
-    const keepStatus = existing?.status === 'approved' ? { status: 'approved' as const } : { status: 'pending' as const };
+    // 거래 정지(suspended)는 본인이 프로필을 고쳐도 풀리지 않는다(261208) — 운영자만 푼다
+    const keepStatus =
+      existing?.status === 'approved' || existing?.status === 'suspended'
+        ? { status: existing.status }
+        : { status: 'pending' as const };
 
     const profile = await this.prisma.proProfile.upsert({
       where: { userId },

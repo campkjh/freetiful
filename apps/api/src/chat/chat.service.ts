@@ -16,6 +16,7 @@ import { AutoReplyService } from '../auto-reply/auto-reply.service';
 import { FIXED_REPLY_KEY, fixedReplyFor, isHumanProMessage } from '../auto-reply/fixed-reply';
 import { customerContactMethod, rawForPro, sharedCustomerPhone } from '../match/quick-match.config';
 import { isTestLeadUserId } from '../match/test-lead';
+import { CONTACT_BLOCK_CODE, PRO_SUSPENDED_CODE, checkOutboundContact, contactBlockMessage } from './contact-guard';
 import { VOICE_MAX_BYTES, looksLikeVoiceUpload, normalizeVoiceMime, transcodeVoiceToM4a } from './chat-voice';
 import {
   CreateChatRoomDto,
@@ -1798,6 +1799,54 @@ export class ChatService implements OnModuleInit {
    * 고객이 추천 질문을 누르면 — 질문은 고객 이름으로, 답변은 사회자 이름으로 남긴다.
    * 답변에 autoReply 표시를 달아 화면에서 '자동응답 메시지' 로 구분한다.
    */
+  /**
+   * 보내기 전 검사(261208 사장 지시) — 고객·사회자 두 당사자가 보내는 글만 본다(운영자·시스템 글은 그대로).
+   *  · 사회자가 거래 정지(pro_profiles.status = suspended)면 그 방은 양쪽 다 못 보낸다.
+   *  · 글·링크에 전화번호·이메일·인스타 아이디·카톡/오픈채팅·DM 유도·직거래가 있으면 막고 chat_blocked_messages 에 남긴다.
+   *    막힌 글은 저장·실시간·푸시 어디로도 안 나간다. 보낸 사람은 code 를 보고 경고창을 띄운다(warnings = 지금까지 막힌 횟수).
+   */
+  private async guardOutbound(roomId: string, userId: string, type: string | undefined, content: string | null | undefined) {
+    const room = await this.prisma.chatRoom.findUnique({
+      where: { id: roomId },
+      select: { userId: true, proProfile: { select: { userId: true, status: true } } },
+    });
+    if (!room) return;
+    const proUserId = room.proProfile?.userId;
+    if (userId !== room.userId && userId !== proUserId) return;
+    if (room.proProfile?.status === 'suspended') {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: PRO_SUSPENDED_CODE,
+        message: userId === proUserId
+          ? '운영 정책 위반으로 거래가 정지되어 메시지를 보낼 수 없어요. 고객센터로 문의해 주세요.'
+          : '이 사회자는 운영 정책 위반으로 거래가 정지되어 메시지를 보낼 수 없어요. 다른 사회자를 찾아 주세요.',
+      });
+    }
+    if (type && type !== 'text' && type !== 'link') return;
+    const found = checkOutboundContact(content);
+    if (!found) return;
+    let warnings = 1;
+    try {
+      await this.prisma.chatBlockedMessage.create({
+        data: { roomId, senderId: userId, kind: found.kind, content: String(content ?? '').slice(0, 2000) },
+      });
+      warnings = await this.prisma.chatBlockedMessage.count({ where: { senderId: userId } });
+    } catch (e) {
+      console.warn('[chat-guard] 막힌 글 기록 실패', (e as Error)?.message);
+    }
+    console.log(`[chat-guard] 막음 user=${userId.slice(0, 8)} room=${roomId.slice(0, 8)} kind=${found.kind} n=${warnings}`);
+    throw new BadRequestException({
+      statusCode: 400,
+      error: 'Bad Request',
+      code: CONTACT_BLOCK_CODE,
+      kind: found.kind,
+      label: found.label,
+      warnings,
+      message: contactBlockMessage(found),
+    });
+  }
+
   async sendAutoReply(roomId: string, userId: string, itemId: string) {
     const room = await this.prisma.chatRoom.findUnique({
       where: { id: roomId },
@@ -1809,6 +1858,8 @@ export class ChatService implements OnModuleInit {
     if (!proUserId) throw new NotFoundException('사회자를 찾을 수 없습니다');
 
     const { question, answer } = await this.autoReplyService.answerOf(room.proProfileId, itemId);
+    // 사회자가 써 둔 답에 연락처·외부 유도가 있으면 질문만 나가고 답이 막히지 않게 미리 멈춘다(261208)
+    if (checkOutboundContact(answer)) throw new BadRequestException('이 질문의 답변은 지금 보낼 수 없어요. 채팅으로 직접 물어봐 주세요.');
 
     const asked = await this.sendMessage(roomId, userId, {
       type: 'text' as any,
@@ -1839,6 +1890,8 @@ export class ChatService implements OnModuleInit {
       const room = await this.prisma.chatRoom.findUnique({ where: { id: roomId }, select: { userId: true } });
       if (room?.userId === userId) throw new BadRequestException('테스트 계정은 사회자에게 메시지를 보낼 수 없어요');
     }
+    // 거래 정지 사회자 방 · 연락처/외부 유도 글은 여기서 멈춘다(저장도 전달도 안 함, 261208)
+    await this.guardOutbound(roomId, userId, dto.type, dto.content);
 
     const metadata =
       dto.metadata && typeof dto.metadata === 'object' && !Array.isArray(dto.metadata)
@@ -2149,6 +2202,8 @@ export class ChatService implements OnModuleInit {
     if (!message) throw new NotFoundException('메시지를 찾을 수 없습니다');
     if (message.senderId !== userId) throw new ForbiddenException('본인 메시지만 수정할 수 있습니다');
     if (message.type !== 'text') throw new BadRequestException('텍스트 메시지만 수정 가능합니다');
+    // 보낸 뒤 고쳐서 연락처를 넣는 것도 막는다(261208)
+    await this.guardOutbound(message.roomId, userId, 'text', dto.content);
 
     return this.prisma.message.update({
       where: { id: messageId },
