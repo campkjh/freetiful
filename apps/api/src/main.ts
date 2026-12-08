@@ -30,6 +30,9 @@ async function bootstrap() {
     bodyParser: false,
   });
 
+  // 사내 채팅 파일 올리기(PUT 원본 바이트 · 서명 주소 · 50MB) — json 파서보다 먼저: 파일 mime 이 application/json 이어도 원본 그대로 받는다(office-chat/file-server.ts)
+  app.use('/api/v1/office-chat/upload', express.raw({ type: () => true, limit: '50mb' }));
+
   // Body parser — 파트너 신청 시 base64 사진 여러 장 업로드를 위해 큰 용량 허용
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ limit: '50mb', extended: true }));

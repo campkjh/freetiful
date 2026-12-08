@@ -32,6 +32,7 @@ import { CommunityModule } from './community/community.module';
 import { GameModule } from './game/game.module';
 import { ReceptionModule } from './reception/reception.module';
 import { WelcomeMissionModule } from './mission/welcome-mission.module';
+import { OfficeChatModule } from './office-chat/office-chat.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -69,6 +70,7 @@ import { HealthController } from './health.controller';
     GameModule, // 웨딩런 미니게임(261011)
     ReceptionModule, // 송년회 /reception 이벤트·설문(261108)
     WelcomeMissionModule, // 신규가입 5,000원 미션 /mission(261110)
+    OfficeChatModule, // 사내 채팅·캘린더 /office-chat(원라인 이식, 261208)
   ],
   controllers: [HealthController],
 })

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Pin, PinOff, Trash2, Archive, X, Eye, EyeOff, MessageCircle } from 'lucide-react';
 import { SearchIcon, CloseIcon } from '@/components/icons/mono';
 import { EmptySearchIcon } from '@/components/icons/color';
@@ -19,6 +19,20 @@ import { useEntranceWindow, useListEntrance, useTabEntrance } from '@/lib/hooks/
 import TitleFilterMenu, { type TitleFilterOption } from '@/components/ui/TitleFilterMenu';
 import { HeaderSearchIcon, HeaderCloseIcon } from '@/components/icons/HeaderIcons';
 import { highlightText } from './[id]/chat-text';
+import dynamic from 'next/dynamic';
+import { useOfficeMe, type OfficeMe } from '@/office/freetiful/useOfficeMe';
+import { ChatSectionChips, sectionFromParam, sectionHref, type ChatSection } from '@/office/freetiful/OfficeChips';
+
+// 사내 채팅 · 스케줄(261208) — 사내 멤버만 칩이 보이고, 고르면 원라인 사내 화면이 탭 위에 덮인다(코드는 그때 받는다)
+const OfficeTabShell = dynamic(() => import('@/office/freetiful/OfficeTab').then((m) => m.OfficeTabShell), { ssr: false });
+
+function OfficeLayer({ me }: { me: OfficeMe }) {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const section = sectionFromParam(sp.get('office'));
+  if (section === 'chat') return null;
+  return <OfficeTabShell me={me} section={section} onSection={(s: ChatSection) => router.replace(sectionHref(s))} />;
+}
 
 // ─── Types ────────────────────────────────────────────────
 
@@ -142,6 +156,8 @@ function getInitialRoomsForCurrentUser() {
 
 export default function ChatListPage() {
   const router = useRouter();
+  const officeMe = useOfficeMe();
+  const pickSection = (s: ChatSection) => router.replace(sectionHref(s));
   const [proActiveTab, setProActiveTab] = useState<ProFilterTab>('전체');
   const initialRoomsRef = useRef<ChatRoom[] | null>(null);
   const lastRefreshAtRef = useRef(0);
@@ -802,12 +818,14 @@ export default function ChatListPage() {
 
   return (
     <>
+      {officeMe && <Suspense fallback={null}><OfficeLayer me={officeMe} /></Suspense>}
       {/* ═══ PC: 2-Panel Layout ═══ */}
       <div className="hidden h-full min-h-0 gap-4 py-5 lg:flex lg:h-[calc(100vh-140px)]">
         {/* 좌측: 채팅 목록 — 헤더에서 띄우고 모서리를 둥글린 카드 */}
         <div className="flex w-[360px] min-h-0 shrink-0 flex-col overflow-hidden rounded-[24px] bg-white">
           {/* PC 도 제목 '채팅 ⌄' 로 고르고(탭 대신), 그 아래 검색 */}
           <div className="px-5 pt-5 pb-3">
+            {officeMe && <ChatSectionChips me={officeMe} value="chat" onChange={pickSection} className="mb-3" />}
             <div className="mb-3">
               <TitleFilterMenu<string>
                 value={isPro ? proActiveTab : activeTab}
@@ -905,6 +923,7 @@ export default function ChatListPage() {
               listScrolled ? 'opacity-100' : 'opacity-0'
             }`}
           />
+          {officeMe && <ChatSectionChips me={officeMe} value="chat" onChange={pickSection} className="pb-1" />}
           <div className="flex h-14 items-center justify-between">
             <TitleFilterMenu<string>
               value={isPro ? proActiveTab : activeTab}
