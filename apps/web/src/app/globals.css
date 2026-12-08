@@ -3443,7 +3443,7 @@ textarea.qd-input { height: auto; min-height: 140px; padding: 16px 18px; line-he
 .ft-seg-chip:active { transform: scale(.96); }
 .ft-seg-chip.on { background: #191F28; color: #fff; font-weight: 700; }
 @media (hover: hover) { .ft-seg-chip:not(.on):hover { background: #E8EBED; } }
-.ft-seg-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 21px; padding: 0 7px; border-radius: 999px; background: #F0573B; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; animation: ftSegPop .22s cubic-bezier(.2, 1.4, .4, 1) both; }
+.ft-seg-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 21px; height: 21px; padding: 0 5.4px; border-radius: 999px; background: #F0573B; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: 0; /* 숫자 잉크 둘레 여백 = 위아래 6 = 좌우 6(261208 사장 '좌우 패딩이 상하랑 일정하지 않음') — 고정폭 숫자(tabular)는 폭을 넓혀 빼 둠 */ animation: ftSegPop .22s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes ftSegPop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ft-seg-badge { animation: none; } }
 @media (min-width: 640px) {
