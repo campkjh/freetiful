@@ -3,6 +3,7 @@
  *  · 막는 것: 전화번호 · 이메일 · 인스타 아이디(@아이디·instagram 링크) · 인스타/유튜브 DM 유도 · 카톡 아이디·오픈채팅 ·
  *    텔레그램·라인·위챗·네이버 톡톡 · 연락처/번호 달라는 말 · 직거래·계좌 유도
  *  · 그냥 두는 것: '인스타 보고 연락드렸어요' 같은 말, 유튜브 영상 링크(사회자 진행 영상은 포트폴리오다)
+ *  · 결제가 끝난 방은 연락처 종류는 허용(직거래·계좌는 계속 막음) — 판정은 chat.service guardOutbound.
  *  · 판정은 규칙만(빠르고 늘 같은 결과) — 띄어쓰기·기호로 쪼갠 말('인 스 타', '카.톡')은 붙여 본 글로 한 번 더 본다.
  */
 
@@ -117,6 +118,11 @@ export function checkOutboundContact(raw: string | null | undefined): ContactHit
   if (/01[016789]\d{7,8}/.test(digitsOnly) && /0\D{0,6}1\D{0,6}[016789]/.test(withNumbers) && digitsOnly.length <= 14) return hit('phone');
   return null;
 }
+
+/** 결제가 끝난 방에서 허용하는 것 — 예식 준비용 연락처. 직거래(direct_deal)·계좌(account)는 결제 뒤에도 막는다(261208) */
+export const CONTACT_KINDS_ALLOWED_AFTER_PAYMENT: ReadonlySet<ContactKind> = new Set<ContactKind>([
+  'phone', 'email', 'instagram', 'youtube', 'kakao', 'messenger', 'contact_request',
+]);
 
 export const CONTACT_BLOCK_CODE = 'CHAT_CONTACT_BLOCKED';
 export const PRO_SUSPENDED_CODE = 'PRO_SUSPENDED';

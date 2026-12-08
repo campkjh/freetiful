@@ -16,7 +16,7 @@ import { AutoReplyService } from '../auto-reply/auto-reply.service';
 import { FIXED_REPLY_KEY, fixedReplyFor, isHumanProMessage } from '../auto-reply/fixed-reply';
 import { customerContactMethod, rawForPro, sharedCustomerPhone } from '../match/quick-match.config';
 import { isTestLeadUserId } from '../match/test-lead';
-import { CONTACT_BLOCK_CODE, PRO_SUSPENDED_CODE, checkOutboundContact, contactBlockMessage } from './contact-guard';
+import { CONTACT_BLOCK_CODE, CONTACT_KINDS_ALLOWED_AFTER_PAYMENT, PRO_SUSPENDED_CODE, checkOutboundContact, contactBlockMessage } from './contact-guard';
 import { VOICE_MAX_BYTES, looksLikeVoiceUpload, normalizeVoiceMime, transcodeVoiceToM4a } from './chat-voice';
 import {
   CreateChatRoomDto,
@@ -1803,12 +1803,13 @@ export class ChatService implements OnModuleInit {
    * 보내기 전 검사(261208 사장 지시) — 고객·사회자 두 당사자가 보내는 글만 본다(운영자·시스템 글은 그대로).
    *  · 사회자가 거래 정지(pro_profiles.status = suspended)면 그 방은 양쪽 다 못 보낸다.
    *  · 글·링크에 전화번호·이메일·인스타 아이디·카톡/오픈채팅·DM 유도·직거래가 있으면 막고 chat_blocked_messages 에 남긴다.
+   *    단 결제가 끝난 방은 연락처 종류만 통과(직거래·계좌는 계속 막음).
    *    막힌 글은 저장·실시간·푸시 어디로도 안 나간다. 보낸 사람은 code 를 보고 경고창을 띄운다(warnings = 지금까지 막힌 횟수).
    */
   private async guardOutbound(roomId: string, userId: string, type: string | undefined, content: string | null | undefined) {
     const room = await this.prisma.chatRoom.findUnique({
       where: { id: roomId },
-      select: { userId: true, proProfile: { select: { userId: true, status: true } } },
+      select: { userId: true, proProfileId: true, proProfile: { select: { userId: true, status: true } } },
     });
     if (!room) return;
     const proUserId = room.proProfile?.userId;
@@ -1826,6 +1827,15 @@ export class ChatService implements OnModuleInit {
     if (type && type !== 'text' && type !== 'link') return;
     const found = checkOutboundContact(content);
     if (!found) return;
+    // 결제가 끝난 방(완료·정산 보관·정산 끝)은 예식 준비 연락처(번호·이메일·SNS·메신저) 주고받기를 허용한다(261208 사장).
+    //  직거래·계좌 유도는 결제 뒤에도 막는다(추가금을 밖에서 받는 우회). 환불·실패·입금 대기는 결제 전과 같다.
+    if (CONTACT_KINDS_ALLOWED_AFTER_PAYMENT.has(found.kind)) {
+      const paid = await this.prisma.payment.findFirst({
+        where: { userId: room.userId, proProfileId: room.proProfileId, status: { in: ['completed', 'escrowed', 'settled'] } },
+        select: { id: true },
+      });
+      if (paid) return;
+    }
     let warnings = 1;
     try {
       await this.prisma.chatBlockedMessage.create({
