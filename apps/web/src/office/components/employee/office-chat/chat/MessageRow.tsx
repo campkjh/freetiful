@@ -438,8 +438,8 @@ export const MessageRow = memo(function MessageRow({ m, mine, head, tail, fresh,
                   <button key={emoji} type="button" className="k-press k-pop" onClick={() => h.onReact(m, emoji)} onContextMenu={(e) => { e.preventDefault(); h.onReactors(m) }}
                     style={{ height: 24, padding: '0 8px 0 6px', borderRadius: 12, border: 0, background: 'var(--k-react)', display: 'flex', alignItems: 'center', gap: 3, fontSize: 13,
                       boxShadow: minePick ? 'inset 0 0 0 1px var(--k-blue)' : undefined }}>
-                    {/* 가게 채팅(골타 판) = 유앤미 이모지 그림 — 꾹 메뉴 공감 줄과 같은 그림(261204) */}
-                    {imessage ? <KEmoji e={emoji} size={16} /> : <span style={{ fontSize: 14, lineHeight: 1 }}>{emoji}</span>}
+                    {/* 공감 = 원라인 이모지 그림(사내 채팅도 261208) — 꾹 메뉴 공감 줄과 같은 그림 */}
+                    <KEmoji e={emoji} size={16} />
                     <span style={{ fontSize: 12, fontWeight: 600, color: minePick ? 'var(--k-blue)' : 'var(--k-t2)', letterSpacing: 0 }}>{ids.length}</span>
                   </button>
                 )

@@ -10,7 +10,8 @@ import type { OfficeMember, OfficeMessage } from '@/office/lib/office-chat/contr
 import { dayLabel, monthDay } from '@/office/lib/office-chat/room-logic'
 import { gifSources, gifViewerSources, gifViewerWidth, stableSrc } from '@/office/lib/office-chat/media'
 import type { ParsedSummary } from '@/office/lib/office-chat/ai-tools'
-import { EmojiGrid } from './ContextMenu'
+import { KEmoji } from '../store/kakao/KakaoChat'
+import { YM_EMOJI_CHIPS, YM_EMOJI_GROUPS, ymEmojiName, ymEmojiSearch, ymRecentReactions, ymRememberReaction, type YmEmojiRow } from '@/office/lib/ym-talk/ym-emoji'
 import type { Msg } from './useRoomFeed'
 import { ChatStyles, GlassCircle, KAvatar, KPage, KSheet, Spinner, TossIcon, useBackHandler, useChatTheme, useChatZLift, useKToast, useLeave } from './chatKit'
 import { useFileActions } from './fileActions'
@@ -158,7 +159,7 @@ export function ReactorsSheet({ m, members, onClose }: { m: Msg; members: Office
               <div key={`${emoji}-${id}`} style={{ display: 'flex', alignItems: 'center', gap: 12, height: 52, padding: '0 20px' }}>
                 <KAvatar name={p?.name ?? '?'} seed={p?.login ?? id} size={36} />
                 <span style={{ flex: 1, fontSize: 15 }}>{p?.name ?? '나간 사람'}</span>
-                <span style={{ fontSize: 22 }}>{emoji}</span>
+                <KEmoji e={emoji} size={26} />
               </div>
             )
           }))}
@@ -168,11 +169,67 @@ export function ReactorsSheet({ m, members, onClose }: { m: Msg; members: Office
   )
 }
 
+/**
+ * 공감 고르기(⊕) — 원라인 자체 이모지 그림 판(public/ym-emoji · 261208 사장 "원라인에 만든 이모지 넣어줘 — 공감표시").
+ * 찾기 칸 + 낱말 칩 + 최근사용 + 묶음(기본·동물·하트·손·음식·사물·문방구). 서버에는 이모지 글자만 남는다(그림은 화면에서만).
+ */
 export function MoreReactionSheet({ onPick, onClose, onLeave }: { onPick: (e: string) => void; onClose: () => void; onLeave?: () => void }) {
   return (
-    <KSheet onClose={onClose} onLeave={onLeave} title="공감 고르기">
-      {(close) => <EmojiGrid height={300} onPick={(e) => { onPick(e); close() }} />}
+    <KSheet onClose={onClose} onLeave={onLeave} title="공감 고르기" height={0.62} expandable>
+      {(close) => <YmReactGrid onPick={(e) => { try { ymRememberReaction(e) } catch { /* 최근 목록 못 적음 — 공감은 그대로 */ } onPick(e); close() }} />}
     </KSheet>
+  )
+}
+
+function YmReactGrid({ onPick }: { onPick: (e: string) => void }) {
+  const [q, setQ] = useState('')
+  const [recent] = useState<string[]>(() => (typeof window === 'undefined' ? [] : ymRecentReactions()))
+  const results = useMemo(() => (q.trim() ? ymEmojiSearch(q) : null), [q])
+  const cell = (row: YmEmojiRow | string, key: string) => {
+    const e = typeof row === 'string' ? row : row[0]
+    const name = typeof row === 'string' ? ymEmojiName(e) ?? e : row[2]
+    return (
+      <button key={key} type="button" aria-label={`공감 ${name}`} className="k-press" onClick={() => onPick(e)}
+        style={{ height: 52, border: 0, padding: 0, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+        <KEmoji e={e} size={34} />
+      </button>
+    )
+  }
+  const grid = (list: ReadonlyArray<YmEmojiRow | string>, key: string) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', padding: '0 10px' }}>{list.map((r, i) => cell(r, `${key}-${i}`))}</div>
+  )
+  const head = (t: string) => <div style={{ padding: '14px 20px 4px', fontSize: 13, fontWeight: 600, color: 'var(--k-t3)' }}>{t}</div>
+  return (
+    <div style={{ paddingBottom: 14 }}>
+      <div style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--k-sheet)', padding: '4px 16px 8px' }}>
+        <label style={{ height: 38, borderRadius: 19, background: 'var(--k-card2)', display: 'flex', alignItems: 'center', gap: 7, padding: '0 14px', color: 'var(--k-t3)' }}>
+          <TossIcon name="search" size={16} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="찾고 싶은 공감 검색" aria-label="찾고 싶은 공감 검색" enterKeyHint="search"
+            style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--k-t1)', fontSize: 16, padding: 0 }} />
+          {q && <button type="button" aria-label="지우기" onClick={() => setQ('')} style={{ width: 18, height: 18, borderRadius: 9, border: 0, padding: 0, background: 'var(--k-t3)', color: 'var(--k-sheet)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><TossIcon name="close" size={10} /></button>}
+        </label>
+        <div role="group" aria-label="공감 찾기 낱말" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none', marginTop: 10 }}>
+          {YM_EMOJI_CHIPS.map((t) => {
+            const on = q.trim() === t
+            return (
+              <button key={t} type="button" aria-pressed={on} onClick={() => setQ(on ? '' : t)}
+                style={{ flexShrink: 0, height: 30, padding: '0 12px', borderRadius: 15, border: 0, background: on ? 'var(--k-t1)' : 'var(--k-card2)', color: on ? 'var(--k-sheet)' : 'var(--k-t2)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                {t}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      {results ? (
+        results.length ? <>{head('검색 결과')}{grid(results, 'q')}</>
+          : <div style={{ padding: '40px 20px', textAlign: 'center', fontSize: 14, color: 'var(--k-t3)' }}>찾는 공감이 없어요</div>
+      ) : (
+        <>
+          {recent.length > 0 && <>{head('최근 사용')}{grid(recent, 'recent')}</>}
+          {YM_EMOJI_GROUPS.map((g) => <div key={g.key}>{head(g.title)}{grid(g.items, g.key)}</div>)}
+        </>
+      )}
+    </div>
   )
 }
 

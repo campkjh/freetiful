@@ -257,7 +257,7 @@ export const OFFICE_BUCKET = 'office-chat'
  */
 
 /** 공감 — 길게 눌러 뜨는 줄(녹화 순서). 그 밖의 이모지도 하나는 받는다(＋). 한 사람은 글마다 하나. */
-export const OFFICE_REACTIONS = ['❤️', '👍', '✅', '😊', '😲', '😢'] as const
+export const OFFICE_REACTIONS = ['❤️', '👍', '✅', '😝', '😮', '😢'] as const // 261208 원라인 이모지 그림 빠른 줄(YM_QUICK_REACTIONS)과 같게 — 😊·😲 은 그림이 없다
 /** 이모지 하나(서버 검사) — 그림 글자 1~4개 + 변형·잇기 */
 export const OFFICE_EMOJI_RX = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|‍|️|⃣|[\u{1F3FB}-\u{1F3FF}]|[#*0-9]){1,12}$/u
 

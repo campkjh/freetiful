@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { OFFICE_REACTIONS } from '@/office/lib/office-chat/contract'
 import { TossIcon, type TossIconName } from './chatKit'
+import { KEmoji } from '../store/kakao/KakaoChat'
 
 /** now = 누른 그 자리(사용자 동작 안)에서 바로 run 하고 메뉴는 그 뒤 스르르 닫는다 — 웹 입력칸 focus() 로 키보드를 올리는 답장·수정(iOS 는 동작 밖 focus 를 무시) */
 export type MenuItem = { key: string; label: string; icon: TossIconName; danger?: boolean; run: () => void; now?: boolean }
@@ -62,7 +63,8 @@ export function ContextMenu({ rect, mine, items, onReact, onMoreReact, onClose, 
             style={{ animationDelay: `${40 + i * 30}ms`, width: 32, height: 32, border: 0, borderRadius: 16, background: myReaction === e ? 'var(--k-glass-press)' : 'transparent', fontSize: 21, lineHeight: 1, cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
               transition: 'transform .15s ease' }}
             onPointerDown={(ev) => { ev.currentTarget.style.transform = 'scale(1.35)' }} onPointerUp={(ev) => { ev.currentTarget.style.transform = '' }} onPointerLeave={(ev) => { ev.currentTarget.style.transform = '' }}>
-            {e}
+            {/* 원라인 자체 이모지 그림(public/ym-emoji · 261208 사장 "원라인에 만든 이모지 넣어줘 — 공감표시") — 그림 없는 글자는 글자 그대로 */}
+            <KEmoji e={e} size={24} />
           </button>
         ))}
         {onMoreReact && (
