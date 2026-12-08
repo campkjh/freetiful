@@ -5,6 +5,9 @@
  *  데이터 = office_board_briefs.overview.contrib(카톡 글·할 일 판·타임라인에서 계산한 숫자 + 대화 근거로 고른 성과지표·인력비).
  *  위에서부터: 요약 → 큰 숫자 4칸 → 이사진별 일 처리(완료·진행 중 막대) → 활동량(글 수/활동일) → 달마다 활동(열 지도)
  *            → 분야별 일(표 겸 열 지도) → 이사진별 성과지표(칩으로 사람 고르기) → 인력금 → 숫자 표(접기).
+ *  인력금(261208 사장 '일당 말고 실제 인건비 — 개발사 인건비 같은 게 전혀 안 잡혀 있음'):
+ *   이사별 = 본인 노동(일한 날 × KOSA 직무 단가) + 회사·전문 인력(이사 회사 직원이 한 일 · 이사가 직접 한 사회·콘텐츠 시장가).
+ *   항목마다 측정/추정/금액 없음 표시 — 추정은 실제 숫자를 받으면 바꾼다(계산은 스크립트, 화면은 보여 주기만).
  *  그래프 규칙: 색은 판의 상태색(완료 초록·진행 파랑, 밝은/어두운 판 따로 검사)·크기는 파랑 한 색 단계 · 글자는 글자색만 · 누르면(마우스는 올리면) 그 칸 숫자를 보여 준다.
  */
 import { useMemo, useState } from 'react'
@@ -13,19 +16,32 @@ export type ContribPerson = {
   person: string; role: string; title: string; period: string; left?: boolean
   msgs: number; days: number; first: string | null; last: string | null
   monthly: number[]; todo: { done: number; doing: number; open: number; dropped: number }
-  area: number[]; asked: number; events: number; labor_won: number
+  area: number[]; asked: number; events: number
+  labor?: PersonLabor; labor_won?: number
   kpis: Array<{ label: string; value: string; date?: string; note?: string }>
+}
+export type LaborItem = { item: string; basis: string; won: number | null; kind: '측정' | '추정' | '금액 없음'; src: string }
+export type PersonLabor = {
+  role: string; rate: number; org: string | null; full_days: number; half_days: number; work_days: number
+  own_won: number; items: LaborItem[]; items_won: number; total_won: number
 }
 export type ContribPaid = { item: string; who: string; amount: string; period: string; won: number | null; sure: boolean; note?: string }
 export type Contrib = {
   as_of: string; basis: string; summary?: string; msgs_total?: number
   months: string[]; areas: string[]; people: ContribPerson[]
-  labor: { rate: number; rate_note: string; exec_total: number; paid: ContribPaid[]; paid_total: number; notes: string[] }
+  labor: {
+    exec_total: number; paid: ContribPaid[]; paid_total: number; notes: string[]
+    method?: string[]; rates?: Array<{ role: string; daily: number; monthly: number }>; rate_src?: string
+    own_total?: number; org_total?: number; support?: Array<{ who: string; item: string; note: string }>
+    rate?: number; rate_note?: string
+  }
 }
+/** 옛 모양(labor_won 하나)도 읽는다 — 화면이 먼저 배포되거나 숫자가 먼저 바뀌어도 안 깨지게 */
+const lab = (p: ContribPerson): PersonLabor => p.labor ?? { role: '', rate: 0, org: null, full_days: 0, half_days: p.days, work_days: p.days, own_won: p.labor_won ?? 0, items: [], items_won: 0, total_won: p.labor_won ?? 0 }
 
 const CSS = `
-.ob-viz { --v-done: #1F9E6E; --v-doing: #3182F6; --v-bar: #3182F6; --v-h0: var(--k-card2); --v-h1: #cce3fd; --v-h2: #84b9f3; --v-h3: #338ced; --v-h4: #1b64be; --v-h5: #0e3d7e; --v-i1: #191919; --v-i2: #191919; --v-i3: #FFFFFF; --v-i4: #FFFFFF; --v-i5: #FFFFFF; }
-.oc-night .ob-viz { --v-done: #22B07D; --v-doing: #4A9DFF; --v-bar: #4A9DFF; --v-h0: var(--k-card2); --v-h1: #0f4a96; --v-h2: #1b64be; --v-h3: #338ced; --v-h4: #84b9f3; --v-h5: #cce3fd; --v-i1: #FFFFFF; --v-i2: #FFFFFF; --v-i3: #FFFFFF; --v-i4: #0B0F15; --v-i5: #0B0F15; }
+.ob-viz { --v-done: #1F9E6E; --v-doing: #3182F6; --v-bar: #3182F6; --v-own: #3182F6; --v-org: #F47230; --v-h0: var(--k-card2); --v-h1: #cce3fd; --v-h2: #84b9f3; --v-h3: #338ced; --v-h4: #1b64be; --v-h5: #0e3d7e; --v-i1: #191919; --v-i2: #191919; --v-i3: #FFFFFF; --v-i4: #FFFFFF; --v-i5: #FFFFFF; }
+.oc-night .ob-viz { --v-done: #22B07D; --v-doing: #4A9DFF; --v-bar: #4A9DFF; --v-own: #4A9DFF; --v-org: #E76624; --v-h0: var(--k-card2); --v-h1: #0f4a96; --v-h2: #1b64be; --v-h3: #338ced; --v-h4: #84b9f3; --v-h5: #cce3fd; --v-i1: #FFFFFF; --v-i2: #FFFFFF; --v-i3: #FFFFFF; --v-i4: #0B0F15; --v-i5: #0B0F15; }
 .ob-viz .v-lg { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12.5px; color: var(--k-t2); font-weight: 600; }
 .ob-viz .v-lg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .ob-viz .v-row { display: grid; grid-template-columns: 62px 1fr auto; align-items: center; gap: 8px; width: 100%; padding: 6px 0; border: 0; background: transparent; text-align: left; border-radius: 8px; }
@@ -57,8 +73,16 @@ const CSS = `
 .ob-viz th:first-child, .ob-viz td:first-child { text-align: left; }
 .ob-viz .v-badge { display: inline-block; height: 18px; padding: 0 5px; border-radius: 5px; font-size: 11px; font-weight: 700; line-height: 18px; background: var(--k-chip); color: var(--k-t2); }
 .ob-viz .v-badge.sure { background: var(--k-hit); color: var(--k-t1); }
+.ob-viz .v-li { padding: 10px 0; border-top: .5px solid var(--k-line); }
+.ob-viz .v-li:first-child { border-top: 0; }
+.ob-viz .v-li .t { display: flex; align-items: center; gap: 6px; }
+.ob-viz .v-li .t > span:first-child { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--k-t1); word-break: keep-all; }
+.ob-viz .v-li .w { font-size: 14px; font-weight: 700; color: var(--k-t1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ob-viz .v-li .b { margin-top: 3px; font-size: 12.5px; color: var(--k-t2); line-height: 1.45; word-break: keep-all; }
+.ob-viz .v-li .s { margin-top: 2px; font-size: 12px; color: var(--k-t3); line-height: 1.45; word-break: keep-all; }
 `
 
+const wonExact = (n: number) => `${n.toLocaleString()}원`
 const won = (n: number, approx = false) => {
   let man = Math.round(n / 10000)
   if (approx && man >= 1000) man = Math.round(man / 10) * 10
@@ -82,22 +106,27 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
   const [gcell, setGcell] = useState<{ p: string; i: number } | null>(null)
   const [who, setWho] = useState<string | null>(null)
   const [laborOn, setLaborOn] = useState<string | null>(null)
+  const [laborSel, setLaborSel] = useState<string | null>(null)
 
   const people = c?.people ?? []
   const byDone = useMemo(() => [...people].sort((a, b) => (b.todo.done + b.todo.doing) - (a.todo.done + a.todo.doing)), [people])
   const byAct = useMemo(() => [...people].sort((a, b) => b[actKind] - a[actKind]), [people, actKind])
-  const byLabor = useMemo(() => [...people].sort((a, b) => b.labor_won - a.labor_won), [people])
+  const byLabor = useMemo(() => [...people].sort((a, b) => lab(b).total_won - lab(a).total_won), [people])
   if (!c || !people.length) return <div className="ob-empty" style={{ textAlign: 'center', padding: '40px 20px' }}>아직 계산된 기여도가 없어요</div>
 
   const maxTodo = Math.max(1, ...people.map((p) => p.todo.done + p.todo.doing))
   const maxAct = Math.max(1, ...people.map((p) => p[actKind]))
-  const maxLabor = Math.max(1, ...people.map((p) => p.labor_won))
+  const maxLabor = Math.max(1, ...people.map((p) => lab(p).total_won))
+  const ownTotal = c.labor.own_total ?? c.labor.exec_total
+  const orgTotal = c.labor.org_total ?? 0
   const totalDone = people.reduce((a, p) => a + p.todo.done, 0)
   const totalMsgs = people.reduce((a, p) => a + p.msgs, 0)
   const sel = people.find((p) => p.person === (who ?? people[0].person)) ?? people[0]
   const barP = people.find((p) => p.person === barOn)
   const actP = people.find((p) => p.person === actOn)
   const laborP = people.find((p) => p.person === laborOn)
+  const lsel = people.find((p) => p.person === laborSel) ?? byLabor[0]
+  const L = lab(lsel)
   const cellP = cell ? people.find((p) => p.person === cell.p) : null
   const gcellP = gcell ? people.find((p) => p.person === gcell.p) : null
   const months = c.months
@@ -119,7 +148,7 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
         <div className="v-tile"><div className="k">끝낸 일</div><div className="v">{totalDone.toLocaleString()}건</div><div className="n">할 일 판 완료 기준</div></div>
         <div className="v-tile"><div className="k">이사진 글</div><div className="v">{totalMsgs.toLocaleString()}개</div><div className="n">{c.msgs_total ? `단톡방 전체 ${c.msgs_total.toLocaleString()}개 중` : `이사진 ${people.length}명`}</div></div>
         <div className="v-tile"><div className="k">실제 인력비</div><div className="v">약 {won(c.labor.paid_total, true)}</div><div className="n">직원·알바·외주(추정 포함)</div></div>
-        <div className="v-tile"><div className="k">이사진 무급 환산</div><div className="v">약 {won(c.labor.exec_total, true)}</div><div className="n">활동일 × 일당 {won(c.labor.rate)}</div></div>
+        <div className="v-tile"><div className="k">이사진 투입 인건비</div><div className="v">약 {won(c.labor.exec_total, true)}</div><div className="n">본인 노동 + 회사·전문 인력(받은 돈 없음)</div></div>
       </div>
 
       {/* 이사진별 일 처리 — 가로 쌓은 막대(완료·진행 중) */}
@@ -237,7 +266,7 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
             <span style={{ fontSize: 12.5, color: 'var(--k-t3)' }}>{sel.title} · {sel.period}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginTop: 10 }}>
-            {([['완료', `${sel.todo.done}건`], ['글', sel.msgs.toLocaleString()], ['활동일', `${sel.days}일`], ['환산', won(sel.labor_won)]] as const).map(([k, v]) => (
+            {([['완료', `${sel.todo.done}건`], ['글', sel.msgs.toLocaleString()], ['일한 날', `${lab(sel).work_days}일`], ['인건비', won(lab(sel).total_won)]] as const).map(([k, v]) => (
               <div key={k} className="v-tile" style={{ padding: '8px 8px' }}><div className="k" style={{ fontSize: 11 }}>{k}</div><div className="v" style={{ fontSize: 14 }}>{v}</div></div>
             ))}
           </div>
@@ -253,36 +282,103 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
         </div>
       </div>
 
-      {/* 인력금 */}
+      {/* 인력금 — 이사별 실제 인건비(본인 노동 + 회사·전문 인력) */}
       <div className="ob-card" style={{ padding: '14px 16px' }}>
         <div style={{ fontSize: 15, fontWeight: 700 }}>투여한 인력금</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
-          <div className="v-tile"><div className="k">실제로 나간 인력비</div><div className="v">약 {won(c.labor.paid_total, true)}</div><div className="n">추정 포함 · 금액 없는 항목 빠짐</div></div>
-          <div className="v-tile"><div className="k">이사진 무급 노동 환산</div><div className="v">약 {won(c.labor.exec_total, true)}</div><div className="n">합계 약 {won(c.labor.paid_total + c.labor.exec_total, true)}</div></div>
+          <div className="v-tile"><div className="k">이사진 투입 인건비</div><div className="v">약 {won(c.labor.exec_total, true)}</div><div className="n">본인 {won(ownTotal, true)} · 회사·전문 {won(orgTotal, true)}</div></div>
+          <div className="v-tile"><div className="k">실제로 나간 인력비</div><div className="v">약 {won(c.labor.paid_total, true)}</div><div className="n">합치면 약 {won(c.labor.paid_total + c.labor.exec_total, true)}</div></div>
         </div>
-        <div style={{ marginTop: 14, fontSize: 13.5, fontWeight: 700 }}>이사진 무급 환산</div>
+
+        <div style={{ marginTop: 14, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ fontSize: 13.5, fontWeight: 700 }}>이사진별 실제 인건비</div>
+          <div className="v-lg"><span><i style={{ background: 'var(--v-own)' }} />본인 노동</span><span><i style={{ background: 'var(--v-org)' }} />회사·전문 인력</span></div>
+        </div>
         <div style={{ marginTop: 4 }} onMouseLeave={() => setLaborOn(null)}>
-          {byLabor.map((p) => (
-            <button key={p.person} type="button" className={`v-row${laborOn === p.person ? ' on' : ''}`} {...hover(setLaborOn, p.person)} aria-label={`${p.person} 환산 ${won(p.labor_won)}`}>
-              <span className="v-name">{p.person}<small>{p.role}</small></span>
-              <span className="v-track"><span className="v-seg" style={{ width: `${(p.labor_won / maxLabor) * 100}%`, background: 'var(--v-bar)' }} /></span>
-              <span className="v-num">{won(p.labor_won)}</span>
-            </button>
-          ))}
+          {byLabor.map((p) => {
+            const l = lab(p)
+            return (
+              <button key={p.person} type="button" className={`v-row${(laborOn ?? lsel.person) === p.person ? ' on' : ''}`}
+                onMouseEnter={() => setLaborOn(p.person)} onFocus={() => setLaborOn(p.person)} onClick={() => { setLaborOn(p.person); setLaborSel(p.person) }}
+                aria-label={`${p.person} 본인 노동 ${won(l.own_won)}, 회사·전문 인력 ${won(l.items_won)}, 합계 ${won(l.total_won)}`}>
+                <span className="v-name">{p.person}<small>{p.role}</small></span>
+                <span className="v-track">
+                  <span className="v-seg" style={{ width: `${(l.own_won / maxLabor) * 100}%`, background: 'var(--v-own)' }} />
+                  {l.items_won > 0 && <span className="v-seg" style={{ width: `${(l.items_won / maxLabor) * 100}%`, background: 'var(--v-org)' }} />}
+                </span>
+                <span className="v-num">{won(l.total_won)}</span>
+              </button>
+            )
+          })}
         </div>
-        <div className="v-read">{laborP ? <><b>{laborP.person}</b> · 활동일 <b>{laborP.days}</b>일 × {won(c.labor.rate)} = <b>{won(laborP.labor_won)}</b></> : c.labor.rate_note}</div>
+        <div className="v-read">
+          {laborP ? (() => { const l = lab(laborP); return l.role
+            ? <><b>{laborP.person}</b> · 본인 <b>{l.work_days}</b>일 × {l.role} {wonExact(l.rate)} = <b>{won(l.own_won)}</b>{l.items_won > 0 && <> + 회사·전문 <b>{won(l.items_won)}</b></>} = <b>{won(l.total_won)}</b></>
+            : <><b>{laborP.person}</b> · <b>{won(l.total_won)}</b></> })()
+            : '막대를 누르면 그 이사의 계산과 항목이 아래에 나와요'}
+        </div>
+
+        {/* 고른 이사의 항목 */}
+        <div style={{ marginTop: 12, borderRadius: 12, background: 'var(--k-card2)', padding: '10px 12px' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 15, fontWeight: 700 }}>{lsel.person}</span>
+            <span style={{ fontSize: 12.5, color: 'var(--k-t3)' }}>{L.org ?? lsel.title}</span>
+            <span style={{ marginLeft: 'auto', fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{won(L.total_won)}</span>
+          </div>
+          <div style={{ marginTop: 6 }}>
+            <div className="v-li">
+              <div className="t"><span><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: 'var(--v-own)', marginRight: 6, verticalAlign: 1 }} />본인 노동</span><span className="v-badge sure">측정</span><span className="w">{won(L.own_won)}</span></div>
+              {L.role ? (
+                <div className="b">{L.full_days > 0 ? `코드 올린 날 ${L.full_days}일 + ` : ''}단톡방 글 쓴 날 {L.half_days}일 × 반나절 = {L.work_days}일 × {L.role} 일당 {wonExact(L.rate)}</div>
+              ) : <div className="b">활동일 {lsel.days}일 기준</div>}
+            </div>
+            {L.items.map((x, i) => (
+              <div key={i} className="v-li">
+                <div className="t"><span><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: 'var(--v-org)', marginRight: 6, verticalAlign: 1 }} />{x.item}</span><span className={`v-badge${x.kind === '측정' ? ' sure' : ''}`}>{x.kind}</span><span className="w">{x.won == null ? '—' : won(x.won)}</span></div>
+                <div className="b">{x.basis}</div>
+                <div className="s">{x.src}</div>
+              </div>
+            ))}
+            {!L.items.length && <div className="v-li"><div className="s">회사·전문 인력으로 잡힌 항목이 아직 없어요 — 대화에 기록이 있으면 넣어요</div></div>}
+          </div>
+        </div>
+
+        {c.labor.method?.length ? (
+          <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 5 }}>
+            {c.labor.method.map((n, i) => <div key={i} className="ob-li" style={{ fontSize: 13, color: 'var(--k-t2)' }}>{n}</div>)}
+          </div>
+        ) : null}
+        {c.labor.rates?.length ? (
+          <div style={{ marginTop: 10, overflowX: 'auto' }}>
+            <table>
+              <thead><tr><th>직무 단가</th><th>하루</th><th>한 달</th></tr></thead>
+              <tbody>{c.labor.rates.map((r) => <tr key={r.role}><td>{r.role}</td><td>{wonExact(r.daily)}</td><td>{wonExact(r.monthly)}</td></tr>)}</tbody>
+            </table>
+            {c.labor.rate_src && <div style={{ marginTop: 6, fontSize: 12, color: 'var(--k-t3)' }}>출처 · {c.labor.rate_src}</div>}
+          </div>
+        ) : null}
+
+        {c.labor.support?.length ? (
+          <>
+            <div style={{ marginTop: 16, fontSize: 13.5, fontWeight: 700 }}>인건비 밖에서 보탠 것</div>
+            <div style={{ marginTop: 6 }}>
+              {c.labor.support.map((x, i) => (
+                <div key={i} className="v-li">
+                  <div className="t"><span>{x.item}</span><span className="v-badge">금액 없음</span><span className="w" style={{ fontWeight: 600, color: 'var(--k-t2)' }}>{x.who}</span></div>
+                  <div className="s">{x.note}</div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : null}
 
         <div style={{ marginTop: 16, fontSize: 13.5, fontWeight: 700 }}>실제로 나간 인력비</div>
-        <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ marginTop: 6 }}>
           {c.labor.paid.map((x, i) => (
-            <div key={i} style={{ padding: '10px 0', borderTop: i ? '.5px solid var(--k-line)' : 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: 'var(--k-t1)', wordBreak: 'keep-all' }}>{x.item}</span>
-                <span className={`v-badge${x.sure ? ' sure' : ''}`}>{x.sure ? '확인' : x.won == null ? '금액 없음' : '추정'}</span>
-                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--k-t1)', fontVariantNumeric: 'tabular-nums' }}>{x.won == null ? '—' : won(x.won)}</span>
-              </div>
-              <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--k-t2)', lineHeight: 1.45 }}>{x.who} · {x.amount} · {x.period}</div>
-              {x.note && <div style={{ marginTop: 2, fontSize: 12, color: 'var(--k-t3)', lineHeight: 1.45, wordBreak: 'keep-all' }}>{x.note}</div>}
+            <div key={i} className="v-li">
+              <div className="t"><span>{x.item}</span><span className={`v-badge${x.sure ? ' sure' : ''}`}>{x.sure ? '확인' : x.won == null ? '금액 없음' : '추정'}</span><span className="w">{x.won == null ? '—' : won(x.won)}</span></div>
+              <div className="b">{x.who} · {x.amount} · {x.period}</div>
+              {x.note && <div className="s">{x.note}</div>}
             </div>
           ))}
         </div>
@@ -296,10 +392,10 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
         <summary style={{ fontSize: 14, fontWeight: 700, color: 'var(--k-t1)', cursor: 'pointer' }}>숫자 표로 보기</summary>
         <div style={{ overflowX: 'auto', marginTop: 8 }}>
           <table>
-            <thead><tr><th>이사</th><th>글</th><th>활동일</th><th>완료</th><th>진행</th><th>요청</th><th>보류</th><th>맡김</th><th>환산</th></tr></thead>
+            <thead><tr><th>이사</th><th>글</th><th>활동일</th><th>완료</th><th>진행</th><th>요청</th><th>보류</th><th>맡김</th><th>일한 날</th><th>본인 노동</th><th>회사·전문</th><th>인건비</th></tr></thead>
             <tbody>
               {people.map((p) => (
-                <tr key={p.person}><td>{p.person} <span style={{ color: 'var(--k-t3)' }}>{p.role}</span></td><td>{p.msgs.toLocaleString()}</td><td>{p.days}</td><td>{p.todo.done}</td><td>{p.todo.doing}</td><td>{p.todo.open}</td><td>{p.todo.dropped}</td><td>{p.asked}</td><td>{won(p.labor_won)}</td></tr>
+                <tr key={p.person}><td>{p.person} <span style={{ color: 'var(--k-t3)' }}>{p.role}</span></td><td>{p.msgs.toLocaleString()}</td><td>{p.days}</td><td>{p.todo.done}</td><td>{p.todo.doing}</td><td>{p.todo.open}</td><td>{p.todo.dropped}</td><td>{p.asked}</td><td>{lab(p).work_days}</td><td>{won(lab(p).own_won)}</td><td>{won(lab(p).items_won)}</td><td>{won(lab(p).total_won)}</td></tr>
               ))}
             </tbody>
           </table>
