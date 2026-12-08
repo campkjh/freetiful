@@ -18,9 +18,10 @@ import { ChatSectionChips, type ChatSection } from './OfficeChips'
 export type { ChatSection }
 
 const SHELL_CSS = `
-.ft-office-shell { position: fixed; left: 0; right: 0; top: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+.ft-office-shell { position: fixed; left: 0; right: 0; top: 0; bottom: calc(58px + max(0.5rem, env(safe-area-inset-bottom, 0px))); z-index: 40;
   display: flex; flex-direction: column; background: #fff; }
-html[data-platform="android"] .ft-office-shell { bottom: 58px; }
+/* 하단 탭바(58 + .pb-safe) 바로 위에서 끝난다 · 안드는 .pb-safe 와 같이 env 를 뺀다 */
+html[data-platform="android"] .ft-office-shell { bottom: calc(58px + 0.5rem); }
 .ft-office-shell .ft-office-chips { flex: none; padding: calc(8px + var(--ft-sat, 0px)) 16px 4px; background: #fff; }
 .ft-office-shell .ft-office-body { position: relative; flex: 1; min-height: 0; }
 @media (min-width: 1024px) {
