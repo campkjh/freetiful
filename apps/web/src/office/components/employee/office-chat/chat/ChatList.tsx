@@ -15,6 +15,7 @@ import { ChatStyles, GlassCircle, KAvatar, KSheet, RoomCollage, SheetRow, Spinne
 import { MentionBadge } from './MentionChip'
 import { BusyLabel } from '../../BusyLabel'
 import { MasterGlassHeader } from '../../master-ui/MasterGlassHeader'
+import { OFFICE_EMBEDDED_UNDER_CHIPS } from '@/office/freetiful/embed'
 import { ChatListAd } from '../../ChatListAd'
 
 export function previewOf(r: OfficeRoomSummary): string {
@@ -69,8 +70,11 @@ export default function ChatList({ rooms, members, meId, meName, notReady, onOpe
     // (앱의 main::after 때문에 main 도 같이 스크롤되던 이중 스크롤 — (employee)/employee-native-nav.css, 2026-11-16)
     <div className={cls} data-pull-refresh-ignore data-emp-fill style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--k-bg)', position: 'relative', overflow: 'hidden' }}>
       <ChatStyles />
-      {/* 앱이면 제목·검색·새 채팅 = 네이티브 유리(웹 머리 자리는 높이만) */}
+      {/* 앱이면 제목·검색·새 채팅 = 네이티브 유리(웹 머리 자리는 높이만).
+          프리티풀은 이 목록이 칩 줄 아래 끼워져 있어(OFFICE_EMBEDDED_UNDER_CHIPS) 앱 머리 유리를 끄고 웹 머리 그대로 —
+          검색·새 채팅 GlassCircle 제자리에 InlineGlass 가 네이티브 유리를 얹는다(261208) */}
       <MasterGlassHeader
+        enabled={!OFFICE_EMBEDDED_UNDER_CHIPS}
         title={title}
         night={dark}
         trailing={[

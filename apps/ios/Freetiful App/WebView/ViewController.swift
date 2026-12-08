@@ -66,6 +66,11 @@ class ViewController: UIViewController,
     var webView: WKWebView!
     var logoAnimationView: LottieAnimationView!
     private let nativeNavBar = LiquidGlassNavigationBar()
+    // 사내 채팅·스케줄 네이티브 리퀴드 글래스(261208 사장 "ios 같은 경우는 버튼들 전부 네이티브 글래스로") — 원라인 앱 다리 그대로.
+    //  · onelineGlass = 채팅방·서랍 하위 판·일정 폼 머리줄·입력창·떠 있는 단추 · onelineInlineGlass = 웹 단추 제자리에 유리(사내 목록·스케줄)
+    //  · 웹이 보낼 때만 그린다(사내 화면만) · 이식 조각 = FreetifulGlassGlue.swift
+    private let nativeGlass = NativeGlassChrome()
+    private let nativeInlineGlass = NativeInlineGlass()
 
     // 웹이 알려 준 현재 상태(nativeNavState)
     private var currentPath = "/"
@@ -127,6 +132,7 @@ class ViewController: UIViewController,
         clearLegacyNativeCaches()
         setupWebView()
         setupNativeNavigationBar()
+        setupNativeGlass()
         setupLoading()
         observeGoHomeNotification()
         observePushIdNotification()
@@ -177,6 +183,9 @@ class ViewController: UIViewController,
          "oneSignalLogin", "pushLogin", "setOneSignalExternalId", "nativeNavState", "haptic"].forEach {
             contentController.add(self, name: $0)
         }
+        // 사내 화면 네이티브 유리(261208) — 계약 = NativeGlassChrome.swift / NativeInlineGlass.swift 머리 · 웹 apps/web/src/office/lib/native-glass
+        contentController.add(nativeGlass, name: NativeGlassChrome.handlerName)
+        contentController.add(nativeInlineGlass, name: NativeInlineGlass.handlerName)
 
         let config = WKWebViewConfiguration()
         config.userContentController = contentController
@@ -191,7 +200,10 @@ class ViewController: UIViewController,
             completionHandler: {}
         )
 
-        webView = WKWebView(frame: .zero, configuration: config)
+        let freetifulWebView = FreetifulWebView(frame: .zero, configuration: config)
+        // 채팅방 유리 입력창에 쓰는 중엔 웹 누름이 키보드를 빼앗지 못하게(원라인 OnelineWebView 와 같음)
+        freetifulWebView.holdsNativeFocus = { [weak self] in self?.nativeGlass.holdsKeyboard ?? false }
+        webView = freetifulWebView
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.scrollView.delegate = self
@@ -241,6 +253,13 @@ class ViewController: UIViewController,
             nativeNavBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         renderNavigation(animated: false)
+    }
+
+    /// 사내 화면 네이티브 유리 — 웹뷰 바로 위(제자리 유리 → 머리·입력창 유리 순), 탭바·로딩 로고 아래.
+    /// 떠 있는 단추·입력창은 탭바가 보이면 그 위로 비켜 선다(GlassTabBarHost).
+    private func setupNativeGlass() {
+        nativeGlass.install(in: view, webView: webView, tabBar: nativeNavBar)
+        nativeInlineGlass.install(in: view, webView: webView)
     }
 
     /// 웹 → 탭바 상태 브리지.
@@ -719,6 +738,9 @@ class ViewController: UIViewController,
     // 새 문서로 넘어가면(전체 이동) 상태바를 기본(검은 글자)으로 — 앞 화면의 흰 글자(사진 위 투명 머리 · 뷰어)가
     // 새 화면 첫 브리지 알림 전까지 남지 않게. 새 화면이 흰 글자를 원하면 브리지가 다시 바꾼다(261014)
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        // 새 문서 = 앞 문서가 그려 달라던 유리 전부 거둠(웹이 못 지우고 떠나도 남지 않게)
+        nativeInlineGlass.suspend()
+        nativeGlass.suspend()
         guard statusBarStyle != .darkContent else { return }
         statusBarStyle = .darkContent
         setNeedsStatusBarAppearanceUpdate()
@@ -754,6 +776,8 @@ class ViewController: UIViewController,
 
     /// 웹 콘텐츠 프로세스가 죽으면(메모리 부족) 흰 화면만 남는다 → 다시 불러온다
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        nativeInlineGlass.suspend()
+        nativeGlass.suspend()
         if webView.url != nil { webView.reload() } else { loadHome() }
     }
 

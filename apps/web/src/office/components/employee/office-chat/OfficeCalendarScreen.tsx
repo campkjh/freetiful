@@ -10,6 +10,8 @@
  *  · 좌우로 밀면 달 넘김 · 오늘 · + = 스피드다이얼(할 일 · 일정) → 아래에서 올라오는 전체 폼
  *  · 햄버거 = 오른쪽 서랍(보기 월·일·시간표·목록·할 일 · 색 체크박스 거르기 · 검색 · 설정)
  *  · 앱(원라인 iOS)이면 머리줄·오늘·+ 를 네이티브 리퀴드 글라스로(useNativeGlass) — 웹은 같은 자리를 비우고, 덮개가 뜨면 dim/hidden
+ *    프리티풀은 이 화면이 칩 줄 아래 끼워져 있어(OFFICE_EMBEDDED_UNDER_CHIPS) 머리 유리를 안 보내고 웹 머리·오늘·+ 를 그대로 그린다 —
+ *    iOS 앱이면 그 단추 제자리에 InlineGlass 가 네이티브 유리를 얹는다(data-native-glass · 머리 알약 묶음은 유리 동그라미 셋으로, 261208)
  *  · 채팅에서 AI/규칙이 뽑은 일정은 'AI' 표시 + 원문 링크(source_message_id) — 고치면 손 일정이 되어 다시 분석해도 안 덮인다
  * 날짜는 전부 KST 'YYYY-MM-DD'. 15초마다 다시 읽는다(채팅에서 막 생긴 일정).
  */
@@ -20,6 +22,8 @@ import { kstYmd, officeCall } from '@/office/lib/office-chat/client'
 import { addDays, addMonths, DOW_KO, lunarLabel, monthWeeks } from '@/office/lib/office-chat/calendar'
 import { useNativeGlass, type GlassSpecInput } from '@/office/lib/native-glass/useNativeGlass'
 import type { GlassEvent } from '@/office/lib/native-glass/contract'
+import { useInlineGlassBridge } from '@/office/lib/native-glass/inline'
+import { OFFICE_EMBEDDED_UNDER_CHIPS } from '@/office/freetiful/embed'
 import type { EmployeeSession } from '@/office/lib/employee/session'
 import { NotReady, OFFICE_CSS, useOcClass } from './officeKit'
 import { TossIcon } from './TossIcon'
@@ -133,7 +137,9 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
     hidden: overlay === 'drawer',
   }
   const onGlassRef = useRef<(e: GlassEvent) => void>(() => {})
-  const glass = useNativeGlass(spec, (e) => onGlassRef.current(e))
+  const glass = useNativeGlass(OFFICE_EMBEDDED_UNDER_CHIPS ? null : spec, (e) => onGlassRef.current(e))
+  /** iOS 앱 제자리 유리(InlineGlass) — 머리 오른쪽 알약 묶음을 유리 동그라미 셋으로 나눠 그린다(앱이 단추 하나씩 유리를 얹는다) */
+  const inlineGlass = useInlineGlassBridge()
 
   // 앱 유리가 덮는 몫 → 이 화면 안에서 비울 위·아래
   useLayoutEffect(() => {
@@ -302,18 +308,28 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
       <div className="cal-head" style={{ height: headH, padding: glass.active ? 0 : undefined }}>
         {!glass.active && (
           <>
-            {fromChat && <button type="button" className="cal-gbtn cal-glass" aria-label="닫기" onClick={goBack}><TossIcon name="close" size={22} /></button>}
+            {fromChat && <button type="button" className="cal-gbtn cal-glass" data-native-glass="icon" aria-label="닫기" onClick={goBack}><TossIcon name="close" size={22} /></button>}
             <button type="button" className="cal-title" aria-label={`${titleText} — 날짜 고르기`} onClick={() => setOverlay('picker')}>
               <span key={titleText} style={{ animation: 'calFade .3s ease both' }}>{titleText}</span>
               <TossIcon name="arrowDown" size={18} />
             </button>
-            <div className="cal-cap cal-glass" style={{ marginLeft: 'auto' }}>
-              <button type="button" className="cal-cap-btn" aria-label={spec.top?.trailing?.[0]?.label} onClick={toggle}>
-                <span key={toggleIcon} style={{ display: 'flex', animation: 'calPop .28s cubic-bezier(.2,.9,.3,1.2) both' }}><TossIcon name={toggleIcon} size={22} /></span>
-              </button>
-              <button type="button" className="cal-cap-btn" aria-label="알림" onClick={() => setOverlay('bell')}><TossIcon name="bell" size={22} /></button>
-              <button type="button" className="cal-cap-btn" aria-label="메뉴" onClick={() => setOverlay('drawer')}><TossIcon name="menu" size={22} /></button>
-            </div>
+            {inlineGlass ? (
+              <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+                <button type="button" className="cal-gbtn cal-glass" data-native-glass="icon" aria-label={spec.top?.trailing?.[0]?.label} onClick={toggle}>
+                  <span key={toggleIcon} style={{ display: 'flex', animation: 'calPop .28s cubic-bezier(.2,.9,.3,1.2) both' }}><TossIcon name={toggleIcon} size={22} /></span>
+                </button>
+                <button type="button" className="cal-gbtn cal-glass" data-native-glass="icon" aria-label="알림" onClick={() => setOverlay('bell')}><TossIcon name="bell" size={22} /></button>
+                <button type="button" className="cal-gbtn cal-glass" data-native-glass="icon" aria-label="메뉴" onClick={() => setOverlay('drawer')}><TossIcon name="menu" size={22} /></button>
+              </div>
+            ) : (
+              <div className="cal-cap cal-glass" style={{ marginLeft: 'auto' }}>
+                <button type="button" className="cal-cap-btn" aria-label={spec.top?.trailing?.[0]?.label} onClick={toggle}>
+                  <span key={toggleIcon} style={{ display: 'flex', animation: 'calPop .28s cubic-bezier(.2,.9,.3,1.2) both' }}><TossIcon name={toggleIcon} size={22} /></span>
+                </button>
+                <button type="button" className="cal-cap-btn" aria-label="알림" onClick={() => setOverlay('bell')}><TossIcon name="bell" size={22} /></button>
+                <button type="button" className="cal-cap-btn" aria-label="메뉴" onClick={() => setOverlay('drawer')}><TossIcon name="menu" size={22} /></button>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -345,8 +361,8 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
 
       {!glass.active && (
         <>
-          <button type="button" className="cal-today cal-glass" style={{ bottom: 26 + insBottom }} onClick={goToday}>오늘</button>
-          <button ref={addRef} type="button" className={`cal-add cal-glass${overlay === 'dial' ? ' open' : ''}`} style={{ bottom: 16 + insBottom }}
+          <button type="button" className="cal-today cal-glass" data-native-glass="text" style={{ bottom: 26 + insBottom }} onClick={goToday}>오늘</button>
+          <button ref={addRef} type="button" className={`cal-add cal-glass${overlay === 'dial' ? ' open' : ''}`} data-native-glass="icon" data-native-glass-icon-size="26" style={{ bottom: 16 + insBottom }}
             aria-label="할 일·일정 추가" aria-expanded={overlay === 'dial'} onClick={toggleDial}>
             <span className="ic" style={{ display: 'flex', transform: overlay === 'dial' ? 'rotate(45deg)' : 'none' }}><TossIcon name="plus" size={26} /></span>
           </button>

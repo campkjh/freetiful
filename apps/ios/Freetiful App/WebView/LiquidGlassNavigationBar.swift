@@ -896,7 +896,16 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         updateSelection(animated: animated)
     }
 
+    /// 지금 보이는 중인가 — 사내 채팅 네이티브 유리(입력창·떠 있는 단추)가 이 바 위로 비켜 선다(GlassTabBarHost · 261208)
+    private(set) var isShown = false
+    /// 보임이 바뀔 때(유리 크롬 자리 다시 잡기)
+    var onVisibilityChange: (() -> Void)?
+
     func setVisible(_ visible: Bool, animated: Bool) {
+        if visible != isShown {
+            isShown = visible
+            onVisibilityChange?()
+        }
         let changes = {
             self.alpha = visible ? 1 : 0
             self.transform = visible ? .identity : CGAffineTransform(translationX: 0, y: 22).scaledBy(x: 0.94, y: 0.94)
