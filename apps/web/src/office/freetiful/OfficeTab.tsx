@@ -2,11 +2,11 @@
 /**
  * 프리티풀 채팅 탭 › 사내(261208 사장 "원라인처럼 네비게이션바 채팅에 칩 — 사내 채팅 · 스케줄 · 원라인솔루션 어드민 master 처럼 똑같이 · AI 로 구분까지").
  *  · 칩 [채팅 | 사내 채팅 | 스케줄] — 사내 멤버(office_me)에게만. 주소 ?office=chat|schedule 로 고른다(새로고침·푸시 딥링크 그대로).
- *  · 사내 화면 = 원라인 사내 채팅·캘린더 그대로(src/office/**) — 몸 밖 포털 칸(PageTransition 의 transform 밑이면 fixed 가 어긋난다)에
- *    위 칩 줄 + 화면. 아래 끝 = 하단 탭바 위(채팅방·시트는 원래대로 화면 전체 · role=dialog 라 iOS 네이티브 탭바도 숨는다).
+ *  · 칩을 고르면 채팅 탭 **내용이 바뀐다**(원래 채팅 목록 위에 덮는 것 아님 — 사장 '덧붙여 되는 것 같다' 261208): 채팅 페이지가 이 칸만 그린다.
+ *    폰 = 칩 줄 + 원라인 사내 화면(높이 = 화면 − 하단 탭바) · PC = 공통 헤더 아래 둥근 흰 칸(채팅 2단 카드와 같은 자리·높이).
+ *  · 채팅방·시트는 원라인 그대로 몸 밖 포털(화면 전체 · role=dialog 라 iOS 네이티브 탭바도 숨는다).
  */
-import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect } from 'react'
 import { Toaster } from 'sonner'
 import OfficeChatScreen from '@/office/components/employee/office-chat/OfficeChatScreen'
 import OfficeCalendarScreen from '@/office/components/employee/office-chat/OfficeCalendarScreen'
@@ -17,55 +17,43 @@ import { ChatSectionChips, type ChatSection } from './OfficeChips'
 
 export type { ChatSection }
 
-const SHELL_CSS = `
-.ft-office-shell { position: fixed; left: 0; right: 0; top: 0; bottom: calc(58px + max(0.5rem, env(safe-area-inset-bottom, 0px))); z-index: 40;
-  display: flex; flex-direction: column; background: #fff; }
+const VIEW_CSS = `
+@keyframes ftOfficeIn { from { opacity: 0; } to { opacity: 1; } }
+.ft-office-view { display: flex; flex-direction: column; background: #fff;
+  height: calc(100dvh - 58px - max(0.5rem, env(safe-area-inset-bottom, 0px))); }
 /* 하단 탭바(58 + .pb-safe) 바로 위에서 끝난다 · 안드는 .pb-safe 와 같이 env 를 뺀다 */
-html[data-platform="android"] .ft-office-shell { bottom: calc(58px + 0.5rem); }
-.ft-office-shell .ft-office-chips { flex: none; padding: calc(8px + var(--ft-sat, 0px)) 16px 4px; background: #fff; }
-.ft-office-shell .ft-office-body { position: relative; flex: 1; min-height: 0; }
+html[data-platform="android"] .ft-office-view { height: calc(100dvh - 58px - 0.5rem); }
+.ft-office-view .ft-office-chips { flex: none; padding: calc(8px + var(--ft-sat, 0px)) 16px 4px; background: #fff; }
+.ft-office-view .ft-office-body { position: relative; flex: 1; min-height: 0; animation: ftOfficeIn .24s ease both; }
 @media (min-width: 1024px) {
-  .ft-office-shell { top: var(--ft-office-top, 73px); bottom: 0; max-width: 1280px; margin: 0 auto; padding: 0 32px; background: #fff; }
-  .ft-office-shell .ft-office-chips { padding: 16px 0 6px; }
+  .ft-office-view { height: calc(100vh - 140px); margin: 20px 0; border-radius: 24px; overflow: hidden; }
+  .ft-office-view .ft-office-chips { padding: 20px 20px 6px; }
 }
+@media (prefers-reduced-motion: reduce) { .ft-office-view .ft-office-body { animation: none; } }
 `
 
-/** 사내 칸(사내 채팅 · 스케줄) — 칩 줄 + 원라인 사내 화면 */
-export function OfficeTabShell({ me, section, onSection }: { me: OfficeMe; section: Exclude<ChatSection, 'chat'>; onSection: (s: ChatSection) => void }) {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => { setMounted(true) }, [])
-  // PC: 위 공통 헤더 아래에서 시작(헤더 높이는 그려진 값으로)
+/** 사내 칸(사내 채팅 · 스케줄) — 채팅 페이지가 원래 목록 대신 이것만 그린다 */
+export function OfficeTabView({ me, section, onSection }: { me: OfficeMe; section: Exclude<ChatSection, 'chat'>; onSection: (s: ChatSection) => void }) {
+  // 사내 칸 = 한 화면(밑 페이지가 같이 끌려 스크롤되지 않게 — 목록·달력은 자기 칸 안에서 스크롤)
   useEffect(() => {
-    if (!mounted) return
-    const set = () => {
-      const h = document.querySelector('header.sticky') as HTMLElement | null
-      const b = h && h.offsetParent !== null ? Math.round(h.getBoundingClientRect().bottom) : 0
-      document.documentElement.style.setProperty('--ft-office-top', `${Math.max(0, b)}px`)
-    }
-    set()
-    window.addEventListener('resize', set)
-    return () => window.removeEventListener('resize', set)
-  }, [mounted])
-  // 사내 칸이 떠 있는 동안 밑 페이지는 스크롤하지 않는다(뒤 목록이 같이 끌려 다니지 않게)
-  useEffect(() => {
-    const prev = document.documentElement.style.overflow
-    document.documentElement.style.overflow = 'hidden'
-    return () => { document.documentElement.style.overflow = prev }
+    const el = document.documentElement
+    const prev = el.style.overflow
+    el.style.overflow = 'hidden'
+    window.scrollTo(0, 0)
+    return () => { el.style.overflow = prev }
   }, [])
-  if (!mounted) return null
-  return createPortal(
-    <div className="ft-office-shell" data-office-shell={section} style={{ ['--oneline-native-nav-h' as string]: '0px' }}>
-      <style>{SHELL_CSS}</style>
+  return (
+    <div className="ft-office-view" data-office-view={section} style={{ ['--oneline-native-nav-h' as string]: '0px' }}>
+      <style>{VIEW_CSS}</style>
       <Toaster position="top-center" duration={2000} offset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }} mobileOffset={{ top: 'calc(env(safe-area-inset-top, 0px) + 8px)' }} />
       <ChatSectionChips me={me} value={section} onChange={onSection} className="ft-office-chips" />
-      <div className="ft-office-body">
+      <div key={section} className="ft-office-body">
         <OfficeSessionProvider me={me}>
           {section === 'office'
             ? <OfficeGate feature="chat">{(s) => <OfficeChatScreen session={s} listTitle="사내 채팅" />}</OfficeGate>
             : <OfficeGate feature="calendar">{(s) => <OfficeCalendarScreen session={s} />}</OfficeGate>}
         </OfficeSessionProvider>
       </div>
-    </div>,
-    document.body,
+    </div>
   )
 }

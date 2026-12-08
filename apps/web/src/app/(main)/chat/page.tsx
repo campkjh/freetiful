@@ -23,15 +23,15 @@ import dynamic from 'next/dynamic';
 import { useOfficeMe, type OfficeMe } from '@/office/freetiful/useOfficeMe';
 import { ChatSectionChips, sectionFromParam, sectionHref, type ChatSection } from '@/office/freetiful/OfficeChips';
 
-// 사내 채팅 · 스케줄(261208) — 사내 멤버만 칩이 보이고, 고르면 원라인 사내 화면이 탭 위에 덮인다(코드는 그때 받는다)
-const OfficeTabShell = dynamic(() => import('@/office/freetiful/OfficeTab').then((m) => m.OfficeTabShell), { ssr: false });
+// 사내 채팅 · 스케줄(261208) — 사내 멤버만 칩이 보이고, 고르면 채팅 탭 내용이 원라인 사내 화면으로 바뀐다(코드는 그때 받는다)
+const OfficeTabView = dynamic(() => import('@/office/freetiful/OfficeTab').then((m) => m.OfficeTabView), { ssr: false });
 
-function OfficeLayer({ me }: { me: OfficeMe }) {
+/** 주소 ?office= 를 읽어 알린다 — useSearchParams 는 Suspense 안에서만(정적 페이지 빌드) · 칩·채팅방→캘린더 이동·뒤로가기 모두 여기로 */
+function OfficeSectionSync({ onChange }: { onChange: (s: ChatSection) => void }) {
   const sp = useSearchParams();
-  const router = useRouter();
-  const section = sectionFromParam(sp.get('office'));
-  if (section === 'chat') return null;
-  return <OfficeTabShell me={me} section={section} onSection={(s: ChatSection) => router.replace(sectionHref(s))} />;
+  const v = sp.get('office');
+  useEffect(() => { onChange(sectionFromParam(v)); }, [v, onChange]);
+  return null;
 }
 
 // ─── Types ────────────────────────────────────────────────
@@ -157,7 +157,8 @@ function getInitialRoomsForCurrentUser() {
 export default function ChatListPage() {
   const router = useRouter();
   const officeMe = useOfficeMe();
-  const pickSection = (s: ChatSection) => router.replace(sectionHref(s));
+  const [section, setSection] = useState<ChatSection>('chat');
+  const pickSection = (s: ChatSection) => { setSection(s); router.replace(sectionHref(s)); };
   const [proActiveTab, setProActiveTab] = useState<ProFilterTab>('전체');
   const initialRoomsRef = useRef<ChatRoom[] | null>(null);
   const lastRefreshAtRef = useRef(0);
@@ -816,9 +817,20 @@ export default function ChatListPage() {
     </>
   );
 
+  const officeSync = <Suspense fallback={null}><OfficeSectionSync onChange={setSection} /></Suspense>;
+  // 사내 칸 — 원래 채팅 목록(폰·PC) 대신 이것만 그린다
+  if (officeMe && section !== 'chat') {
+    return (
+      <>
+        {officeSync}
+        <OfficeTabView me={officeMe} section={section} onSection={pickSection} />
+      </>
+    );
+  }
+
   return (
     <>
-      {officeMe && <Suspense fallback={null}><OfficeLayer me={officeMe} /></Suspense>}
+      {officeSync}
       {/* ═══ PC: 2-Panel Layout ═══ */}
       <div className="hidden h-full min-h-0 gap-4 py-5 lg:flex lg:h-[calc(100vh-140px)]">
         {/* 좌측: 채팅 목록 — 헤더에서 띄우고 모서리를 둥글린 카드 */}
