@@ -2,7 +2,7 @@
  * 프리티풀 사내 채팅 **전용 action** — 원라인에 없던 것(261208 이식 때 더함). server.ts handleOffice 가 넘긴다.
  *
  *  · office_me                         — 사내 계정 문(인증 전 · 사내 계정 아니어도 403 아님): { member:false } | { member:true, me:{id, login_id, nickname, is_root, perms} }
- *  · staff_list / staff_search{q} / staff_add{user_id} / staff_remove{id} / staff_set_perms{id, perms:{chat?, calendar?}}
+ *  · staff_list / staff_search{q} / staff_add{user_id} / staff_remove{id} / staff_set_perms{id, perms:{chat?, calendar?}} / staff_set_role{id, exec_role}
  *                                      — 사내 계정 관리. root(office_members.is_root)만, 아니면 403.
  *  · profile_get{employee_id?}         — 카톡형 프로필 팝업(이름·상태 없음 · 사진 = users.profileImageUrl https 만). 사내 계정만 볼 수 있다.
  *  · link_preview{url}                 — 채팅 링크 카드(원라인 /api/link-preview 규칙 그대로: 6시간·카드 없음 30분 기억 · 같은 주소 한 번만 · 사람마다 분당 40번).
@@ -17,7 +17,7 @@ import { json, loginLabel, maskPhone, noNul, resetMemberCache, uuidOf, type Offi
 import { cleanPreviewUrl, type LinkPreview } from './lib/link-preview'
 import { fetchLinkPreview } from './lib/link-preview-server'
 
-export const STAFF_ACTIONS = new Set(['staff_list', 'staff_search', 'staff_add', 'staff_remove', 'staff_set_perms'])
+export const STAFF_ACTIONS = new Set(['staff_list', 'staff_search', 'staff_add', 'staff_remove', 'staff_set_perms', 'staff_set_role'])
 
 type StaffAuth = OfficeAuthed & { isRoot: boolean }
 
@@ -49,14 +49,14 @@ export async function actOfficeMe(db: DiDb | null, userId: string | null | undef
   if (!db || !id) return json(200, { ok: true, member: false })
   try {
     // 기본 키 한 번(색인)
-    const r = await q(db, `select id, login_id, nickname, is_root, staff_perms from office.office_members where id = $1 and is_active = true and deleted_at is null`, [id])
+    const r = await q(db, `select id, login_id, nickname, is_root, staff_perms, exec_role from office.office_members where id = $1 and is_active = true and deleted_at is null`, [id])
     const x = r.rows[0]
     if (!x) return json(200, { ok: true, member: false })
     const isRoot = x.is_root === true
     return json(200, {
       ok: true,
       member: true,
-      me: { id: String(x.id), login_id: loginLabel(x.login_id), nickname: x.nickname == null ? null : String(x.nickname), is_root: isRoot, perms: permsOf(isRoot, x.staff_perms) },
+      me: { id: String(x.id), login_id: loginLabel(x.login_id), nickname: x.nickname == null ? null : String(x.nickname), is_root: isRoot, perms: permsOf(isRoot, x.staff_perms), exec_role: x.exec_role == null ? null : String(x.exec_role) },
     })
   } catch (e) {
     // office 스키마·표가 아직 없으면(0001 미적용) = 사내 계정 아님
@@ -75,6 +75,7 @@ export async function handleStaffAction(action: string, db: DiDb, auth: StaffAut
     case 'staff_add': return staffAdd(db, body)
     case 'staff_remove': return staffRemove(db, auth, body)
     case 'staff_set_perms': return staffSetPerms(db, body)
+    case 'staff_set_role': return staffSetRole(db, body)
   }
   return json(400, { ok: false, code: 'BAD_ACTION', error: '모르는 action' })
 }
@@ -88,13 +89,14 @@ function memberOf(x: Record<string, unknown>) {
     is_root: isRoot,
     is_active: x.is_active === true,
     perms: permsOf(isRoot, x.staff_perms),
+    exec_role: x.exec_role == null ? null : String(x.exec_role),
     profile_image: photoUrl(x.profile_image),
     role: x.role == null ? null : String(x.role),
     created_at: iso(x.created_at),
   }
 }
 
-const MEMBER_SQL = `select m.id, m.login_id, m.nickname, m.is_root, m.is_active, m.staff_perms, m.created_at, u."profileImageUrl" as profile_image, u.role::text as role
+const MEMBER_SQL = `select m.id, m.login_id, m.nickname, m.is_root, m.is_active, m.staff_perms, m.exec_role, m.created_at, u."profileImageUrl" as profile_image, u.role::text as role
   from office.office_members m left join public.users u on u.id = m.id::text`
 
 async function staffList(db: DiQueryable, auth: StaffAuth): Promise<Response> {
@@ -178,6 +180,17 @@ async function staffSetPerms(db: DiQueryable, body: Record<string, unknown>): Pr
   resetMemberCache()
   const x = r.rows[0]
   return json(200, { ok: true, perms: x ? permsOf(false, x.staff_perms) : null })
+}
+
+/** 임원 직함(CEO·COO·CTO·CMO·CPO·CFO·본부장 · 빈 값 = 뺌) — 서랍 '노션' 판이 이사별로 묶는다(0002, 261208) */
+async function staffSetRole(db: DiQueryable, body: Record<string, unknown>): Promise<Response> {
+  const id = uuidOf(body.id)
+  if (!id) return json(400, { ok: false, code: 'BAD_ID', error: 'id 가 필요해요' })
+  const raw = typeof body.exec_role === 'string' ? noNul(body.exec_role).trim().slice(0, 20) : ''
+  const role = raw ? (/^[a-z]{3}$/i.test(raw) ? raw.toUpperCase() : raw) : null
+  const r = await q(db, `update office.office_members set exec_role = $2, updated_at = now() where id = $1 and is_active = true and deleted_at is null returning exec_role`, [id, role])
+  if (!r.rows[0]) return json(404, { ok: false, code: 'NOT_FOUND', error: '사내 계정이 아니에요' })
+  return json(200, { ok: true, exec_role: r.rows[0].exec_role ?? null })
 }
 
 // ── profile_get ──────────────────────────────────────────────────────────────

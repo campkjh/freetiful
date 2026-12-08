@@ -50,6 +50,7 @@ import { claimDueScheduledForPush, deviceOf, scheduleOfficePush, sendMentions, u
 import { inlineSafeMime } from './file-kind'
 import { handleQaAction } from './qa-server'
 import { actLinkPreview, actOfficeMe, actProfileGet, handleStaffAction, STAFF_ACTIONS } from '../staff-server'
+import { BOARD_ACTIONS, handleBoardAction } from '../board-server'
 
 // ── 주입 ────────────────────────────────────────────────────────────────────
 
@@ -324,6 +325,8 @@ export async function handleOffice(req: Request, deps: OfficeDeps): Promise<Resp
   try {
     // 프리티풀 action(staff-server.ts) — 사내 계정 관리(staff_*, root 만) · 프로필(profile_get) · 링크 카드(link_preview)
     if (STAFF_ACTIONS.has(action)) return await handleStaffAction(action, db, auth, body)
+    // 서랍 '노션' 탭 = 회사 판(board-server.ts — 현황·타임라인·이사별 할 일 · AI 이어 읽기, 261208)
+    if (BOARD_ACTIONS.has(action)) return await handleBoardAction(action, db, auth, body, deps.gemini ?? readGeminiEnv(deps.env ?? process.env))
     if (action === 'profile_get') return await actProfileGet(db, auth, lookupId)
     if (action === 'link_preview') return await actLinkPreview(auth, body)
     switch (action) {

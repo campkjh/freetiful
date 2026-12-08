@@ -16,6 +16,8 @@ type OfficePerms = { chat: boolean; calendar: boolean }
 type Member = {
   id: string; login_id: string; nickname: string | null; is_root: boolean; is_active: boolean
   perms: OfficePerms; profile_image: string | null; role: string | null; created_at: string | null
+  /** 임원 직함(CEO·COO·CTO·CMO·CPO·CFO·본부장) — 서랍 '노션' 판이 이사별로 묶는다(261208) */
+  exec_role?: string | null
 }
 type ListResult = { ok: true; me: { id: string; is_root: boolean }; members: Member[] }
 type Found = { id: string; name: string | null; login: string | null; role: string | null; profile_image: string | null; member: boolean }
@@ -39,6 +41,23 @@ function Face({ name, photo }: { name: string; photo: string | null }) {
   // eslint-disable-next-line @next/next/no-img-element -- 회원 프로필 사진(외부 주소)
   if (photo && /^https:\/\//.test(photo)) return <img src={photo} alt="" className="h-[40px] w-[40px] shrink-0 rounded-full bg-[#F2F4F6] object-cover" />
   return <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-[#E8F3FF] text-[16px] font-bold text-[#3182F6]">{(name || '?').slice(0, 1)}</span>
+}
+
+const EXEC_ROLES = ['CEO', 'COO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장'] as const
+
+/** 임원 직함 고르기(최종 관리자만) — 고른 것을 다시 누르면 뺀다 */
+function RolePicker({ value, onPick, disabled }: { value: string | null | undefined; onPick: (v: string | null) => void; disabled?: boolean }) {
+  return (
+    <div className="mt-3">
+      <div className="pb-1.5 text-[13px] font-semibold text-[#8B95A1]">임원 직함</div>
+      <div className="flex flex-wrap gap-1.5">
+        {EXEC_ROLES.map((r) => (
+          <button key={r} type="button" disabled={disabled} aria-pressed={value === r} onClick={() => onPick(value === r ? null : r)}
+            className={`ft-seg-chip !h-[34px] !px-[14px] !text-[14.5px] disabled:opacity-45${value === r ? ' on' : ''}`}>{r}</button>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 function PermPicker({ value, onChange, disabled }: { value: OfficePerms; onChange: (v: OfficePerms) => void; disabled?: boolean }) {
@@ -188,6 +207,7 @@ export default function StaffAdmin({ employeeId, onClose }: { employeeId: string
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-[16px] font-bold text-[#191F28]">{name}</span>
+                        {a.exec_role && <span className="shrink-0 rounded-[6px] bg-[#191F28] px-1.5 py-0.5 text-[11px] font-bold text-[#FFFFFF]">{a.exec_role}</span>}
                         {a.is_root && <span className="shrink-0 rounded-[6px] bg-[#E8F3FF] px-1.5 py-0.5 text-[11px] font-bold text-[#3182F6]">최종 관리자</span>}
                         {a.role && ROLE_LABEL[a.role] && <span className="shrink-0 rounded-[6px] bg-[#F2F4F6] px-1.5 py-0.5 text-[11px] font-bold text-[#4E5968]">{ROLE_LABEL[a.role]}</span>}
                         {a.id === data.me.id && <span className="shrink-0 rounded-[6px] bg-[#F2F4F6] px-1.5 py-0.5 text-[11px] font-bold text-[#4E5968]">나</span>}
@@ -203,6 +223,7 @@ export default function StaffAdmin({ employeeId, onClose }: { employeeId: string
                         </p>
                       )}
                       <PermPicker value={a.is_root ? { chat: true, calendar: true } : draftPerms} onChange={setDraftPerms} disabled={!manageable} />
+                      {isRoot && <RolePicker value={a.exec_role} disabled={busy} onPick={(r) => void run('staff_set_role', { id: a.id, exec_role: r ?? '' }, r ? `${r}(으)로 정했어요` : '직함을 뺐어요')} />}
                       {manageable && (
                         <div className="mt-3 flex flex-col gap-2">
                           <button type="button" className={btnPrimary}

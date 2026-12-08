@@ -6,8 +6,8 @@
  *   ③ AI 정리 beta(카톡 '챗봇 beta')  ④ 대화상대 N · + 초대하기(사내 계정 관리 권한 = StaffAdmin) · 사람 줄(나 표시 · 멘션 단추)
  *   ⑤ 새 채팅방 만들기 · 채팅방 나가기  + 'N월 N일에 대화를 시작했어요 · X님이 만든 채팅방이에요.'
  * 설정(f0024~f0029) = 방 줄(사진 + 이름 + [편집]) · 채팅방 설정(배경화면 · 알림음 · 입력창 잠금) · 채팅방 데이터(크기 · 내보내기) · [채팅방 나가기] 빨강 · [초대 거부 및 나가기].
- * 방 이름 아래 밑줄 탭(261119 사장) = [엘리먼트](위 카드들 · 기본) | [노션](사내 QA 보드 — ../qa/QaBoard · 작업이 끝나면 카드가 저절로 '작업 완료').
- *   노션 탭이면 아래 떠 있는 유리 단추(가운데 '이슈 찾기' · 오른쪽 쓰기)를 앱이 네이티브로 그린다(KPage floating) · 웹은 보드가 같은 모양으로. 보드 시트가 뜨면 단추를 거두고 머리를 어둡게.
+ * 방 이름 아래 밑줄 탭(261119 사장) = [엘리먼트](위 카드들 · 기본) | [노션](프리티풀 261208: 회사 판 — ../board/OfficeBoard · 할 일(이사별 요청·진행중·완료)·회사 현황·타임라인 · 원라인 QA 보드 대신).
+ *   노션 탭이면 아래 떠 있는 유리 단추(가운데 'AI로 정리' · 오른쪽 +)를 앱이 네이티브로 그린다(KPage floating) · 웹은 판이 같은 모양으로. 판 시트가 뜨면 단추를 거두고 머리를 어둡게.
  * 1:1 대화(00390 · 2026-11-23 사장 "갠톡도 되게끔") — 머리 = 상대 아바타·이름·로그인 · 초대·이름 바꾸기·초대 거부·모두에게서 지우기·자동응답·이슈/계정정보 줄 없음 ·
  *   아래 글 '{상대}님과의 1:1 채팅이에요.' · 나가기는 그대로(새 글이 오면 다시 보임). 단체방(features.dm)이면 대화상대 줄을 눌러 프로필 → [1:1 채팅].
  */
@@ -25,7 +25,7 @@ import { FileBadge } from './FileBadge'
 import { FilePreview } from './filePreviewLazy'
 import { KAvatar, KPage, KSheet, KToggle, RoomCollage, Spinner, TossIcon, useChatTheme, useKToast, type TossIconName } from './chatKit'
 import { ProfileSheet } from './ProfileSheet'
-import { QaBoard } from '../qa/QaBoard'
+import { OfficeBoard } from '../board/OfficeBoard'
 
 const StaffAdmin = dynamic(() => import('@/office/app/(employee)/employee/mypage/_components/StaffAdmin'), { ssr: false })
 
@@ -100,7 +100,7 @@ export function RoomDrawer({ employeeId, detail, meId, canInvite, onClose, onPre
   /** QA 보드 시트가 떠 있나(앱 떠 있는 단추를 거두고 머리를 어둡게) */
   const [qaSheet, setQaSheet] = useState(false)
   /** 앱 떠 있는 단추 누름 → 보드(n 이 바뀔 때마다 한 번) */
-  const [qaCmd, setQaCmd] = useState<{ k: 'find' | 'new'; n: number } | null>(null)
+  const [qaCmd, setQaCmd] = useState<{ k: 'analyze' | 'new'; n: number } | null>(null)
   const { dark } = useChatTheme()
   const [toastNode, toast] = useKToast()
   useEffect(() => {
@@ -145,11 +145,11 @@ export function RoomDrawer({ employeeId, detail, meId, canInvite, onClose, onPre
         if (id === 'drawer.mute') void toggle('muted')
         else if (id === 'drawer.favorite') void toggle('favorite')
         else if (id === 'drawer.settings') setSettings(true)
-        else if (id === 'qa.find' || id === 'qa.new') setQaCmd((c) => ({ k: id === 'qa.find' ? 'find' : 'new', n: (c?.n ?? 0) + 1 }))
+        else if (id === 'board.analyze' || id === 'board.new') setQaCmd((c) => ({ k: id === 'board.analyze' ? 'analyze' : 'new', n: (c?.n ?? 0) + 1 }))
       }}
       floating={tab === 'notion' && !qaSheet ? {
-        center: { id: 'qa.find', text: '이슈 찾기', label: '이슈 찾기' },
-        trailing: { id: 'qa.new', icon: 'pencil', label: '새 항목' },
+        center: { id: 'board.analyze', text: 'AI로 정리', label: 'AI로 정리' },
+        trailing: { id: 'board.new', icon: 'plus', label: '할 일 넣기' },
       } : undefined}
       dim={!!confirm || !!profile || (tab === 'notion' && qaSheet)}>
       {(close, pad) => (
@@ -164,7 +164,7 @@ export function RoomDrawer({ employeeId, detail, meId, canInvite, onClose, onPre
 
           <DrawerTabs tab={tab} onTab={setTab} />
 
-          {tab === 'notion' ? <QaBoard employeeId={employeeId} dark={dark} native={pad.native} cmd={qaCmd} onOverlay={setQaSheet} /> : <>
+          {tab === 'notion' ? <OfficeBoard employeeId={employeeId} roomId={detail.id} native={pad.native} cmd={qaCmd} onOverlay={setQaSheet} /> : <>
           <Card style={{ paddingTop: 4 }}>
             <Line icon="picture" color="#2FCB6E" label="사진/동영상" onClick={() => setMedia('image')} />
             <div style={{ display: 'flex', gap: 4, overflowX: 'auto', padding: '0 14px 8px', scrollbarWidth: 'none', minHeight: images && !images.length ? 0 : 72 }}>
