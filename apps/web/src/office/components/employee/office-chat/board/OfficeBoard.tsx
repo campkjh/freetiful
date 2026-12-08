@@ -241,7 +241,7 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
               {role !== OTHER && roles.slice(0, 7).includes(role) && <span className="ob-tag">{role}</span>}
             </div>
             {sel?.title && <div style={{ marginTop: 4, fontSize: 13, color: 'var(--k-t3)' }}>{sel.title}</div>}
-            {sel?.summary && <div className="ob-p" style={{ marginTop: 10, fontSize: 14 }}>{sel.summary}</div>}
+            {sel?.summary && <div className="ob-p" style={{ marginTop: 10, fontSize: 14, whiteSpace: 'pre-line' }}>{sel.summary}</div>}
             {!!sel?.highlights?.length && <>
               <div className="ob-h" style={{ marginTop: 14 }}>지금까지 해 온 일</div>
               <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -453,7 +453,7 @@ function StatusView({ data, onRole, nameOfRole, openCount }: { data: BoardResp; 
       {o.summary && (
         <div className="ob-card" style={{ padding: '16px 18px' }}>
           <div className="ob-h">회사 현황{o.as_of ? ` · ${o.as_of} 기준` : ''}</div>
-          <div className="ob-p" style={{ marginTop: 8 }}>{o.summary}</div>
+          <div className="ob-p" style={{ marginTop: 8, whiteSpace: 'pre-line' }}>{o.summary}</div>
         </div>
       )}
       {!!o.metrics?.length && (
