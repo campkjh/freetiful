@@ -16,7 +16,8 @@ export function Layer({ children, z = 140 }: { children: ReactNode; z?: number }
   const cls = useOcClass()
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div className={`${cls} cal-root cal-layer`} data-pull-refresh-ignore style={{ background: 'transparent', zIndex: z }}>{children}</div>,
+    // role=dialog·aria-modal = 프리티풀 iOS 네이티브 탭바가 '웹 팝업 떠 있음'으로 보고 숨는 표시(다이얼·서랍·일정 폼 위로 탭바가 뜨던 것, 261208)
+    <div role="dialog" aria-modal="true" className={`${cls} cal-root cal-layer`} data-pull-refresh-ignore style={{ background: 'transparent', zIndex: z }}>{children}</div>,
     document.body,
   )
 }
