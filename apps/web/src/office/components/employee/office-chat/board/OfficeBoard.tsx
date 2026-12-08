@@ -5,17 +5,19 @@
  *  "채팅방 내용을 분석해서 어떤 사람이 해야 하는 일들을 todo 리스트로 · 횡스크롤 말고 그냥 리스트 · 요청 진행중 완료 섹션 · 이사별(CEO COO CTO CMO CPO 본부장)"
  *  "회사 현황 · 타임라인 · 각 이사진이 어떤 것들을 진행해 왔는지 히스토리"
  *
- * 위 = [할 일 | 회사 현황 | 타임라인] 칸 바꾸기.
+ * 위 = [할 일 | 회사 현황 | 타임라인 | 기여도] 칸 바꾸기.
  *  · 할 일 = 이사 칩(전체·CEO·COO·…·기타, 열린 일 수) → 이사를 고르면 그 사람 카드(지금까지 해 온 일) → 요청 / 진행중 / 완료 세로 목록(완료는 8개 + 더 보기).
  *    줄을 누르면 시트(내용·근거 원문·상태 바꾸기·고치기·지우기).
  *  · 회사 현황 = 요약 · 영역별 카드 · 숫자 · 이사진 한 줄씩(누르면 그 이사 할 일로).
  *  · 타임라인 = 달별(최근 먼저) 사건.
+ *  · 기여도 = 이사진별 그래프·성과지표·인력금(ContribView, overview.contrib).
  * 아래 떠 있는 단추 = 가운데 'AI로 정리'(마지막으로 읽은 뒤 새 글을 읽어 할 일·상태·사건을 더한다) · 오른쪽 '+'(할 일 넣기). 앱은 네이티브 유리로 그린다.
  * 서버 = board-server.ts(board_get · todo_save · todo_set · todo_delete · board_analyze).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { officeCall } from '@/office/lib/office-chat/client'
 import { KSheet, Spinner, TossIcon, useKToast } from '../chat/chatKit'
+import { ContribView, type Contrib } from './ContribView'
 
 type Status = 'requested' | 'in_progress' | 'done' | 'dropped'
 type Todo = {
@@ -31,6 +33,7 @@ type Overview = {
   metrics?: Array<{ name: string; value: string; date?: string; note?: string }>
   issues?: string[]
   notes?: Array<{ at: string; text: string }>
+  contrib?: Contrib
 }
 type BoardResp = {
   roles: string[]
@@ -108,7 +111,7 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
 }) {
   const [data, setData] = useState<BoardResp | null>(null)
   const [state, setState] = useState<'ok' | 'error'>('ok')
-  const [view, setView] = useState<'todo' | 'status' | 'timeline'>('todo')
+  const [view, setView] = useState<'todo' | 'status' | 'timeline' | 'contrib'>('todo')
   const [role, setRole] = useState<string>('all')
   const [openDone, setOpenDone] = useState(false)
   const [sheet, setSheet] = useState<null | { k: 'todo'; todo: Todo } | { k: 'new' } | { k: 'edit'; todo: Todo }>(null)
@@ -210,7 +213,7 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
     <div className="k-fade" data-office-board style={{ paddingBottom: native ? 12 : 84 }}>
       <style>{CSS}</style>
       <div className="ob-tabs" role="tablist" aria-label="판 보기">
-        {([['todo', '할 일'], ['status', '회사 현황'], ['timeline', '타임라인']] as const).map(([k, label]) => (
+        {([['todo', '할 일'], ['status', '회사 현황'], ['timeline', '타임라인'], ['contrib', '기여도']] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} className={`ob-tab${view === k ? ' on' : ''}`} onClick={() => setView(k)}>{label}</button>
         ))}
       </div>
@@ -288,6 +291,7 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
 
       {view === 'status' && <StatusView data={data} onRole={(r) => { setRole(r); setView('todo') }} nameOfRole={nameOfRole} openCount={openCount} />}
       {view === 'timeline' && <TimelineView items={brief?.timeline ?? []} />}
+      {view === 'contrib' && <ContribView c={brief?.overview?.contrib} />}
 
       {brief?.analyzed_at && (
         <div style={{ padding: '18px 20px 0', fontSize: 12, color: 'var(--k-t4)', textAlign: 'center' }}>
