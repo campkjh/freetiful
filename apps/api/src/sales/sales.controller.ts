@@ -1,11 +1,14 @@
-import { Body, Controller, Get, Header, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Request } from 'express';
 import { AdminGuard } from '../common/guards/admin.guard';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { SalesService } from './sales.service';
 
 /**
- * 플래너 판매 제휴(261214) — 로그인 없는 링크 화면 3개(플래너 · 고객 결제 · 업체 관리자).
- * 링크 조각이 열쇠라 추측 못 하게 길다(플래너 22자 · 업체 24자 · 견적 10자, 헷갈리는 글자 뺀 57종).
+ * 플래너 판매 제휴(261214).
+ *  · 플래너 = 로그인 계정(role planner) — me/* 는 JwtAuthGuard. 초대 링크(플래너 22자)는 소개 + 계정 붙이기만.
+ *  · 업체 관리자 링크(24자) · 고객 결제 링크(견적 10자)는 로그인 없이 링크 조각이 열쇠(헷갈리는 글자 뺀 57종).
  * 요청 수 제한(ThrottlerGuard)은 일부러 안 건다 — 앱 전체가 Vercel 프록시 뒤라 IP 가 한 덩어리로 보여 손님 전체가 함께 막힌다.
  */
 @ApiTags('planner-sales')
@@ -13,20 +16,35 @@ import { SalesService } from './sales.service';
 export class SalesPublicController {
   constructor(private readonly sales: SalesService) {}
 
-  @Get('planner/:token')
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
   @Header('Cache-Control', 'private, no-store')
-  plannerHome(@Param('token') token: string, @Query('month') month?: string) {
-    return this.sales.plannerHome(token, month);
+  me(@Req() req: Request, @Query('month') month?: string) {
+    return this.sales.plannerMe((req.user as any).id, month);
   }
 
-  @Post('planner/:token/orders')
-  plannerCreate(@Param('token') token: string, @Body() body: unknown) {
-    return this.sales.plannerCreateOrder(token, body);
+  @Post('me/bills')
+  @UseGuards(JwtAuthGuard)
+  createBill(@Req() req: Request, @Body() body: unknown) {
+    return this.sales.plannerCreateBill((req.user as any).id, body);
   }
 
-  @Post('planner/:token/orders/:code/cancel')
-  plannerCancel(@Param('token') token: string, @Param('code') code: string) {
-    return this.sales.plannerCancelOrder(token, code);
+  @Post('me/bills/:code/cancel')
+  @UseGuards(JwtAuthGuard)
+  cancelBill(@Req() req: Request, @Param('code') code: string) {
+    return this.sales.plannerCancelBill((req.user as any).id, code);
+  }
+
+  @Get('invite/:token')
+  @Header('Cache-Control', 'private, no-store')
+  invite(@Param('token') token: string) {
+    return this.sales.inviteInfo(token);
+  }
+
+  @Post('invite/:token/claim')
+  @UseGuards(JwtAuthGuard)
+  claim(@Req() req: Request, @Param('token') token: string) {
+    return this.sales.claimInvite((req.user as any).id, token);
   }
 
   @Get('pay/:code')
@@ -83,6 +101,12 @@ export class SalesAdminController {
     return this.sales.adminSearchPros(q ?? '');
   }
 
+  @Get('users')
+  @Header('Cache-Control', 'private, no-store')
+  users(@Query('q') q?: string) {
+    return this.sales.adminSearchUsers(q ?? '');
+  }
+
   @Post('partners')
   createPartner(@Body() body: unknown) {
     return this.sales.adminCreatePartner(body);
@@ -101,6 +125,16 @@ export class SalesAdminController {
   @Patch('planners/:id')
   updatePlanner(@Param('id') id: string, @Body() body: unknown) {
     return this.sales.adminUpdatePlanner(id, body);
+  }
+
+  @Post('planners/:id/link')
+  linkPlanner(@Param('id') id: string, @Body() body: unknown) {
+    return this.sales.adminLinkPlanner(id, body);
+  }
+
+  @Post('planners/:id/unlink')
+  unlinkPlanner(@Param('id') id: string) {
+    return this.sales.adminUnlinkPlanner(id);
   }
 
   @Patch('orders/:id')

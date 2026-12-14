@@ -155,6 +155,7 @@ const HIDE_NAV_PATTERNS = [
 
 const HIDE_FOOTER_PATTERNS = [
   /^\/community/,
+  /^\/planner/,
   /^\/chat$/,
   /^\/my$/,
   /^\/pro-dashboard/,
@@ -273,7 +274,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
   // 로그인이 필요한 ��이지 패턴
-  const AUTH_REQUIRED = [/^\/chat/, /^\/my/, /^\/pro-/, /^\/inquiries/];
+  const AUTH_REQUIRED = [/^\/chat/, /^\/my/, /^\/pro-/, /^\/inquiries/, /^\/planner$/]; // /planner = 플래너 빌지(261214) · /planner/<초대> 는 소개부터 보여 줌
   const needsAuth = AUTH_REQUIRED.some(p => p.test(pathname));
 
   useEffect(() => {

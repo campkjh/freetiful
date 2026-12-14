@@ -12,7 +12,7 @@ import { adminConfirm } from '../../_components/adminDialog';
 import { RollingNumber } from '../../_components/AdminNumber';
 import { useAdminRefresh } from '../../_components/adminRefresh';
 
-const ROLES = ['general', 'pro', 'business', 'admin'];
+const ROLES = ['general', 'pro', 'business', 'admin', 'planner']; // planner = 제휴 웨딩플래너(261214, 연결은 플래너 판매 화면에서)
 const PAYMENT_STATUSES = ['pending', 'completed', 'failed', 'refunded', 'escrowed', 'settled'];
 const QUOTATION_STATUSES = ['pending', 'accepted', 'paid', 'cancelled', 'refunded', 'expired'];
 const MATCH_STATUSES = ['open', 'matched', 'cancelled', 'expired'];

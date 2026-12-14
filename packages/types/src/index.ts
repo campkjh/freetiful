@@ -1,6 +1,6 @@
 // ─── Enums ───────────────────────────────────────────────────────────────────
 
-export type UserRole = 'general' | 'pro' | 'business' | 'admin';
+export type UserRole = 'general' | 'pro' | 'business' | 'admin' | 'planner'; // planner = 제휴 웨딩플래너(261214)
 export type AuthProvider = 'kakao' | 'google' | 'apple' | 'naver' | 'email';
 export type ProStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'suspended';
 export type BusinessStatus = 'draft' | 'pending' | 'approved' | 'rejected';

@@ -73,7 +73,7 @@ export function hasRealProfilePhoto(url?: string | null): boolean {
 /** 웨딩숲에 보일 이름 — 일반 회원은 '꾸밈말 동물'(실제 사진이 있으면 실명), 나머지는 원래 이름 */
 export function communityNickname(user: CommunityNicknameUser): string {
   const name = (user.name || '').trim();
-  if (!user.id || (user.role && user.role !== 'general') || STAFF_USER_IDS.has(user.id)) return name || '회원';
+  if (!user.id || (user.role && user.role !== 'general' && user.role !== 'planner') || STAFF_USER_IDS.has(user.id)) return name || '회원'; // 플래너(261214)도 손님처럼 동물 닉네임
   if (name && hasRealProfilePhoto(user.profileImageUrl)) return name;
   const avatar = /\/images\/avatars\/animal-(\d{2})\.webp/.exec(user.profileImageUrl || '');
   const avatarIndex = avatar ? Number(avatar[1]) - 1 : -1;

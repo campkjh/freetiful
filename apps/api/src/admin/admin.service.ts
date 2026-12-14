@@ -30,7 +30,7 @@ const REFERRAL_EVENT_REQUIRED_REFERRALS = 4;
 @Injectable()
 export class AdminService {
   private readonly logger = new Logger(AdminService.name);
-  private readonly editableUserRoles = ['general', 'pro', 'business', 'admin'];
+  private readonly editableUserRoles = ['general', 'pro', 'business', 'admin', 'planner'];
   constructor(
     private prisma: PrismaService,
     private notificationService: NotificationService,

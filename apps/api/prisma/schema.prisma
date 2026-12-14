@@ -14,6 +14,8 @@ enum UserRole {
   pro
   business
   admin
+  /// 제휴 업체 소속 웨딩플래너(261214) — 빌지 작성 화면(/planner). SalesPlanner.userId 로 소속이 붙는다
+  planner
 }
 
 enum AuthProvider {
@@ -137,6 +139,7 @@ model User {
   chatRooms            ChatRoom[]
   frequentMessages     FrequentMessage[]
   settledLogs          SettlementLog[]       @relation("SettlementSettledBy")
+  salesPlanner         SalesPlanner?
 
   @@map("users")
 }
@@ -1871,8 +1874,10 @@ model WelcomeSecretEntry {
 
 // ─── 플래너 판매 제휴(261214 조앤힐컨설팅부터) ─────────────────────────────
 // 웨딩플래너·컨설팅 업체가 고객에게 프리티풀 전문사회자를 판다. 플래너마다 고유 링크(/planner/<token>)로 견적을 만들고,
-// 견적 링크(/pay/<code>)를 고객에게 보내면 고객이 바로 결제한다 → 어떤 플래너가 팔았는지·업체 수수료가 자동으로 잡힌다.
-// 기존 Payment(사회자가 정해진 뒤 결제)와 달리 결제가 먼저고 사회자는 결제 뒤 7일 안에 배정한다 — 그래서 표를 따로 둔다.
+// 플래너 계정(role planner)이 빌지(고객·예식·총액·입금자명)를 써서 프리티풀에 넘긴다 → 고객은 프리티풀 계좌로 입금 →
+// 어드민이 입금을 그 빌지에 맞춰 확인 → 어떤 플래너가 팔았는지·업체 수수료가 잡힌다(261214 사장 '플래너가 빌지 작성해서 우리한테').
+// 기존 Payment(사회자가 정해진 뒤 결제)와 달리 입금이 먼저고 사회자는 입금 뒤 7일 안에 배정한다 — 그래서 표를 따로 둔다.
+// (고객 카드 결제 링크 /pay/<code> 도 남아 있지만 플래너 화면에선 안 쓴다)
 
 /// 판매 제휴 업체 — 수수료율(%)·상품(이름·가격)·업체 관리자 조회 링크
 model SalesPartner {
@@ -1880,8 +1885,10 @@ model SalesPartner {
   name           String
   /// 판매수수료 % (조앤힐 30 = 35만원 중 10.5만원)
   commissionRate Int      @default(30)
-  /// [{ key, name, price }] — 플래너가 견적에서 고르는 상품(가격은 VAT 포함, 플래너가 못 바꾼다)
+  /// [{ key, name, price }] — 빌지 쓸 때 누르면 채워지는 상품(가격 VAT 포함, 플래너가 총액을 고칠 수 있다)
   products       Json
+  /// 플래너 화면에 보이는 고객 입금 계좌 안내(예: 'OO은행 123-456 (주)프리티풀')
+  depositGuide   String?
   /// 업체 관리자가 보는 판매 현황 링크(/partner/<token>)
   accessToken    String   @unique
   isActive       Boolean  @default(true)
@@ -1895,25 +1902,29 @@ model SalesPartner {
   @@map("sales_partners")
 }
 
-/// 제휴 업체 소속 플래너 — 개인 링크(/planner/<token>)로 견적을 만든다
+/// 제휴 업체 소속 플래너 — 초대 링크(/planner/<token>)로 프리티풀 계정을 붙이면 그 계정이 플래너(role planner)가 된다
 model SalesPlanner {
   id          String   @id @default(uuid())
   partnerId   String
   name        String
   phone       String?
+  /// 초대 링크 조각 — 계정을 붙인 뒤엔 화면을 못 연다(소개만)
   accessToken String   @unique
+  /// 붙은 프리티풀 계정
+  userId      String?  @unique
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   partner SalesPartner @relation(fields: [partnerId], references: [id])
+  user    User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
   orders  SalesOrder[]
 
   @@index([partnerId])
   @@map("sales_planners")
 }
 
-/// 플래너가 보낸 견적 = 고객 결제 링크(/pay/<code>) 한 장. 결제·환불·사회자 배정이 이 줄에 쌓인다.
+/// 플래너가 넘긴 빌지 한 장. 입금 확인·환불·사회자 배정이 이 줄에 쌓인다.
 model SalesOrder {
   id                   String    @id @default(uuid())
   /// 고객 결제 링크 주소 조각
@@ -1932,7 +1943,11 @@ model SalesOrder {
   weddingTime          String?
   venue                String?
   memo                 String?
-  /// sent(결제 전) · waiting_for_deposit(가상계좌 입금 대기) · paid · cancelled(결제 전 취소) · refunded(전액 환불)
+  /// 빌지 상세 내용(식순·요청 사항 등, 플래너가 씀)
+  detail               String?
+  /// 입금자명 — 플래너가 적은 예정 이름 → 어드민 입금 확인 때 실제 이름으로
+  depositorName        String?
+  /// sent(입금 전) · waiting_for_deposit(가상계좌 입금 대기) · paid · cancelled(결제 전 취소) · refunded(전액 환불)
   status               String    @default("sent")
   /// 카드 · 토스페이 · 계좌이체 · 가상계좌 · 법인계좌 입금(어드민 확인) …
   payMethod            String?

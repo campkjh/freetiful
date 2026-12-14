@@ -75,6 +75,7 @@ const roleLabel: Record<string, string> = {
   pro: '사회자',
   business: '비즈',
   admin: '관리자',
+  planner: '플래너',
 };
 
 /** 저장은 숫자만(01012345678) 또는 하이픈 포함 — 보기 좋게 통일해서 표시 */
@@ -408,6 +409,7 @@ export default function AdminUsersPage() {
                         <option value="pro">사회자</option>
                         <option value="business">비즈</option>
                         <option value="admin">관리자</option>
+                        <option value="planner">플래너</option>
                       </select>
                     </td>
                     <td className="px-4 py-3 text-center">

@@ -24,13 +24,18 @@ import {
 
 /**
  * 플래너 판매 제휴(261214 조앤힐컨설팅부터).
- *  · 플래너 화면 /planner/<token> — 견적 만들기 · 내가 보낸 견적 · 이번 달 판매
- *  · 고객 결제 /pay/<code> — 견적 보기 → 토스 결제(카드·간편결제·계좌이체·가상계좌) → 결제 완료
+ *  · 플래너 = 프리티풀 계정(role planner). 업체 초대 링크 /planner/<token> 에서 로그인한 계정을 붙인다(claimInvite).
+ *  · 플래너 화면 /planner(로그인) — 고객에게 말한 총액·내용으로 빌지를 써서 프리티풀에 넘긴다 · 내 빌지 목록 · 이번 달 판매
+ *  · 고객은 프리티풀 계좌로 입금 → 어드민이 입금을 빌지에 맞춰 [입금 확인] → 플래너 판매·업체 수수료로 잡힌다
  *  · 업체 관리자 /partner/<token> — 플래너별 판매·수수료(읽기만)
- *  · 어드민 /admin/planner-sales — 업체·플래너 관리 · 판매 집계 · 법인계좌 입금 확인 · 환불 · 사회자 배정
- * 링크 조각(token·code)이 곧 열쇠다(로그인 없음) — 추측 못 하게 길고, 화면엔 고객 전화번호를 다시 보여 주지 않는다.
+ *  · 어드민 /admin/planner-sales — 업체·플래너(계정 연결) · 판매 집계 · 입금 확인 · 환불 · 사회자 배정
+ *  · 고객 카드 결제 /pay/<code>(토스)는 남아 있지만 플래너 화면에선 안 쓴다(261214 사장 '고객이 우리한테 입금').
+ * 화면엔 고객 전화번호를 다시 보여 주지 않는다(가운데 가림).
  */
 const PLANNER_TOKEN_LEN = 22;
+/** 빌지 총액 범위(원, VAT 포함) */
+const BILL_MIN = 10_000;
+const BILL_MAX = 50_000_000;
 const PARTNER_TOKEN_LEN = 24;
 const ORDER_CODE_LEN = 10;
 
@@ -69,6 +74,7 @@ export class SalesService {
       weddingDate: o.weddingDate ? new Date(o.weddingDate).toISOString().slice(0, 10) : null,
       weddingTime: o.weddingTime,
       venue: o.venue,
+      detail: o.detail ?? null,
       status: o.status,
       payMethod: o.payMethod,
       paidAt: o.paidAt,
@@ -87,6 +93,7 @@ export class SalesService {
       id: o.id,
       customerPhone: phone,
       memo: o.memo,
+      depositorName: o.depositorName ?? null,
       commission: orderCommission(o),
       plannerName: o.planner?.name ?? null,
     };
@@ -127,18 +134,18 @@ export class SalesService {
     return { total, by };
   }
 
-  // ── 플래너 화면 ──────────────────────────────────────────────────────────
+  // ── 플래너(계정) ─────────────────────────────────────────────────────────
 
-  private async plannerByToken(token: string) {
-    const t = cleanText(token, 64);
-    if (t.length < 16) throw new NotFoundException('링크를 다시 확인해 주세요');
-    const planner = await this.prisma.salesPlanner.findUnique({ where: { accessToken: t }, include: { partner: true } });
-    if (!planner || !planner.isActive || !planner.partner.isActive) throw new NotFoundException('링크를 다시 확인해 주세요');
+  /** 로그인한 계정에 붙은 플래너 — 없거나 멈춘 플래너면 막는다 */
+  private async plannerByUser(userId: string) {
+    const planner = await this.prisma.salesPlanner.findUnique({ where: { userId }, include: { partner: true } });
+    if (!planner) throw new ForbiddenException('플래너 계정이 아니에요. 업체에서 받은 초대 링크로 먼저 연결해 주세요.');
+    if (!planner.isActive || !planner.partner.isActive) throw new ForbiddenException('지금은 빌지를 쓸 수 없어요. 프리티풀에 문의해 주세요.');
     return planner;
   }
 
-  async plannerHome(token: string, month?: string) {
-    const planner = await this.plannerByToken(token);
+  async plannerMe(userId: string, month?: string) {
+    const planner = await this.plannerByUser(userId);
     const m = SalesService.monthOrNow(month);
     const orders = await this.prisma.salesOrder.findMany({
       where: { plannerId: planner.id },
@@ -148,7 +155,7 @@ export class SalesService {
     const { total } = SalesService.tally(orders, m, () => planner.id);
     return {
       planner: { name: planner.name },
-      partner: { name: planner.partner.name, commissionRate: planner.partner.commissionRate },
+      partner: { name: planner.partner.name, commissionRate: planner.partner.commissionRate, depositGuide: planner.partner.depositGuide ?? null },
       products: readProducts(planner.partner.products),
       month: m,
       summary: total,
@@ -156,11 +163,13 @@ export class SalesService {
     };
   }
 
-  async plannerCreateOrder(token: string, body: any) {
-    const planner = await this.plannerByToken(token);
-    const products = readProducts(planner.partner.products);
-    const product = products.find((p) => p.key === cleanText(body?.productKey, 40)) ?? (products.length === 1 ? products[0] : null);
-    if (!product) throw new BadRequestException('상품을 골라 주세요');
+  /** 빌지 쓰기 — 플래너가 고객에게 말한 총액·내용 그대로. 고객은 프리티풀 계좌로 입금하고 어드민이 입금을 이 빌지에 맞춘다 */
+  async plannerCreateBill(userId: string, body: any) {
+    const planner = await this.plannerByUser(userId);
+    const productName = cleanText(body?.productName, 60);
+    if (!productName) throw new BadRequestException('상품(진행 내용)을 적어 주세요');
+    const amount = Number(body?.amount);
+    if (!Number.isInteger(amount) || amount < BILL_MIN || amount > BILL_MAX) throw new BadRequestException('총액을 다시 확인해 주세요');
     const customerName = cleanText(body?.customerName, 40);
     if (customerName.length < 2) throw new BadRequestException('고객 이름을 적어 주세요');
     const phone = body?.customerPhone ? cleanPhone(body.customerPhone) : null;
@@ -177,30 +186,72 @@ export class SalesService {
         code: await this.newOrderCode(),
         partnerId: planner.partnerId,
         plannerId: planner.id,
-        productName: product.name,
-        amount: product.price,
+        productName,
+        amount,
         commissionRate: planner.partner.commissionRate,
         customerName,
         customerPhone: phone,
         weddingDate: new Date(`${date}T00:00:00Z`),
         weddingTime: time,
         venue,
-        memo: cleanMultiline(body?.memo, 500) || null,
+        detail: cleanMultiline(body?.detail, 2000) || null,
+        depositorName: cleanText(body?.depositorName, 30) || customerName,
       },
     });
-    this.logger.log(`플래너 견적 생성 order=${order.id} planner=${planner.id} partner=${planner.partnerId} amount=${order.amount}`);
+    this.logger.log(`플래너 빌지 접수 order=${order.id} planner=${planner.id} partner=${planner.partnerId} amount=${order.amount}`);
     return SalesService.plannerOrder(order);
   }
 
-  /** 결제 전 견적만 플래너가 거둔다 */
-  async plannerCancelOrder(token: string, code: string) {
-    const planner = await this.plannerByToken(token);
+  /** 입금 전 빌지만 플래너가 거둔다 */
+  async plannerCancelBill(userId: string, code: string) {
+    const planner = await this.plannerByUser(userId);
     const won = await this.prisma.salesOrder.updateMany({
       where: { code: cleanText(code, 32), plannerId: planner.id, status: 'sent' },
       data: { status: 'cancelled' },
     });
-    if (won.count === 0) throw new BadRequestException('결제 전 견적만 취소할 수 있어요');
+    if (won.count === 0) throw new BadRequestException('입금 전 빌지만 취소할 수 있어요');
     return { ok: true };
+  }
+
+  // ── 초대 링크(계정 붙이기) ──────────────────────────────────────────────
+
+  private async plannerByToken(token: string) {
+    const t = cleanText(token, 64);
+    if (t.length < 16) throw new NotFoundException('초대 링크를 다시 확인해 주세요');
+    const planner = await this.prisma.salesPlanner.findUnique({ where: { accessToken: t }, include: { partner: true } });
+    if (!planner || !planner.isActive || !planner.partner.isActive) throw new NotFoundException('초대 링크를 다시 확인해 주세요');
+    return planner;
+  }
+
+  /** 초대 소개 — 누구 초대인지·이미 계정이 붙었는지만(빌지·판매는 안 보여 준다) */
+  async inviteInfo(token: string) {
+    const p = await this.plannerByToken(token);
+    return { plannerName: p.name, partnerName: p.partner.name, linked: !!p.userId };
+  }
+
+  async claimInvite(userId: string, token: string) {
+    const p = await this.plannerByToken(token);
+    if (p.userId === userId) return { ok: true, already: true };
+    if (p.userId) throw new BadRequestException('이미 다른 계정에 연결된 초대예요. 프리티풀에 문의해 주세요.');
+    await this.linkPlannerUser(p.id, userId);
+    return { ok: true, already: false };
+  }
+
+  /** 계정 붙이기 — 일반 회원이면 플래너(role planner)로 바꾼다. 사회자·어드민·업체 계정은 역할 그대로 붙이기만 */
+  private async linkPlannerUser(plannerId: string, userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, isActive: true, mergedToUserId: true } });
+    if (!user || !user.isActive || user.mergedToUserId) throw new BadRequestException('연결할 수 없는 계정이에요');
+    const other = await this.prisma.salesPlanner.findUnique({ where: { userId }, select: { id: true } });
+    if (other && other.id !== plannerId) throw new BadRequestException('이 계정은 이미 다른 플래너로 연결돼 있어요');
+    await this.prisma.$transaction(async (tx) => {
+      const won = await tx.salesPlanner.updateMany({ where: { id: plannerId, userId: null }, data: { userId } });
+      if (won.count === 0) {
+        const cur = await tx.salesPlanner.findUnique({ where: { id: plannerId }, select: { userId: true } });
+        if (cur?.userId !== userId) throw new BadRequestException('이미 다른 계정에 연결된 플래너예요');
+      }
+      if (user.role === 'general') await tx.user.update({ where: { id: userId }, data: { role: 'planner' } });
+    });
+    this.logger.log(`플래너 계정 연결 planner=${plannerId} user=${userId} role=${user.role}`);
   }
 
   // ── 고객 결제 ────────────────────────────────────────────────────────────
@@ -365,7 +416,10 @@ export class SalesService {
   async adminOverview(month?: string) {
     const m = SalesService.monthOrNow(month);
     const [partners, orders] = await Promise.all([
-      this.prisma.salesPartner.findMany({ orderBy: { createdAt: 'asc' }, include: { planners: { orderBy: { createdAt: 'asc' } } } }),
+      this.prisma.salesPartner.findMany({
+        orderBy: { createdAt: 'asc' },
+        include: { planners: { orderBy: { createdAt: 'asc' }, include: { user: { select: { id: true, name: true, email: true, phone: true, role: true } } } } },
+      }),
       this.prisma.salesOrder.findMany({ where: this.monthWhere(m), select: { id: true, partnerId: true, plannerId: true, createdAt: true, status: true, amount: true, refundAmount: true, commissionRate: true, paidAt: true, refundedAt: true } }),
     ]);
     const byPartner = SalesService.tally(orders, m, (o) => o.partnerId);
@@ -381,6 +435,7 @@ export class SalesService {
         accessToken: p.accessToken,
         isActive: p.isActive,
         memo: p.memo,
+        depositGuide: p.depositGuide ?? null,
         tally: byPartner.by.get(p.id) ?? emptyTally(),
         planners: p.planners.map((pl) => ({
           id: pl.id,
@@ -389,6 +444,7 @@ export class SalesService {
           accessToken: pl.accessToken,
           isActive: pl.isActive,
           createdAt: pl.createdAt,
+          user: pl.user ? { id: pl.user.id, name: pl.user.name, email: pl.user.email, phone: pl.user.phone, role: pl.user.role } : null,
           tally: byPlanner.by.get(pl.id) ?? emptyTally(),
         })),
       })),
@@ -412,6 +468,7 @@ export class SalesService {
           { customerName: { contains: s, mode: 'insensitive' } },
           { venue: { contains: s, mode: 'insensitive' } },
           { code: s },
+          { depositorName: { contains: s, mode: 'insensitive' } },
           { planner: { name: { contains: s, mode: 'insensitive' } } },
           ...(digits.length >= 4 ? [{ customerPhone: { contains: digits } }] : []),
         ],
@@ -433,6 +490,7 @@ export class SalesService {
         plannerName: o.planner.name,
         customerPhone: o.customerPhone,
         memo: o.memo,
+        depositorName: o.depositorName ?? null,
         commissionRate: o.commissionRate,
         commission: orderCommission(o),
         refundedAt: o.refundedAt,
@@ -454,7 +512,14 @@ export class SalesService {
     const products = readProducts(body?.products);
     if (!products.length) throw new BadRequestException('상품(이름·가격)을 하나 이상 적어 주세요');
     const p = await this.prisma.salesPartner.create({
-      data: { name, commissionRate: rate, products: products as any, accessToken: randomToken(PARTNER_TOKEN_LEN), memo: cleanMultiline(body?.memo, 500) || null },
+      data: {
+        name,
+        commissionRate: rate,
+        products: products as any,
+        accessToken: randomToken(PARTNER_TOKEN_LEN),
+        memo: cleanMultiline(body?.memo, 500) || null,
+        depositGuide: cleanMultiline(body?.depositGuide, 300) || null,
+      },
     });
     return { id: p.id };
   }
@@ -478,6 +543,7 @@ export class SalesService {
     }
     if (body?.isActive !== undefined) data.isActive = !!body.isActive;
     if (body?.memo !== undefined) data.memo = cleanMultiline(body.memo, 500) || null;
+    if (body?.depositGuide !== undefined) data.depositGuide = cleanMultiline(body.depositGuide, 300) || null;
     if (body?.rotateToken) data.accessToken = randomToken(PARTNER_TOKEN_LEN);
     await this.prisma.salesPartner.update({ where: { id: cleanText(id, 60) }, data });
     return { ok: true };
@@ -523,32 +589,40 @@ export class SalesService {
 
   private async adminOrder(id: string) {
     const o = await this.prisma.salesOrder.findUnique({ where: { id: cleanText(id, 60) } });
-    if (!o) throw new NotFoundException('견적을 찾을 수 없어요');
+    if (!o) throw new NotFoundException('빌지를 찾을 수 없어요');
     return o;
   }
 
-  /** 법인계좌 입금 등 토스 밖 결제 확인 — 결제 전 견적만 */
+  /**
+   * 입금 확인 — 프리티풀 계좌에 들어온 돈을 이 빌지에 맞춘다(입금 전 빌지만).
+   * 실제 입금액이 빌지 총액과 다르면 입금액으로 고친다(수수료도 그 금액 기준). 입금자명은 통장에 찍힌 이름으로.
+   */
   async adminMarkPaid(id: string, body: any) {
     const o = await this.adminOrder(id);
     const method = cleanText(body?.payMethod, 30) || '법인계좌 입금';
     const date = body?.paidAt ? cleanDate(body.paidAt) : null;
     const paidAt = date ? new Date(`${date}T03:00:00Z`) : new Date(); // 날짜만 고르면 그날 정오(KST)
-    const won = await this.prisma.salesOrder.updateMany({
-      where: { id: o.id, status: 'sent' },
-      data: { status: 'paid', payMethod: method, paidAt },
-    });
-    if (won.count === 0) throw new BadRequestException('결제 전 견적만 입금 확인할 수 있어요');
-    this.logger.log(`플래너 견적 입금 확인(어드민) order=${o.id} method=${method}`);
+    const data: any = { status: 'paid', payMethod: method, paidAt };
+    if (body?.amount !== undefined && body?.amount !== null && body?.amount !== '') {
+      const amount = Number(body.amount);
+      if (!Number.isInteger(amount) || amount < BILL_MIN || amount > BILL_MAX) throw new BadRequestException('입금액을 다시 확인해 주세요');
+      data.amount = amount;
+    }
+    const depositor = cleanText(body?.depositorName, 30);
+    if (depositor) data.depositorName = depositor;
+    const won = await this.prisma.salesOrder.updateMany({ where: { id: o.id, status: 'sent' }, data });
+    if (won.count === 0) throw new BadRequestException('입금 전 빌지만 입금 확인할 수 있어요');
+    this.logger.log(`플래너 빌지 입금 확인(어드민) order=${o.id} method=${method} amount=${data.amount ?? o.amount}`);
     return { ok: true };
   }
 
   /** 입금 확인 되돌리기 — 토스 밖 결제만(토스 결제는 환불로) */
   async adminUnmarkPaid(id: string) {
     const o = await this.adminOrder(id);
-    if (o.tossPaymentKey) throw new BadRequestException('토스로 결제한 견적은 환불로 처리해 주세요');
-    if (o.refundAmount > 0) throw new BadRequestException('환불 기록이 있는 견적은 되돌릴 수 없어요');
+    if (o.tossPaymentKey) throw new BadRequestException('토스로 결제한 빌지는 환불로 처리해 주세요');
+    if (o.refundAmount > 0) throw new BadRequestException('환불 기록이 있는 빌지는 되돌릴 수 없어요');
     const won = await this.prisma.salesOrder.updateMany({ where: { id: o.id, status: 'paid' }, data: { status: 'sent', payMethod: null, paidAt: null } });
-    if (won.count === 0) throw new BadRequestException('결제 완료 견적만 되돌릴 수 있어요');
+    if (won.count === 0) throw new BadRequestException('입금 확인된 빌지만 되돌릴 수 있어요');
     return { ok: true };
   }
 
@@ -558,7 +632,7 @@ export class SalesService {
    */
   async adminRefund(id: string, body: any) {
     const o = await this.adminOrder(id);
-    if (!isPaidStatus(o.status) || o.status === 'refunded') throw new BadRequestException('결제 완료 견적만 환불할 수 있어요');
+    if (!isPaidStatus(o.status) || o.status === 'refunded') throw new BadRequestException('입금 확인된 빌지만 환불할 수 있어요');
     const left = o.amount - o.refundAmount;
     const amount = body?.amount === undefined || body?.amount === null || body?.amount === '' ? left : Math.round(Number(body.amount));
     if (!Number.isFinite(amount) || amount <= 0 || amount > left) throw new BadRequestException(`환불 금액은 1원~${left.toLocaleString('ko-KR')}원 사이로 적어 주세요`);
@@ -626,13 +700,61 @@ export class SalesService {
     }
     if (body?.adminNote !== undefined) data.adminNote = cleanMultiline(body.adminNote, 1000) || null;
     if (body?.status === 'cancelled') {
-      if (o.status !== 'sent') throw new BadRequestException('결제 전 견적만 취소할 수 있어요');
+      if (o.status !== 'sent') throw new BadRequestException('입금 전 빌지만 취소할 수 있어요');
       data.status = 'cancelled';
     }
     if (body?.status === 'sent' && o.status === 'cancelled') data.status = 'sent';
     if (!Object.keys(data).length) return { ok: true };
     await this.prisma.salesOrder.update({ where: { id: o.id }, data });
     return { ok: true };
+  }
+
+  /** 어드민이 플래너에 계정 붙이기(업체가 플래너 계정을 알려 줬을 때) */
+  async adminLinkPlanner(plannerId: string, body: any) {
+    const id = cleanText(plannerId, 60);
+    const userId = cleanText(body?.userId, 60);
+    if (!userId) throw new BadRequestException('연결할 계정을 골라 주세요');
+    const planner = await this.prisma.salesPlanner.findUnique({ where: { id }, select: { id: true, userId: true } });
+    if (!planner) throw new NotFoundException('플래너를 찾을 수 없어요');
+    if (planner.userId && planner.userId !== userId) throw new BadRequestException('먼저 지금 연결을 풀어 주세요');
+    await this.linkPlannerUser(planner.id, userId);
+    return { ok: true };
+  }
+
+  /** 계정 연결 풀기 — 플래너 역할이었으면 일반 회원으로 되돌린다(쓴 빌지·판매 기록은 그대로) */
+  async adminUnlinkPlanner(plannerId: string) {
+    const planner = await this.prisma.salesPlanner.findUnique({ where: { id: cleanText(plannerId, 60) }, select: { id: true, userId: true } });
+    if (!planner) throw new NotFoundException('플래너를 찾을 수 없어요');
+    if (!planner.userId) return { ok: true };
+    const userId = planner.userId;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.salesPlanner.update({ where: { id: planner.id }, data: { userId: null } });
+      await tx.user.updateMany({ where: { id: userId, role: 'planner' }, data: { role: 'general' } });
+    });
+    this.logger.log(`플래너 계정 연결 풀기 planner=${planner.id} user=${userId}`);
+    return { ok: true };
+  }
+
+  /** 계정 찾기 — 이름 · 이메일 · 휴대폰(4자리 이상) */
+  async adminSearchUsers(q: string) {
+    const s = cleanText(q, 40);
+    if (s.length < 2) return { users: [] };
+    const digits = s.replace(/[^0-9]/g, '');
+    const users = await this.prisma.user.findMany({
+      where: {
+        isActive: true,
+        mergedToUserId: null,
+        OR: [
+          { name: { contains: s, mode: 'insensitive' } },
+          { email: { contains: s, mode: 'insensitive' } },
+          ...(digits.length >= 4 ? [{ phone: { contains: digits } }] : []),
+        ],
+      },
+      select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true, salesPlanner: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    return { users };
   }
 
   /** 사회자 고르기 — 승인된 사회자 이름 찾기 */
