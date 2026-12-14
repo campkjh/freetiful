@@ -14,6 +14,7 @@ import { ChatRealtimeService } from '../chat/chat-realtime.service';
 import { MessageTypeEnum } from '../chat/dto/chat.dto';
 import { REFUND_BLOCK_MESSAGE, paymentPaidAt, refundVerdict } from './refund-policy';
 import { SETTLED_REFUND_BLOCK_MESSAGE, claimRefund } from '../settlement/settlement-refund';
+import { SalesService } from '../sales/sales.service';
 import axios from 'axios';
 import { randomUUID } from 'crypto';
 
@@ -32,6 +33,7 @@ export class PaymentService {
     private notificationService: NotificationService,
     private chatService: ChatService,
     private chatRealtimeService: ChatRealtimeService,
+    private salesService: SalesService,
   ) {
     this.tossSecretKey = this.config.get<string>('TOSS_SECRET_KEY', '');
   }
@@ -546,6 +548,10 @@ export class PaymentService {
         }
       }
       if (!payment) {
+        // 플래너 판매 견적(sales_orders, 261214)의 토스 결제일 수 있다 — 같은 규칙(DB 키로 토스 재조회)으로 그쪽이 확정
+        const sales = await this.salesService.handleTossWebhook({ orderId: orderId || null, paymentKey: paymentKey || null, toss });
+        if (sales === 'unavailable') throw new TossLookupUnavailableError(`플래너 견적 토스 조회 장애 ${tag}`);
+        if (sales === 'handled') return { ok: true };
         this.logger.warn(`웹훅 대상 결제 없음 ${tag}`);
         return { ok: true };
       }

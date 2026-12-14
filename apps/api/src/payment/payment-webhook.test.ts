@@ -57,7 +57,9 @@ function setup(rows: Row[], toss: any[]) {
   const realtime: any = { emitPersistedMessage: async () => {}, emitDashboardUpdated: () => {} };
   const notification: any = { createNotification: async () => {} };
   const config: any = { get: () => 'test_sk_dummy' };
-  const service = new PaymentService(prisma, config, notification, chat, realtime);
+  // 플래너 판매 견적(261214) — 결제 표에 없는 키를 넘겨받는 쪽. 이 테스트들은 결제 표만 본다
+  const sales: any = { handleTossWebhook: async () => 'not_mine' };
+  const service = new PaymentService(prisma, config, notification, chat, realtime, sales);
   (service as any).logger = { log() {}, warn: (m: string) => calls.warns.push(m), error: (m: string) => calls.errors.push(m) };
   return { service, calls, setTossFail: (f: { status?: number } | null) => { tossFail = f; } };
 }

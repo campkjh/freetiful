@@ -1868,3 +1868,95 @@ model WelcomeSecretEntry {
   @@index([instagramId])
   @@map("welcome_secret_entries")
 }
+
+// ─── 플래너 판매 제휴(261214 조앤힐컨설팅부터) ─────────────────────────────
+// 웨딩플래너·컨설팅 업체가 고객에게 프리티풀 전문사회자를 판다. 플래너마다 고유 링크(/planner/<token>)로 견적을 만들고,
+// 견적 링크(/pay/<code>)를 고객에게 보내면 고객이 바로 결제한다 → 어떤 플래너가 팔았는지·업체 수수료가 자동으로 잡힌다.
+// 기존 Payment(사회자가 정해진 뒤 결제)와 달리 결제가 먼저고 사회자는 결제 뒤 7일 안에 배정한다 — 그래서 표를 따로 둔다.
+
+/// 판매 제휴 업체 — 수수료율(%)·상품(이름·가격)·업체 관리자 조회 링크
+model SalesPartner {
+  id             String   @id @default(uuid())
+  name           String
+  /// 판매수수료 % (조앤힐 30 = 35만원 중 10.5만원)
+  commissionRate Int      @default(30)
+  /// [{ key, name, price }] — 플래너가 견적에서 고르는 상품(가격은 VAT 포함, 플래너가 못 바꾼다)
+  products       Json
+  /// 업체 관리자가 보는 판매 현황 링크(/partner/<token>)
+  accessToken    String   @unique
+  isActive       Boolean  @default(true)
+  memo           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  planners SalesPlanner[]
+  orders   SalesOrder[]
+
+  @@map("sales_partners")
+}
+
+/// 제휴 업체 소속 플래너 — 개인 링크(/planner/<token>)로 견적을 만든다
+model SalesPlanner {
+  id          String   @id @default(uuid())
+  partnerId   String
+  name        String
+  phone       String?
+  accessToken String   @unique
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  partner SalesPartner @relation(fields: [partnerId], references: [id])
+  orders  SalesOrder[]
+
+  @@index([partnerId])
+  @@map("sales_planners")
+}
+
+/// 플래너가 보낸 견적 = 고객 결제 링크(/pay/<code>) 한 장. 결제·환불·사회자 배정이 이 줄에 쌓인다.
+model SalesOrder {
+  id                   String    @id @default(uuid())
+  /// 고객 결제 링크 주소 조각
+  code                 String    @unique
+  partnerId            String
+  plannerId            String
+  productName          String
+  /// 고객 결제 금액(VAT 포함)
+  amount               Int
+  /// 견적 만든 때의 업체 수수료율(나중에 업체 수수료율이 바뀌어도 이 견적은 그대로)
+  commissionRate       Int
+  customerName         String
+  customerPhone        String?
+  weddingDate          DateTime? @db.Date
+  /// "13:30"
+  weddingTime          String?
+  venue                String?
+  memo                 String?
+  /// sent(결제 전) · waiting_for_deposit(가상계좌 입금 대기) · paid · cancelled(결제 전 취소) · refunded(전액 환불)
+  status               String    @default("sent")
+  /// 카드 · 토스페이 · 계좌이체 · 가상계좌 · 법인계좌 입금(어드민 확인) …
+  payMethod            String?
+  tossOrderId          String?   @unique
+  tossPaymentKey       String?   @unique
+  paidAt               DateTime?
+  /// 환불한 금액 합(부분 환불이면 status 는 paid 그대로)
+  refundAmount         Int       @default(0)
+  refundedAt           DateTime?
+  refundReason         String?
+  /// waiting(배정 전) · assigned(배정·고객 안내) · confirmed(고객 확정) · done(본식 완료)
+  assignStatus         String    @default("waiting")
+  assignedProProfileId String?
+  assignedProName      String?
+  assignedAt           DateTime?
+  adminNote            String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  partner SalesPartner @relation(fields: [partnerId], references: [id])
+  planner SalesPlanner @relation(fields: [plannerId], references: [id])
+
+  @@index([partnerId, status])
+  @@index([plannerId, createdAt])
+  @@index([paidAt])
+  @@map("sales_orders")
+}
