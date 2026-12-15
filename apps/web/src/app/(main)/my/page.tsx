@@ -65,8 +65,6 @@ function truncateEmail(email: string, max = 24): string {
 }
 
 const TOSS = (name: string) => `/icons/toss/${name}.svg`;
-/** 사회자 '행사 기사 작성 신청'(261214 기획) — 기사 작성팀 구글 폼 주소. 비어 있으면 줄을 안 보여 준다(주소 받으면 여기만 채움) */
-const ARTICLE_REQUEST_URL = '';
 
 /** '프로필 편집/설정' 아이콘 자리에 내 프로필 사진(사장 지시 260925) — 못 불러오면 원래 사람 아이콘 */
 function ProfilePhotoIcon({ src, size, iconSize }: { src: string; size: number; iconSize: number }) {
@@ -315,13 +313,7 @@ export default function MyPage() {
         }]
       : []),
     // 플래너(제휴 웨딩플래너 계정) 견적서 · 고객 관리는 마이가 아니라 하단 탭 '플래너'(매칭 자리, 261215 사장)
-    // 행사 기사 작성 신청 — 사회자만. 행사 뒤 사진·정보를 폼에 올리면 기사 작성팀이 인터넷 기사로 게재(개인 브랜딩)
-    ...(isProUser && ARTICLE_REQUEST_URL
-      ? [{
-          title: '브랜딩',
-          rows: [{ k: 'article', icon: 'pencil', title: '행사 기사 작성 신청하기', desc: '행사 사진 올리면 기사로 게재', onClick: () => window.open(ARTICLE_REQUEST_URL, '_blank', 'noopener') }],
-        }]
-      : []),
+    // 행사 기사 작성 신청은 마이가 아니라 프로필 수정 '언론 기사' 칸 맨 위(261215 사장 '프로필 수정에 있게끔') → /my/article-request
     {
       title: '나의 활동',
       rows: [

@@ -105,9 +105,20 @@ export class ProController {
       regions?: string[];
       tags?: string[];
       isProfileHidden?: boolean;
+      articleLinks?: string[];
     },
   ) {
     return this.proService.submitRegistration(req.user.id, body);
+  }
+
+  // ─── 언론 기사 링크 미리보기(261215) ─────────────────────────────────────
+
+  @Post('article-preview')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '기사 링크 카드 미리보기(그림·제목·설명 — 카톡 링크 카드처럼)' })
+  articlePreview(@Req() req, @Body() body: { url?: string }) {
+    return this.proService.articlePreview(req.user.id, body?.url);
   }
 
   // ─── 소개영상 직접 업로드 ────────────────────────────────────────────────

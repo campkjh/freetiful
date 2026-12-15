@@ -9,6 +9,7 @@ import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, Lo
 import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import { useAuthStore } from '@/lib/store/auth.store';
 import { prosApi } from '@/lib/api/pros.api';
+import ArticleLinkCard, { readArticleLinks, type ArticleLink } from '@/components/pros/ArticleLinkCard';
 import { usersApi } from '@/lib/api/users.api';
 import {
   WEDDING_OPTION_SUGGESTIONS,
@@ -84,6 +85,7 @@ function compactProfileForCache(profile: any) {
     detailHtml: profile.detailHtml,
     gender: profile.gender,
     youtubeUrl: profile.youtubeUrl,
+    articleLinks: profile.articleLinks,
     images: profile.images,
     categories: profile.categories,
     regions: profile.regions,
@@ -267,10 +269,105 @@ const POP_SPRING: Transition = { type: 'spring', stiffness: 520, damping: 26 };
 // 상세설명 서식 도구 버튼(폭 32 — 묶음 다섯 개가 375 폭에서 두 줄에 들어간다)
 const TOOL_BTN = 'flex h-9 min-w-[32px] items-center justify-center rounded-[10px] px-1.5 text-[#4E5968] transition-colors active:bg-[#E5E8EB] lg:hover:bg-[#EEF0F3]';
 
-/** 묶음 — 제목 18 · 회색 설명 · 오른쪽 보조(개수) + 내용. QdBody 직계 칸이라 차례로 들어온다 */
-function EditSection({ title, desc, aside, children }: { title: string; desc?: string; aside?: React.ReactNode; children: React.ReactNode }) {
+/**
+ * 위 칩(261215 사장 '프로필 작성하는 거에 상단 헤더에 해당 위치로 갈 수 있는 칩들') — 머리 바로 아래 붙어 따라오고,
+ * 누르면 그 묶음으로 미끄러져 가며, 스크롤하면 지금 보는 묶음 칩이 까맣게 켜진다(켜진 칩은 줄 가운데로).
+ * 묶음 = EditSection id(pe-<id>) · 칩 줄 높이 52 → 묶음 scroll-margin-top 이 머리 56 + 칩 52 + 여유 16.
+ */
+const PE_SECTIONS = [
+  { id: 'basic', label: '기본 정보' },
+  { id: 'visibility', label: '공개 설정' },
+  { id: 'intro', label: '한줄 소개' },
+  { id: 'career', label: '경력' },
+  { id: 'region', label: '지역' },
+  { id: 'photo', label: '사진' },
+  { id: 'lang', label: '언어' },
+  { id: 'video', label: '영상' },
+  { id: 'press', label: '언론 기사' },
+  { id: 'detail', label: '상세설명' },
+] as const;
+type PeSectionId = (typeof PE_SECTIONS)[number]['id'];
+
+function ProEditChips() {
+  const [active, setActive] = useState<PeSectionId>('basic');
+  const barRef = useRef<HTMLDivElement>(null);
+  const lockUntil = useRef(0);
+
+  useEffect(() => {
+    let raf = 0;
+    const calc = () => {
+      raf = 0;
+      if (Date.now() < lockUntil.current) return; // 칩을 눌러 미끄러지는 동안은 누른 칩 그대로
+      const line = (barRef.current?.getBoundingClientRect().bottom ?? 110) + 28;
+      let cur: PeSectionId = PE_SECTIONS[0].id;
+      for (const sec of PE_SECTIONS) {
+        const el = document.getElementById(`pe-${sec.id}`);
+        if (el && el.getBoundingClientRect().top <= line) cur = sec.id;
+      }
+      // 맨 끝까지 내렸으면 마지막 묶음(짧아서 선까지 못 올라오는 경우)
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = PE_SECTIONS[PE_SECTIONS.length - 1].id;
+      setActive(cur);
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(calc); };
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    calc();
+    return () => {
+      window.removeEventListener('scroll', on);
+      window.removeEventListener('resize', on);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  // 켜진 칩을 줄 가운데로(세로 스크롤은 건드리지 않게 scrollLeft 만)
+  useEffect(() => {
+    const bar = barRef.current;
+    const chip = bar?.querySelector<HTMLElement>(`[data-pe-chip="${active}"]`);
+    if (!bar || !chip) return;
+    bar.scrollTo({ left: Math.max(0, chip.offsetLeft - (bar.clientWidth - chip.offsetWidth) / 2), behavior: 'smooth' });
+  }, [active]);
+
+  const go = (id: PeSectionId) => {
+    const el = document.getElementById(`pe-${id}`);
+    if (!el) return;
+    setActive(id);
+    lockUntil.current = Date.now() + 900;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <section>
+    <nav
+      aria-label="프로필 수정 묶음 바로가기"
+      className="sticky z-[19] bg-white shadow-[0_1px_0_#F2F4F6]"
+      style={{ top: 'calc(56px + var(--ft-sat))' }}
+    >
+      <div ref={barRef} className="scrollbar-hide flex gap-2 overflow-x-auto px-6 py-2">
+        {PE_SECTIONS.map((sec) => {
+          const on = sec.id === active;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              data-pe-chip={sec.id}
+              aria-current={on ? 'true' : undefined}
+              onClick={() => go(sec.id)}
+              className={`h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold transition-colors duration-200 active:scale-[0.96] ${
+                on ? 'bg-[#191F28] text-white' : 'bg-[#F2F4F6] text-[#4E5968]'
+              }`}
+            >
+              {sec.label}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+/** 묶음 — 제목 18 · 회색 설명 · 오른쪽 보조(개수) + 내용. QdBody 직계 칸이라 차례로 들어온다 · id = 위 칩(ProEditChips) 자리 */
+function EditSection({ id, title, desc, aside, children }: { id?: PeSectionId; title: string; desc?: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section id={id ? `pe-${id}` : undefined} style={id ? { scrollMarginTop: 'calc(56px + var(--ft-sat) + 68px)' } : undefined}>
       <div className="mb-4 flex items-baseline justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[18px] font-semibold leading-[1.4] tracking-[-0.3px] text-[#191F28]">{title}</h2>
@@ -433,6 +530,12 @@ export default function ProEditPage() {
     }
   });
   const [videos, setVideos] = useState<string[]>([]);
+  // 언론 기사 링크(261215) — 서버 값을 받은 뒤에만 저장에 싣는다(못 받았는데 빈 목록을 보내 지우지 않게)
+  const [articles, setArticles] = useState<ArticleLink[]>([]);
+  const [articlesReady, setArticlesReady] = useState(false);
+  const [articleInput, setArticleInput] = useState('');
+  const [articleAdding, setArticleAdding] = useState(false);
+  const articlesDirtyRef = useRef(false);
   const [showYoutubeSearch, setShowYoutubeSearch] = useState(false);
   const [ytChannelQuery, setYtChannelQuery] = useState('');
   const [ytChannels, setYtChannels] = useState<Array<{ id: string; title: string; description: string; thumbnail: string }>>([]);
@@ -471,6 +574,32 @@ export default function ProEditPage() {
 
   const removeVideo = (url: string) => {
     setVideos((prev) => prev.filter((v) => v !== url));
+  };
+
+  // 기사 링크 넣기 — 서버가 그 주소를 읽어 카드(그림·제목·설명)로 돌려준다(카톡 링크 카드처럼)
+  const addArticle = async () => {
+    const raw = articleInput.trim();
+    if (!raw || articleAdding || !articlesReady) return;
+    const flash = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2500); };
+    if (articles.length >= 10) return flash('기사 링크는 10개까지 넣을 수 있어요');
+    setArticleAdding(true);
+    try {
+      const { link } = await prosApi.articlePreview(raw);
+      if (articles.some((a) => a.url === link.url)) flash('이미 넣은 기사예요');
+      else {
+        articlesDirtyRef.current = true;
+        setArticles((prev) => [...prev, link]);
+        setArticleInput('');
+      }
+    } catch (e: any) {
+      flash(String(e?.response?.data?.message || '링크를 불러오지 못했어요. 주소를 확인해 주세요'));
+    } finally {
+      setArticleAdding(false);
+    }
+  };
+  const removeArticle = (url: string) => {
+    articlesDirtyRef.current = true;
+    setArticles((prev) => prev.filter((a) => a.url !== url));
   };
 
   // YouTube 검색 닫기(뒤로·완료 공통) — 검색 상태 초기화
@@ -599,6 +728,10 @@ export default function ProEditPage() {
       // DOM 반영은 아래 동기화 effect가 처리 (포커스/입력 중엔 안 건드려 커서·내용 보존)
     }
     if (p.gender) setGender(p.gender);
+    if (Array.isArray(p.articleLinks) && !articlesDirtyRef.current) {
+      setArticles(readArticleLinks(p.articleLinks));
+      setArticlesReady(true);
+    }
     if (p.youtubeUrl) {
       const urls = String(p.youtubeUrl).split(/\n+/).map((u: string) => u.trim()).filter(Boolean);
       setVideos((prev) => Array.from(new Set([...urls, ...prev])));
@@ -966,6 +1099,7 @@ export default function ProEditPage() {
         category: category || undefined,
         regions: selectedRegions,
         services: servicesPayload,
+        ...(articlesReady ? { articleLinks: articles.map((a) => a.url) } : {}),
       };
 
       // 프로필 저장과 사진 동기화는 서로 독립 — 병렬 실행해 순차 대기(저장 느림) 제거
@@ -1004,6 +1138,7 @@ export default function ProEditPage() {
         detailHtml: currentDetailHtml,
         youtubeUrl: videos.filter(Boolean).join('\n'),   // 여러 영상 — 개행 조인(단일 데이터 호환)
         isProfileHidden,
+        articleLinks: Array.isArray(editResponse?.articleLinks) ? editResponse.articleLinks : articles,
         // 전문영역은 안 바꿨다 — 서버가 돌려준 값(없으면 불러온 값) 그대로
         tags: Array.isArray(editResponse?.tags) ? editResponse.tags : selectedCategories,
         images: syncedImages || editResponse?.images,
@@ -1031,7 +1166,9 @@ export default function ProEditPage() {
       }, 1000);
     } catch (e) {
       console.error('프로필 저장 실패:', e);
-      setToast('저장에 실패했습니다. 다시 시도해주세요.');
+      const status = (e as any)?.response?.status;
+      const serverMsg = (e as any)?.response?.data?.message;
+      setToast(status === 400 && typeof serverMsg === 'string' ? serverMsg : '저장에 실패했습니다. 다시 시도해주세요.');
       setTimeout(() => setToast(''), 2500);
     } finally {
       setSaving(false);
@@ -1045,11 +1182,12 @@ export default function ProEditPage() {
 
       {/* ─── Header — 퀵매칭 어법(뒤로 + 큰 제목 아래→위 페이드) ─── */}
       <MyDetailHeader title="프로필 수정" sub="고객에게 보이는 사회자 프로필이에요" />
+      <ProEditChips />
 
       {/* ─── 본문 — 묶음(직계 칸)이 오른쪽→왼쪽으로 차례 등장. 시트·토스트는 밖에(안에 두면 늦게 미끄러진다) ─── */}
-      <QdBody className="space-y-11 px-6 pb-8 pt-1">
+      <QdBody className="space-y-11 px-6 pb-8 pt-5">
         {/* ─── 1. 기본 정보 ─── */}
-        <EditSection title="기본 정보">
+        <EditSection id="basic" title="기본 정보">
           <RgField label="이름" hint={<span className="inline-flex items-center gap-1"><LockIcon size={12} />이름은 바꿀 수 없어요</span>}>
             <div className="qd-input flex items-center !bg-[#F9FAFB] !text-[#8B95A1]">
               <span className="truncate">{name || '-'}</span>
@@ -1081,7 +1219,7 @@ export default function ProEditPage() {
         </EditSection>
 
         {/* ─── 프로필 공개 설정 — 누르는 즉시 서버 반영 ─── */}
-        <EditSection title="프로필 공개 설정">
+        <EditSection id="visibility" title="프로필 공개 설정">
           <div className="qd-card px-[18px] py-2.5">
             <RgToggle
               checked={isProfileHidden}
@@ -1094,7 +1232,7 @@ export default function ProEditPage() {
         </EditSection>
 
         {/* ─── 2. 한줄 소개 ─── */}
-        <EditSection title="한줄 소개" aside={<Count n={intro.length} max={50} />}>
+        <EditSection id="intro" title="한줄 소개" aside={<Count n={intro.length} max={50} />}>
           <input
             type="text"
             value={intro}
@@ -1106,7 +1244,7 @@ export default function ProEditPage() {
         </EditSection>
 
         {/* ─── 3. 경력 — 칸을 누르면 1~30년 시트, 아래 칩은 바로 고르기 ─── */}
-        <EditSection title="경력">
+        <EditSection id="career" title="경력">
           <SheetPicker value={`${careerYears}년`} onClick={() => setShowCareerSheet(true)} />
           <div className="mt-3 flex flex-wrap gap-2">
             {[1, 3, 5, 7, 10, 15, 20, 25, 30].map((y) => (
@@ -1116,7 +1254,7 @@ export default function ProEditPage() {
         </EditSection>
 
         {/* ─── 5. 행사 가능 지역 ─── */}
-        <EditSection title="행사 가능 지역" desc="여러 곳을 고를 수 있어요">
+        <EditSection id="region" title="행사 가능 지역" desc="여러 곳을 고를 수 있어요">
           <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
             {REGIONS.map((region) => (
               <RgOption key={region} on={selectedRegions.includes(region)} onClick={() => toggleRegion(region)} label={region} />
@@ -1125,7 +1263,7 @@ export default function ProEditPage() {
         </EditSection>
 
         {/* ─── 6. 프로필 사진 — 대표는 파란 테두리 + 배지(톡), 나머지는 '대표로' ─── */}
-        <EditSection title="프로필 사진" aside={<Count n={photos.length} max={10} />}>
+        <EditSection id="photo" title="프로필 사진" aside={<Count n={photos.length} max={10} />}>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             <button
               type="button"
@@ -1183,7 +1321,7 @@ export default function ProEditPage() {
         </EditSection>
 
         {/* ─── 8. 언어 ─── */}
-        <EditSection title="언어" desc="여러 개 고를 수 있어요">
+        <EditSection id="lang" title="언어" desc="여러 개 고를 수 있어요">
           <div className="flex flex-wrap gap-2">
             {LANGUAGES.map((lang) => (
               <RgChip key={lang} on={languages.includes(lang)} onClick={() => toggleLanguage(lang)}>{lang}</RgChip>
@@ -1192,7 +1330,7 @@ export default function ProEditPage() {
         </EditSection>
 
         {/* ─── 10. 소개영상 ─── */}
-        <EditSection title="소개영상">
+        <EditSection id="video" title="소개영상">
           <div className="space-y-2.5">
             {videos.map((url, i) => {
               const isUploadedVideo = url.includes('/uploads/');
@@ -1269,8 +1407,52 @@ export default function ProEditPage() {
           </div>
         </EditSection>
 
+        {/* ─── 언론 기사 링크(261215) — 넣으면 카톡 링크 카드처럼(그림·제목·설명) · 상세 화면 '언론 보도'에 보인다 ─── */}
+        <EditSection id="press" title="언론 기사" desc="기사 링크를 넣으면 카드로 보여요" aside={<Count n={articles.length} max={10} />}>
+          <div className="space-y-2.5">
+            {/* 행사 기사 작성 신청(261215 사장 '행사기사 작성하기는 프로필 수정에 있게끔') — 기사가 나오면 아래에 링크를 넣는다 */}
+            <button
+              type="button"
+              onClick={() => router.push('/my/article-request')}
+              className="qd-card flex w-full items-center gap-3 p-4 text-left transition-transform active:scale-[0.985]"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-[#E8F3FF]">
+                <img src="/icons/toss/document.svg" alt="" className="h-6 w-6" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] font-bold text-[#191F28]">행사 기사 작성 신청하기</span>
+                <span className="mt-0.5 block text-[13.5px] text-[#8B95A1]">행사 경력을 기사로 남겨보세요</span>
+              </span>
+              <ChevronRightIcon size={18} className="shrink-0 text-[#B0B8C1]" />
+            </button>
+            {articles.map((a) => (
+              <ArticleLinkCard key={a.url} link={a} onRemove={() => removeArticle(a.url)} />
+            ))}
+            <div className="flex gap-2">
+              <input
+                type="url"
+                inputMode="url"
+                value={articleInput}
+                onChange={(e) => setArticleInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addArticle(); } }}
+                placeholder="기사 링크 붙여넣기 (https://…)"
+                disabled={!articlesReady}
+                className="qd-input min-w-0 flex-1 disabled:bg-[#F9FAFB]"
+              />
+              <button
+                type="button"
+                onClick={() => void addArticle()}
+                disabled={!articleInput.trim() || articleAdding || !articlesReady}
+                className="flex h-[60px] shrink-0 items-center justify-center rounded-[16px] bg-[#E8F3FF] px-5 text-[16px] font-semibold text-[#3182F6] transition-transform active:scale-[0.97] disabled:opacity-50"
+              >
+                {articleAdding ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-label="불러오는 중" /> : '추가'}
+              </button>
+            </div>
+          </div>
+        </EditSection>
+
         {/* ─── 10-1. 상세설명 (서식 도구 + 에디터 한 칸, 포커스면 파란 테두리) ─── */}
-        <EditSection title="상세설명" desc="프로필 상세페이지에 보이는 자기소개예요">
+        <EditSection id="detail" title="상세설명" desc="프로필 상세페이지에 보이는 자기소개예요">
           <div className="overflow-hidden rounded-[16px] border-[1.5px] border-[#E5E8EB] transition-colors focus-within:border-[#3182F6]">
             {/* 서식 도구 — 묶음 단위로만 줄바꿈 · onMouseDown preventDefault 로 에디터 포커스(선택 영역) 유지 */}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-[#F2F4F6] bg-[#F9FAFB] px-2 py-1.5">

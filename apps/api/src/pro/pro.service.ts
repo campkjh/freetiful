@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   OnModuleInit,
   Logger,
+  HttpException,
 } from '@nestjs/common';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import type { Multer } from 'multer';
@@ -13,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ImageService, ImageProcessOptions } from '../image/image.service';
 import { VideoCompressService } from '../image/video-compress.service';
 import { DiscoveryService } from '../discovery/discovery.service';
+import { articlePreviewAllowed, cleanArticleUrl, fetchArticleCard, plainArticleCard, readArticleLinks, resolveArticleLinks } from './article-links';
 import { ChatRealtimeService } from '../chat/chat-realtime.service';
 
 const LEGACY_HANDOVER_PROFILES = [
@@ -844,8 +846,19 @@ export class ProService implements OnModuleInit {
       tags?: string[];
       /** 프로필 노출 숨김 여부 */
       isProfileHidden?: boolean;
+      /** 언론 기사 링크(주소만 — 카드 값은 서버가 읽어 채운다, article-links.ts) */
+      articleLinks?: string[];
     },
   ) {
+    // 기사 링크 — 틀린 주소면 아무것도 저장하기 전에 돌려보낸다(새 주소만 읽음 · 최대 6초)
+    let articleLinksField: { articleLinks: any } | Record<string, never> = {};
+    if (data.articleLinks !== undefined) {
+      const before = await this.prisma.proProfile.findUnique({ where: { userId }, select: { articleLinks: true } });
+      const r = await resolveArticleLinks(data.articleLinks, readArticleLinks(before?.articleLinks));
+      if ('error' in r) throw new BadRequestException(r.error);
+      articleLinksField = { articleLinks: r.links as any };
+    }
+
     // 전화번호만 업데이트 가능. 이름은 User.name (가입 시 설정) 을 그대로 사용 —
     // 프로 등록/수정 과정에서 User.name 을 덮어쓰면 일반 모드로 돌아와도 이름이 바뀌는 버그 발생
     if (data.phone !== undefined) {
@@ -876,6 +889,7 @@ export class ProService implements OnModuleInit {
       ...(data.detailHtml !== undefined ? { detailHtml: data.detailHtml } : {}),
       ...(data.isProfileHidden !== undefined ? { isProfileHidden: data.isProfileHidden } : {}),
       ...(Array.isArray(data.tags) ? { tags: Array.from(new Set(data.tags.filter(Boolean))) } : {}),
+      ...articleLinksField,
     };
 
     // 기존 프로필 존재 여부 체크: approved 이면 status 유지, 아니면 pending
@@ -1153,6 +1167,15 @@ export class ProService implements OnModuleInit {
       quality: 85,
     });
     return { path: processed.webpPath || processed.path, originalPath: processed.path };
+  }
+
+  /** 기사 링크 미리보기(프로필 수정 화면에서 넣자마자 카드로) — 읽기 실패면 글만 있는 카드 */
+  async articlePreview(userId: string, raw: unknown) {
+    const u = cleanArticleUrl(raw);
+    if (!u) throw new BadRequestException('열 수 없는 링크예요. 주소를 다시 확인해 주세요');
+    if (!articlePreviewAllowed(userId)) throw new HttpException('잠시 뒤에 다시 해 주세요', 429);
+    const card = await fetchArticleCard(u);
+    return { link: card ?? plainArticleCard(u), found: Boolean(card) };
   }
 
   private async getProfileByUserId(userId: string) {

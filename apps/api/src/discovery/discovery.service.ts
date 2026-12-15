@@ -307,6 +307,7 @@ export class DiscoveryService implements OnModuleInit {
           mainExperience: true,
           detailHtml: true,
           youtubeUrl: true,
+          articleLinks: true,
           isFeatured: true,
           showPartnersLogo: true,
           avgRating: true,

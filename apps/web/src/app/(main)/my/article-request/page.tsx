@@ -1,0 +1,107 @@
+'use client';
+
+/**
+ * 행사 기사 작성 신청(261215 사장 그림 '01 마이페이지 → 02 행사 기사 작성 신청') — 사회자 프로필 수정 '언론 기사' 칸의 [행사 기사 작성 신청하기]에서 온다(사장 '프로필 수정에 있게끔' — 마이 줄은 뺐다).
+ * 기사 작성 = 네오크리에이터포스트 언론국(이은수 대표) · 건당 50,000원 · 행사비 정산 때 공제.
+ *  STEP 1 자료양식 받기 → STEP 2 양식 안내대로 행사 사진 3장 이상 · 기본 정보 · 한줄평을 메일로 제출.
+ * 기사가 나오면 사회자가 프로필 수정 '언론 기사'에 링크를 넣는다 → 상세 화면 '언론 보도' 카드(카톡 링크 카드처럼).
+ * 양식 파일은 ARTICLE_FORM_URL(public 아래) — 아직 없으면 단추가 '메일로 양식 요청'이 된다.
+ */
+import { useEffect } from 'react';
+import { handleAppLinkClick } from '@/components/AppLinkSheet';
+import { MY_CARD, MyDetailHeader } from '../_components/detail-ui';
+
+const ARTICLE_FORM_URL = '';
+const ARTICLE_FORM_NAME = '행사기사_자료양식.hwp';
+const ARTICLE_EMAIL = 'jacobholy67@gmail.com';
+const FORM_REQUEST_HREF = `mailto:${ARTICLE_EMAIL}?subject=${encodeURIComponent('[프리티풀] 행사기사 자료양식 요청')}`;
+
+export default function ArticleRequestPage() {
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+
+  return (
+    <div className="mx-auto min-h-screen max-w-lg bg-white pb-12" style={{ letterSpacing: '-0.02em' }}>
+      <MyDetailHeader title="행사 기사 작성 신청" />
+
+      <div className="qd-body space-y-3 px-6 pt-1" onClickCapture={handleAppLinkClick}>
+        {/* 소개 */}
+        <section className={`${MY_CARD} p-5`}>
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#E8F3FF]">
+              <img src="/icons/toss/document.svg" alt="" className="h-7 w-7" />
+            </span>
+            <p className="text-[18px] font-bold leading-[1.4] text-[#191F28]">나의 행사 경력을<br />기사로 남겨보세요.</p>
+          </div>
+          <div className="mt-4 flex items-center justify-center gap-3 rounded-full bg-[#F2F7FF] px-4 py-2.5 text-[14.5px]">
+            <b className="font-bold text-[#3182F6]">건당 50,000원</b>
+            <span className="h-3.5 w-px bg-[#C9D6E8]" aria-hidden />
+            <span className="font-medium text-[#4E5968]">행사비 정산 시 공제</span>
+          </div>
+        </section>
+
+        {/* STEP 1 — 자료양식 */}
+        <section className={`${MY_CARD} p-5`}>
+          <h2 className="text-[17px] font-bold text-[#191F28]">STEP 1. 행사기사 자료양식</h2>
+          <div className="mt-3 flex items-center gap-2.5 rounded-[14px] bg-[#F9FAFB] py-2.5 pl-3.5 pr-2.5">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0">
+              <path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" stroke="#6B7684" strokeWidth="1.6" strokeLinejoin="round" />
+              <path d="M14 3v5h5M9 13h6M9 16.5h6" stroke="#6B7684" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-[#333D4B]">{ARTICLE_FORM_NAME}</span>
+            {ARTICLE_FORM_URL ? (
+              <a href={ARTICLE_FORM_URL} download={ARTICLE_FORM_NAME} target="_blank" rel="noopener" className="shrink-0 rounded-[10px] bg-[#3182F6] px-3.5 py-2 text-[14px] font-semibold text-white active:bg-[#1B64DA]">
+                양식 보기 / 다운로드
+              </a>
+            ) : (
+              <a href={FORM_REQUEST_HREF} className="shrink-0 rounded-[10px] bg-[#3182F6] px-3.5 py-2 text-[14px] font-semibold text-white active:bg-[#1B64DA]">
+                메일로 양식 요청
+              </a>
+            )}
+          </div>
+        </section>
+
+        {/* STEP 2 — 사진·자료 제출 */}
+        <section className={`${MY_CARD} p-5`}>
+          <h2 className="text-[17px] font-bold text-[#191F28]">STEP 2. 사진 및 자료 제출</h2>
+          <p className="mt-4 text-center text-[15.5px] font-medium leading-[1.6] text-[#333D4B]">
+            첨부된 행사기사 자료양식의 안내에 따라<br />행사 사진 및 정보를 제출해 주세요.
+          </p>
+          <p className="mx-auto mt-3 w-fit rounded-full bg-[#F2F7FF] px-4 py-2 text-center text-[14px] font-semibold text-[#3182F6]">
+            행사 사진 3장 이상 · 기본 정보 · 한줄평
+          </p>
+          <div className="mt-4 flex gap-2 rounded-[14px] bg-[#F9FAFB] px-3.5 py-3 text-[13.5px] leading-[1.6] text-[#4E5968]">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden className="mt-[1px] shrink-0">
+              <circle cx="12" cy="12" r="9" stroke="#8B95A1" strokeWidth="1.6" />
+              <path d="M12 11v5" stroke="#8B95A1" strokeWidth="1.8" strokeLinecap="round" />
+              <circle cx="12" cy="8" r="1.1" fill="#8B95A1" />
+            </svg>
+            <span>최초 신청 및 재신청 방법은 첨부 양식 내 안내사항을 확인해 주세요.</span>
+          </div>
+        </section>
+
+        {/* 기사가 나오면 — 프로필 수정 '언론 기사'에 링크(여기는 프로필 수정에서 들어온 곳이라 뒤로가기로 돌아간다) */}
+        <div className={`${MY_CARD} flex items-center gap-3 p-4`}>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F2F4F6]">
+            <img src="/icons/toss/share.svg" alt="" className="h-6 w-6" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold text-[#191F28]">기사가 나오면 프로필에 넣어 주세요</span>
+            <span className="mt-0.5 block text-[13px] text-[#8B95A1]">프로필 수정 → 언론 기사에 링크를 넣으면 카드로 보여요</span>
+          </span>
+        </div>
+
+        {/* 문의 */}
+        <section className={`${MY_CARD} p-5`}>
+          <div className="flex items-center gap-2">
+            <img src="/icons/toss/headphone.svg" alt="" className="h-6 w-6" />
+            <h2 className="text-[17px] font-bold text-[#191F28]">문의</h2>
+          </div>
+          <p className="mt-2 text-[15px] font-medium leading-[1.6] text-[#333D4B]">네오크리에이터포스트 언론국<br />이은수 대표</p>
+          <div className="my-3 h-px bg-[#F2F4F6]" />
+          <p className="text-[13px] text-[#8B95A1]">문의사항 E-mail</p>
+          <a href={`mailto:${ARTICLE_EMAIL}`} className="mt-0.5 inline-block text-[15.5px] font-semibold text-[#3182F6]">{ARTICLE_EMAIL}</a>
+        </section>
+      </div>
+    </div>
+  );
+}

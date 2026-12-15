@@ -29,6 +29,7 @@ import StyleIntroCard, { useProStyleSummary } from '@/components/pros/StyleIntro
 import ReviewKeywordOrb from '@/components/pros/ReviewKeywordOrb';
 import ReviewCommentRow from '@/components/pros/ReviewCommentRow';
 import InquirySheet from '@/components/pros/InquirySheet';
+import ArticleLinkCard, { readArticleLinks, type ArticleLink } from '@/components/pros/ArticleLinkCard';
 import { useImageTone } from '@/lib/image-tone';
 
 // ─── Brand Color ────────────────────────────────────────────
@@ -131,6 +132,8 @@ interface ProDetailData {
   youtubeId?: string;
   youtubeVideos: { id: string; title: string }[];
   uploadedVideos: { url: string; title: string }[];
+  /** 언론 기사 카드(261215 · 프로필 수정 '언론 기사') */
+  articles: ArticleLink[];
   faqs: { question: string; answer: string }[];
   rating: number;
   reviewCount: number;
@@ -411,6 +414,7 @@ function mapListProPreview(p: ProListItem, planTemplates: PlanTemplate[]): ProDe
     youtubeId: previewYoutubeId,
     youtubeVideos: previewYoutubeId ? [{ id: previewYoutubeId, title: `${p.name} ${proCategory} 진행 영상` }] : [],
     uploadedVideos: previewUploadedVideos,
+    articles: [], // 목록 미리보기엔 없다 — 상세를 받으면 채워진다
     faqs: [],
     rating: p.avgRating || 0,
     reviewCount: p.reviewCount || 0,
@@ -528,6 +532,7 @@ function mapApiProDetail(res: any, planTemplates: PlanTemplate[], recommendedPro
     youtubeId: ytId,
     youtubeVideos: ytIds.map((id, i) => ({ id, title: `${userName} ${proCategory} 진행 영상${ytIds.length > 1 ? ` ${i + 1}` : ''}` })),
     uploadedVideos,
+    articles: readArticleLinks(res.articleLinks),
     faqs,
     rating: res.avgRating || 0,
     reviewCount: res.reviewCount || 0,
@@ -1087,6 +1092,7 @@ export default function ProDetailPage() {
           youtubeId: ytId,
           youtubeVideos: ytIds.map((id, i) => ({ id, title: `${name} 사회자 진행 영상 ${i + 1}` })),
           uploadedVideos: localUploadedVideos,
+          articles: [],
           faqs: localFaqs,
           rating: 5.0,
           reviewCount: 0,
@@ -2050,6 +2056,16 @@ export default function ProDetailPage() {
               </section>
             )}
 
+            {/* 언론 보도 — 사회자가 넣은 기사 링크 카드(카톡 링크 카드처럼, 261215) */}
+            {pro.articles.length > 0 && (
+              <section id="desktop-articles" className="mt-14">
+                <SectionHead size="xl" eyebrow="PRESS" title="언론 보도" icon="/icons/pro-detail/notice.svg" className="mb-5" />
+                <div className={`grid gap-3 ${pro.articles.length === 1 ? 'grid-cols-1 max-w-[420px]' : 'grid-cols-2'}`}>
+                  {pro.articles.map((a) => <ArticleLinkCard key={a.url} link={a} />)}
+                </div>
+              </section>
+            )}
+
             {/* 사회자 정보 — 프로필 줄 + 타일 3칸(옆 붙박이 칸과 줄 목록이 나란히 겹쳐 보이지 않게) */}
             <section id="desktop-info" className="mt-14">
               <SectionHead size="xl" eyebrow="PROFILE" title="사회자 정보" icon="/icons/pro-detail/mic.svg" className="mb-5" />
@@ -2484,6 +2500,22 @@ export default function ProDetailPage() {
 
         {descriptionHtmlBlock}
 
+        </div>
+      )}
+
+      {/* ─── 언론 보도 — 사회자가 넣은 기사 링크 카드(카톡 링크 카드처럼, 261215) · 여러 개면 옆으로 넘긴다 ─── */}
+      {pro.articles.length > 0 && (
+        <div className={`px-5 py-6 ${CARD_CLS}`}>
+          <Reveal>
+            <SectionHead eyebrow="PRESS" title="언론 보도" icon="/icons/pro-detail/notice.svg" className="mb-4" />
+          </Reveal>
+          <Reveal delay={60}>
+            <div className={pro.articles.length === 1 ? '' : '-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 scrollbar-hide'}>
+              {pro.articles.map((a) => (
+                <ArticleLinkCard key={a.url} link={a} className={pro.articles.length === 1 ? '' : 'w-[78%] shrink-0 snap-start'} />
+              ))}
+            </div>
+          </Reveal>
         </div>
       )}
 

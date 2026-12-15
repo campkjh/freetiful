@@ -53,8 +53,17 @@ export const prosApi = {
     category?: string;
     regions?: string[];
     tags?: string[];
+    isProfileHidden?: boolean;
+    /** 언론 기사 링크(주소만 — 카드 값은 서버가 읽어 채운다) */
+    articleLinks?: string[];
   }) =>
     apiClient.post(`${BASE}/pro/register`, data, { timeout: 60000 }).then((r) => r.data),
+
+  /** 기사 링크 카드 미리보기(261215) — 읽기 실패면 글만 있는 카드(found=false) */
+  articlePreview: (url: string) =>
+    apiClient
+      .post(`${BASE}/pro/article-preview`, { url }, { timeout: 15000 })
+      .then((r) => r.data as { link: import('@/components/pros/ArticleLinkCard').ArticleLink; found: boolean }),
 
   updateMyProfile: (data: {
     shortIntro?: string;

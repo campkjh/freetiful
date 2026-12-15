@@ -290,6 +290,9 @@ model ProProfile {
   detailHtml       String?
   youtubeUrl       String?
   introVideoUrl    String? // 직접 업로드한 소개영상(/uploads/:id) — 유튜브(youtubeUrl)와 별개, 비율 원본 유지 재생
+  /// 언론 기사 링크(261215 사장 '프로필 수정에 기사 링크 · 카톡 링크 썸네일처럼') — [{url,title,description,image,site,host}] 최대 10개.
+  /// 카드 값은 저장할 때 서버가 그 주소를 읽어 채운다(사회자가 보낸 제목·그림을 믿지 않는다) · 규칙 = src/pro/article-links.ts
+  articleLinks     Json      @default("[]")
   isNationwide     Boolean   @default(false)
   profileViews     Int       @default(0)
   responseRate     Decimal?  @db.Decimal(5, 2)
