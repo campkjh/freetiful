@@ -6,8 +6,8 @@
  *    [＋ 플래너 추가] = 회원을 찾아 이 업체로 배정.
  *  · PlannerAssignModal = 회원관리 목록에서 권한을 '플래너'로 고를 때 업체를 고르는 창.
  *  · PlannerAssignPanel = 회원 상세의 '플래너 업체' 칸(배정·옮기기·풀기).
- * 배정 = POST /admin/planner-sales/users/:id/assign · 풀기 = .../unassign(플래너 권한이었으면 일반 회원으로). 쓴 빌지·판매 기록은 그대로.
- * 고객에게 보내는 링크는 플래너가 플래너 화면(/planner)에서 빌지를 쓰고 [공유하기]로 보내는 결제 링크(토스)다 — 어드민은 링크를 안 보낸다.
+ * 배정 = POST /admin/planner-sales/users/:id/assign · 풀기 = .../unassign(플래너 권한이었으면 일반 회원으로). 쓴 견적서·판매 기록은 그대로.
+ * 고객에게 보내는 링크는 플래너가 플래너 탭(/planner)에서 견적서를 쓰고 [공유하기]로 보내는 결제 링크(토스)다 — 어드민은 링크를 안 보낸다.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -70,7 +70,7 @@ export function PlannerPartnersAdmin() {
   const [ov, setOv] = useState<{ month: string; partners: Partner[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [np, setNp] = useState({ name: '', rate: '30', product: '결혼식 1부 전문사회자', price: '350000' });
+  const [np, setNp] = useState({ name: '', rate: '30' });
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -90,10 +90,10 @@ export function PlannerPartnersAdmin() {
       await adminFetch('POST', `${API}/partners`, {
         name: np.name,
         commissionRate: Number(np.rate),
-        products: [{ key: 'p1', name: np.product, price: Number(np.price.replace(/[^0-9]/g, '')) }],
+        // 상품은 안 보낸다 — 서버 기본 = 스탠다드 35만 · 프리미엄 45만(261215), 만든 뒤 [수정]에서 가격을 고친다
       });
       setAdding(false);
-      setNp({ name: '', rate: '30', product: '결혼식 1부 전문사회자', price: '350000' });
+      setNp({ name: '', rate: '30' });
       await load();
     } catch (e) {
       await adminAlert(`업체를 만들지 못했어요\n${msg(e, '')}`);
@@ -105,7 +105,7 @@ export function PlannerPartnersAdmin() {
   return (
     <div className="space-y-5">
       <p className="text-[13px] leading-relaxed text-[var(--admin-muted)]">
-        플래너 배정 = 회원관리에서 권한을 <b>플래너</b>로 고르고 업체를 고르면 돼요(여기 [＋ 플래너 추가]로도 돼요). 배정된 플래너는 앱 마이 › 플래너에서 빌지를 쓰고 결제 링크를 고객에게 보내요.
+        플래너 배정 = 회원관리에서 권한을 <b>플래너</b>로 고르고 업체를 고르면 돼요(여기 [＋ 플래너 추가]로도 돼요). 배정된 플래너는 앱 하단 <b>플래너</b> 탭에서 사회자(스탠다드·프리미엄)를 골라 견적서를 쓰고 고객에게 보내요 · 고객 관리도 거기서.
       </p>
       {error && <p className="adm-empty">{error}</p>}
       {!ov ? (
@@ -122,15 +122,10 @@ export function PlannerPartnersAdmin() {
               <span className="text-[13px]">수수료</span>
               <input className="adm-input sm" style={{ width: 70, height: 40 }} inputMode="numeric" value={np.rate} onChange={(e) => setNp({ ...np, rate: e.target.value.replace(/[^0-9]/g, '') })} />
               <span className="text-[13px]">%</span>
-            </FormRow>
-            <FormRow>
-              <input className="adm-input sm" style={{ width: 240, height: 40 }} placeholder="기본 상품 이름" value={np.product} onChange={(e) => setNp({ ...np, product: e.target.value })} />
-              <input className="adm-input sm" style={{ width: 130, height: 40 }} inputMode="numeric" placeholder="가격(VAT 포함)" value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value.replace(/[^0-9]/g, '') })} />
-              <span className="text-[13px]">원</span>
-              <button type="button" className="adm-btn primary sm" disabled={busy || !np.name.trim() || !np.price} onClick={create}>만들기</button>
+              <button type="button" className="adm-btn primary sm" disabled={busy || !np.name.trim()} onClick={create}>만들기</button>
               <button type="button" className="adm-btn ghost sm" onClick={() => setAdding(false)}>닫기</button>
             </FormRow>
-            <p className="text-[12px] text-[var(--admin-muted)]">기본 상품은 플래너가 빌지를 쓸 때 누르면 채워지는 버튼이에요. 총액은 플래너가 바꿀 수 있어요.</p>
+            <p className="text-[12px] text-[var(--admin-muted)]">상품은 스탠다드 사회자 350,000원 · 프리미엄 사회자 450,000원으로 만들어져요(VAT 포함). 플래너는 둘 중 하나를 골라 견적서를 보내고 금액은 못 바꿔요 — 가격은 만든 뒤 [수정]에서.</p>
           </div>
         ) : (
           <button type="button" className="adm-btn weak" onClick={() => setAdding(true)}>＋ 플래너 업체 추가</button>
@@ -142,9 +137,8 @@ export function PlannerPartnersAdmin() {
 
 function PartnerCard({ p, reload }: { p: Partner; reload: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState<{ name: string; rate: string; product: string; price: string } | null>(null);
+  const [edit, setEdit] = useState<{ name: string; rate: string; products: Array<{ key: string; name: string; price: string }> } | null>(null);
   const [adding, setAdding] = useState(false);
-  const prod = p.products[0];
   const linked = p.planners.filter((pl) => pl.user);
   const loose = p.planners.filter((pl) => !pl.user && (pl.tally.sent > 0 || pl.tally.paidCount > 0));
 
@@ -175,10 +169,16 @@ function PartnerCard({ p, reload }: { p: Partner; reload: () => Promise<void> })
                 <span className="text-[13px]">수수료</span>
                 <input className="adm-input sm" style={{ width: 64 }} inputMode="numeric" value={edit.rate} onChange={(e) => setEdit({ ...edit, rate: e.target.value.replace(/[^0-9]/g, '') })} aria-label="수수료율" />
                 <span className="text-[13px]">%</span>
-                <input className="adm-input sm" style={{ width: 200 }} value={edit.product} onChange={(e) => setEdit({ ...edit, product: e.target.value })} aria-label="기본 상품" />
-                <input className="adm-input sm" style={{ width: 110 }} inputMode="numeric" value={edit.price} onChange={(e) => setEdit({ ...edit, price: e.target.value.replace(/[^0-9]/g, '') })} aria-label="기본 상품 가격" />
-                <span className="text-[13px]">원</span>
-                <button type="button" className="adm-btn primary sm" disabled={busy || !edit.name.trim()} onClick={() => patchPartner({ name: edit.name, commissionRate: Number(edit.rate), products: [{ key: prod?.key || 'p1', name: edit.product, price: Number(edit.price) }] }, '바꿨어요 — 이미 쓴 빌지는 쓴 때 금액·수수료율 그대로예요')}>저장</button>
+                {edit.products.map((x, i) => (
+                  <span key={x.key} className="inline-flex items-center gap-1">
+                    <span className="text-[13px]">{x.name}</span>
+                    <input className="adm-input sm" style={{ width: 100 }} inputMode="numeric" value={x.price} aria-label={`${x.name} 가격`}
+                      onChange={(e) => setEdit({ ...edit, products: edit.products.map((y, j) => (j === i ? { ...y, price: e.target.value.replace(/[^0-9]/g, '') } : y)) })} />
+                    <span className="text-[13px]">원</span>
+                  </span>
+                ))}
+                <button type="button" className="adm-btn primary sm" disabled={busy || !edit.name.trim() || edit.products.some((x) => !x.price)}
+                  onClick={() => patchPartner({ name: edit.name, commissionRate: Number(edit.rate), products: edit.products.map((x) => ({ key: x.key, name: x.name, price: Number(x.price) })) }, '바꿨어요 — 이미 쓴 견적서는 쓴 때 금액·수수료율 그대로예요')}>저장</button>
                 <button type="button" className="adm-btn ghost sm" onClick={() => setEdit(null)}>닫기</button>
               </>
             ) : (
@@ -186,7 +186,7 @@ function PartnerCard({ p, reload }: { p: Partner; reload: () => Promise<void> })
                 <b className="text-[16px]">{p.name}</b>
                 <span className="adm-badge blue">수수료 {p.commissionRate}%</span>
                 {p.products.map((x) => <span key={x.key} className="adm-badge">{x.name} {won(x.price)}</span>)}
-                <button type="button" className="adm-btn ghost sm" onClick={() => setEdit({ name: p.name, rate: String(p.commissionRate), product: prod?.name || '', price: String(prod?.price || '') })}>수정</button>
+                <button type="button" className="adm-btn ghost sm" onClick={() => setEdit({ name: p.name, rate: String(p.commissionRate), products: p.products.map((x) => ({ key: x.key, name: x.name, price: String(x.price) })) })}>수정</button>
               </>
             )}
             <span className="grow" />
@@ -212,7 +212,7 @@ function PartnerCard({ p, reload }: { p: Partner; reload: () => Promise<void> })
             busy={busy}
             onCancel={() => setAdding(false)}
             onPick={async (u) => {
-              if (u.salesPlanner && !(await adminConfirm({ title: `${u.name}님은 이미 플래너예요`, description: `${p.name}(으)로 옮길까요? 그동안 쓴 빌지·판매 기록은 원래 업체에 그대로 남아요.`, confirmText: '옮기기' }))) return;
+              if (u.salesPlanner && !(await adminConfirm({ title: `${u.name}님은 이미 플래너예요`, description: `${p.name}(으)로 옮길까요? 그동안 쓴 견적서·판매 기록은 원래 업체에 그대로 남아요.`, confirmText: '옮기기' }))) return;
               act(() => assignUser(u.id, p.id, false), `${u.name}님을 ${p.name} 플래너로 배정했어요`);
             }}
           />
@@ -247,7 +247,7 @@ function PartnerCard({ p, reload }: { p: Partner; reload: () => Promise<void> })
                   <td className="r whitespace-nowrap">
                     {pl.user && (
                       <button type="button" className="adm-btn ghost sm" disabled={busy} onClick={async () => {
-                        if (await adminConfirm({ title: `${pl.name} 플래너 배정을 풀까요?`, description: '플래너 권한이면 일반 회원으로 돌아가고 빌지 화면을 못 써요. 쓴 빌지·판매 기록은 그대로예요.', confirmText: '배정 풀기' })) {
+                        if (await adminConfirm({ title: `${pl.name} 플래너 배정을 풀까요?`, description: '플래너 권한이면 일반 회원으로 돌아가고 견적서 화면을 못 써요. 쓴 견적서·판매 기록은 그대로예요.', confirmText: '배정 풀기' })) {
                           act(() => adminFetch('POST', `${API}/planners/${pl.id}/unlink`, {}), '배정을 풀었어요');
                         }
                       }}>배정 풀기</button>
@@ -351,7 +351,7 @@ export function PlannerAssignModal({ user, onClose, onDone }: { user: { id: stri
             </label>
           ))}
         </div>
-        <p className="adm-modal-note">권한이 플래너로 바뀌고, 앱 마이 › 플래너에서 빌지를 쓰고 결제 링크를 보낼 수 있어요.</p>
+        <p className="adm-modal-note">권한이 플래너로 바뀌고, 앱 하단 플래너 탭에서 견적서를 쓰고 고객을 관리할 수 있어요.</p>
         <div className="adm-modal-actions">
           <span className="grow" />
           <button type="button" className="adm-btn ghost" onClick={onClose}>취소</button>
@@ -415,7 +415,7 @@ export function PlannerAssignPanel({ userId, userName, onChanged }: { userId: st
         </button>
         {cur && (
           <button type="button" className="adm-btn ghost sm" disabled={busy} onClick={async () => {
-            if (await adminConfirm({ title: '플래너 배정을 풀까요?', description: '플래너 권한이면 일반 회원으로 돌아가고 빌지 화면을 못 써요. 쓴 빌지·판매 기록은 그대로예요.', confirmText: '배정 풀기' })) {
+            if (await adminConfirm({ title: '플래너 배정을 풀까요?', description: '플래너 권한이면 일반 회원으로 돌아가고 견적서 화면을 못 써요. 쓴 견적서·판매 기록은 그대로예요.', confirmText: '배정 풀기' })) {
               run(() => adminFetch('POST', `${API}/users/${userId}/unassign`, {}), '배정을 풀었어요');
             }
           }}>배정 풀기</button>

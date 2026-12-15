@@ -141,7 +141,7 @@ export default function AdminUsersPage() {
       return;
     }
     if (cur?.plannerPartner) {
-      // 플래너였던 계정 — 업체 배정도 같이 푼다(쓴 빌지·판매 기록은 그대로)
+      // 플래너였던 계정 — 업체 배정도 같이 푼다(쓴 견적서·판매 기록은 그대로)
       if (!(await adminConfirm({ title: `${cur.name}님의 ${cur.plannerPartner.partnerName} 플래너 배정도 풀까요?`, description: `권한을 ${roleLabel[role] || role}(으)로 바꾸면 빌지 화면을 못 써요. 쓴 빌지·판매 기록은 그대로예요.`, confirmText: '바꾸기' }))) return;
       try {
         await adminFetch('POST', `/api/v1/admin/planner-sales/users/${id}/unassign`, {});

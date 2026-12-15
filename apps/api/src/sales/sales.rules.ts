@@ -16,6 +16,29 @@ export type SalesAssignStatus = (typeof SALES_ASSIGN_STATUSES)[number];
 
 export type SalesProduct = { key: string; name: string; price: number };
 
+/** 사회자 등급(사장 261215 '스탠다드 35만원 · 프리미엄 45만원') — 플래너는 둘 중 하나를 골라 견적서를 보낸다(금액 고정). 새 업체 기본 상품 */
+export const SALES_TIERS: SalesProduct[] = [
+  { key: 'standard', name: '스탠다드 사회자', price: 350_000 },
+  { key: 'premium', name: '프리미엄 사회자', price: 450_000 },
+];
+
+/** 고객 단계(플래너 CRM) — 저장값은 lead(상담 중)·lost(보류)뿐, 나머지는 그 고객 견적서에서 읽는다 */
+export type CustomerStage = 'lead' | 'quoted' | 'paid' | 'done' | 'lost';
+export function customerStage(
+  stored: string,
+  orders: Array<{ status: string; weddingDate: Date | string | null }>,
+  todayKst: string,
+): CustomerStage {
+  const day = (d: Date | string | null) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+  const paid = orders.filter((o) => o.status === 'paid');
+  if (paid.length) return paid.some((o) => day(o.weddingDate) >= todayKst || !o.weddingDate) ? 'paid' : 'done';
+  if (stored === 'lost') return 'lost';
+  if (orders.some((o) => o.status === 'sent' || o.status === 'waiting_for_deposit')) return 'quoted';
+  return 'lead';
+}
+/** 오늘(KST) 'YYYY-MM-DD' */
+export const kstToday = (now = new Date()) => new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+
 /** 결제가 들어온(돈을 받은) 상태 — 부분 환불도 paid 로 남는다 */
 export const isPaidStatus = (s: string) => s === 'paid' || s === 'refunded';
 

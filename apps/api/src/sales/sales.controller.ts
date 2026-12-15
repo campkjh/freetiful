@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { AdminGuard } from '../common/guards/admin.guard';
@@ -7,7 +7,7 @@ import { SalesService } from './sales.service';
 
 /**
  * 플래너 판매 제휴(261214).
- *  · 플래너 = 로그인 계정(role planner, 어드민 회원관리에서 업체 배정) — me/* 는 JwtAuthGuard. 빌지를 쓰면 고객 결제 링크가 생긴다.
+ *  · 플래너 = 로그인 계정(role planner, 어드민 회원관리에서 업체 배정) — me/* 는 JwtAuthGuard. 견적서를 쓰면 고객 결제 링크가 생긴다.
  *  · 업체 관리자 링크(24자) · 고객 결제 링크(견적 10자)는 로그인 없이 링크 조각이 열쇠(헷갈리는 글자 뺀 57종).
  * 요청 수 제한(ThrottlerGuard)은 일부러 안 건다 — 앱 전체가 Vercel 프록시 뒤라 IP 가 한 덩어리로 보여 손님 전체가 함께 막힌다.
  */
@@ -33,6 +33,25 @@ export class SalesPublicController {
   @UseGuards(JwtAuthGuard)
   cancelBill(@Req() req: Request, @Param('code') code: string) {
     return this.sales.plannerCancelBill((req.user as any).id, code);
+  }
+
+  // 고객 관리(CRM, 261215) — 플래너 본인 고객만
+  @Post('me/customers')
+  @UseGuards(JwtAuthGuard)
+  createCustomer(@Req() req: Request, @Body() body: unknown) {
+    return this.sales.plannerCreateCustomer((req.user as any).id, body);
+  }
+
+  @Patch('me/customers/:id')
+  @UseGuards(JwtAuthGuard)
+  updateCustomer(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.sales.plannerUpdateCustomer((req.user as any).id, id, body);
+  }
+
+  @Delete('me/customers/:id')
+  @UseGuards(JwtAuthGuard)
+  deleteCustomer(@Req() req: Request, @Param('id') id: string) {
+    return this.sales.plannerDeleteCustomer((req.user as any).id, id);
   }
 
   @Get('pay/:code')

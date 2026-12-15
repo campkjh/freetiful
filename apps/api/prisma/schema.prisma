@@ -1916,12 +1916,37 @@ model SalesPlanner {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  partner SalesPartner @relation(fields: [partnerId], references: [id])
-  user    User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  orders  SalesOrder[]
+  partner   SalesPartner    @relation(fields: [partnerId], references: [id])
+  user      User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orders    SalesOrder[]
+  customers SalesCustomer[]
 
   @@index([partnerId])
   @@map("sales_planners")
+}
+
+/// 플래너 고객 관리(CRM, 261215) — 플래너 본인만 본다. 견적서를 쓰면 같은 휴대폰(없으면 이름+예식일) 고객에 붙고, 없으면 새로 생긴다
+model SalesCustomer {
+  id          String    @id @default(uuid())
+  plannerId   String
+  name        String
+  phone       String?
+  weddingDate DateTime? @db.Date
+  /// "13:30"
+  weddingTime String?
+  venue       String?
+  /// 상담 메모(플래너만)
+  memo        String?
+  /// lead(상담 중) · lost(보류) — 결제 전·결제 완료·예식 끝은 견적서에서 읽는다
+  stage       String    @default("lead")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  planner SalesPlanner @relation(fields: [plannerId], references: [id], onDelete: Cascade)
+  orders  SalesOrder[]
+
+  @@index([plannerId, updatedAt])
+  @@map("sales_customers")
 }
 
 /// 플래너가 넘긴 빌지 한 장. 입금 확인·환불·사회자 배정이 이 줄에 쌓인다.
@@ -1967,10 +1992,15 @@ model SalesOrder {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  partner SalesPartner @relation(fields: [partnerId], references: [id])
-  planner SalesPlanner @relation(fields: [plannerId], references: [id])
+  /// 플래너 고객(CRM) — 견적서 쓸 때 붙는다
+  customerId           String?
+
+  partner  SalesPartner   @relation(fields: [partnerId], references: [id])
+  planner  SalesPlanner   @relation(fields: [plannerId], references: [id])
+  customer SalesCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
   @@index([partnerId, status])
+  @@index([customerId])
   @@index([plannerId, createdAt])
   @@index([paidAt])
   @@map("sales_orders")

@@ -1,9 +1,9 @@
 'use client';
 
 /* 플래너 판매(261214 조앤힐컨설팅부터) — 제휴 웨딩플래너가 판 프리티풀 전문사회자.
- *  흐름(사장 261215): 플래너가 플래너 화면(/planner)에서 빌지(총액·상세)를 쓰고 [공유하기]로 결제 링크를 고객에게 → 고객이 토스로 결제
- *  · 판매 현황: 달마다 업체 → 플래너별 빌지 · 결제 · 판매 금액 · 환불 · 판매수수료(매월 말일 마감 · 익월 10일 지급)
- *  · 빌지·결제: 플래너가 쓴 빌지 전부 — 결제 링크 복사 · 토스 밖 결제 확인 · 환불(토스 결제는 토스 취소까지) · 사회자 배정 · 메모
+ *  흐름(사장 261215): 플래너가 플래너 화면(/planner)에서 견적서(총액·상세)를 쓰고 [공유하기]로 결제 링크를 고객에게 → 고객이 토스로 결제
+ *  · 판매 현황: 달마다 업체 → 플래너별 견적서 · 결제 · 판매 금액 · 환불 · 판매수수료(매월 말일 마감 · 익월 10일 지급)
+ *  · 견적서·결제: 플래너가 쓴 견적서 전부 — 결제 링크 복사 · 토스 밖 결제 확인 · 환불(토스 결제는 토스 취소까지) · 사회자 배정 · 메모
  *  · 업체·소속 플래너는 /admin/planner-partners(플래너 업체), 플래너 배정은 회원관리에서 업체 고르기
  *  · API: /api/v1/admin/planner-sales/*(apps/api/src/sales). 돈 계산 규칙 = sales.rules.ts 한 곳. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -32,7 +32,7 @@ type Order = {
 
 const TABS = [
   { key: 'summary', label: '판매 현황' },
-  { key: 'orders', label: '빌지·결제' },
+  { key: 'orders', label: '견적서·결제' },
 ] as const;
 const ORDER_FILTERS = [
   { key: 'all', label: '전체' },
@@ -110,7 +110,7 @@ export default function PlannerSalesAdminPage() {
       setOrders(r.orders);
     } catch (e) {
       setOrders([]);
-      setError(msg(e, '빌지를 불러오지 못했어요'));
+      setError(msg(e, '견적서를 불러오지 못했어요'));
     }
   }, [oFilter, oPartner, oPlanner, oMonthOnly, month, q]);
 
@@ -150,7 +150,7 @@ export default function PlannerSalesAdminPage() {
         <div className="adm-stat">
           <p className="adm-stat-label">결제 완료</p>
           <p className="adm-stat-value"><RollingNumber value={s?.paidCount || 0} /><small>건</small></p>
-          <p className="adm-stat-sub">쓴 빌지 {s?.sent || 0}건</p>
+          <p className="adm-stat-sub">쓴 견적서 {s?.sent || 0}건</p>
         </div>
         <div className="adm-stat">
           <p className="adm-stat-label">판매 금액(환불 뺌)</p>
@@ -225,7 +225,7 @@ function SummaryTab({ ov, onPlanner }: { ov: Overview | null; onPlanner: (partne
                   <thead>
                     <tr>
                       <th>플래너</th>
-                      <th className="r">빌지</th>
+                      <th className="r">견적서</th>
                       <th className="r">결제</th>
                       <th className="r">판매 금액</th>
                       <th className="r">환불</th>
@@ -244,7 +244,7 @@ function SummaryTab({ ov, onPlanner }: { ov: Overview | null; onPlanner: (partne
                         <td className="r adm-money">{pl.tally.refunds ? <span style={{ color: 'var(--admin-red)' }}>{won(pl.tally.refunds)}</span> : '-'}</td>
                         <td className="r adm-money">{won(pl.tally.commission)}</td>
                         <td className="r adm-money">{won(pl.tally.freetiful)}</td>
-                        <td className="r"><button type="button" className="adm-btn ghost sm" onClick={() => onPlanner(p.id, pl.id)}>빌지 보기</button></td>
+                        <td className="r"><button type="button" className="adm-btn ghost sm" onClick={() => onPlanner(p.id, pl.id)}>견적서 보기</button></td>
                       </tr>
                     ))}
                     <tr>
@@ -265,13 +265,13 @@ function SummaryTab({ ov, onPlanner }: { ov: Overview | null; onPlanner: (partne
         );
       })}
       <p className="text-[13px] leading-relaxed text-[var(--admin-muted)]">
-        달 기준 = 결제일(KST). 지난달 결제를 이번 달에 환불하면 환불 금액만큼의 수수료가 이번 달 정산에서 빠져요(같은 달 결제·환불은 서로 지워짐). 빌지 = 그 달에 쓴 빌지 수.
+        달 기준 = 결제일(KST). 지난달 결제를 이번 달에 환불하면 환불 금액만큼의 수수료가 이번 달 정산에서 빠져요(같은 달 결제·환불은 서로 지워짐). 견적서 = 그 달에 쓴 견적서 수.
       </p>
     </div>
   );
 }
 
-// ── 빌지·결제 ──────────────────────────────────────────────────────────────
+// ── 견적서·결제 ──────────────────────────────────────────────────────────────
 
 type Editing = { id: string; mode: 'assign' | 'refund' | 'paid' | 'note' } | null;
 
@@ -337,13 +337,13 @@ function OrdersTab(props: {
       {!orders ? (
         <p className="adm-empty">불러오는 중…</p>
       ) : orders.length === 0 ? (
-        <p className="adm-empty">조건에 맞는 빌지가 없어요</p>
+        <p className="adm-empty">조건에 맞는 견적서가 없어요</p>
       ) : (
         <AdminTableScroll>
           <table className="adm-table">
             <thead>
               <tr>
-                <th>빌지</th>
+                <th>견적서</th>
                 <th>플래너</th>
                 <th>고객</th>
                 <th>예식</th>
@@ -403,7 +403,7 @@ function OrdersTab(props: {
                         <button type="button" className="adm-btn ghost sm" disabled={busy === o.id} onClick={() => setEditing({ id: o.id, mode: 'note' })}>메모</button>
                         {o.status === 'sent' && (
                           <button type="button" className="adm-btn ghost sm" disabled={busy === o.id} onClick={async () => {
-                            if (await adminConfirm({ title: `${o.customerName}님 빌지를 취소할까요?`, description: '고객이 결제 링크를 열면 취소된 견적으로 보이고, 판매 집계에서 빠져요.', confirmText: '빌지 취소' })) {
+                            if (await adminConfirm({ title: `${o.customerName}님 견적서를 취소할까요?`, description: '고객이 결제 링크를 열면 취소된 견적으로 보이고, 판매 집계에서 빠져요.', confirmText: '견적서 취소' })) {
                               run(o.id, () => adminFetch('PATCH', `/api/v1/admin/planner-sales/orders/${o.id}`, { status: 'cancelled' }));
                             }
                           }}>취소</button>
@@ -441,7 +441,7 @@ function FormRow({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-wrap items-center gap-2 py-1">{children}</div>;
 }
 
-/** 토스 밖 결제(현장·계좌 입금 등) 확인 — 받은 금액이 빌지 총액과 다르면 받은 금액으로 고쳐진다(수수료도 그 금액 기준) */
+/** 토스 밖 결제(현장·계좌 입금 등) 확인 — 받은 금액이 견적서 총액과 다르면 받은 금액으로 고쳐진다(수수료도 그 금액 기준) */
 function PaidForm({ o, busy, onCancel, onSubmit }: { o: Order; busy: boolean; onCancel: () => void; onSubmit: (b: any) => void }) {
   const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
@@ -452,7 +452,7 @@ function PaidForm({ o, busy, onCancel, onSubmit }: { o: Order; busy: boolean; on
   return (
     <div className="space-y-1 py-1">
       <FormRow>
-        <b>{o.customerName}님 빌지 {won(o.amount)} — 토스 밖 결제 확인</b>
+        <b>{o.customerName}님 견적서 {won(o.amount)} — 토스 밖 결제 확인</b>
         <input type="date" className="adm-input sm" value={date} max={today} onChange={(e) => setDate(e.target.value)} aria-label="입금일" />
         <select className="adm-input sm adm-select-sm" value={method} onChange={(e) => setMethod(e.target.value)} aria-label="결제 수단">
           <option>법인계좌 입금</option>
@@ -467,12 +467,12 @@ function PaidForm({ o, busy, onCancel, onSubmit }: { o: Order; busy: boolean; on
         <span className="text-[13px]">입금자명(선택)</span>
         <input className="adm-input sm" style={{ width: 140 }} value={depositor} maxLength={30} onChange={(e) => setDepositor(e.target.value)} aria-label="입금자명" />
         <button type="button" className="adm-btn adm-btn-ok sm" disabled={busy || n < 10000} onClick={async () => {
-          if (n !== o.amount && !(await adminConfirm({ title: `받은 금액이 빌지와 달라요`, description: `빌지 ${won(o.amount)} → 받은 금액 ${won(n)}. 받은 금액으로 고쳐 확인할까요? 수수료도 그 금액 기준이에요.`, confirmText: '받은 금액으로 확인' }))) return;
+          if (n !== o.amount && !(await adminConfirm({ title: `받은 금액이 견적서와 달라요`, description: `견적서 ${won(o.amount)} → 받은 금액 ${won(n)}. 받은 금액으로 고쳐 확인할까요? 수수료도 그 금액 기준이에요.`, confirmText: '받은 금액으로 확인' }))) return;
           onSubmit({ paidAt: date, payMethod: method, amount: n, depositorName: depositor.trim() });
         }}>결제 확인</button>
         <button type="button" className="adm-btn ghost sm" onClick={onCancel}>닫기</button>
       </FormRow>
-      <p className="text-[12px] text-[var(--admin-muted)]">고객이 결제 링크(토스) 말고 현장·계좌로 낸 경우에만 눌러 주세요. 이 빌지의 플래너 판매로 잡혀요.</p>
+      <p className="text-[12px] text-[var(--admin-muted)]">고객이 결제 링크(토스) 말고 현장·계좌로 낸 경우에만 눌러 주세요. 이 견적서의 플래너 판매로 잡혀요.</p>
     </div>
   );
 }

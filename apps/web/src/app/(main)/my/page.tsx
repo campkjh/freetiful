@@ -314,13 +314,7 @@ export default function MyPage() {
           rows: [{ k: 'welcome-mission', icon: 'coin', title: '신규 가입 미션', desc: '출석 · 글 · 견적하면', badge: '5,000원', href: '/my/mission' }],
         }]
       : []),
-    // 플래너(제휴 웨딩플래너 계정, 261214) — 빌지 쓰기 · 넘긴 빌지
-    ...(user.role === 'planner' || authUser?.role === 'planner'
-      ? [{
-          title: '플래너',
-          rows: [{ k: 'planner', icon: 'document', title: '빌지 쓰기 · 넘긴 빌지', desc: '고객에게 결제 링크 보내기', onClick: () => router.push('/planner') }],
-        }]
-      : []),
+    // 플래너(제휴 웨딩플래너 계정) 견적서 · 고객 관리는 마이가 아니라 하단 탭 '플래너'(매칭 자리, 261215 사장)
     // 행사 기사 작성 신청 — 사회자만. 행사 뒤 사진·정보를 폼에 올리면 기사 작성팀이 인터넷 기사로 게재(개인 브랜딩)
     ...(isProUser && ARTICLE_REQUEST_URL
       ? [{

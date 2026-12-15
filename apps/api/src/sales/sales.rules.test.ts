@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addToTally, cleanDate, cleanPhone, cleanTime, commissionOf, emptyTally, kstMonth, kstMonthRange, monthLedger, orderCommission, parsePlannerLines, randomToken, readProducts } from './sales.rules';
+import { addToTally, cleanDate, customerStage, kstToday, cleanPhone, cleanTime, commissionOf, emptyTally, kstMonth, kstMonthRange, monthLedger, orderCommission, parsePlannerLines, randomToken, readProducts } from './sales.rules';
 
 test('조앤힐 30%: 35만원 → 수수료 10.5만원 · 프리티풀 24.5만원', () => {
   assert.equal(commissionOf(350000, 30), 105000);
@@ -65,4 +65,17 @@ test('링크 조각 — 길이·글자', () => {
   assert.equal(t.length, 22);
   assert.match(t, /^[A-HJ-NP-Za-km-z2-9]+$/);
   assert.notEqual(randomToken(22), t);
+});
+
+test('고객 단계(CRM) — 결제 > 보류 > 결제 전 > 상담 중, 예식 지나면 예식 끝', () => {
+  const today = '2027-03-10';
+  assert.equal(customerStage('lead', [], today), 'lead');
+  assert.equal(customerStage('lost', [], today), 'lost');
+  assert.equal(customerStage('lead', [{ status: 'cancelled', weddingDate: '2027-04-01' }], today), 'lead');
+  assert.equal(customerStage('lead', [{ status: 'sent', weddingDate: '2027-04-01' }], today), 'quoted');
+  assert.equal(customerStage('lost', [{ status: 'sent', weddingDate: '2027-04-01' }], today), 'lost');
+  assert.equal(customerStage('lost', [{ status: 'paid', weddingDate: '2027-04-01' }], today), 'paid');
+  assert.equal(customerStage('lead', [{ status: 'paid', weddingDate: '2027-03-10' }], today), 'paid');
+  assert.equal(customerStage('lead', [{ status: 'paid', weddingDate: '2027-03-09' }], today), 'done');
+  assert.equal(kstToday(new Date('2027-03-09T15:30:00Z')), '2027-03-10');
 });

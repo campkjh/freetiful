@@ -35,6 +35,15 @@ private let nativeProNavItems = [
     LiquidNavItem(id: "my", title: "마이", path: "/my", iconAssetName: "nav-my")
 ]
 
+// 플래너(제휴 웨딩플래너 계정, 261215) — 웹 PLANNER_NAV_ITEMS 와 같게: 매칭 자리에 '플래너'(/planner, 견적서 작성 · 고객 관리). 아이콘 = 사회자 새요청과 같은 목록
+private let nativePlannerNavItems = [
+    LiquidNavItem(id: "home", title: "홈", path: "/main", iconAssetName: "nav-home"),
+    LiquidNavItem(id: "community", title: "웨딩숲", path: "/community", iconAssetName: "nav-community"),
+    LiquidNavItem(id: "planner", title: "플래너", path: "/planner", iconAssetName: "nav-requests"),
+    LiquidNavItem(id: "chat", title: "채팅", path: "/chat", iconAssetName: "nav-chat"),
+    LiquidNavItem(id: "my", title: "마이", path: "/my", iconAssetName: "nav-my")
+]
+
 // 비즈 화면 탭(261009 사장 '비즈페이지 ios 네비게이션바 작업해서 넣어줘') — 웹 components/biz/BizTabBar.tsx 와 같은 4개·같은 순서.
 //  · 홈 = 비즈 홈(/biz, 프리티풀 홈 아님 — 같은 날 사장 '홈 클릭하면 비즈 홈으로'). 프리티풀로 나가는 길은 비즈 머리줄 '프리티풀로' 글자 탭.
 //  · id 는 웹 탭바 nav 의 data-active-tab 값과 같다(home|news|inquiry|company) — 고름은 경로가 아니라 이 id 로(LiquidGlassNavigationBar.selectedItemId).
@@ -75,6 +84,7 @@ class ViewController: UIViewController,
     // 웹이 알려 준 현재 상태(nativeNavState)
     private var currentPath = "/"
     private var isActualPro = false
+    private var isPlanner = false
     private var hasWebNav = false            // 웹이 하단 탭을 그리는 화면인지 — 웹 layout 의 HIDE_NAV_PATTERNS 결과를 그대로 따른다
     private var hasBlockingOverlay = false   // 웹 모달이 떠 있는지
     private var navBadges: [String: Int] = [:]
@@ -335,6 +345,7 @@ class ViewController: UIViewController,
         return {
           path: window.location.pathname || '/',
           actualIsPro: role === 'pro',
+          isPlanner: role === 'planner',
           hasWebNav: !!document.querySelector('[data-ios-mobile-bottom-nav]'),
           biz: !!bizNav,
           bizTab: bizNav ? (bizNav.getAttribute('data-active-tab') || '') : '',
@@ -404,6 +415,7 @@ class ViewController: UIViewController,
         guard let state = body as? [String: Any] else { return }
         if let path = state["path"] as? String, !path.isEmpty { currentPath = path }
         isActualPro = (state["actualIsPro"] as? Bool) ?? false
+        isPlanner = (state["isPlanner"] as? Bool) ?? false
         hasWebNav = (state["hasWebNav"] as? Bool) ?? false
         isBizScreen = (state["biz"] as? Bool) ?? false
         if isBizScreen {
@@ -443,7 +455,7 @@ class ViewController: UIViewController,
         renderedBizMode = bizMode
         let apply = {
             self.nativeNavBar.configure(
-                items: bizMode ? nativeBizNavItems : (self.isActualPro ? nativeProNavItems : nativeUserNavItems),
+                items: bizMode ? nativeBizNavItems : (self.isActualPro ? nativeProNavItems : self.isPlanner ? nativePlannerNavItems : nativeUserNavItems),
                 selectedPath: self.currentPath,
                 selectedItemId: bizMode ? self.bizTab : nil,
                 showsModeToggle: false,

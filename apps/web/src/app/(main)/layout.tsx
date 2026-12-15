@@ -128,6 +128,15 @@ const USER_NAV_ITEMS = [
   { href: '/my',        icon: MyTabIcon,        label: '마이' },
 ];
 
+// 플래너(제휴 웨딩플래너 계정, 261215 사장 '매칭 자리에 플래너 — 거기서 견적서 작성') — 아이콘은 사회자 새요청과 같은 목록(iOS 에셋 nav-requests 재사용)
+const PLANNER_NAV_ITEMS = [
+  { href: '/main',      icon: HomeTabIcon,       label: '홈' },
+  { href: '/community', icon: ForestTabIcon,     label: '웨딩숲' },
+  { href: '/planner',   icon: ListTabIcon,       label: '플래너' },
+  { href: '/chat',      icon: ChatTabIcon,       label: '채팅' },
+  { href: '/my',        icon: MyTabIcon,         label: '마이' },
+];
+
 const PRO_NAV_ITEMS = [
   { href: '/main',      icon: HomeTabIcon,       label: '홈' },
   { href: '/community', icon: ForestTabIcon,     label: '웨딩숲' },
@@ -267,6 +276,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
   const authUser = useAuthStore((s) => s.user);
   const authHydrated = useAuthStore((s) => s.hasHydrated);
   const isPro = useMemo(() => authUser?.role === 'pro', [authUser?.role]);
+  const isPlanner = authUser?.role === 'planner';
   // 회사 정보 푸터 — 보이는지(모든 폭) / 모바일에서도 보이는지
   const footerShown = !hideNav && !isPro && !HIDE_FOOTER_PATTERNS.some((p) => p.test(pathname));
   const mobileFooterShown = footerShown && !MOBILE_HIDE_FOOTER_PATTERNS.some((p) => p.test(pathname));
@@ -274,7 +284,12 @@ export default function MainLayout({ children }: { children: ReactNode }) {
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
   // 로그인이 필요한 ��이지 패턴
-  const AUTH_REQUIRED = [/^\/chat/, /^\/my/, /^\/pro-/, /^\/inquiries/, /^\/planner$/]; // /planner = 플래너 빌지(261214) · /planner/<초대> 는 소개부터 보여 줌
+  const AUTH_REQUIRED = [/^\/chat/, /^\/my/, /^\/pro-/, /^\/inquiries/, /^\/planner$/]; // /planner = 플래너 견적서 · 고객 관리(261214)
+
+  // 플래너는 매칭 대신 플래너 탭 — 지금 깔린 iOS 앱은 네이티브 탭이 아직 '매칭'(/inquiries)이라 플래너 화면으로 보낸다(다음 앱 빌드부터 '플래너' 탭)
+  useEffect(() => {
+    if (isPlanner && pathname === '/inquiries') router.replace('/planner');
+  }, [isPlanner, pathname, router]);
   const needsAuth = AUTH_REQUIRED.some(p => p.test(pathname));
 
   useEffect(() => {
@@ -507,7 +522,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
     };
   }, [authUser?.id, pathname]);
 
-  const NAV_ITEMS = isPro ? PRO_NAV_ITEMS : USER_NAV_ITEMS;
+  const NAV_ITEMS = isPro ? PRO_NAV_ITEMS : isPlanner ? PLANNER_NAV_ITEMS : USER_NAV_ITEMS;
   const homeHref = '/main';
 
   const closeLoginModal = () => {
