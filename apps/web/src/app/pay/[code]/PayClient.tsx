@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * 고객 결제 화면(261214) — 웨딩플래너가 보낸 프리티풀 전문사회자 견적 링크 /pay/<code>.
- * 견적(상품·금액·예식·담당 플래너) → 토스 결제위젯(카드·간편결제·계좌이체·가상계좌) → 결제 완료.
+ * 고객 결제 화면(261214) — 플래너가 플래너 화면에서 빌지를 쓰고 [공유하기]로 보낸 결제 링크 /pay/<code>.
+ * 견적(상품·금액·예식·담당 플래너·상세 내용) → 토스 결제위젯(카드·간편결제·계좌이체·가상계좌) → 결제 완료.
  * 토스가 successUrl(이 주소 + paymentKey·orderId·amount)로 돌려보내면 승인(confirm)하고 결과를 보여 준다.
  * 로그인 필요 없음(링크 조각이 열쇠). 가상계좌 입금 확정은 토스 웹훅이 한다(서버 SalesService.handleTossWebhook).
  */
@@ -136,6 +136,9 @@ export default function PayClient({ code, clientKey }: { code: string; clientKey
       <div className="sl-row"><span>예식</span><span>{dateLabel(q.weddingDate)}{q.weddingTime ? ` ${timeLabel(q.weddingTime)}` : ''}</span></div>
       {q.venue && <div className="sl-row"><span>예식장</span><span>{q.venue}</span></div>}
       <div className="sl-row"><span>담당 플래너</span><span>{q.partnerName} · {q.plannerName}</span></div>
+      {q.detail && (
+        <div style={{ marginTop: 8, padding: '12px 14px', borderRadius: 14, background: '#F7F8FA', fontSize: 14, lineHeight: 1.6, color: '#4E5968', whiteSpace: 'pre-line', wordBreak: 'keep-all' }}>{q.detail}</div>
+      )}
       <div className="sl-line" />
       <div className="sl-total"><span>{q.status === 'sent' ? '결제할 금액' : '결제 금액'}</span><span>{won(q.amount)}</span></div>
       {q.refundAmount > 0 && <div className="sl-row" style={{ paddingTop: 10 }}><span>환불</span><span style={{ color: '#E42939' }}>−{won(q.refundAmount)}</span></div>}

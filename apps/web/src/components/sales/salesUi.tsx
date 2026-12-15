@@ -43,9 +43,9 @@ export type SalesStatus = 'sent' | 'waiting_for_deposit' | 'paid' | 'cancelled' 
 export function statusView(s: string, refundAmount = 0): { label: string; tone: 'gray' | 'orange' | 'blue' | 'green' | 'red' } {
   if (s === 'paid' && refundAmount > 0) return { label: '부분 환불', tone: 'red' };
   switch (s) {
-    case 'sent': return { label: '입금 전', tone: 'orange' };
+    case 'sent': return { label: '결제 전', tone: 'orange' };
     case 'waiting_for_deposit': return { label: '입금 대기', tone: 'orange' };
-    case 'paid': return { label: '입금 확인', tone: 'green' };
+    case 'paid': return { label: '결제 완료', tone: 'green' };
     case 'cancelled': return { label: '취소', tone: 'gray' };
     case 'refunded': return { label: '환불', tone: 'red' };
     default: return { label: s, tone: 'gray' };

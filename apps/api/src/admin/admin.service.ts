@@ -1433,6 +1433,8 @@ export class AdminService {
             orderBy: { createdAt: 'desc' },
             take: 1,
           },
+          // 플래너(261214) — 어느 제휴 업체 소속인지 회원 목록에 보인다
+          salesPlanner: { select: { id: true, isActive: true, partner: { select: { id: true, name: true } } } },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
@@ -1467,6 +1469,9 @@ export class AdminService {
           : null,
         proProfile: u.proProfile
           ? this.formatAdminProProfileSummary(u.proProfile)
+          : null,
+        plannerPartner: u.salesPlanner
+          ? { plannerId: u.salesPlanner.id, partnerId: u.salesPlanner.partner.id, partnerName: u.salesPlanner.partner.name, isActive: u.salesPlanner.isActive }
           : null,
       })),
       total,

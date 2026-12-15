@@ -7,7 +7,7 @@ import { SalesService } from './sales.service';
 
 /**
  * 플래너 판매 제휴(261214).
- *  · 플래너 = 로그인 계정(role planner) — me/* 는 JwtAuthGuard. 초대 링크(플래너 22자)는 소개 + 계정 붙이기만.
+ *  · 플래너 = 로그인 계정(role planner, 어드민 회원관리에서 업체 배정) — me/* 는 JwtAuthGuard. 빌지를 쓰면 고객 결제 링크가 생긴다.
  *  · 업체 관리자 링크(24자) · 고객 결제 링크(견적 10자)는 로그인 없이 링크 조각이 열쇠(헷갈리는 글자 뺀 57종).
  * 요청 수 제한(ThrottlerGuard)은 일부러 안 건다 — 앱 전체가 Vercel 프록시 뒤라 IP 가 한 덩어리로 보여 손님 전체가 함께 막힌다.
  */
@@ -35,18 +35,6 @@ export class SalesPublicController {
     return this.sales.plannerCancelBill((req.user as any).id, code);
   }
 
-  @Get('invite/:token')
-  @Header('Cache-Control', 'private, no-store')
-  invite(@Param('token') token: string) {
-    return this.sales.inviteInfo(token);
-  }
-
-  @Post('invite/:token/claim')
-  @UseGuards(JwtAuthGuard)
-  claim(@Req() req: Request, @Param('token') token: string) {
-    return this.sales.claimInvite((req.user as any).id, token);
-  }
-
   @Get('pay/:code')
   @Header('Cache-Control', 'private, no-store')
   quote(@Param('code') code: string) {
@@ -70,7 +58,7 @@ export class SalesPublicController {
   }
 }
 
-/** 어드민 — 업체·플래너 · 판매 집계 · 입금 확인 · 환불 · 사회자 배정 */
+/** 어드민 — 업체·플래너(회원 배정) · 판매 집계 · 결제 확인 · 환불 · 사회자 배정 */
 @ApiTags('admin-planner-sales')
 @UseGuards(AdminGuard)
 @Controller(['admin/planner-sales', 'api/v1/admin/planner-sales'])
@@ -105,6 +93,28 @@ export class SalesAdminController {
   @Header('Cache-Control', 'private, no-store')
   users(@Query('q') q?: string) {
     return this.sales.adminSearchUsers(q ?? '');
+  }
+
+  @Get('partners')
+  @Header('Cache-Control', 'private, no-store')
+  partners() {
+    return this.sales.adminPartnerList();
+  }
+
+  @Get('users/:userId/planner')
+  @Header('Cache-Control', 'private, no-store')
+  userPlanner(@Param('userId') userId: string) {
+    return this.sales.adminUserPlanner(userId);
+  }
+
+  @Post('users/:userId/assign')
+  assignUser(@Param('userId') userId: string, @Body() body: unknown) {
+    return this.sales.adminAssignUser(userId, body);
+  }
+
+  @Post('users/:userId/unassign')
+  unassignUser(@Param('userId') userId: string) {
+    return this.sales.adminUnassignUser(userId);
   }
 
   @Post('partners')

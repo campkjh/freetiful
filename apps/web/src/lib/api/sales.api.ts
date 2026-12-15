@@ -1,7 +1,7 @@
 /**
  * 플래너 판매 제휴(261214) — apps/api/src/sales.
- *  · 플래너 = 로그인 계정(role planner): me · 빌지 쓰기/취소 · 초대 링크로 계정 붙이기(claim)
- *  · 업체 관리자 링크 · 고객 카드 결제 링크는 로그인 없이 링크 조각이 열쇠
+ *  · 플래너 = 로그인 계정(role planner, 어드민 회원관리에서 업체 배정): me · 빌지 쓰기/취소 → 결제 링크(/pay/<code>) 공유
+ *  · 업체 관리자 링크 · 고객 결제 링크(토스)는 로그인 없이 링크 조각이 열쇠
  */
 import { apiClient } from './client';
 
@@ -32,7 +32,7 @@ export type SalesOrderView = {
 };
 export type PlannerHome = {
   planner: { name: string };
-  partner: { name: string; commissionRate: number; depositGuide: string | null };
+  partner: { name: string; commissionRate: number };
   products: SalesProduct[];
   month: string;
   summary: SalesTally;
@@ -71,9 +71,6 @@ export const salesApi = {
   me: (month?: string) => apiClient.get<PlannerHome>('/api/v1/planner-sales/me', { params: month ? { month } : undefined }).then((r) => r.data),
   createBill: (body: BillInput) => apiClient.post<SalesOrderView>('/api/v1/planner-sales/me/bills', body).then((r) => r.data),
   cancelBill: (code: string) => apiClient.post(`/api/v1/planner-sales/me/bills/${enc(code)}/cancel`).then((r) => r.data),
-  invite: (token: string) =>
-    apiClient.get<{ plannerName: string; partnerName: string; linked: boolean }>(`/api/v1/planner-sales/invite/${enc(token)}`).then((r) => r.data),
-  claim: (token: string) => apiClient.post<{ ok: true; already: boolean }>(`/api/v1/planner-sales/invite/${enc(token)}/claim`).then((r) => r.data),
   quote: (code: string) => apiClient.get<PublicQuote>(`/api/v1/planner-sales/pay/${enc(code)}`).then((r) => r.data),
   payOrder: (code: string) =>
     apiClient.post<{ orderId: string; amount: number; orderName: string; customerName: string }>(`/api/v1/planner-sales/pay/${enc(code)}/order`).then((r) => r.data),
@@ -82,3 +79,6 @@ export const salesApi = {
   partnerHome: (token: string, month?: string) =>
     apiClient.get<PartnerHome>(`/api/v1/planner-sales/partner/${enc(token)}`, { params: month ? { month } : undefined }).then((r) => r.data),
 };
+
+/** 고객에게 보낼 결제 링크(토스 결제 화면) */
+export const payUrl = (code: string) => `${typeof window === 'undefined' ? 'https://freetiful.com' : window.location.origin}/pay/${code}`;

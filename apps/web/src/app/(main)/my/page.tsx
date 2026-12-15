@@ -318,7 +318,7 @@ export default function MyPage() {
     ...(user.role === 'planner' || authUser?.role === 'planner'
       ? [{
           title: '플래너',
-          rows: [{ k: 'planner', icon: 'document', title: '빌지 쓰기 · 넘긴 빌지', desc: '고객 입금 총액을 프리티풀에', onClick: () => router.push('/planner') }],
+          rows: [{ k: 'planner', icon: 'document', title: '빌지 쓰기 · 넘긴 빌지', desc: '고객에게 결제 링크 보내기', onClick: () => router.push('/planner') }],
         }]
       : []),
     // 행사 기사 작성 신청 — 사회자만. 행사 뒤 사진·정보를 폼에 올리면 기사 작성팀이 인터넷 기사로 게재(개인 브랜딩)

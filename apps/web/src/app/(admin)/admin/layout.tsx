@@ -53,8 +53,10 @@ const NAV: Array<{ label: string; items: NavItem[] }> = [
       { href: '/admin/chat-connections', label: '채팅 매칭', icon: 'chat', desc: '고객과 사회자가 이어진 채팅방이에요' },
       { href: '/admin/payments', label: '결제 조회', icon: 'card', desc: '결제·환불 내역을 확인해요' },
       { href: '/admin/settlements', label: '정산 내역', icon: 'money-bag', desc: '사회자에게 보낼 정산과 그 행사 정보예요' },
-      // (261214 조앤힐컨설팅 제휴) 웨딩플래너가 보낸 견적·결제 링크 — 플래너별 판매·업체 수수료
+      // (261214 조앤힐컨설팅 제휴) 플래너가 보낸 결제 링크(토스) — 플래너별 판매·업체 수수료
       { href: '/admin/planner-sales', label: '플래너 판매', icon: 'store', desc: '제휴 웨딩플래너가 판 사회자 — 플래너별 판매와 업체 수수료예요' },
+      // (261215 사장 '플래너 업체 관리 같은거 어드민에 하나') — 제휴 업체·소속 플래너(배정은 회원관리에서 업체 고르기로도)
+      { href: '/admin/planner-partners', label: '플래너 업체', icon: 'building', desc: '제휴 웨딩플래너 업체와 소속 플래너예요 — 회원관리에서 권한을 플래너로 고르면 업체를 골라 배정해요' },
     ],
   },
   {

@@ -2,8 +2,8 @@
 
 /**
  * 제휴 업체 관리자 판매 현황(261214) — /partner/<업체 링크>. 읽기만.
- * 달마다: 플래너별 빌지 · 입금 확인 · 판매 금액 · 판매수수료 + 빌지 목록. 정산 = 매월 말일 마감, 익월 10일 지급.
- * 지난달 입금을 이번 달에 환불하면 이번 달 수수료에서 깎인다(서버 sales.rules monthLedger).
+ * 달마다: 플래너별 빌지 · 결제 · 판매 금액 · 판매수수료 + 빌지 목록. 정산 = 매월 말일 마감, 익월 10일 지급.
+ * 지난달 결제를 이번 달에 환불하면 이번 달 수수료에서 깎인다(서버 sales.rules monthLedger).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -65,7 +65,7 @@ export default function PartnerPage() {
 
         <div className="sl-sec">
           <div className="sl-stats" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
-            <div className="sl-stat"><p>입금 확인</p><p>{s.paidCount}<small>건</small> <small style={{ fontWeight: 500 }}>/ 빌지 {s.sent}건</small></p></div>
+            <div className="sl-stat"><p>결제 완료</p><p>{s.paidCount}<small>건</small> <small style={{ fontWeight: 500 }}>/ 빌지 {s.sent}건</small></p></div>
             <div className="sl-stat"><p>판매 금액(환불 뺌)</p><p>{won(s.net)}</p></div>
             <div className="sl-stat"><p>판매수수료 {data.partner.commissionRate}%</p><p style={{ color: '#1B64DA' }}>{won(s.commission)}</p></div>
             <div className="sl-stat"><p>지급 예정일</p><p style={{ fontSize: 17 }}>{payDay}</p></div>
@@ -79,7 +79,7 @@ export default function PartnerPage() {
             {data.planners.length === 0 ? <p className="sl-empty">등록된 플래너가 없어요</p> : (
               <table className="sl-table">
                 <thead>
-                  <tr><th>플래너</th><th className="r">빌지</th><th className="r">입금 확인</th><th className="r">판매 금액</th><th className="r">수수료</th></tr>
+                  <tr><th>플래너</th><th className="r">빌지</th><th className="r">결제</th><th className="r">판매 금액</th><th className="r">수수료</th></tr>
                 </thead>
                 <tbody>
                   {data.planners.map((p) => (
@@ -107,14 +107,14 @@ export default function PartnerPage() {
                   <span className="sl-item-name">{o.customerName} <span style={{ fontSize: 14, fontWeight: 500, color: '#8B95A1' }}>· {o.plannerName}</span></span>
                   <Badge tone={st.tone}>{st.label}</Badge>
                 </div>
-                <p className="sl-item-meta">{dateLabel(o.weddingDate)} · {o.venue}<br />빌지 {kstShort(o.createdAt)}{o.paidAt ? ` · 입금 확인 ${kstShort(o.paidAt)}` : ''}</p>
+                <p className="sl-item-meta">{dateLabel(o.weddingDate)} · {o.venue}<br />빌지 {kstShort(o.createdAt)}{o.paidAt ? ` · 결제 ${kstShort(o.paidAt)}` : ''}</p>
                 <p className="sl-item-amount">{won(o.amount)}{o.refundAmount > 0 ? ` (환불 ${won(o.refundAmount)})` : ''}{o.commission ? ` · 수수료 ${won(o.commission)}` : ''}</p>
                 {(o.status === 'paid' || o.status === 'refunded') && <p className="sl-item-meta" style={{ marginTop: 4 }}>{ASSIGN_LABEL[o.assignStatus] ?? o.assignStatus}{o.assignedProName ? ` · ${o.assignedProName}` : ''}</p>}
               </div>
             );
           })}
         </div>
-        <p className="sl-note">매월 말일 기준 입금 확인된 건으로 정산을 마감하고, 익월 10일까지 판매수수료를 보내 드려요. 고객 환불이 생기면 환불 비율만큼 수수료를 다시 계산해 다음 정산에서 빼요.</p>
+        <p className="sl-note">매월 말일 기준 결제 완료 건으로 정산을 마감하고, 익월 10일까지 판매수수료를 보내 드려요. 고객 환불이 생기면 환불 비율만큼 수수료를 다시 계산해 다음 정산에서 빼요.</p>
       </div>
     </div>
   );

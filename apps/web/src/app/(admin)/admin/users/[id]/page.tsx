@@ -11,8 +11,9 @@ import { AdminErrorPanel, extractAdminError, type AdminErrorInfo } from '../../_
 import { adminConfirm } from '../../_components/adminDialog';
 import { RollingNumber } from '../../_components/AdminNumber';
 import { useAdminRefresh } from '../../_components/adminRefresh';
+import { PlannerAssignPanel } from '../../_components/plannerPartnersAdmin';
 
-const ROLES = ['general', 'pro', 'business', 'admin', 'planner']; // planner = 제휴 웨딩플래너(261214, 연결은 플래너 판매 화면에서)
+const ROLES = ['general', 'pro', 'business', 'admin', 'planner']; // planner = 제휴 웨딩플래너(261214) — 업체 배정은 아래 '플래너 업체' 칸에서(권한도 같이 바뀜)
 const PAYMENT_STATUSES = ['pending', 'completed', 'failed', 'refunded', 'escrowed', 'settled'];
 const QUOTATION_STATUSES = ['pending', 'accepted', 'paid', 'cancelled', 'refunded', 'expired'];
 const MATCH_STATUSES = ['open', 'matched', 'cancelled', 'expired'];
@@ -193,7 +194,11 @@ export default function AdminUserDetailPage() {
           <div>
             <label className="block text-xs font-bold text-gray-400 mb-1">권한</label>
             <select value={form.role} onChange={(e) => setForm((f: any) => ({ ...f, role: e.target.value }))} className="w-full h-10 rounded-lg border border-gray-200 px-3 text-sm">
-              {ROLES.map((role) => <option key={role} value={role}>{role}</option>)}
+              {ROLES.map((role) => (
+                <option key={role} value={role} disabled={role === 'planner' && form.role !== 'planner'}>
+                  {role === 'planner' && form.role !== 'planner' ? 'planner (아래 플래너 업체에서 배정)' : role}
+                </option>
+              ))}
             </select>
           </div>
           <Field label="차단 사유" value={form.banReason} onChange={(v) => setForm((f: any) => ({ ...f, banReason: v }))} />
@@ -211,6 +216,12 @@ export default function AdminUserDetailPage() {
           ))}
         </div>
       </Section>
+
+      {user && (
+        <Section title="플래너 업체">
+          <PlannerAssignPanel userId={userId} userName={form.name || user.name || '회원'} onChanged={load} />
+        </Section>
+      )}
 
       {user?.proProfile && (
         <Section title="연결된 사회자 프로필">

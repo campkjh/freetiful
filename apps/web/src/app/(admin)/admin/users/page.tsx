@@ -13,6 +13,7 @@ import { AdminInfiniteScroll, appendUniqueById } from '../_components/AdminInfin
 import { adminFetch } from '../_components/adminFetch';
 import { useAdminRefresh } from '../_components/adminRefresh';
 import { adminConfirm } from '../_components/adminDialog';
+import { PlannerAssignModal } from '../_components/plannerPartnersAdmin';
 import { AdminListCard, AdminTableScroll } from '../_components/AdminListCard';
 import { RollingNumber } from '../_components/AdminNumber';
 import { AdminSearchField } from '../_components/AdminSearchField';
@@ -42,6 +43,8 @@ interface UserItem {
     serviceCount: number;
     isEmpty: boolean;
   };
+  /** 플래너면 소속 업체(261215 회원관리에서 업체 골라 배정) */
+  plannerPartner?: null | { plannerId: string; partnerId: string; partnerName: string; isActive: boolean };
 }
 
 function parseUsersPayload(data: any): { rows: UserItem[]; total: number } {
@@ -128,7 +131,26 @@ export default function AdminUsersPage() {
 
   useEffect(() => { fetchUsers(); }, []);
 
+  // 플래너로 고르면 업체를 골라야 배정된다(261215 사장 '회원관리에서 셀렉해서 배정')
+  const [plannerPick, setPlannerPick] = useState<{ id: string; name: string } | null>(null);
+
   const handleRoleChange = async (id: string, role: string) => {
+    const cur = users.find((u) => u.id === id);
+    if (role === 'planner') {
+      setPlannerPick({ id, name: cur?.name || '회원' });
+      return;
+    }
+    if (cur?.plannerPartner) {
+      // 플래너였던 계정 — 업체 배정도 같이 푼다(쓴 빌지·판매 기록은 그대로)
+      if (!(await adminConfirm({ title: `${cur.name}님의 ${cur.plannerPartner.partnerName} 플래너 배정도 풀까요?`, description: `권한을 ${roleLabel[role] || role}(으)로 바꾸면 빌지 화면을 못 써요. 쓴 빌지·판매 기록은 그대로예요.`, confirmText: '바꾸기' }))) return;
+      try {
+        await adminFetch('POST', `/api/v1/admin/planner-sales/users/${id}/unassign`, {});
+        await adminFetch('PATCH', `/api/v1/admin/users/${id}/role`, { role });
+        toast.success('권한을 바꾸고 플래너 배정을 풀었어요');
+        setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role, plannerPartner: null } : u)));
+      } catch { toast.error('변경 실패'); }
+      return;
+    }
     const message = role === 'pro'
       ? '이 유저를 사회자(pro)로 전환할까요? 프로필이 없으면 승인된 사회자 프로필이 자동 생성됩니다.'
       : `권한을 ${role}로 변경하시겠습니까?`;
@@ -411,6 +433,9 @@ export default function AdminUsersPage() {
                         <option value="admin">관리자</option>
                         <option value="planner">플래너</option>
                       </select>
+                      {user.plannerPartner && (
+                        <div className="mt-1 text-[11px] font-semibold text-[#3182F6]" title="소속 플래너 업체">{user.plannerPartner.partnerName}</div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {user.proProfile ? (
@@ -464,6 +489,18 @@ export default function AdminUsersPage() {
             itemLabel="명"
           />
         </AdminListCard>
+      {plannerPick && (
+        <PlannerAssignModal
+          user={plannerPick}
+          onClose={() => setPlannerPick(null)}
+          onDone={(partnerName) => {
+            const id = plannerPick.id;
+            setPlannerPick(null);
+            toast.success(`${partnerName} 플래너로 배정했어요`);
+            setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role: 'planner', plannerPartner: { plannerId: '', partnerId: '', partnerName, isActive: true } } : u)));
+          }}
+        />
+      )}
     </div>
   );
 }
