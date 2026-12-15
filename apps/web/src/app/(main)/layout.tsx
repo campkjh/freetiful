@@ -277,6 +277,15 @@ export default function MainLayout({ children }: { children: ReactNode }) {
   const authHydrated = useAuthStore((s) => s.hasHydrated);
   const isPro = useMemo(() => authUser?.role === 'pro', [authUser?.role]);
   const isPlanner = authUser?.role === 'planner';
+  // 지금 깔린 iOS 앱은 네이티브 탭 묶음이 고정(홈·웨딩숲·매칭·채팅·마이)이라 '플래너'를 못 그린다(261215 사장 '매칭이 아니라 플래너로 떠야')
+  //  → 플래너 계정이면 웹 하단 탭을 iOS 표시 없이 그려 네이티브 탭바를 내리고 웹 탭(플래너)을 보인다.
+  //  플래너 탭이 있는 새 앱 빌드는 html[data-ios-planner-tab="1"] 을 달고 → 그땐 원래대로 네이티브 탭.
+  const [iosAppWithoutPlannerTab, setIosAppWithoutPlannerTab] = useState(false);
+  useEffect(() => {
+    const r = document.documentElement;
+    setIosAppWithoutPlannerTab(r.getAttribute('data-ios-app') === '1' && r.getAttribute('data-ios-planner-tab') !== '1');
+  }, []);
+  const plannerWebNav = isPlanner && iosAppWithoutPlannerTab;
   // 회사 정보 푸터 — 보이는지(모든 폭) / 모바일에서도 보이는지
   const footerShown = !hideNav && !isPro && !HIDE_FOOTER_PATTERNS.some((p) => p.test(pathname));
   const mobileFooterShown = footerShown && !MOBILE_HIDE_FOOTER_PATTERNS.some((p) => p.test(pathname));
@@ -733,7 +742,9 @@ export default function MainLayout({ children }: { children: ReactNode }) {
           ⚠ 앱의 탭바는 이 표시가 있는 화면에서만 나타난다(260927 웹 전용 iOS 앱) — 표시를 지우거나 바꾸면 앱 탭바가 사라진다. */}
       {!hideNav && (
         <nav
-          data-ios-mobile-bottom-nav
+          // 플래너 + 옛 iOS 앱이면 iOS 표시를 빼서 웹 탭(플래너)을 보인다 — key 를 바꿔 새로 그린다(앱이 옛 요소에 붙인 display:none 이 남지 않게)
+          key={plannerWebNav ? 'nav-planner-web' : 'nav'}
+          {...(plannerWebNav ? { 'data-planner-web-nav': '' } : { 'data-ios-mobile-bottom-nav': '' })}
           className="lg:hidden fixed inset-x-0 bottom-0 z-50"
           style={{
             transform: navMounted && navVisible ? 'translateY(0)' : 'translateY(110%)',

@@ -173,9 +173,10 @@ class ViewController: UIViewController,
         """
         // 앱 표시 — 웹이 첫 화면을 그리기 전에 단다(문서 시작). 웹 CSS 는 html[data-ios-app] 일 때만 --ft-sat/--ft-sab 를 env() 로 켠다.
         //  · data-ios-edge = 가장자리 처리된 빌드(2.2.2~)에만 있는 표시 — 옛 빌드(안전영역 안쪽 · env 0)와 구분할 때 쓴다.
+        //  · data-ios-planner-tab = 플래너 탭이 있는 빌드(261215~) — 없으면 웹이 플래너 계정에 웹 하단 탭을 대신 보인다.
         //  · 하이드레이션 중 html 속성이 지워질 수 있어 ensureWebNavHidden 에서도 다시 단다.
         let appFlagScript = """
-        (function(){var r=document.documentElement;if(!r)return;r.setAttribute('data-ios-app','1');r.setAttribute('data-ios-edge','1');})();
+        (function(){var r=document.documentElement;if(!r)return;r.setAttribute('data-ios-app','1');r.setAttribute('data-ios-edge','1');r.setAttribute('data-ios-planner-tab','1');})();
         """
         let contentController = WKUserContentController()
         contentController.addUserScript(WKUserScript(source: appFlagScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -297,6 +298,8 @@ class ViewController: UIViewController,
         // 앱 표시(문서 시작에 단 것) — 하이드레이션이 지웠으면 다시(261014)
         if (root.getAttribute('data-ios-app') !== '1') root.setAttribute('data-ios-app', '1');
         if (root.getAttribute('data-ios-edge') !== '1') root.setAttribute('data-ios-edge', '1');
+        // 플래너 탭(nativePlannerNavItems)이 있는 빌드 표시(261215) — 웹은 이게 없으면 플래너 계정에 웹 탭을 대신 보인다
+        if (root.getAttribute('data-ios-planner-tab') !== '1') root.setAttribute('data-ios-planner-tab', '1');
         if (!document.getElementById('freetiful-ios-native-nav-style')) {
           var style = document.createElement('style');
           style.id = 'freetiful-ios-native-nav-style';
