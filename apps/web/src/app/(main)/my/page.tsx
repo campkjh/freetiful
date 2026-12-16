@@ -313,7 +313,7 @@ export default function MyPage() {
         }]
       : []),
     // 플래너(제휴 웨딩플래너 계정) 견적서 · 고객 관리는 마이가 아니라 하단 탭 '플래너'(매칭 자리, 261215 사장)
-    // 행사 기사 작성 신청은 마이가 아니라 프로필 수정 '언론 기사' 칸 맨 위(261215 사장 '프로필 수정에 있게끔') → /my/article-request
+    // 행사 기사 작성 신청 = 마이 첫 화면 '자주 쓰는 것' 위 카드(261216 부대표 '마이페이지 메인에 있어야') + 프로필 수정 '언론 기사' 맨 위(261215) 두 곳 → /my/article-request
     {
       title: '나의 활동',
       rows: [
@@ -486,6 +486,30 @@ export default function MyPage() {
                   <span className="mt-0.5 block text-[12.5px] text-[#A4ABBA]">신청 조건을 확인하고 다시 신청해 주세요</span>
                 </span>
               </div>
+            )}
+
+            {/* 행사 기사 작성 신청 — 사회자만, 첫 화면에서 바로 보이게(261216 부대표 — 설정 속에 있으면 아무도 못 찾는다). 프로필 수정 '언론 기사' 칸에도 같은 입구 */}
+            {isLoggedIn && isProUser && (
+              <Link
+                href="/my/article-request"
+                onClick={openDetailOnPC('/my/article-request')}
+                data-my-article-request
+                className="my-a-item mt-5 flex items-center gap-3 rounded-[18px] bg-white px-4 py-3.5 transition-transform active:scale-[0.98]"
+                style={slide()}
+              >
+                <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[12px] bg-[#E8F3FF]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={TOSS('pencil')} alt="" className="h-[24px] w-[24px]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-[16px] font-semibold text-[#191F28]">행사 기사 작성 신청하기</span>
+                    <span className="shrink-0 rounded-full bg-[#E8F3FF] px-1.5 py-[1px] text-[11px] font-bold text-[#3182F6]">NEW</span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-[12.5px] text-[#A4ABBA]">행사 경력을 기사로 남겨보세요 · 건당 50,000원</span>
+                </span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0"><path d="M9 5l7 7-7 7" stroke="#B0B8C1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </Link>
             )}
 
             {/* 자주 쓰는 것 — 타일 판 */}
