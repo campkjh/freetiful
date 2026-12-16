@@ -50,6 +50,21 @@ const nextConfig = {
           { key: 'Cache-Control', value: 'public, max-age=3600' },
         ],
       },
+      // 사회자용 양식 파일(행사기사 자료양식 — 문서에 '관계자 외 배포 금지') — 검색에 안 잡히게 · 받을 때 한글 이름 그대로(앱 웹뷰도 첨부로 알아본다)
+      {
+        source: '/forms/:file*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+          { key: 'Cache-Control', value: 'public, max-age=300' },
+        ],
+      },
+      {
+        source: '/forms/article-form-:id.hwp',
+        headers: [
+          { key: 'Content-Type', value: 'application/x-hwp' },
+          { key: 'Content-Disposition', value: "attachment; filename=\"article-form.hwp\"; filename*=UTF-8''%ED%96%89%EC%82%AC%EA%B8%B0%EC%82%AC_%EC%9E%90%EB%A3%8C%EC%96%91%EC%8B%9D.hwp" },
+        ],
+      },
     ];
     if (process.env.NODE_ENV !== 'production') return wellKnown;
     return [

@@ -3,21 +3,38 @@
 /**
  * 행사 기사 작성 신청(261215 사장 그림 '01 마이페이지 → 02 행사 기사 작성 신청') — 사회자 마이 첫 화면 카드(261216 부대표 '마이페이지 메인에') 와 프로필 수정 '언론 기사' 칸 맨 위, 두 곳에서 온다.
  * 기사 작성 = 네오크리에이터포스트 언론국(이은수 대표) · 건당 50,000원 · 행사비 정산 때 공제.
- *  STEP 1 자료양식 받기 → STEP 2 양식 안내대로 행사 사진 3장 이상 · 기본 정보 · 한줄평을 메일로 제출.
+ *  STEP 1 자료양식(hwp) 받기 → STEP 2 양식 안내대로: 1~3번 필수(기본 정보 · 한줄평 · 동의 확인) 작성 + 행사 사진 3장 이상을
+ *  본인 전용 업로드 링크로(처음이면 양식 안 구글폼에 이름·메일·전화 → 링크가 메일로 옴, 2회차부터 같은 링크).
  * 기사가 나오면 사회자가 프로필 수정 '언론 기사'에 링크를 넣는다 → 상세 화면 '언론 보도' 카드(카톡 링크 카드처럼).
- * 양식 파일은 ARTICLE_FORM_URL(public 아래) — 아직 없으면 단추가 '메일로 양식 요청'이 된다.
+ * 양식 파일(261216 사장이 줌) = public/forms/article-form-<무작위>.hwp — 문서에 '관계자 외 배포 금지'라
+ *  ① 주소를 짐작 못 하게 ② 검색 막음(next.config X-Robots-Tag) ③ 받기 단추는 사회자·관리자 계정에만.
+ *  받기: 웹·iOS 앱 = <a download>(앱은 받아서 미리보기·공유 시트) · 안드 앱 = 웹뷰에 받기가 없어 intent:// 로 크롬에 넘긴다(채팅 첨부 선례).
+ *  비어 있으면 단추가 '메일로 양식 요청'이 된다.
  */
 import { useEffect } from 'react';
+import type { MouseEvent } from 'react';
 import { handleAppLinkClick } from '@/components/AppLinkSheet';
+import { useAuthStore } from '@/lib/store/auth.store';
 import { MY_CARD, MyDetailHeader } from '../_components/detail-ui';
 
-const ARTICLE_FORM_URL = '';
+const ARTICLE_FORM_URL = '/forms/article-form-3945cf8ff972.hwp';
 const ARTICLE_FORM_NAME = '행사기사_자료양식.hwp';
 const ARTICLE_EMAIL = 'jacobholy67@gmail.com';
 const FORM_REQUEST_HREF = `mailto:${ARTICLE_EMAIL}?subject=${encodeURIComponent('[프리티풀] 행사기사 자료양식 요청')}`;
 
+/** 안드 앱(웹뷰)은 파일 받기가 없다 — intent:// 로 기본 브라우저에 넘겨 받게 한다. 그 밖(웹·iOS 앱)은 <a download> 그대로 */
+function openFormOnAndroidApp(e: MouseEvent<HTMLAnchorElement>) {
+  if (typeof window === 'undefined' || !(window as unknown as { Android?: unknown }).Android) return;
+  e.preventDefault();
+  const u = new URL(ARTICLE_FORM_URL, window.location.origin);
+  window.location.href = `intent://${u.host}${u.pathname}#Intent;scheme=https;action=android.intent.action.VIEW;end`;
+}
+
 export default function ArticleRequestPage() {
   useEffect(() => { window.scrollTo(0, 0); }, []);
+  // 양식은 '관계자 외 배포 금지' — 사회자·관리자 계정에만 받기 단추
+  const role = useAuthStore((s) => s.user?.role);
+  const canDownload = role === 'pro' || role === 'admin';
 
   return (
     <div className="mx-auto min-h-screen max-w-lg bg-white pb-12" style={{ letterSpacing: '-0.02em' }}>
@@ -48,10 +65,12 @@ export default function ArticleRequestPage() {
               <path d="M14 3v5h5M9 13h6M9 16.5h6" stroke="#6B7684" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-[#333D4B]">{ARTICLE_FORM_NAME}</span>
-            {ARTICLE_FORM_URL ? (
-              <a href={ARTICLE_FORM_URL} download={ARTICLE_FORM_NAME} target="_blank" rel="noopener" className="shrink-0 rounded-[10px] bg-[#3182F6] px-3.5 py-2 text-[14px] font-semibold text-white active:bg-[#1B64DA]">
-                양식 보기 / 다운로드
+            {ARTICLE_FORM_URL && canDownload ? (
+              <a href={ARTICLE_FORM_URL} download={ARTICLE_FORM_NAME} onClick={openFormOnAndroidApp} data-article-form className="shrink-0 rounded-[10px] bg-[#3182F6] px-3.5 py-2 text-[14px] font-semibold text-white active:bg-[#1B64DA]">
+                양식 다운로드
               </a>
+            ) : ARTICLE_FORM_URL ? (
+              <span className="shrink-0 rounded-[10px] bg-[#F2F4F6] px-3.5 py-2 text-[13.5px] font-semibold text-[#8B95A1]">사회자 계정만</span>
             ) : (
               <a href={FORM_REQUEST_HREF} className="shrink-0 rounded-[10px] bg-[#3182F6] px-3.5 py-2 text-[14px] font-semibold text-white active:bg-[#1B64DA]">
                 메일로 양식 요청
