@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { MatchAlimtalkProvider } from './match-alimtalk-provider';
-import { NCP_MATCH_TEMPLATES, SOLAPI_MATCH_CHANNEL, SOLAPI_MATCH_TEMPLATES, chatAlimtalkKind, koreanMobile, matchEventRegion, matchTemplateVariables, nextReminderHour, reminderDecision, type MatchAlimtalkContext } from './match-alimtalk-policy';
+import { NCP_MATCH_TEMPLATES, SOLAPI_MATCH_CHANNEL, SOLAPI_MATCH_TEMPLATES, chatAlimtalkKind, koreanMobile, matchEventRegion, matchTemplateVariables, kstDayStart, nextReminderHour, reminderDecision, type MatchAlimtalkContext } from './match-alimtalk-policy';
 
 const context: MatchAlimtalkContext = {
   recipientName: '고객', customerName: '고객', proName: '사회자',
@@ -167,4 +167,13 @@ test('SENS will not post a dormant or unapproved template, or treat a failed rec
 test('A00081 chat_started template has no variables and renders as-is', () => {
   const content = '파트너스님, 새로운 고객님께서 파트너스님께 의뢰 메세지를 보냈습니다.\n지금 프리티풀 앱에서 메세지 내용을 확인해주세요.';
   assert.deepEqual(matchTemplateVariables({ content }, context), { variables: {}, unknown: [] });
+});
+
+test('사회자 메시지 도착 하루 1회 — 한국 날짜 0시부터 센다', () => {
+  // 한국 12/17 08:59 = UTC 12/16 23:59 → 한국 12/17 0시 = UTC 12/16 15:00
+  assert.equal(kstDayStart(new Date('2026-12-16T23:59:00Z')).toISOString(), '2026-12-16T15:00:00.000Z');
+  // 한국 12/17 23:59 = UTC 12/17 14:59 → 같은 날 0시
+  assert.equal(kstDayStart(new Date('2026-12-17T14:59:00Z')).toISOString(), '2026-12-16T15:00:00.000Z');
+  // 한국 12/18 0:00 = UTC 12/17 15:00 → 새 날
+  assert.equal(kstDayStart(new Date('2026-12-17T15:00:00Z')).toISOString(), '2026-12-17T15:00:00.000Z');
 });

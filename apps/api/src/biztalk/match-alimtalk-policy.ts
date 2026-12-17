@@ -43,6 +43,13 @@ export function reminderDecision(kind: MatchAlimtalkKind, readAt: Date | null, n
   return at > now ? at : 'send';
 }
 
+/** 한국 날짜로 오늘 0시(UTC 시각으로) — '하루 최대 1회' 세기의 시작점 */
+export function kstDayStart(now: Date): Date {
+  const kst = new Date(now.getTime() + 9 * 60 * 60_000);
+  kst.setUTCHours(0, 0, 0, 0);
+  return new Date(kst.getTime() - 9 * 60 * 60_000);
+}
+
 export function nextReminderHour(now: Date): Date | null {
   const kst = new Date(now.getTime() + 9 * 60 * 60_000);
   const hour = kst.getUTCHours();

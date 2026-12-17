@@ -5,7 +5,7 @@ import type { MatchAlimtalkDelivery, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { isTestLeadUserId } from '../match/test-lead';
 import { MatchAlimtalkProvider } from './match-alimtalk-provider';
-import { chatAlimtalkKind, isMatchAlimtalkKind, isReminder, koreanMobile, matchEventRegion, nextReminderHour, reminderDecision, type MatchAlimtalkContext, type MatchAlimtalkKind } from './match-alimtalk-policy';
+import { chatAlimtalkKind, isMatchAlimtalkKind, isReminder, koreanMobile, kstDayStart, matchEventRegion, nextReminderHour, reminderDecision, type MatchAlimtalkContext, type MatchAlimtalkKind } from './match-alimtalk-policy';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -141,9 +141,12 @@ export class MatchAlimtalkService implements OnModuleInit {
   }
 
   private async claim(job: Job, now: Date) {
-    const cooldown = isReminder(job.kind) ? DAY : ['pro_message', 'customer_reply'].includes(job.kind) ? 10 * MINUTE : 0;
+    // 고객에게 가는 '사회자 메시지 도착'(pro_message) = 고객 한 명에게 하루(한국 날짜) 최대 1회(261217 — 사회자 말마다 가서 너무 많다).
+    //   방·사회자 상관없이 그날 첫 번째만 보낸다. 나머지는 1시간 뒤 '안 읽은 메시지 알림'(사회자 수 포함, 하루 1회)이 이어 받는다.
+    const dailyLimit = job.kind === 'pro_message';
+    const cooldown = isReminder(job.kind) ? DAY : job.kind === 'customer_reply' ? 10 * MINUTE : 0;
     return this.prisma.$transaction(async tx => {
-      if (cooldown) {
+      if (cooldown || dailyLimit) {
         // 사회자에게 가는 고객 답장(customer_reply)은 방마다 따로 센다 — 사회자 한 명 기준으로 세면 10분 안에 두 번째 고객이 말을 걸어도
         //   알림톡이 안 갔다(261201 사장 '자동응답되면 사회자한테 알람이 안 온다'). 같은 방 연타만 10분에 한 번.
         const roomId = job.kind === 'customer_reply'
@@ -152,7 +155,8 @@ export class MatchAlimtalkService implements OnModuleInit {
         const key = `match-alimtalk:${job.userId}:${job.kind}${roomId ? `:${roomId}` : ''}`;
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
         const recent = await tx.matchAlimtalkDelivery.findMany({
-          where: { id: { not: job.id }, userId: job.userId, kind: job.kind, status: { in: ['accepted', 'processing'] }, updatedAt: { gte: new Date(now.getTime() - cooldown) } },
+          where: { id: { not: job.id }, userId: job.userId, kind: job.kind, status: { in: ['accepted', 'processing'] },
+            updatedAt: { gte: dailyLimit ? kstDayStart(now) : new Date(now.getTime() - cooldown) } },
           select: { subjectId: true },
           take: 200,
         });
@@ -160,7 +164,7 @@ export class MatchAlimtalkService implements OnModuleInit {
           ? await tx.message.findFirst({ where: { id: { in: recent.map(row => row.subjectId) }, roomId }, select: { id: true } })
           : recent[0];
         if (previous) {
-          await tx.matchAlimtalkDelivery.updateMany({ where: { id: job.id, status: 'pending' }, data: { status: 'skipped', reason: 'cooldown' } });
+          await tx.matchAlimtalkDelivery.updateMany({ where: { id: job.id, status: 'pending' }, data: { status: 'skipped', reason: dailyLimit ? 'daily_limit' : 'cooldown' } });
           return false;
         }
       }
