@@ -3,7 +3,7 @@
 /**
  * 행사 기사 작성 신청 — 사회자 마이 첫 화면 카드(261216 부대표 '마이페이지 메인에') 와 프로필 수정 '언론 기사' 칸 맨 위, 두 곳에서 온다.
  * 261218 최종안(부대표 레퍼런스 그림 — 레이아웃만 따르고 모양은 프리티풀 qd 톤, 아이콘 = 토스 흑백 세트 public/icons/mono):
- *  머리(제목 · 300개 매체 송출) → 프리티풀 회원가 건당 50,000원 → STEP 1 신청 양식 다운로드(hwp) · STEP 2 메일로 제출
+ *  머리(제목 · 히어로 그림 public/images/article-request/hero.webp(GPT) · 300개 매체 송출) → 프리티풀 회원가 건당 50,000원 → STEP 1 신청 양식 다운로드(hwp) · STEP 2 메일로 제출
  *  → 프로필 미리보기(기사 링크 카드 = 사회자 상세 '언론 보도'와 같은 부품) → 기사 작성 예시 6건(썸네일 + 바로가기) → 문의.
  *  (261217 이은수 대표 구글폼 [양식 신청] 단추는 이 최종안에서 뺐다 — 양식은 hwp 다운로드, 제출은 메일.)
  * 양식 파일 = public/forms/article-form-<무작위>.hwp — 문서에 '관계자 외 배포 금지'라
@@ -45,6 +45,57 @@ const PROFILE_SAMPLE: ArticleLink = {
   site: '네오크리에이터포스트',
   host: '네오크리에이터포스트',
 };
+
+/** 사회자 상세(모바일) 섹션 머리 — pros/[id] SectionHead(아이콘 칸 26 · 19px) 그대로 */
+function PeekHead({ icon, title, className = '' }: { icon: string; title: string; className?: string }) {
+  return (
+    <div className={`flex items-center gap-1.5 ${className}`}>
+      <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center"><img src={icon} alt="" width={24} height={24} /></span>
+      <h3 className="text-[19px] font-bold leading-tight text-[#191F28]">{title}</h3>
+    </div>
+  );
+}
+
+/** 위·아래를 흐리게 지우는 마스크 — 가운데(언론 보도)만 또렷 */
+const PEEK_FADE = 'linear-gradient(to bottom, transparent 0%, #000 20%, #000 76%, transparent 100%)';
+
+/**
+ * '프로필에 이렇게 보여요' — 사회자 상세(모바일) 화면 한 조각(261218 사장 '실제 사회자 프로필 섹션처럼, 위아래 살짝 보이고 그라데이션으로 사라지게').
+ *  견본 사진 sample-mc.webp = 히어로 그림(GPT) 속 사회자 얼굴을 자른 것(실존 인물 아님).
+ *  흰 칸 + 10px 회색 띠(SECTION_GAP) 짜임 그대로: 위 = 서비스 설명 끝자락 · 가운데 = 언론 보도(ArticleLinkCard 같은 부품) · 아래 = 사회자 정보 첫머리.
+ *  누르지 못하는 그림(aria-hidden).
+ */
+function ProfilePeek() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none mt-4 select-none overflow-hidden bg-[#F2F4F6]"
+      style={{ WebkitMaskImage: PEEK_FADE, maskImage: PEEK_FADE }}
+    >
+      <div className="bg-white px-5 pb-6 pt-3">
+        <p className="text-[14px] leading-[1.75] text-[#4E5968]">격식 있는 기업 행사부터 따뜻한 결혼식까지, 두 분의 이야기를 담아 진행합니다. 사전 미팅으로 순서와 멘트를 함께 맞춰 드려요.</p>
+      </div>
+      <div className="mt-[10px] bg-white px-5 py-6">
+        <PeekHead icon="/icons/pro-detail/notice.svg" title="언론 보도" className="mb-4" />
+        <ArticleLinkCard link={PROFILE_SAMPLE} />
+      </div>
+      <div className="mt-[10px] bg-white px-5 pb-5 pt-6">
+        <PeekHead icon="/icons/pro-detail/mic.svg" title="사회자 정보" className="mb-5" />
+        <div className="flex items-center gap-4">
+          <img src="/images/article-request/sample-mc.webp" alt="" className="h-[60px] w-[60px] rounded-[14px] bg-[#F2F4F6] object-cover" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-bold text-[#191F28]">김프리</p>
+            <p className="mt-0.5 flex items-center gap-1 text-[12px]">
+              <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#FFC342" /></svg>
+              <b className="font-bold text-[#191F28]">5.0</b>
+              <span className="text-[#8B95A1]">(128)</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** 토스 흑백 아이콘(public/icons/mono) — 모양만 따서 원하는 색으로 칠한다 */
 function Mono({ name, color = 'currentColor', size = 20, style }: { name: string; color?: string; size?: number; style?: CSSProperties }) {
@@ -176,7 +227,11 @@ export default function ArticleRequestPage() {
 
       {/* 좌우 여백 16(261218 사장 '좌우 마진 줄여줘') — 카드는 16, 글줄은 px-2 로 큰 제목(24)과 줄 맞춤 */}
       <div className="qd-body space-y-3 px-4 pt-1" onClickCapture={handleAppLinkClick}>
-        <p className="px-2 pb-1 text-[15px] font-semibold leading-[1.55] text-[#333D4B]">
+        {/* 히어로 그림(261218 GPT 제작 — 사장 '공지사항 그림 느낌으로': 공지 그림 v2 를 참고로 같은 화풍, 기사 한 건이 여러 매체로 퍼지는 장면, 글자 없음) */}
+        <div className="overflow-hidden rounded-[20px] bg-[#EEF1FB]" style={{ aspectRatio: '3 / 2' }}>
+          <img src="/images/article-request/hero.webp" alt="" width={1080} height={720} decoding="async" draggable={false} className="block h-full w-full object-cover" />
+        </div>
+        <p className="px-2 pb-1 pt-1 text-[15px] font-semibold leading-[1.55] text-[#333D4B]">
           기사 1건 신청 시 <b className="font-bold text-[#3182F6]">약 300개 매체</b>의<br />도메인으로 기사가 송출됩니다.
         </p>
 
@@ -231,9 +286,7 @@ export default function ArticleRequestPage() {
               <p className="mt-0.5 text-[14px] leading-[1.5] text-[#4E5968]">기사 링크를 등록하면 프로필에 이렇게 보여요.</p>
             </div>
           </div>
-          <div className="pointer-events-none mt-4 select-none" aria-hidden>
-            <ArticleLinkCard link={PROFILE_SAMPLE} />
-          </div>
+          <ProfilePeek />
           <Link href="/my/pro-edit#pe-press" className="mt-3 flex items-center gap-1 rounded-[12px] px-1 py-1.5 text-[15px] font-semibold text-[#3182F6] no-underline active:opacity-70">
             프로필 수정 → 언론 기사 → 링크 추가
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden className="ml-auto shrink-0"><path d="M9 5l7 7-7 7" stroke="#3182F6" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
