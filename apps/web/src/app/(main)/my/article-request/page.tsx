@@ -3,7 +3,7 @@
 /**
  * 행사 기사 작성 신청 — 사회자 마이 첫 화면 카드(261216 부대표 '마이페이지 메인에') 와 프로필 수정 '언론 기사' 칸 맨 위, 두 곳에서 온다.
  * 261218 최종안(부대표 레퍼런스 그림 — 레이아웃만 따르고 모양은 프리티풀 qd 톤, 아이콘 = 토스 흑백 세트 public/icons/mono):
- *  머리(제목 · 히어로 그림 public/images/article-request/hero.webp(GPT) · 300개 매체 송출) → 프리티풀 회원가 건당 50,000원 → STEP 1 신청 양식 다운로드(hwp) · STEP 2 메일로 제출
+ *  히어로(그림 hero-tall.webp(GPT · 공지 화풍)이 상태바 뒤까지 가장자리 끝까지 + 위에 제목·300개 매체 글자, 머리줄은 그림 위에 뜨고 내리면 흰색) → 프리티풀 회원가 건당 50,000원 → STEP 1 신청 양식 다운로드(hwp) · STEP 2 메일로 제출
  *  → 프로필 미리보기(기사 링크 카드 = 사회자 상세 '언론 보도'와 같은 부품) → 기사 작성 예시 6건(썸네일 + 바로가기) → 문의.
  *  (261217 이은수 대표 구글폼 [양식 신청] 단추는 이 최종안에서 뺐다 — 양식은 hwp 다운로드, 제출은 메일.)
  * 양식 파일 = public/forms/article-form-<무작위>.hwp — 문서에 '관계자 외 배포 금지'라
@@ -20,7 +20,8 @@ import { handleAppLinkClick } from '@/components/AppLinkSheet';
 import ArticleLinkCard, { type ArticleLink } from '@/components/pros/ArticleLinkCard';
 import { useAuthStore } from '@/lib/store/auth.store';
 import { useImageTone, type ImageTone } from '@/lib/image-tone';
-import { MY_CARD, MyDetailHeader } from '../_components/detail-ui';
+import { useRouter } from 'next/navigation';
+import { MY_CARD, QdBackIcon } from '../_components/detail-ui';
 
 const ARTICLE_FORM_URL = '/forms/article-form-3945cf8ff972.hwp';
 const ARTICLE_FORM_NAME = '프리티풀_행사기사 자료양식.hwp';
@@ -45,6 +46,65 @@ const PROFILE_SAMPLE: ArticleLink = {
   site: '네오크리에이터포스트',
   host: '네오크리에이터포스트',
 };
+
+/** 히어로 그림(GPT · 공지사항 v2 그림 화풍) — 세로형, 위쪽은 비워 둔 바탕이라 글자를 얹는다 */
+const HERO_IMG = '/images/article-request/hero-tall.webp';
+/** 히어로 높이(상태바 칸 제외) — 폭 375 에서 480 */
+const HERO_H = 'min(128vw, 560px)';
+
+/**
+ * 머리줄 — 사회자 상세처럼 처음엔 그림 위에 뜬 흰 유리 동그라미 뒤로 단추만, 히어로를 지나 내리면 흰 머리줄 + 제목.
+ *  iOS 앱(화면 끝까지)은 상태바 칸(--ft-sat)만큼 아래로 — 그림은 상태바 뒤까지 깔린다(261218 사장 '세이프티에어리어까지').
+ */
+function HeroHeader() {
+  const router = useRouter();
+  const [solid, setSolid] = useState(false);
+  useEffect(() => {
+    const on = () => setSolid(window.scrollY > window.innerWidth * 1.1);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  return (
+    <header
+      data-native-back-header
+      className="fixed inset-x-0 top-0 z-40 mx-auto flex max-w-lg items-center gap-1 px-2 transition-[background-color,box-shadow] duration-300"
+      style={{ height: 'calc(56px + var(--ft-sat))', paddingTop: 'var(--ft-sat)', backgroundColor: solid ? '#fff' : 'transparent', boxShadow: solid ? '0 1px 0 #F2F4F6' : 'none' }}
+    >
+      <button
+        type="button"
+        onClick={() => router.back()}
+        aria-label="뒤로가기"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-[background-color] duration-300 active:scale-90"
+        style={solid ? undefined : { backgroundColor: 'rgba(255,255,255,0.72)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}
+      >
+        <QdBackIcon />
+      </button>
+      <span className="truncate text-[17px] font-bold text-[#191F28] transition-opacity duration-300" style={{ opacity: solid ? 1 : 0 }}>행사 기사 작성 신청</span>
+    </header>
+  );
+}
+
+/** 히어로 — 그림이 화면 맨 위(상태바 뒤)부터 가장자리 끝까지, 위쪽 빈 바탕에 제목 글자를 얹는다(261218 사장 '히어로 위에 텍스트 얹고 헤더 부분도 전부 이미지로') */
+function ArticleHero() {
+  return (
+    <div className="relative w-full overflow-hidden bg-[#EEF1FB]" style={{ height: `calc(var(--ft-sat) + ${HERO_H})` }}>
+      <img src={HERO_IMG} alt="" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: 'center bottom' }} />
+      {/* 아래 끝은 흰 본문으로 녹인다 */}
+      <div className="absolute inset-x-0 bottom-0 h-14" style={{ background: 'linear-gradient(to bottom, rgba(255,255,255,0), #fff)' }} aria-hidden />
+      <div className="absolute inset-x-0 px-6" style={{ top: 'calc(var(--ft-sat) + 64px)' }}>
+        <h1 className="text-[28px] font-bold leading-[1.3] tracking-[-0.6px] text-[#191F28]">행사 기사 작성 신청</h1>
+        <p className="mt-1.5 text-[15.5px] font-medium leading-[1.5] text-[#4E5968]">나의 행사 경력을 언론 기사로 남겨보세요.</p>
+        <p
+          className="mt-3 inline-flex items-center rounded-full px-3 py-1.5 text-[13.5px] font-semibold text-[#333D4B]"
+          style={{ backgroundColor: 'rgba(255,255,255,0.7)', WebkitBackdropFilter: 'blur(10px)', backdropFilter: 'blur(10px)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.8)' }}
+        >
+          기사 1건 신청 시&nbsp;<b className="font-bold text-[#3182F6]">약 300개 매체</b>로 송출
+        </p>
+      </div>
+    </div>
+  );
+}
 
 /** 사회자 상세(모바일) 섹션 머리 — pros/[id] SectionHead(아이콘 칸 26 · 19px) 그대로 */
 function PeekHead({ icon, title, className = '' }: { icon: string; title: string; className?: string }) {
@@ -223,18 +283,11 @@ export default function ArticleRequestPage() {
 
   return (
     <div className="mx-auto min-h-screen max-w-lg bg-white pb-12" style={{ letterSpacing: '-0.02em' }}>
-      <MyDetailHeader title="행사 기사 작성 신청" sub="나의 행사 경력을 언론 기사로 남겨보세요." />
+      <HeroHeader />
+      <ArticleHero />
 
       {/* 좌우 여백 16(261218 사장 '좌우 마진 줄여줘') — 카드는 16, 글줄은 px-2 로 큰 제목(24)과 줄 맞춤 */}
       <div className="qd-body space-y-3 px-4 pt-1" onClickCapture={handleAppLinkClick}>
-        {/* 히어로 그림(261218 GPT 제작 — 사장 '공지사항 그림 느낌으로': 공지 그림 v2 를 참고로 같은 화풍, 기사 한 건이 여러 매체로 퍼지는 장면, 글자 없음) */}
-        <div className="overflow-hidden rounded-[20px] bg-[#EEF1FB]" style={{ aspectRatio: '3 / 2' }}>
-          <img src="/images/article-request/hero.webp" alt="" width={1080} height={720} decoding="async" draggable={false} className="block h-full w-full object-cover" />
-        </div>
-        <p className="px-2 pb-1 pt-1 text-[15px] font-semibold leading-[1.55] text-[#333D4B]">
-          기사 1건 신청 시 <b className="font-bold text-[#3182F6]">약 300개 매체</b>의<br />도메인으로 기사가 송출됩니다.
-        </p>
-
         {/* 회원가 */}
         <section className="rounded-[16px] bg-[#F9FAFB] px-5 py-4">
           <div className="flex items-center gap-3">
