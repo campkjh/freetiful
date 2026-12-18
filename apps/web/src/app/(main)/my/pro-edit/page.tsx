@@ -335,6 +335,30 @@ function ProEditChips() {
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // 다른 화면에서 '#pe-press' 처럼 묶음을 짚어 들어오면 그 묶음으로(261218 기사 신청 화면 '프로필 수정 → 언론 기사 → 링크 추가').
+  //   칸이 그려질 때까지 기다렸다가 내리고, 서버 값이 들어와 높이가 바뀌면 한 번 더 맞춘다.
+  useEffect(() => {
+    const id = window.location.hash.replace(/^#pe-/, '') as PeSectionId;
+    if (!PE_SECTIONS.some((sec) => sec.id === id)) return;
+    let tries = 0;
+    let again = 0;
+    const move = (smooth: boolean) => {
+      const el = document.getElementById(`pe-${id}`);
+      if (!el) return false;
+      setActive(id);
+      lockUntil.current = Date.now() + 1200;
+      el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+      return true;
+    };
+    const t = window.setInterval(() => {
+      if (move(true) || ++tries > 40) {
+        window.clearInterval(t);
+        again = window.setTimeout(() => move(false), 900);
+      }
+    }, 120);
+    return () => { window.clearInterval(t); window.clearTimeout(again); };
+  }, []);
+
   return (
     <nav
       aria-label="프로필 수정 묶음 바로가기"

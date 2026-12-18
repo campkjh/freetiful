@@ -62,7 +62,7 @@ const nextConfig = {
         source: '/forms/article-form-:id.hwp',
         headers: [
           { key: 'Content-Type', value: 'application/x-hwp' },
-          { key: 'Content-Disposition', value: "attachment; filename=\"article-form.hwp\"; filename*=UTF-8''%ED%96%89%EC%82%AC%EA%B8%B0%EC%82%AC_%EC%9E%90%EB%A3%8C%EC%96%91%EC%8B%9D.hwp" },
+          { key: 'Content-Disposition', value: "attachment; filename=\"freetiful-article-form.hwp\"; filename*=UTF-8''%ED%94%84%EB%A6%AC%ED%8B%B0%ED%92%80_%ED%96%89%EC%82%AC%EA%B8%B0%EC%82%AC%20%EC%9E%90%EB%A3%8C%EC%96%91%EC%8B%9D.hwp" },
         ],
       },
     ];

@@ -1,30 +1,69 @@
 'use client';
 
 /**
- * 행사 기사 작성 신청(261215 사장 그림 '01 마이페이지 → 02 행사 기사 작성 신청') — 사회자 마이 첫 화면 카드(261216 부대표 '마이페이지 메인에') 와 프로필 수정 '언론 기사' 칸 맨 위, 두 곳에서 온다.
- * 기사 작성 = 네오크리에이터포스트 언론국(이은수 대표) · 건당 50,000원 · 행사비 정산 때 공제.
- *  STEP 1 [양식 신청] = 언론국 구글폼(261217 이은수 대표 '버튼을 이 주소로') — 처음 1회 이름·메일·전화 등록 → 자료양식 + 본인 전용 업로드 링크가 메일로 자동 발송.
- *  STEP 2 양식 안내대로 1~3번 필수(기본 정보 · 한줄평 · 동의 확인) 작성 + 행사 사진 3장 이상을 그 링크로. 2회차부터는 같은 링크.
- * 기사가 나오면 사회자가 프로필 수정 '언론 기사'에 링크를 넣는다 → 상세 화면 '언론 보도' 카드(카톡 링크 카드처럼).
- * 양식 파일(261216 사장이 줌) = public/forms/article-form-<무작위>.hwp — 문서에 '관계자 외 배포 금지'라
+ * 행사 기사 작성 신청 — 사회자 마이 첫 화면 카드(261216 부대표 '마이페이지 메인에') 와 프로필 수정 '언론 기사' 칸 맨 위, 두 곳에서 온다.
+ * 261218 최종안(부대표 레퍼런스 그림 — 레이아웃만 따르고 모양은 프리티풀 qd 톤, 아이콘 = 토스 흑백 세트 public/icons/mono):
+ *  머리(제목 · 300개 매체 송출) → 프리티풀 회원가 건당 50,000원 → STEP 1 신청 양식 다운로드(hwp) · STEP 2 메일로 제출
+ *  → 프로필 미리보기(기사 링크 카드 = 사회자 상세 '언론 보도'와 같은 부품) → 기사 작성 예시 6건(썸네일 + 바로가기) → 문의.
+ *  (261217 이은수 대표 구글폼 [양식 신청] 단추는 이 최종안에서 뺐다 — 양식은 hwp 다운로드, 제출은 메일.)
+ * 양식 파일 = public/forms/article-form-<무작위>.hwp — 문서에 '관계자 외 배포 금지'라
  *  ① 주소를 짐작 못 하게 ② 검색 막음(next.config X-Robots-Tag) ③ 받기 단추는 사회자·관리자 계정에만.
- *  양식 파일 바로 받기는 아래 작은 글씨 링크로만 남김(2회차 사회자가 메일 뒤지지 않게).
+ *  받는 파일 이름 = '프리티풀_행사기사 자료양식.hwp'(next.config Content-Disposition 도 같은 이름).
  *  받기: 웹·iOS 앱 = <a download>(앱은 받아서 미리보기·공유 시트) · 안드 앱 = 웹뷰에 받기가 없어 intent:// 로 크롬에 넘긴다(채팅 첨부 선례).
- *  구글폼: iOS 앱 = 다른 주소라 앱이 인앱 사파리로 · 안드 앱 = 웹뷰 구글 로그인 막힘 대비 intent:// 로 크롬.
+ * 예시 썸네일 = 각 기사 대표 그림을 줄여 public/images/article-examples/<번호>.jpg 로 둠(바깥 그림 주소가 깨지거나 무거워서).
  */
-import { useEffect } from 'react';
-import type { MouseEvent } from 'react';
+import { useEffect, useState } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
+import Link from 'next/link';
 import { handleAppLinkClick } from '@/components/AppLinkSheet';
+import ArticleLinkCard, { type ArticleLink } from '@/components/pros/ArticleLinkCard';
 import { useAuthStore } from '@/lib/store/auth.store';
 import { MY_CARD, MyDetailHeader } from '../_components/detail-ui';
 
 const ARTICLE_FORM_URL = '/forms/article-form-3945cf8ff972.hwp';
-const ARTICLE_FORM_NAME = '행사기사_자료양식.hwp';
-/** 언론국(네오크리에이터포스트) 처음 신청 구글폼 — 등록하면 양식·전용 업로드 링크가 메일로 자동 발송(이은수 대표 안내) */
-const ARTICLE_SIGNUP_URL = 'https://forms.gle/we9paFsBeLFfRZMK8';
+const ARTICLE_FORM_NAME = '프리티풀_행사기사 자료양식.hwp';
 const ARTICLE_EMAIL = 'jacobholy67@gmail.com';
 
-/** 안드 앱(웹뷰) — 파일 받기가 없고 구글 로그인도 막힌다 → intent:// 로 기본 브라우저(크롬)에 넘긴다. 그 밖(웹·iOS 앱)은 링크 그대로 */
+/** 기사 작성 예시(261218 부대표가 준 6건) */
+const EXAMPLES = [
+  { name: '프리티풀 웨딩청음회 ①', site: '네오비즈뉴스', title: '“이런 결혼식 처음이야!” 프리티풀X슈슈몽드 ‘웨딩 청음회’, 예비부부 열광 속 성황리 마무리', url: 'https://www.neobiznews.co.kr/preview/457220', thumb: '/images/article-examples/1.jpg' },
+  { name: '프리티풀 웨딩청음회 ②', site: '네오크리에이터포스트', title: '“내 결혼식 미리 듣고 본다”··· 프리티풀, 슈슈몽드와 손잡고 ‘몰입형 웨딩 시뮬레이션’ 선보여', url: 'https://www.influencertimes.co.kr/preview/457222', thumb: '/images/article-examples/2.jpg' },
+  { name: '이승진 아나운서', site: '메디컬라이프', title: '결혼식사회, 두 사람의 이야기를 아는 MC가 맡으면…프리티풀 이승진 MC의 맞절 진행법', url: 'https://www.medicallife.co.kr/news/522694', thumb: '/images/article-examples/3.jpg' },
+  { name: '나연지 아나운서', site: '투데이타임즈', title: "서울한옥위크 한옥음악회, 200명이 함께 눈 감은 순간…프리티풀 나연지 아나운서의 '한옥 주인' 진행", url: 'https://www.todaytimes.co.kr/news/565167', thumb: '/images/article-examples/4.jpg' },
+  { name: '김솔 아나운서', site: '네오크리에이터포스트', title: '고양아람누리 합창 무대 이끈 프리티풀 김솔 아나운서…20대부터 70대까지 잇는 화음의 진행', url: 'https://www.influencertimes.co.kr/news/480513', thumb: '/images/article-examples/5.jpg' },
+  { name: '조동호 사회자', site: '네오크리에이터포스트', title: '프리티풀 쇼호스트 겸 MC 조동호, 배우 지프룩 한국 첫 프라이빗 팬미팅…언어 달라도 하나로 묶은 진행', url: 'https://www.influencertimes.co.kr/news/480514', thumb: '/images/article-examples/6.jpg' },
+];
+
+/** '프로필에 이렇게 보여요' 견본 — 누르지 못하는 그림(가짜 기사) */
+const PROFILE_SAMPLE: ArticleLink = {
+  url: 'https://freetiful.com',
+  title: "김프리 사회자, '2026 기업 송년의 밤' 진행 맡아…",
+  description: null,
+  image: '/images/biz-v2/photos/event-03.webp',
+  site: '네오크리에이터포스트',
+  host: '네오크리에이터포스트',
+};
+
+/** 토스 흑백 아이콘(public/icons/mono) — 모양만 따서 원하는 색으로 칠한다 */
+function Mono({ name, color = 'currentColor', size = 20, style }: { name: string; color?: string; size?: number; style?: CSSProperties }) {
+  const url = `url(/icons/mono/${name}.svg)`;
+  return (
+    <span
+      aria-hidden
+      className="inline-block shrink-0"
+      style={{
+        width: size, height: size, backgroundColor: color,
+        WebkitMaskImage: url, maskImage: url,
+        WebkitMaskSize: 'contain', maskSize: 'contain',
+        WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+        WebkitMaskPosition: 'center', maskPosition: 'center',
+        ...style,
+      }}
+    />
+  );
+}
+
+/** 안드 앱(웹뷰)은 파일 받기가 없다 — intent:// 로 기본 브라우저(크롬)에 넘긴다. 그 밖(웹·iOS 앱)은 <a download> 그대로 */
 function openOnAndroidApp(e: MouseEvent<HTMLAnchorElement>) {
   if (typeof window === 'undefined' || !(window as unknown as { Android?: unknown }).Android) return;
   e.preventDefault();
@@ -32,96 +71,143 @@ function openOnAndroidApp(e: MouseEvent<HTMLAnchorElement>) {
   window.location.href = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;action=android.intent.action.VIEW;end`;
 }
 
+/** 글 복사 — 앱 웹뷰에서 clipboard 가 막히면 옛 방식(execCommand)으로 */
+async function copyText(text: string) {
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
+  } catch { /* 아래 옛 방식 */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch { return false; }
+}
+
+const clamp1: CSSProperties = { display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
+
 export default function ArticleRequestPage() {
   useEffect(() => { window.scrollTo(0, 0); }, []);
   // 양식은 '관계자 외 배포 금지' — 사회자·관리자 계정에만 받기 단추
   const role = useAuthStore((s) => s.user?.role);
   const canDownload = role === 'pro' || role === 'admin';
+  const [copied, setCopied] = useState(false);
+
+  const copyEmail = async () => {
+    if (!(await copyText(ARTICLE_EMAIL))) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
 
   return (
     <div className="mx-auto min-h-screen max-w-lg bg-white pb-12" style={{ letterSpacing: '-0.02em' }}>
-      <MyDetailHeader title="행사 기사 작성 신청" />
+      <MyDetailHeader title="행사 기사 작성 신청" sub="나의 행사 경력을 언론 기사로 남겨보세요." />
 
       <div className="qd-body space-y-3 px-6 pt-1" onClickCapture={handleAppLinkClick}>
-        {/* 소개 */}
-        <section className={`${MY_CARD} p-5`}>
+        <p className="pb-1 text-[15px] font-semibold leading-[1.55] text-[#333D4B]">
+          기사 1건 신청 시 <b className="font-bold text-[#3182F6]">약 300개 매체</b>의<br />도메인으로 기사가 송출됩니다.
+        </p>
+
+        {/* 회원가 */}
+        <section className="rounded-[16px] bg-[#F9FAFB] px-5 py-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#E8F3FF]">
-              <img src="/icons/toss/document.svg" alt="" className="h-7 w-7" />
-            </span>
-            <p className="text-[18px] font-bold leading-[1.4] text-[#191F28]">나의 행사 경력을<br />기사로 남겨보세요.</p>
+            <span className="text-[16px] font-semibold text-[#4E5968]">프리티풀 회원가</span>
+            <span className="h-4 w-px bg-[#D1D6DB]" aria-hidden />
+            <b className="text-[19px] font-bold text-[#191F28]">건당 50,000원</b>
           </div>
-          <div className="mt-4 flex items-center justify-center gap-3 rounded-full bg-[#F2F7FF] px-4 py-2.5 text-[14.5px]">
-            <b className="font-bold text-[#3182F6]">건당 50,000원</b>
-            <span className="h-3.5 w-px bg-[#C9D6E8]" aria-hidden />
-            <span className="font-medium text-[#4E5968]">행사비 정산 시 공제</span>
-          </div>
+          <p className="mt-1.5 text-[13.5px] leading-[1.55] text-[#6B7684]">프리티풀이 기사 작성 비용의 일부를 지원해 적용한 회원가입니다.</p>
         </section>
 
-        {/* STEP 1 — 자료양식 */}
+        {/* STEP 1 · STEP 2 */}
         <section className={`${MY_CARD} p-5`}>
-          <h2 className="text-[17px] font-bold text-[#191F28]">STEP 1. 행사기사 자료양식</h2>
-          <div className="mt-3 flex items-center gap-2.5 rounded-[14px] bg-[#F9FAFB] py-2.5 pl-3.5 pr-2.5">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0">
-              <path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" stroke="#6B7684" strokeWidth="1.6" strokeLinejoin="round" />
-              <path d="M14 3v5h5M9 13h6M9 16.5h6" stroke="#6B7684" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-[#333D4B]">{ARTICLE_FORM_NAME}</span>
-            <a href={ARTICLE_SIGNUP_URL} target="_blank" rel="noopener noreferrer" onClick={openOnAndroidApp} data-article-signup className="shrink-0 rounded-[10px] bg-[#3182F6] px-3.5 py-2 text-[14px] font-semibold text-white active:bg-[#1B64DA]">
-              양식 신청
+          <p className="text-[14px] font-bold text-[#3182F6]">STEP 1</p>
+          <h2 className="mt-0.5 text-[18px] font-bold text-[#191F28]">신청 양식 다운로드</h2>
+          <p className="mt-1 text-[14.5px] leading-[1.55] text-[#4E5968]">안내사항에 따라 신청 양식을 작성해 주세요.</p>
+          {canDownload ? (
+            <a href={ARTICLE_FORM_URL} download={ARTICLE_FORM_NAME} onClick={openOnAndroidApp} data-article-form className="qd-cta mt-4 no-underline" style={{ height: 52 }}>
+              <Mono name="download" color="#fff" size={20} />
+              신청 양식 다운로드
             </a>
-          </div>
-          <p className="mt-3 text-[13.5px] leading-[1.6] text-[#6B7684]">
-            처음 한 번 이름 · 이메일 · 전화번호를 등록하면 <b className="font-semibold text-[#333D4B]">자료양식과 본인 전용 업로드 링크</b>가 메일로 자동 발송돼요. 2회차부터는 받으신 링크를 계속 쓰시면 돼요.
-          </p>
-          {canDownload && (
-            <a href={ARTICLE_FORM_URL} download={ARTICLE_FORM_NAME} onClick={openOnAndroidApp} data-article-form className="mt-2 inline-block text-[13px] font-medium text-[#8B95A1] underline underline-offset-2">
-              양식 파일만 다시 받기
-            </a>
+          ) : (
+            <span className="qd-cta mt-4" style={{ height: 52, background: '#F2F4F6', color: '#8B95A1', cursor: 'default' }}>사회자 계정으로 받을 수 있어요</span>
           )}
-        </section>
 
-        {/* STEP 2 — 사진·자료 제출 */}
-        <section className={`${MY_CARD} p-5`}>
-          <h2 className="text-[17px] font-bold text-[#191F28]">STEP 2. 사진 및 자료 제출</h2>
-          <p className="mt-4 text-center text-[15.5px] font-medium leading-[1.6] text-[#333D4B]">
-            첨부된 행사기사 자료양식의 안내에 따라<br />행사 사진 및 정보를 제출해 주세요.
-          </p>
-          <p className="mx-auto mt-3 w-fit rounded-full bg-[#F2F7FF] px-4 py-2 text-center text-[14px] font-semibold text-[#3182F6]">
-            행사 사진 3장 이상 · 기본 정보 · 한줄평
-          </p>
-          <div className="mt-4 flex gap-2 rounded-[14px] bg-[#F9FAFB] px-3.5 py-3 text-[13.5px] leading-[1.6] text-[#4E5968]">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden className="mt-[1px] shrink-0">
-              <circle cx="12" cy="12" r="9" stroke="#8B95A1" strokeWidth="1.6" />
-              <path d="M12 11v5" stroke="#8B95A1" strokeWidth="1.8" strokeLinecap="round" />
-              <circle cx="12" cy="8" r="1.1" fill="#8B95A1" />
-            </svg>
-            <span>최초 신청 및 재신청 방법은 첨부 양식 내 안내사항을 확인해 주세요.</span>
+          <div className="my-5 h-px bg-[#F2F4F6]" />
+
+          <p className="text-[14px] font-bold text-[#3182F6]">STEP 2</p>
+          <h2 className="mt-0.5 text-[18px] font-bold text-[#191F28]">자료 제출</h2>
+          <p className="mt-1 text-[14.5px] leading-[1.55] text-[#4E5968]">작성한 양식을 담당자에게 이메일로 보내면<br />신청 완료!</p>
+          <div className="mt-3 flex items-center gap-2 rounded-[14px] bg-[#F9FAFB] py-2 pl-3.5 pr-2">
+            <a href={`mailto:${ARTICLE_EMAIL}`} className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[#333D4B] no-underline">{ARTICLE_EMAIL}</a>
+            <button
+              type="button"
+              onClick={copyEmail}
+              className="flex shrink-0 items-center gap-1 rounded-[10px] bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#4E5968] shadow-[0_0_0_1px_#E5E8EB] active:bg-[#F2F4F6]"
+            >
+              <Mono name="copy" color={copied ? '#3182F6' : '#8B95A1'} size={14} />
+              <span className={copied ? 'text-[#3182F6]' : undefined}>{copied ? '복사됨' : '복사'}</span>
+            </button>
           </div>
         </section>
 
-        {/* 기사가 나오면 — 프로필 수정 '언론 기사'에 링크(여기는 프로필 수정에서 들어온 곳이라 뒤로가기로 돌아간다) */}
-        <div className={`${MY_CARD} flex items-center gap-3 p-4`}>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F2F4F6]">
-            <img src="/icons/toss/share.svg" alt="" className="h-6 w-6" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-bold text-[#191F28]">기사가 나오면 프로필에 넣어 주세요</span>
-            <span className="mt-0.5 block text-[13px] text-[#8B95A1]">프로필 수정 → 언론 기사에 링크를 넣으면 카드로 보여요</span>
-          </span>
-        </div>
+        {/* 프로필 미리보기 — 사회자 상세 '언론 보도'와 같은 카드 */}
+        <section className="rounded-[16px] bg-[#F2F7FF] p-5">
+          <div className="flex items-start gap-2.5">
+            <Mono name="bulb" color="#3182F6" size={24} style={{ marginTop: 1 }} />
+            <div className="min-w-0">
+              <h2 className="text-[17px] font-bold text-[#191F28]">내 프로필을 더 돋보이게!</h2>
+              <p className="mt-0.5 text-[14px] leading-[1.5] text-[#4E5968]">기사 링크를 등록하면 프로필에 이렇게 보여요.</p>
+            </div>
+          </div>
+          <div className="pointer-events-none mt-4 select-none" aria-hidden>
+            <ArticleLinkCard link={PROFILE_SAMPLE} />
+          </div>
+          <Link href="/my/pro-edit#pe-press" className="mt-3 flex items-center gap-1 rounded-[12px] px-1 py-1.5 text-[15px] font-semibold text-[#3182F6] no-underline active:opacity-70">
+            프로필 수정 → 언론 기사 → 링크 추가
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden className="ml-auto shrink-0"><path d="M9 5l7 7-7 7" stroke="#3182F6" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </Link>
+        </section>
+
+        {/* 기사 작성 예시 — 썸네일 · 매체 · 제목, 누르면 기사(새 창) */}
+        <section className={`${MY_CARD} px-5 pb-2 pt-5`}>
+          <div className="flex items-center gap-2">
+            <Mono name="news" color="#3182F6" size={22} />
+            <h2 className="text-[17px] font-bold text-[#191F28]">기사 작성 예시</h2>
+          </div>
+          <ul className="mt-2">
+            {EXAMPLES.map((ex, i) => (
+              <li key={ex.url} className={i ? 'border-t border-[#F2F4F6]' : undefined}>
+                <a
+                  href={ex.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-article-example
+                  className="flex items-center gap-3 py-3 no-underline active:opacity-70"
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
+                  <img src={ex.thumb} alt="" loading="lazy" decoding="async" draggable={false} className="h-[56px] w-[84px] shrink-0 rounded-[10px] bg-[#F2F4F6] object-cover" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15.5px] font-semibold text-[#191F28]">{ex.name}</span>
+                    <span className="mt-0.5 text-[13px] leading-[1.45] text-[#8B95A1]" style={clamp1}>{ex.site} · {ex.title}</span>
+                  </span>
+                  <Mono name="open" color="#3182F6" size={20} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         {/* 문의 */}
-        <section className={`${MY_CARD} p-5`}>
-          <div className="flex items-center gap-2">
-            <img src="/icons/toss/headphone.svg" alt="" className="h-6 w-6" />
-            <h2 className="text-[17px] font-bold text-[#191F28]">문의</h2>
-          </div>
-          <p className="mt-2 text-[15px] font-medium leading-[1.6] text-[#333D4B]">네오크리에이터포스트 언론국<br />이은수 대표</p>
-          <div className="my-3 h-px bg-[#F2F4F6]" />
-          <p className="text-[13px] text-[#8B95A1]">문의사항 E-mail</p>
-          <a href={`mailto:${ARTICLE_EMAIL}`} className="mt-0.5 inline-block text-[15.5px] font-semibold text-[#3182F6]">{ARTICLE_EMAIL}</a>
-        </section>
+        <div className="px-1 pt-2 text-[13px] leading-[1.6] text-[#8B95A1]">
+          <p>기사 작성 문의 · 네오크리에이터포스트 언론국</p>
+          <a href={`mailto:${ARTICLE_EMAIL}`} className="text-[#6B7684] no-underline">{ARTICLE_EMAIL}</a>
+        </div>
       </div>
     </div>
   );
