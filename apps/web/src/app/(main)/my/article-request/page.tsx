@@ -10,7 +10,8 @@
  *  ① 주소를 짐작 못 하게 ② 검색 막음(next.config X-Robots-Tag) ③ 받기 단추는 사회자·관리자 계정에만.
  *  받는 파일 이름 = '프리티풀_행사기사 자료양식.hwp'(next.config Content-Disposition 도 같은 이름).
  *  받기: 웹·iOS 앱 = <a download>(앱은 받아서 미리보기·공유 시트) · 안드 앱 = 웹뷰에 받기가 없어 intent:// 로 크롬에 넘긴다(채팅 첨부 선례).
- * 예시 썸네일 = 각 기사 대표 그림을 줄여 public/images/article-examples/<번호>.jpg 로 둠(바깥 그림 주소가 깨지거나 무거워서).
+ * 예시 = 홈 사회자 카드(사진 색 카드) 짜임 2열(261218 사장 '사회자 카드처럼') · 사진 = 각 기사 대표 그림을 짧은 변 600 으로 줄여
+ *  public/images/article-examples/<번호>.jpg 로 둠(바깥 그림 주소가 깨지거나 무겁고, 같은 출처라야 canvas 로 색을 뽑는다).
  */
 import { useEffect, useState } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
@@ -18,6 +19,7 @@ import Link from 'next/link';
 import { handleAppLinkClick } from '@/components/AppLinkSheet';
 import ArticleLinkCard, { type ArticleLink } from '@/components/pros/ArticleLinkCard';
 import { useAuthStore } from '@/lib/store/auth.store';
+import { useImageTone } from '@/lib/image-tone';
 import { MY_CARD, MyDetailHeader } from '../_components/detail-ui';
 
 const ARTICLE_FORM_URL = '/forms/article-form-3945cf8ff972.hwp';
@@ -26,8 +28,8 @@ const ARTICLE_EMAIL = 'jacobholy67@gmail.com';
 
 /** 기사 작성 예시(261218 부대표가 준 6건) */
 const EXAMPLES = [
-  { name: '프리티풀 웨딩청음회 ①', site: '네오비즈뉴스', title: '“이런 결혼식 처음이야!” 프리티풀X슈슈몽드 ‘웨딩 청음회’, 예비부부 열광 속 성황리 마무리', url: 'https://www.neobiznews.co.kr/preview/457220', thumb: '/images/article-examples/1.jpg' },
-  { name: '프리티풀 웨딩청음회 ②', site: '네오크리에이터포스트', title: '“내 결혼식 미리 듣고 본다”··· 프리티풀, 슈슈몽드와 손잡고 ‘몰입형 웨딩 시뮬레이션’ 선보여', url: 'https://www.influencertimes.co.kr/preview/457222', thumb: '/images/article-examples/2.jpg' },
+  { name: '프리티풀 웨딩청음회\u00a0①', site: '네오비즈뉴스', title: '“이런 결혼식 처음이야!” 프리티풀X슈슈몽드 ‘웨딩 청음회’, 예비부부 열광 속 성황리 마무리', url: 'https://www.neobiznews.co.kr/preview/457220', thumb: '/images/article-examples/1.jpg' },
+  { name: '프리티풀 웨딩청음회\u00a0②', site: '네오크리에이터포스트', title: '“내 결혼식 미리 듣고 본다”··· 프리티풀, 슈슈몽드와 손잡고 ‘몰입형 웨딩 시뮬레이션’ 선보여', url: 'https://www.influencertimes.co.kr/preview/457222', thumb: '/images/article-examples/2.jpg' },
   { name: '이승진 아나운서', site: '메디컬라이프', title: '결혼식사회, 두 사람의 이야기를 아는 MC가 맡으면…프리티풀 이승진 MC의 맞절 진행법', url: 'https://www.medicallife.co.kr/news/522694', thumb: '/images/article-examples/3.jpg' },
   { name: '나연지 아나운서', site: '투데이타임즈', title: "서울한옥위크 한옥음악회, 200명이 함께 눈 감은 순간…프리티풀 나연지 아나운서의 '한옥 주인' 진행", url: 'https://www.todaytimes.co.kr/news/565167', thumb: '/images/article-examples/4.jpg' },
   { name: '김솔 아나운서', site: '네오크리에이터포스트', title: '고양아람누리 합창 무대 이끈 프리티풀 김솔 아나운서…20대부터 70대까지 잇는 화음의 진행', url: 'https://www.influencertimes.co.kr/news/480513', thumb: '/images/article-examples/5.jpg' },
@@ -63,6 +65,59 @@ function Mono({ name, color = 'currentColor', size = 20, style }: { name: string
   );
 }
 
+/** 사진 아래를 카드 색으로 녹이는 마스크(홈 사회자 카드 PRO_CARD_FADE 와 같은 값) */
+const CARD_FADE = 'linear-gradient(to bottom, #000 0%, #000 58%, rgba(0,0,0,.4) 82%, transparent 100%)';
+const GLASS: CSSProperties = { backgroundColor: 'rgba(0, 0, 0, 0.36)', WebkitBackdropFilter: 'blur(10px) saturate(140%)', backdropFilter: 'blur(10px) saturate(140%)', boxShadow: 'inset 0 0 0 0.5px rgba(255, 255, 255, 0.18)' };
+
+/** 기사 작성 예시 카드 — 홈 사회자 카드(main/page ProCard) 짜임: 4:5 사진 · 사진에서 뽑은 색 바탕 · 유리 배지(매체) · 이름 17 · 제목 두 줄 · 흰 반투명 칩(기사 보기 + 바로가기) */
+function ArticleExampleCard({ ex, index }: { ex: (typeof EXAMPLES)[number]; index: number }) {
+  const tone = useImageTone(ex.thumb);
+  const sub = tone?.sub || '#6B7684';
+  return (
+    <a
+      href={ex.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-article-example
+      aria-label={`${ex.name} — ${ex.site} 기사 열기`}
+      className="card-press block h-full overflow-hidden rounded-[20px] border no-underline opacity-0 animate-fade-in"
+      style={{
+        backgroundColor: tone?.bg || '#F2F4F6',
+        borderColor: tone?.line || '#EAEDF0',
+        transition: 'background-color .5s ease, border-color .5s ease',
+        animationDelay: `${index * 60}ms`,
+        animationFillMode: 'forwards',
+        WebkitTapHighlightColor: 'transparent',
+      }}
+    >
+      <div className="relative" style={{ aspectRatio: '4 / 5' }}>
+        <img
+          src={ex.thumb}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="h-full w-full object-cover"
+          style={{ objectPosition: 'center 30%', WebkitMaskImage: CARD_FADE, maskImage: CARD_FADE }}
+        />
+        <span className="absolute left-2 top-2 block h-[26px] max-w-[calc(100%-16px)] truncate rounded-[8px] px-2 text-[12px] font-bold leading-[26px] tracking-[-0.2px] text-white" style={GLASS}>
+          {ex.site}
+        </span>
+      </div>
+      <div className="relative -mt-3 px-3 pb-3.5">
+        <p className="break-keep text-[17px] font-bold leading-[1.4] tracking-[-0.4px] text-[#191F28]">{ex.name}</p>
+        <p className="mt-1 line-clamp-2 break-all text-[13px] leading-[1.55] tracking-[-0.2px]" style={{ color: sub }}>{ex.title}</p>
+        <div className="mt-2.5 flex">
+          <span className="flex h-[26px] items-center gap-1 whitespace-nowrap rounded-[8px] bg-white/60 px-2 text-[12.5px] font-semibold tracking-[-0.2px] text-[#333D4B]">
+            기사 보기
+            <Mono name="open" color="#333D4B" size={13} />
+          </span>
+        </div>
+      </div>
+    </a>
+  );
+}
+
 /** 안드 앱(웹뷰)은 파일 받기가 없다 — intent:// 로 기본 브라우저(크롬)에 넘긴다. 그 밖(웹·iOS 앱)은 <a download> 그대로 */
 function openOnAndroidApp(e: MouseEvent<HTMLAnchorElement>) {
   if (typeof window === 'undefined' || !(window as unknown as { Android?: unknown }).Android) return;
@@ -89,8 +144,6 @@ async function copyText(text: string) {
     return ok;
   } catch { return false; }
 }
-
-const clamp1: CSSProperties = { display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
 
 export default function ArticleRequestPage() {
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -174,33 +227,15 @@ export default function ArticleRequestPage() {
           </Link>
         </section>
 
-        {/* 기사 작성 예시 — 썸네일 · 매체 · 제목, 누르면 기사(새 창) */}
-        <section className={`${MY_CARD} px-5 pb-2 pt-5`}>
-          <div className="flex items-center gap-2">
+        {/* 기사 작성 예시 — 홈 사회자 카드(사진 색 카드)와 같은 짜임, 2열 · 누르면 기사(새 창) */}
+        <section className="pt-4">
+          <div className="flex items-center gap-2 px-0.5">
             <Mono name="news" color="#3182F6" size={22} />
-            <h2 className="text-[17px] font-bold text-[#191F28]">기사 작성 예시</h2>
+            <h2 className="text-[18px] font-bold text-[#191F28]">기사 작성 예시</h2>
           </div>
-          <ul className="mt-2">
-            {EXAMPLES.map((ex, i) => (
-              <li key={ex.url} className={i ? 'border-t border-[#F2F4F6]' : undefined}>
-                <a
-                  href={ex.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-article-example
-                  className="flex items-center gap-3 py-3 no-underline active:opacity-70"
-                  style={{ WebkitTapHighlightColor: 'transparent' }}
-                >
-                  <img src={ex.thumb} alt="" loading="lazy" decoding="async" draggable={false} className="h-[56px] w-[84px] shrink-0 rounded-[10px] bg-[#F2F4F6] object-cover" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15.5px] font-semibold text-[#191F28]">{ex.name}</span>
-                    <span className="mt-0.5 text-[13px] leading-[1.45] text-[#8B95A1]" style={clamp1}>{ex.site} · {ex.title}</span>
-                  </span>
-                  <Mono name="open" color="#3182F6" size={20} />
-                </a>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            {EXAMPLES.map((ex, i) => <ArticleExampleCard key={ex.url} ex={ex} index={i} />)}
+          </div>
         </section>
 
         {/* 문의 */}
