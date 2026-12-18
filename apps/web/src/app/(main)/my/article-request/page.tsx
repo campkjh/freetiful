@@ -19,7 +19,7 @@ import Link from 'next/link';
 import { handleAppLinkClick } from '@/components/AppLinkSheet';
 import ArticleLinkCard, { type ArticleLink } from '@/components/pros/ArticleLinkCard';
 import { useAuthStore } from '@/lib/store/auth.store';
-import { useImageTone } from '@/lib/image-tone';
+import { useImageTone, type ImageTone } from '@/lib/image-tone';
 import { MY_CARD, MyDetailHeader } from '../_components/detail-ui';
 
 const ARTICLE_FORM_URL = '/forms/article-form-3945cf8ff972.hwp';
@@ -69,10 +69,22 @@ function Mono({ name, color = 'currentColor', size = 20, style }: { name: string
 const CARD_FADE = 'linear-gradient(to bottom, #000 0%, #000 58%, rgba(0,0,0,.4) 82%, transparent 100%)';
 const GLASS: CSSProperties = { backgroundColor: 'rgba(0, 0, 0, 0.36)', WebkitBackdropFilter: 'blur(10px) saturate(140%)', backdropFilter: 'blur(10px) saturate(140%)', boxShadow: 'inset 0 0 0 0.5px rgba(255, 255, 255, 0.18)' };
 
+/** '기사 보기' 칩 색 — 카드 색상 그대로(261218 사장 '기사보기 버튼도 각 카드에 색상 맞춰서'):
+ *  바탕 = 카드 테두리 색(바탕보다 한 단계 진함) · 글씨·아이콘 = 같은 색상의 진한 색. 회색 카드는 슬레이트. */
+function chipColors(tone: ImageTone | null): { bg: string; fg: string } {
+  const m = tone && /hsl\((\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?)%,\s*(\d+(?:\.\d+)?)%\)/.exec(tone.line);
+  if (!tone || !m) return { bg: 'rgba(255,255,255,0.6)', fg: '#333D4B' };
+  const h = Number(m[1]);
+  const sat = Number(m[2]) / 100;
+  const fgSat = sat < 0.16 ? 0.12 : Math.min(0.62, sat + 0.22);
+  return { bg: tone.line, fg: `hsl(${Math.round(h)}, ${Math.round(fgSat * 100)}%, 30%)` };
+}
+
 /** 기사 작성 예시 카드 — 홈 사회자 카드(main/page ProCard) 짜임: 4:5 사진 · 사진에서 뽑은 색 바탕 · 유리 배지(매체) · 이름 17 · 제목 두 줄 · 흰 반투명 칩(기사 보기 + 바로가기) */
 function ArticleExampleCard({ ex, index }: { ex: (typeof EXAMPLES)[number]; index: number }) {
   const tone = useImageTone(ex.thumb);
   const sub = tone?.sub || '#6B7684';
+  const chip = chipColors(tone);
   return (
     <a
       href={ex.url}
@@ -108,9 +120,9 @@ function ArticleExampleCard({ ex, index }: { ex: (typeof EXAMPLES)[number]; inde
         <p className="break-keep text-[17px] font-bold leading-[1.4] tracking-[-0.4px] text-[#191F28]">{ex.name}</p>
         <p className="mt-1 line-clamp-2 break-all text-[13px] leading-[1.55] tracking-[-0.2px]" style={{ color: sub }}>{ex.title}</p>
         <div className="mt-2.5 flex">
-          <span className="flex h-[26px] items-center gap-1 whitespace-nowrap rounded-[8px] bg-white/60 px-2 text-[12.5px] font-semibold tracking-[-0.2px] text-[#333D4B]">
+          <span className="flex h-[26px] items-center gap-1 whitespace-nowrap rounded-[8px] px-2 text-[12.5px] font-semibold tracking-[-0.2px]" style={{ backgroundColor: chip.bg, color: chip.fg, transition: 'background-color .5s ease, color .5s ease' }}>
             기사 보기
-            <Mono name="open" color="#333D4B" size={13} />
+            <Mono name="open" color={chip.fg} size={13} />
           </span>
         </div>
       </div>
@@ -162,8 +174,9 @@ export default function ArticleRequestPage() {
     <div className="mx-auto min-h-screen max-w-lg bg-white pb-12" style={{ letterSpacing: '-0.02em' }}>
       <MyDetailHeader title="행사 기사 작성 신청" sub="나의 행사 경력을 언론 기사로 남겨보세요." />
 
-      <div className="qd-body space-y-3 px-6 pt-1" onClickCapture={handleAppLinkClick}>
-        <p className="pb-1 text-[15px] font-semibold leading-[1.55] text-[#333D4B]">
+      {/* 좌우 여백 16(261218 사장 '좌우 마진 줄여줘') — 카드는 16, 글줄은 px-2 로 큰 제목(24)과 줄 맞춤 */}
+      <div className="qd-body space-y-3 px-4 pt-1" onClickCapture={handleAppLinkClick}>
+        <p className="px-2 pb-1 text-[15px] font-semibold leading-[1.55] text-[#333D4B]">
           기사 1건 신청 시 <b className="font-bold text-[#3182F6]">약 300개 매체</b>의<br />도메인으로 기사가 송출됩니다.
         </p>
 
@@ -229,17 +242,17 @@ export default function ArticleRequestPage() {
 
         {/* 기사 작성 예시 — 홈 사회자 카드(사진 색 카드)와 같은 짜임, 2열 · 누르면 기사(새 창) */}
         <section className="pt-4">
-          <div className="flex items-center gap-2 px-0.5">
+          <div className="flex items-center gap-2 px-2">
             <Mono name="news" color="#3182F6" size={22} />
             <h2 className="text-[18px] font-bold text-[#191F28]">기사 작성 예시</h2>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             {EXAMPLES.map((ex, i) => <ArticleExampleCard key={ex.url} ex={ex} index={i} />)}
           </div>
         </section>
 
         {/* 문의 */}
-        <div className="px-1 pt-2 text-[13px] leading-[1.6] text-[#8B95A1]">
+        <div className="px-2 pt-2 text-[13px] leading-[1.6] text-[#8B95A1]">
           <p>기사 작성 문의 · 네오크리에이터포스트 언론국</p>
           <a href={`mailto:${ARTICLE_EMAIL}`} className="text-[#6B7684] no-underline">{ARTICLE_EMAIL}</a>
         </div>
