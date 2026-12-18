@@ -152,10 +152,55 @@ function StrikeText({ children, label }: { children: React.ReactNode; label: str
       <span aria-hidden>{children}</span>
       <span
         aria-hidden
-        className="absolute left-[-2px] right-[-2px] top-1/2 h-[1.5px] -translate-y-1/2 rounded-full bg-[#8B95A1]"
+        className="absolute left-[-1px] right-[-1px] top-1/2 h-[1.5px] -translate-y-1/2 rounded-full bg-current"
         style={{ transform: `translateY(-50%) scaleX(${go ? 1 : 0})`, transformOrigin: 'left center', transition: go && !instant ? 'transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1)' : 'none' }}
       />
     </span>
+  );
+}
+
+/**
+ * 회원가 칸 — 사장이 준 참고 사진(쇼핑 상품 상세 가격 칸) 짜임 그대로(261218 '이런 느낌으로 · 완전 똑같이'):
+ *  연파랑 칸 · 왼쪽 위 파란 배지 · 오른쪽 위 밑줄 글자 링크(기사 예시로 이동) · 할인율 + 줄 그은 정가 · 큰 가격 + '회원가 ⌄'(누르면 가격 내역) · 칸 아래 아이콘 한 줄.
+ */
+function PriceBox() {
+  const [open, setOpen] = useState(false);
+  const toExamples = () => document.getElementById('article-examples')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return (
+    <div>
+      <section className="rounded-[10px] bg-[#EDF4FF] px-[11px] pb-[15px] pt-[10px]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="rounded-[4px] bg-[#3182F6] px-[7px] py-[4px] text-[13px] font-bold leading-[1.15] text-white">프리티풀 회원가 적용중</span>
+          <button type="button" onClick={toExamples} className="shrink-0 text-[13.5px] font-medium text-[#8B95A1] underline decoration-[#B0B8C1] underline-offset-[3px]">
+            기사 예시 보기
+          </button>
+        </div>
+        <p className="mt-[11px] flex items-center gap-[5px] text-[16px] font-bold leading-none">
+          <span className="text-[#1957C2]">{ARTICLE_DISCOUNT}%</span>
+          <span className="font-medium text-[#A4ACB6]">
+            <StrikeText label={`정가 ${won(ARTICLE_LIST_PRICE)}`}>{won(ARTICLE_LIST_PRICE)}</StrikeText>
+          </span>
+        </p>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-[8px] flex items-baseline gap-[7px] text-left">
+          <b className="text-[26px] font-bold leading-none tracking-[-0.5px] text-[#173E8F]">{won(ARTICLE_PRICE)}</b>
+          <span className="flex items-center gap-[1px] text-[16px] font-bold text-[#173E8F]">
+            회원가
+            <Mono name="chevron-down" color="#173E8F" size={18} style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s' }} />
+          </span>
+        </button>
+        {open && (
+          <dl className="mt-3 space-y-1.5 border-t border-[#D6E4FB] pt-3 text-[13.5px]">
+            <div className="flex justify-between"><dt className="text-[#6B7684]">정가</dt><dd className="text-[#4E5968]">{won(ARTICLE_LIST_PRICE)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[#6B7684]">프리티풀 지원</dt><dd className="font-semibold text-[#1957C2]">−{won(ARTICLE_LIST_PRICE - ARTICLE_PRICE)}</dd></div>
+            <div className="flex justify-between"><dt className="font-semibold text-[#333D4B]">회원가 (기사 1건)</dt><dd className="font-bold text-[#191F28]">{won(ARTICLE_PRICE)}</dd></div>
+          </dl>
+        )}
+      </section>
+      <p className="mt-[9px] flex items-start gap-[6px] px-[2px] text-[14px] leading-[1.5] text-[#4E5968]">
+        <Mono name="diamond" color="#7C83F2" size={14} style={{ marginTop: 4 }} />
+        <span>프리티풀이 기사 작성 비용의 일부를 지원해 적용한 회원가입니다.</span>
+      </p>
+    </div>
   );
 }
 
@@ -371,19 +416,7 @@ export default function ArticleRequestPage() {
 
       {/* 좌우 여백 16(261218 사장 '좌우 마진 줄여줘') — 카드는 16, 글줄은 px-2 로 큰 제목(24)과 줄 맞춤 */}
       <div className="qd-body space-y-3 px-4 pt-1" onClickCapture={handleAppLinkClick}>
-        {/* 회원가 — 정가 130,000원 줄 긋고 61% 할인 50,000원(261218 사장 '원래 13만원 찍찍하고 5만원 몇 퍼센트 할인') */}
-        <section className="rounded-[16px] bg-[#F9FAFB] px-5 py-4">
-          <p className="text-[14px] font-semibold text-[#4E5968]">프리티풀 회원가</p>
-          <p className="mt-1 text-[15px] font-medium text-[#8B95A1]">
-            <StrikeText label={`정가 ${won(ARTICLE_LIST_PRICE)}`}>{won(ARTICLE_LIST_PRICE)}</StrikeText>
-          </p>
-          <div className="flex items-baseline gap-2">
-            <b className="text-[24px] font-bold tracking-[-0.4px] text-[#F04452]">{ARTICLE_DISCOUNT}%</b>
-            <b className="text-[24px] font-bold tracking-[-0.4px] text-[#191F28]">{won(ARTICLE_PRICE)}</b>
-            <span className="text-[14px] font-medium text-[#8B95A1]">/ 기사 1건</span>
-          </div>
-          <p className="mt-1.5 text-[13.5px] leading-[1.55] text-[#6B7684]">프리티풀이 기사 작성 비용의 일부를 지원해 적용한 회원가입니다.</p>
-        </section>
+        <PriceBox />
 
         {/* STEP 1 · STEP 2 */}
         <section className={`${MY_CARD} p-5`}>
@@ -434,7 +467,7 @@ export default function ArticleRequestPage() {
         </section>
 
         {/* 기사 작성 예시 — 홈 사회자 카드(사진 색 카드)와 같은 짜임, 2열 · 누르면 기사(새 창) */}
-        <section className="pt-4">
+        <section id="article-examples" className="pt-4" style={{ scrollMarginTop: 'calc(var(--ft-sat) + 64px)' }}>
           <div className="flex items-center gap-2 px-2">
             <Mono name="news" color="#3182F6" size={22} />
             <h2 className="text-[18px] font-bold text-[#191F28]">기사 작성 예시</h2>
