@@ -54,6 +54,7 @@ const HERO_H = 'min(128vw, 560px)';
 
 /**
  * 머리줄 — 사회자 상세처럼 처음엔 그림 위에 뜬 흰 유리 동그라미 뒤로 단추만, 히어로를 지나 내리면 흰 머리줄 + 제목.
+ *  뒤로 단추 동그라미 왼쪽 끝 = 제목 글자 시작(24)에 맞춤(261218 사장 '얼라인이 안 맞음').
  *  iOS 앱(화면 끝까지)은 상태바 칸(--ft-sat)만큼 아래로 — 그림은 상태바 뒤까지 깔린다(261218 사장 '세이프티에어리어까지').
  */
 function HeroHeader() {
@@ -68,7 +69,7 @@ function HeroHeader() {
   return (
     <header
       data-native-back-header
-      className="fixed inset-x-0 top-0 z-40 mx-auto flex max-w-lg items-center gap-1 px-2 transition-[background-color,box-shadow] duration-300"
+      className="fixed inset-x-0 top-0 z-40 mx-auto flex max-w-lg items-center gap-1 pl-6 pr-2 transition-[background-color,box-shadow] duration-300"
       style={{ height: 'calc(56px + var(--ft-sat))', paddingTop: 'var(--ft-sat)', backgroundColor: solid ? '#fff' : 'transparent', boxShadow: solid ? '0 1px 0 #F2F4F6' : 'none' }}
     >
       <button
@@ -85,21 +86,103 @@ function HeroHeader() {
   );
 }
 
-/** 히어로 — 그림이 화면 맨 위(상태바 뒤)부터 가장자리 끝까지, 위쪽 빈 바탕에 제목 글자를 얹는다(261218 사장 '히어로 위에 텍스트 얹고 헤더 부분도 전부 이미지로') */
+/**
+ * 숫자 슬롯 굴림 — 자리마다 0~9 띠가 위로 돌다가 왼쪽 자리부터 차례로 멈춰 목표 숫자가 된다(261218 사장 '300 스피너 애니메이션').
+ *  처음 그림은 000(서버 그림과 같음) → 화면에 붙고 0.35초 뒤 굴림. 움직임 줄이기 설정이면 바로 목표 숫자.
+ */
+const SPIN_ROW = 1.2; // 한 칸 높이(em) — 줄 높이와 같게 둬야 글줄과 바닥이 맞는다
+function SpinNumber({ value, className = '' }: { value: string; className?: string }) {
+  const [go, setGo] = useState(false);
+  const [instant, setInstant] = useState(false);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setInstant(true);
+      setGo(true);
+      return;
+    }
+    const t = window.setTimeout(() => setGo(true), 350);
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <span className={className} role="text" aria-label={value} style={{ fontVariantNumeric: 'tabular-nums' }}>
+      {value.split('').map((ch, i) => {
+        const steps = (2 + i) * 10 + Number(ch);
+        return (
+          <span key={i} aria-hidden className="inline-block overflow-hidden align-top" style={{ height: `${SPIN_ROW}em`, lineHeight: `${SPIN_ROW}em` }}>
+            <span
+              className="block"
+              style={{
+                transform: `translateY(${go ? -steps * SPIN_ROW : 0}em)`,
+                transition: go && !instant ? `transform ${1.5 + i * 0.4}s cubic-bezier(0.12, 0.9, 0.2, 1)` : 'none',
+                willChange: 'transform',
+              }}
+            >
+              {Array.from({ length: steps + 1 }, (_, k) => (
+                <span key={k} className="block">{k % 10}</span>
+              ))}
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** 기사 작성 가격 — 정가 130,000원 → 프리티풀 회원가 50,000원. 할인율은 부풀리지 않게 내림(61.5% → 61%) */
+const ARTICLE_LIST_PRICE = 130000;
+const ARTICLE_PRICE = 50000;
+const ARTICLE_DISCOUNT = Math.floor((1 - ARTICLE_PRICE / ARTICLE_LIST_PRICE) * 100);
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+
+/** 줄 긋는 글자 — 화면에 붙고 잠깐 뒤 왼쪽→오른쪽으로 줄이 그어진다(움직임 줄이기면 처음부터 그어짐) */
+function StrikeText({ children, label }: { children: React.ReactNode; label: string }) {
+  const [go, setGo] = useState(false);
+  const [instant, setInstant] = useState(false);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setInstant(true);
+      setGo(true);
+      return;
+    }
+    const t = window.setTimeout(() => setGo(true), 600);
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <span className="relative inline-block" role="text" aria-label={label}>
+      <span aria-hidden>{children}</span>
+      <span
+        aria-hidden
+        className="absolute left-[-2px] right-[-2px] top-1/2 h-[1.5px] -translate-y-1/2 rounded-full bg-[#8B95A1]"
+        style={{ transform: `translateY(-50%) scaleX(${go ? 1 : 0})`, transformOrigin: 'left center', transition: go && !instant ? 'transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1)' : 'none' }}
+      />
+    </span>
+  );
+}
+
+/** 그림 아래로 덧대는 높이 — '300개 매체' 큰 글자가 그림 아래쪽 바닥 반사 위에 겹쳐 앉는다 */
+const HERO_TAIL = 24;
+
+/** 히어로 — 그림이 화면 맨 위(상태바 뒤)부터 가장자리 끝까지, 위쪽 빈 바탕에 제목, 아래 끝(그림 위)에 '약 300개 매체로 송출'(261218 사장 '히어로 위에 텍스트 얹고 헤더 부분도 전부 이미지로' · '300개 매체 크게 하단에, 알약 풀고') */
 function ArticleHero() {
   return (
-    <div className="relative w-full overflow-hidden bg-[#EEF1FB]" style={{ height: `calc(var(--ft-sat) + ${HERO_H})` }}>
-      <img src={HERO_IMG} alt="" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: 'center bottom' }} />
-      {/* 아래 끝은 흰 본문으로 녹인다 */}
-      <div className="absolute inset-x-0 bottom-0 h-14" style={{ background: 'linear-gradient(to bottom, rgba(255,255,255,0), #fff)' }} aria-hidden />
+    <div className="relative w-full overflow-hidden bg-white" style={{ height: `calc(var(--ft-sat) + ${HERO_H} + ${HERO_TAIL}px)` }}>
+      <div className="absolute inset-x-0 top-0 bg-[#EEF1FB]" style={{ height: `calc(var(--ft-sat) + ${HERO_H})` }}>
+        <img src={HERO_IMG} alt="" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: 'center bottom' }} />
+      </div>
+      {/* 그림 아래 끝을 흰 바탕으로 녹여 큰 글자가 또렷하게 */}
+      <div
+        className="absolute inset-x-0 bottom-0"
+        style={{ height: `${HERO_TAIL + 96}px`, background: 'linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.55) 45%, #fff 92%)' }}
+        aria-hidden
+      />
       <div className="absolute inset-x-0 px-6" style={{ top: 'calc(var(--ft-sat) + 64px)' }}>
         <h1 className="text-[28px] font-bold leading-[1.3] tracking-[-0.6px] text-[#191F28]">행사 기사 작성 신청</h1>
         <p className="mt-1.5 text-[15.5px] font-medium leading-[1.5] text-[#4E5968]">나의 행사 경력을 언론 기사로 남겨보세요.</p>
-        <p
-          className="mt-3 inline-flex items-center rounded-full px-3 py-1.5 text-[13.5px] font-semibold text-[#333D4B]"
-          style={{ backgroundColor: 'rgba(255,255,255,0.7)', WebkitBackdropFilter: 'blur(10px)', backdropFilter: 'blur(10px)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.8)' }}
-        >
-          기사 1건 신청 시&nbsp;<b className="font-bold text-[#3182F6]">약 300개 매체</b>로 송출
+      </div>
+      <div className="absolute inset-x-0 bottom-0 px-6 pb-3">
+        <p className="text-[16px] font-semibold leading-[1.4] text-[#4E5968]">기사 1건 신청 시</p>
+        <p className="mt-0.5 text-[30px] font-bold tracking-[-0.6px] text-[#191F28]" style={{ lineHeight: SPIN_ROW }}>
+          약 <SpinNumber value="300" className="text-[#3182F6]" />개 매체로 송출
         </p>
       </div>
     </div>
@@ -288,12 +371,16 @@ export default function ArticleRequestPage() {
 
       {/* 좌우 여백 16(261218 사장 '좌우 마진 줄여줘') — 카드는 16, 글줄은 px-2 로 큰 제목(24)과 줄 맞춤 */}
       <div className="qd-body space-y-3 px-4 pt-1" onClickCapture={handleAppLinkClick}>
-        {/* 회원가 */}
+        {/* 회원가 — 정가 130,000원 줄 긋고 61% 할인 50,000원(261218 사장 '원래 13만원 찍찍하고 5만원 몇 퍼센트 할인') */}
         <section className="rounded-[16px] bg-[#F9FAFB] px-5 py-4">
-          <div className="flex items-center gap-3">
-            <span className="text-[16px] font-semibold text-[#4E5968]">프리티풀 회원가</span>
-            <span className="h-4 w-px bg-[#D1D6DB]" aria-hidden />
-            <b className="text-[19px] font-bold text-[#191F28]">건당 50,000원</b>
+          <p className="text-[14px] font-semibold text-[#4E5968]">프리티풀 회원가</p>
+          <p className="mt-1 text-[15px] font-medium text-[#8B95A1]">
+            <StrikeText label={`정가 ${won(ARTICLE_LIST_PRICE)}`}>{won(ARTICLE_LIST_PRICE)}</StrikeText>
+          </p>
+          <div className="flex items-baseline gap-2">
+            <b className="text-[24px] font-bold tracking-[-0.4px] text-[#F04452]">{ARTICLE_DISCOUNT}%</b>
+            <b className="text-[24px] font-bold tracking-[-0.4px] text-[#191F28]">{won(ARTICLE_PRICE)}</b>
+            <span className="text-[14px] font-medium text-[#8B95A1]">/ 기사 1건</span>
           </div>
           <p className="mt-1.5 text-[13.5px] leading-[1.55] text-[#6B7684]">프리티풀이 기사 작성 비용의 일부를 지원해 적용한 회원가입니다.</p>
         </section>
