@@ -21,7 +21,7 @@ import ArticleLinkCard, { type ArticleLink } from '@/components/pros/ArticleLink
 import { useAuthStore } from '@/lib/store/auth.store';
 import { useImageTone, type ImageTone } from '@/lib/image-tone';
 import { useRouter } from 'next/navigation';
-import { MY_CARD, QdBackIcon } from '../_components/detail-ui';
+import { MY_CARD } from '../_components/detail-ui';
 
 const ARTICLE_FORM_URL = '/forms/article-form-3945cf8ff972.hwp';
 const ARTICLE_FORM_NAME = '프리티풀_행사기사 자료양식.hwp';
@@ -53,6 +53,21 @@ const HERO_IMG = '/images/article-request/hero-tall.webp';
 const HERO_H = 'min(128vw, 560px)';
 
 /**
+ * 뒤로 화살표 — 공용 back.svg 는 24칸 중 오른쪽(x 12~22)에 치우쳐 그려져 동그라미 안에서 5px 오른쪽으로 쏠려 보인다
+ *  (261218 사장 '뒤로가기 chevron 얼라인 안 맞아'). 같은 모양을 보는 창만 5칸 옮겨 가운데(7~17)에 둔다.
+ */
+function BackChevron() {
+  return (
+    <svg aria-hidden width={26} height={26} viewBox="5 0 24 24" className="block">
+      <path
+        d="M20.8 20.6996C20.5 20.6996 20.2 20.5996 20 20.2996L12.5 12.7996C12 12.2996 12 11.5996 12.5 11.0996L20 3.59961C20.5 3.09961 21.2 3.09961 21.7 3.59961C22.2 4.09961 22.2 4.79961 21.7 5.29961L14.9 11.9996L21.6 18.6996C22.1 19.1996 22.1 19.8996 21.6 20.3996C21.4 20.5996 21.1 20.6996 20.8 20.6996Z"
+        fill="#191F28"
+      />
+    </svg>
+  );
+}
+
+/**
  * 머리줄 — 사회자 상세처럼 처음엔 그림 위에 뜬 흰 유리 동그라미 뒤로 단추만, 히어로를 지나 내리면 흰 머리줄 + 제목.
  *  뒤로 단추 동그라미 왼쪽 끝 = 제목 글자 시작(24)에 맞춤(261218 사장 '얼라인이 안 맞음').
  *  iOS 앱(화면 끝까지)은 상태바 칸(--ft-sat)만큼 아래로 — 그림은 상태바 뒤까지 깔린다(261218 사장 '세이프티에어리어까지').
@@ -79,7 +94,7 @@ function HeroHeader() {
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-[background-color] duration-300 active:scale-90"
         style={solid ? undefined : { backgroundColor: 'rgba(255,255,255,0.72)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}
       >
-        <QdBackIcon />
+        <BackChevron />
       </button>
       <span className="truncate text-[17px] font-bold text-[#191F28] transition-opacity duration-300" style={{ opacity: solid ? 1 : 0 }}>행사 기사 작성 신청</span>
     </header>
