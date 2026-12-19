@@ -100,10 +100,9 @@ export const CHAT_CSS = `
 .k-capsule > button:active { transform: scale(.86); opacity: .7; }
 .k-press { transition: transform .14s ease, background-color .18s ease, opacity .18s ease; cursor: pointer; }
 .k-press:active:not(:disabled) { transform: scale(.96); }
-/* 말풍선 꾹(261205 사장 "꼬리가 분할이 되는데 내용만 스케일이 작아져서 · 전체적으로 작아지게끔") — 글 상자·꼬리·사진이 한 덩이(MessageRow data-k-unit)로
-   누르는 동안 살짝 줄고, 손을 떼거나 메뉴가 뜨면 쫀득하게 제 크기로. 보내는 중 흐림(opacity)도 같은 칸이라 꼬리까지 같이 흐려진다 */
-[data-k-unit] { transition: transform .3s cubic-bezier(.2,.9,.3,1.25), opacity .2s ease; }
-[data-k-unit][data-k-pressed] { transform: scale(.95); transition: transform .34s cubic-bezier(.3,.7,.4,1), opacity .2s ease; }
+/* 말풍선 한 덩이(MessageRow data-k-unit = 글 상자·꼬리·사진) — 꾹 눌러도 크기 그대로(261219 사장 "스케일다운 없애줘").
+   보내는 중 흐림(opacity)만 같은 칸이라 꼬리까지 같이 흐려진다 */
+[data-k-unit] { transition: opacity .2s ease; }
 .k-row { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--k-t1); padding: 0 16px; transition: background-color .15s ease; }
 .k-row:active { background: var(--k-glass-press); }
 .k-swipe { -webkit-user-select: none; user-select: none; }

@@ -1509,6 +1509,11 @@ body::after {
    · 키보드가 떠 있는 동안(data-kb, NativeSafeAreaSync) 아래는 키보드가 덮으니 0 — 입력 줄이 키보드 위로 34px 뜨지 않게.
    · --ft-sab-static = 키보드와 상관없는 아래 값 — 탭 화면 아래 여백 같은 칸(키보드가 뜰 때 문서가 34px 줄어 튀지 않게). */
 :root { --ft-sat: 0px; --ft-sab: 0px; --ft-sab-static: 0px; }
+/* 앱(iOS·안드 웹뷰)에선 글자가 꾹 눌러 선택되지 않게(261219 사장 "앱에 모든 텍스트가 선택이 되는데 이거 없애주고").
+   글칸(input·textarea·contenteditable)과 일부러 고르게 둔 칸(user-select:text 를 직접 준 곳 · [data-selectable])은 그대로 고를 수 있다. 사파리·PC 웹은 그대로. */
+html[data-ios-app] body, html[data-android-app] body { -webkit-user-select: none; user-select: none; }
+html[data-ios-app] :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-selectable]),
+html[data-android-app] :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-selectable]) { -webkit-user-select: text; user-select: text; }
 html[data-ios-app],
 html.freetiful-ios-native-nav { --ft-sat: env(safe-area-inset-top, 0px); --ft-sab: env(safe-area-inset-bottom, 0px); --ft-sab-static: env(safe-area-inset-bottom, 0px); }
 html[data-ios-app][data-kb="1"] { --ft-sab: 0px; }

@@ -52,10 +52,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         {/* iOS 앱 표시(261014 화면 끝까지) — 첫 페인트 전에 html[data-ios-app] 을 단다. 안전영역 토큰(--ft-sat/--ft-sab, globals.css)이
             이 표시가 있을 때만 env 값이 된다. nativeNavState 핸들러는 페이지 로드 전에 등록돼 있어 여기서 바로 보인다.
-            사파리·안드엔 핸들러가 없어 안 붙는다. 하이드레이션에 지워지면 NativeSafeAreaSync 가 다시 단다. */}
+            사파리·안드엔 핸들러가 없어 안 붙는다. 하이드레이션에 지워지면 NativeSafeAreaSync 가 다시 단다.
+            안드 앱(window.Android 다리)은 html[data-android-app] — 앱 글자 선택 끔(globals.css)에만 쓴다. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var h=window.webkit&&window.webkit.messageHandlers;if(h&&h.nativeNavState)document.documentElement.setAttribute('data-ios-app','1')}catch(e){}`,
+            __html: `try{var h=window.webkit&&window.webkit.messageHandlers;if(h&&h.nativeNavState)document.documentElement.setAttribute('data-ios-app','1');if(window.Android)document.documentElement.setAttribute('data-android-app','1')}catch(e){}`,
           }}
         />
         <script

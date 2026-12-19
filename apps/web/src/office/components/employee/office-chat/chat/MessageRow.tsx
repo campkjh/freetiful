@@ -244,21 +244,16 @@ export const MessageRow = memo(function MessageRow({ m, mine, head, tail, fresh,
   // 처음 붙을 때 한 번만
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  // 꾹 누름 = 말풍선 한 덩이(글 상자 + 꼬리 + 같은 말풍선 속 사진)가 **같이** 살짝 줄었다가, 메뉴가 뜨거나 손을 떼면 스르르 제 크기로
-  // (261205 사장 "꾹 눌렀을 때 지금 꼬리가 분할이 되는데 내용만 스케일이 작아져서 이거 전체적으로 작아지게끔"). 줄이는 칸 = unitRef(꼬리까지 품음).
-  // 메뉴 자리는 안 줄어드는 바깥 칸(anchorRef)으로 잰다 — 줄어든 채 재면 돌아온 뒤 메뉴 꼬리·자리가 몇 px 어긋난다.
+  // 꾹 누름 = 말풍선 크기 그대로 메뉴만(261219 사장 "말풍선 꾹 누르면 스케일다운 되는데 이거 없애줘" — 261205 의 줄어듦을 뺐다).
+  // 메뉴 자리는 바깥 칸(anchorRef)으로 잰다. unitRef·unpress 는 남은 표지(data-k-pressed)를 지우는 데만 쓴다.
   const anchorRef = useRef<HTMLDivElement | null>(null)
   const unitRef = useRef<HTMLDivElement | null>(null)
-  const shrink = useRef<number | null>(null)
   const unpress = () => {
-    if (shrink.current) { window.clearTimeout(shrink.current); shrink.current = null }
     unitRef.current?.removeAttribute('data-k-pressed')
   }
   const press = useRef<number | null>(null)
   const pressAt = useRef<{ x: number; y: number } | null>(null)
   const start = (ms: number) => {
-    // 스크롤로 끝나는 손가락에 깜빡이지 않게 잠깐 뒤부터 줄인다 · 보내는 중·실패·지운 글은 메뉴가 없어 그대로
-    if (!m.pending && !m.failed && !m.deleted) shrink.current = window.setTimeout(() => { shrink.current = null; unitRef.current?.setAttribute('data-k-pressed', '') }, 110)
     press.current = window.setTimeout(() => {
       press.current = null
       unpress()
@@ -270,7 +265,6 @@ export const MessageRow = memo(function MessageRow({ m, mine, head, tail, fresh,
   // 줄(memo)이 누르는 도중 내려가도 타이머가 남지 않게
   useEffect(() => () => {
     if (press.current) window.clearTimeout(press.current)
-    if (shrink.current) window.clearTimeout(shrink.current)
   }, [])
   const pressHandlers = pressSpec ? {
     onPointerDown: (e: React.PointerEvent) => { if (e.button !== 0) return; cancel(); pressAt.current = { x: e.clientX, y: e.clientY }; start(pressSpec.ms) },

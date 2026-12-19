@@ -22,6 +22,17 @@ function isIosApp(): boolean {
 }
 
 export default function NativeSafeAreaSync() {
+  // 안드 앱 표시(html[data-android-app] — 앱 글자 선택 끔) — head 스크립트가 달고, 지워지면 되단다
+  useEffect(() => {
+    if (!(window as unknown as { Android?: unknown }).Android) return;
+    const root = document.documentElement;
+    const mark = () => { if (root.getAttribute('data-android-app') !== '1') root.setAttribute('data-android-app', '1'); };
+    mark();
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(mark) : null;
+    mo?.observe(root, { attributes: true, attributeFilter: ['data-android-app'] });
+    return () => mo?.disconnect();
+  }, []);
+
   useEffect(() => {
     if (!isIosApp()) return;
     const root = document.documentElement;
