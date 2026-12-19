@@ -8,18 +8,23 @@
 // · 원래 시각(created_at = 카톡 보낸 시각) · updated_at = 넣은 시각(앱 3초 폴이 updated_at 으로 새 글을 집는다).
 // · 폰 알림·AI 분석 안 함(카톡에서 이미 알림을 받음 · 노션 판 'AI로 정리'가 나중에 읽는다).
 // · 카톡에서 지운 글(type ≥ 16384)은 앱에서도 지운다(30초마다).
-// · 사진·동영상·파일·이모티콘은 글로('사진 4장' · '파일: 이름') — 12/8 이관과 같은 모양.
+// · 사진 = 진짜 사진(261219 사장 '사진도 넣어줘라'): 카톡 사진 주소는 3일이면 만료되므로 옮길 때 바로 받아 1600px JPEG 로 줄여 office.office_files 에 넣는다.
+//   '사진 4장' 묶음은 첫 장을 그 글에, 나머지는 바로 뒤 글로(client_id 'kakao-<logId>-<n>'). 못 받으면(만료) 종전처럼 '사진' 글.
+// · 동영상·파일·이모티콘은 글로('동영상' · '파일: 이름') — 12/8 이관과 같은 모양.
 //
 //   node relay.mjs            상주(3초마다)
 //   node relay.mjs --dry      넣을 것만 세어 보고 끝(DB 안 바꿈)
 //   node relay.mjs --once     한 번만 옮기고 끝
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+//   node relay.mjs --photos   이미 옮긴 '사진' 글 중 사진을 아직 받을 수 있는 것(media/ 에 미리 받은 것 · 주소 안 끝난 것)에 사진 붙이기
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { createRequire } from 'node:module'
 
 const HOME = process.env.HOME
 const require = createRequire(HOME + '/freetiful/apps/api/package.json')
 const { Client } = require('pg')
+const sharp = require('sharp')
 
 const KAKAO_CHAT = '432613298306879' // 카톡 프리티풀 임원 단톡방(보낸 사람 = 서나웅·김수연·김정훈·문정인·임하람·신동혁·권·박수용·김솔·김명옥·한지원)
 const ROOM = '00000000-0000-0000-0000-0000000000c1' // 사내 채팅 '프리티풀 사내'
@@ -34,6 +39,8 @@ const API_DIR = HOME + '/freetiful/apps/api'
 
 const DRY = process.argv.includes('--dry')
 const ONCE = process.argv.includes('--once')
+const PHOTOS = process.argv.includes('--photos')
+const MEDIA = DIR + '/media' // 만료 전에 미리 받아 둔 사진(<logId>-<n>.<확장자>)
 
 // 카톡 이름 → 사람(12/8 import.js 와 같은 표)
 const NAME = { '서나웅 프리티풀 대표님': '서나웅', '김수연 프리티풀 이사님': '김수연', 김정훈: '김정훈', '문정인 프리티풀 이사님': '문정인', '임하람 프리티풀 이사님': '임하람', '프리티풀 신동혁 이사님': '신동혁', 권: '권경근', 박수용: '박수용', 김명옥: '김명옥', '아나운서 김솔': '김솔', 한지원: '한지원' }
@@ -126,7 +133,7 @@ async function relayOnce() {
   for (const [logId, type, sentAt, raw, message, attachment] of fresh) {
     const body = bodyOf(Number(type), message, attachment)
     if (body == null) { seen.add(logId); continue }
-    plan.push({ logId, sentAt: Number(sentAt), raw, body: body.slice(0, 4000), reply: Number(type) === 26 ? replySrc(attachment) : null })
+    plan.push({ logId, type: Number(type), attachment, sentAt: Number(sentAt), raw, body: body.slice(0, 4000), reply: Number(type) === 26 ? replySrc(attachment) : null })
   }
   if (DRY) {
     const by = {}
@@ -147,11 +154,14 @@ async function relayOnce() {
       const r = await c.query(`select id from office.office_chat_messages where room_id = $1 and client_id = $2 and deleted_at is null limit 1`, [ROOM, 'kakao-' + p.reply])
       replyId = r.rows[0]?.id ?? null
     }
-    const r = await c.query(`insert into office.office_chat_messages (room_id, sender_id, sender_login, sender_name, body, category, category_source, ai_status, client_id, reply_to_id, created_at, updated_at)
-        values ($1, $2, $3, $4, $5, 'free', 'default', 'skipped', $6, $7, to_timestamp($8), now())
+    // 사진 — 받아서 줄여 저장(못 받으면 글 그대로)
+    const atts = await photosOf(c, p.logId, p.type, p.attachment, p.sentAt)
+    const r = await c.query(`insert into office.office_chat_messages (room_id, sender_id, sender_login, sender_name, body, category, category_source, ai_status, client_id, reply_to_id, created_at, updated_at, attachment)
+        values ($1, $2, $3, $4, $5, 'free', 'default', 'skipped', $6, $7, to_timestamp($8), now(), $9::jsonb)
         on conflict (sender_id, client_id) where client_id is not null do nothing`,
-      [ROOM, person.id, person.login, person.name, p.body, 'kakao-' + p.logId, replyId, p.sentAt])
+      [ROOM, person.id, person.login, person.name, atts.length ? '' : p.body, 'kakao-' + p.logId, replyId, p.sentAt, atts[0] ? JSON.stringify(atts[0]) : null])
     n += r.rowCount
+    if (r.rowCount) await insertExtraPhotos(c, person, p.logId, p.sentAt, atts)
     seen.add(p.logId)
   }
   // 첫 이어 붙이기(밀린 글)만 — 사내 계정 전원 이 방 읽음 = 지금(12/8 이관과 같이 '안 읽음 400'이 뜨지 않게). 그 뒤 새 글은 평소처럼 안 읽음.
@@ -162,12 +172,82 @@ async function relayOnce() {
   return n
 }
 
+// ── 사진 ──
+function photoSrcs(type, attachment) {
+  let a = {}
+  try { a = JSON.parse(attachment || '{}') } catch {}
+  if (type === 2) return a.url ? [{ url: a.url, mt: a.mt }] : []
+  if (type === 27) return (a.imageUrls || []).map((u, i) => ({ url: u, mt: (a.mtl || [])[i] }))
+  return []
+}
+async function photoBytes(logId, i, src) {
+  const pre = existsSync(MEDIA) ? readdirSync(MEDIA).find((f) => f.startsWith(`${logId}-${i}.`)) : null
+  if (pre) return readFileSync(`${MEDIA}/${pre}`)
+  const res = await fetch(src.url, { signal: AbortSignal.timeout(30000) })
+  if (!res.ok) throw new Error(`사진 받기 ${res.status}`)
+  return Buffer.from(await res.arrayBuffer())
+}
+/** 카톡 사진 글 → 사내 사진 붙임 목록(한 장이라도 못 받으면 그 장은 빼고, 다 못 받으면 빈 목록 = 글로) */
+async function photosOf(c, logId, type, attachment, sentAt) {
+  const out = []
+  const srcs = photoSrcs(type, attachment)
+  for (let i = 0; i < srcs.length; i++) {
+    try {
+      const buf = await photoBytes(logId, i, srcs[i])
+      const gif = /gif/i.test(srcs[i].mt || '') && buf.length <= 8 << 20
+      let data, w, h, mime
+      if (gif) {
+        const m = await sharp(buf).metadata()
+        data = buf; w = m.width; h = m.pageHeight || m.height; mime = 'image/gif'
+      } else {
+        const r = await sharp(buf).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer({ resolveWithObject: true })
+        data = r.data; w = r.info.width; h = r.info.height; mime = 'image/jpeg'
+      }
+      const month = new Date((sentAt + 9 * 3600) * 1000).toISOString().slice(0, 7)
+      const name = `kakao-${logId}-${i + 1}.${gif ? 'gif' : 'jpg'}`
+      const path = `office/${month}/${randomUUID()}/${name}`
+      await c.query(`insert into office.office_files (path, mime, size, data) values ($1, $2, $3, $4)`, [path, mime, data.length, data])
+      out.push({ path, name, size: data.length, mime, kind: 'image', w, h })
+    } catch (e) {
+      log(`사진 못 받음(${logId} ${i + 1}/${srcs.length}): ${e.message}`)
+    }
+  }
+  return out
+}
+/** 묶음의 2장째부터 — 같은 사람 · 같은 시각(+n ms, 순서 유지) 사진 글 */
+async function insertExtraPhotos(c, person, logId, sentAt, atts) {
+  for (let i = 1; i < atts.length; i++) {
+    await c.query(`insert into office.office_chat_messages (room_id, sender_id, sender_login, sender_name, body, category, category_source, ai_status, client_id, created_at, updated_at, attachment)
+        values ($1, $2, $3, $4, '', 'free', 'default', 'skipped', $5, to_timestamp($6) + make_interval(secs => $7::double precision / 1000), now(), $8::jsonb)
+        on conflict (sender_id, client_id) where client_id is not null do nothing`,
+      [ROOM, person.id, person.login, person.name, `kakao-${logId}-${i + 1}`, sentAt, i, JSON.stringify(atts[i])])
+  }
+}
+/** --photos: 이미 '사진' 글로 옮긴 것 중 지금 사진을 받을 수 있는 것에 붙이기 */
+async function backfillPhotos() {
+  const c = await connect()
+  const rows = await kq(`SELECT CAST(m.logId AS TEXT), m.type, m.sentAt, ${WHO}, m.attachment FROM NTChatMessage m
+    WHERE m.chatId=${KAKAO_CHAT} AND m.type IN (2, 27) AND m.sentAt > ${START_AFTER} ORDER BY m.sentAt, m.logId`)
+  let done = 0, extra = 0
+  for (const [logId, type, sentAt, raw, attachment] of rows) {
+    const cur = await c.query(`select id, sender_id from office.office_chat_messages where room_id = $1 and client_id = $2 and attachment is null and deleted_at is null`, [ROOM, 'kakao-' + logId])
+    if (!cur.rows[0]) continue
+    const atts = await photosOf(c, logId, Number(type), attachment, Number(sentAt))
+    if (!atts.length) continue
+    await c.query(`update office.office_chat_messages set attachment = $2::jsonb, body = '', updated_at = now() where id = $1`, [cur.rows[0].id, JSON.stringify(atts[0])])
+    await insertExtraPhotos(c, await personOf(c, raw), logId, Number(sentAt), atts)
+    done++; extra += atts.length - 1
+  }
+  log(`사진 붙임 ${done}글 · 묶음 뒤 장 ${extra}`)
+}
+
 async function syncDeletes() {
   const rows = await kq(`SELECT CAST(m.logId AS TEXT) FROM NTChatMessage m WHERE m.chatId=${KAKAO_CHAT} AND m.type >= 16384 AND m.sentAt > ${Math.floor(Date.now() / 1000) - 3 * 86400}`)
   const todo = rows.map((r) => r[0]).filter((id) => seen.has(id) && !deleted.has(id))
   if (!todo.length || DRY) return 0
   const c = await connect()
-  const r = await c.query(`update office.office_chat_messages set deleted_at = now(), updated_at = now() where room_id = $1 and client_id = any($2::text[]) and deleted_at is null`, [ROOM, todo.map((id) => 'kakao-' + id)])
+  // 'kakao-<logId>' 와 묶음 사진 'kakao-<logId>-<n>' 함께(12/8 것 'kakao-20261208-…' 은 두 번째 칸이 8자리라 안 겹침)
+  const r = await c.query(`update office.office_chat_messages set deleted_at = now(), updated_at = now() where room_id = $1 and client_id like 'kakao-%' and split_part(client_id, '-', 2) = any($2::text[]) and deleted_at is null`, [ROOM, todo])
   for (const id of todo) deleted.add(id)
   save()
   return r.rowCount
@@ -193,7 +273,7 @@ async function tick() {
 
 // 한 대만 — 앱(프리티풀 카톡 옮기기.app)이 다시 켜져도 이미 도는 것이 있으면 조용히 끝낸다
 const LOCK = DIR + '/relay.pid'
-if (!DRY && !ONCE) {
+if (!DRY && !ONCE && !PHOTOS) {
   try {
     const old = Number(readFileSync(LOCK, 'utf8'))
     if (old && old !== process.pid) { process.kill(old, 0); log(`이미 도는 중(pid ${old}) — 끝냄`); process.exit(0) }
@@ -201,5 +281,10 @@ if (!DRY && !ONCE) {
   writeFileSync(LOCK, String(process.pid))
 }
 log(`시작 ${DRY ? '[연습]' : ''} · 카톡 ${KAKAO_CHAT} → 사내 방 · 기억한 글 ${seen.size}`)
+// 앱(do shell script)은 0 이 아닌 끝을 오류 창으로 띄운다 — 끄기·뜻밖의 오류도 0 으로 끝내고 다시 켜기는 LaunchAgent 가 한다
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => process.exit(0))
+process.on('uncaughtException', (e) => { log('뜻밖의 오류로 끝냄:', e?.message); process.exit(0) })
+process.on('unhandledRejection', (e) => { log('뜻밖의 오류로 끝냄:', e?.message ?? e); process.exit(0) })
+if (PHOTOS) { await backfillPhotos(); if (db) await db.end(); process.exit(0) }
 if (DRY || ONCE) { await tick(); if (db) await db.end(); process.exit(0) }
 for (;;) { await tick(); await new Promise((r) => setTimeout(r, POLL_MS)) }
