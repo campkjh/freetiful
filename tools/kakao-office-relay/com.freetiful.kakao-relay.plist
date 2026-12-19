@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  카톡 프리티풀 임원 단톡방 → 프리티풀 사내 채팅 실시간 옮기기(261219). 읽기만, 카톡으로는 안 보냄.
-  끄기:  launchctl bootout gui/$(id -u)/com.freetiful.kakao-relay
-  켜기:  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.freetiful.kakao-relay.plist
+  카톡 프리티풀 임원 단톡방 → 프리티풀 사내 채팅 실시간 옮기기(261219) — '켜 두기'만 한다.
+  실제 옮기기는 ~/Applications/FreetifulKakaoRelay.app('프리티풀 카톡 옮기기') 안에서 돈다:
+  launchd 가 node 를 바로 돌리면 macOS 가 카톡 데이터 접근을 매번 물어서(허용해도 또 물음) 앱으로 감쌌다 — 앱은 한 번 허용하면 기억된다.
+  ([f] = 이 검사 명령줄 자신이 걸리지 않게)
+  2분마다: 옮기기가 안 돌고 있으면 앱을 다시 켠다(이 일 자체는 카톡 데이터를 안 읽음).
+  끄기:  launchctl bootout gui/$(id -u)/com.freetiful.kakao-relay ; pkill -f freetiful-kakao-relay/relay.mjs
   기록:  ~/Library/Logs/freetiful-kakao-relay.log
 -->
 <plist version="1.0">
@@ -11,19 +14,11 @@
   <key>Label</key><string>com.freetiful.kakao-relay</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/jeonghunjeonghun-a.../.nvm/versions/node/v20.20.2/bin/node</string>
-    <string>/Users/jeonghunjeonghun-a.../freetiful-kakao-relay/relay.mjs</string>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>/usr/bin/pgrep -qf '[f]reetiful-kakao-relay/relay.mjs' || /usr/bin/open -g -j -a "$HOME/Applications/FreetifulKakaoRelay.app"</string>
   </array>
-  <key>WorkingDirectory</key><string>/Users/jeonghunjeonghun-a.../freetiful-kakao-relay</string>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>HOME</key><string>/Users/jeonghunjeonghun-a...</string>
-    <key>PATH</key><string>/Users/jeonghunjeonghun-a.../.nvm/versions/node/v20.20.2/bin:/usr/bin:/bin</string>
-  </dict>
   <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>ThrottleInterval</key><integer>15</integer>
-  <key>StandardOutPath</key><string>/Users/jeonghunjeonghun-a.../Library/Logs/freetiful-kakao-relay.log</string>
-  <key>StandardErrorPath</key><string>/Users/jeonghunjeonghun-a.../Library/Logs/freetiful-kakao-relay.err.log</string>
+  <key>StartInterval</key><integer>120</integer>
 </dict>
 </plist>

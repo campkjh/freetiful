@@ -191,6 +191,15 @@ async function tick() {
   if (++ticks % 1200 === 0) log(`살아있음 (차례 ${ticks} · 옮긴 글 ${seen.size})`)
 }
 
+// 한 대만 — 앱(프리티풀 카톡 옮기기.app)이 다시 켜져도 이미 도는 것이 있으면 조용히 끝낸다
+const LOCK = DIR + '/relay.pid'
+if (!DRY && !ONCE) {
+  try {
+    const old = Number(readFileSync(LOCK, 'utf8'))
+    if (old && old !== process.pid) { process.kill(old, 0); log(`이미 도는 중(pid ${old}) — 끝냄`); process.exit(0) }
+  } catch {}
+  writeFileSync(LOCK, String(process.pid))
+}
 log(`시작 ${DRY ? '[연습]' : ''} · 카톡 ${KAKAO_CHAT} → 사내 방 · 기억한 글 ${seen.size}`)
 if (DRY || ONCE) { await tick(); if (db) await db.end(); process.exit(0) }
 for (;;) { await tick(); await new Promise((r) => setTimeout(r, POLL_MS)) }
