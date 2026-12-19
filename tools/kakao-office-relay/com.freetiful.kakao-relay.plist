@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  카톡 프리티풀 임원 단톡방 → 프리티풀 사내 채팅 실시간 옮기기(261219). 읽기만, 카톡으로는 안 보냄.
+  끄기:  launchctl bootout gui/$(id -u)/com.freetiful.kakao-relay
+  켜기:  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.freetiful.kakao-relay.plist
+  기록:  ~/Library/Logs/freetiful-kakao-relay.log
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.freetiful.kakao-relay</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/jeonghunjeonghun-a.../.nvm/versions/node/v20.20.2/bin/node</string>
+    <string>/Users/jeonghunjeonghun-a.../freetiful-kakao-relay/relay.mjs</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/jeonghunjeonghun-a.../freetiful-kakao-relay</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key><string>/Users/jeonghunjeonghun-a...</string>
+    <key>PATH</key><string>/Users/jeonghunjeonghun-a.../.nvm/versions/node/v20.20.2/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>15</integer>
+  <key>StandardOutPath</key><string>/Users/jeonghunjeonghun-a.../Library/Logs/freetiful-kakao-relay.log</string>
+  <key>StandardErrorPath</key><string>/Users/jeonghunjeonghun-a.../Library/Logs/freetiful-kakao-relay.err.log</string>
+</dict>
+</plist>

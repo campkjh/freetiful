@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+// 카톡 '프리티풀 임원 단톡방' → 프리티풀 사내 채팅 '프리티풀 사내' 방 실시간 옮기기
+// (261219 사장 '원라인에서 카톡 단톡방 내용을 앱으로 옮기던 것 — 실시간 연결'. 원라인 브릿지 ~/oneline-kakao-bridge 와 같은 읽기 방식)
+//
+// · 읽기만 한다: 이 맥 카톡 앱 로컬 DB(kakaocli query · 경로·열쇠는 ~/oneline-kakao-bridge/kread.mjs 에서 빌림). 카톡으로는 아무것도 안 보낸다.
+// · 넣는 곳: 운영 DB office.office_chat_messages(12/8 CSV 이관 import.js 와 같은 꼴). DB 주소는 railway CLI 로 그때그때 받아 메모리에만 둔다.
+// · client_id = 'kakao-<logId>' — 몇 번을 다시 돌려도 겹치지 않는다(unique sender_id+client_id). 되돌릴 땐 이 표지로 지운다.
+// · 원래 시각(created_at = 카톡 보낸 시각) · updated_at = 넣은 시각(앱 3초 폴이 updated_at 으로 새 글을 집는다).
+// · 폰 알림·AI 분석 안 함(카톡에서 이미 알림을 받음 · 노션 판 'AI로 정리'가 나중에 읽는다).
+// · 카톡에서 지운 글(type ≥ 16384)은 앱에서도 지운다(30초마다).
+// · 사진·동영상·파일·이모티콘은 글로('사진 4장' · '파일: 이름') — 12/8 이관과 같은 모양.
+//
+//   node relay.mjs            상주(3초마다)
+//   node relay.mjs --dry      넣을 것만 세어 보고 끝(DB 안 바꿈)
+//   node relay.mjs --once     한 번만 옮기고 끝
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { createRequire } from 'node:module'
+
+const HOME = process.env.HOME
+const require = createRequire(HOME + '/freetiful/apps/api/package.json')
+const { Client } = require('pg')
+
+const KAKAO_CHAT = '432613298306879' // 카톡 프리티풀 임원 단톡방(보낸 사람 = 서나웅·김수연·김정훈·문정인·임하람·신동혁·권·박수용·김솔·김명옥·한지원)
+const ROOM = '00000000-0000-0000-0000-0000000000c1' // 사내 채팅 '프리티풀 사내'
+const START_AFTER = Date.parse('2026-12-08T05:21:42Z') / 1000 // 12/8 CSV 이관의 마지막 글 — 이 뒤부터
+const DIR = HOME + '/freetiful-kakao-relay'
+const STATE = DIR + '/state.json'
+const POLL_MS = 3000
+const WINDOW_SEC = 3600 // 카톡 DB 가 늦게 채워져도 놓치지 않게 — 최근 1시간을 매번 다시 본다(이미 옮긴 logId 는 건너뜀)
+const DELETE_EVERY_MS = 30000
+const RAILWAY = HOME + '/.nvm/versions/node/v20.20.2/bin/railway'
+const API_DIR = HOME + '/freetiful/apps/api'
+
+const DRY = process.argv.includes('--dry')
+const ONCE = process.argv.includes('--once')
+
+// 카톡 이름 → 사람(12/8 import.js 와 같은 표)
+const NAME = { '서나웅 프리티풀 대표님': '서나웅', '김수연 프리티풀 이사님': '김수연', 김정훈: '김정훈', '문정인 프리티풀 이사님': '문정인', '임하람 프리티풀 이사님': '임하람', '프리티풀 신동혁 이사님': '신동혁', 권: '권경근', 박수용: '박수용', 김명옥: '김명옥', '아나운서 김솔': '김솔', 한지원: '한지원' }
+const MEMBER = { 서나웅: 'CEO', 권경근: 'COO', 김정훈: 'CTO', 김수연: 'CPO', 김명옥: 'CFO', 박수용: '본부장' }
+const OTHER = { 임하람: '임하람이사', 문정인: '문정인이사', 신동혁: '신동혁이사', 김솔: '김솔 아나운서', 한지원: '한지원' }
+
+const t = () => new Date().toLocaleTimeString('ko-KR', { hour12: false, timeZone: 'Asia/Seoul' })
+const log = (...a) => console.log(t(), ...a)
+
+// ── 카톡 읽기 ──
+const src = readFileSync(HOME + '/oneline-kakao-bridge/kread.mjs', 'utf8')
+const pick = (n) => src.match(new RegExp(`const ${n} = '([^']+)'`))[1]
+const KCLI = pick('KCLI'), DYLD = pick('DYLD'), KDB = pick('DB'), KEY = pick('KEY')
+const kq = (sql) => new Promise((res, rej) => execFile(KCLI, ['query', sql, '--db', KDB, '--key', KEY], { env: { ...process.env, DYLD_LIBRARY_PATH: DYLD }, maxBuffer: 64 << 20, timeout: 45000 }, (e, so, se) => (e ? rej(new Error(String(e.killed ? 'kakaocli 시간 초과' : se || so || e.message).slice(0, 200))) : res(JSON.parse(so)))))
+const WHO = `(SELECT COALESCE(NULLIF(u.friendNickName,''),NULLIF(u.nickName,''),NULLIF(u.displayName,''),'') FROM NTUser u WHERE u.userId=m.authorId LIMIT 1)`
+
+// ── 상태(옮긴 logId · 지운 logId) ──
+let st = { seen: [], deleted: [] }
+if (existsSync(STATE)) try { st = { seen: [], deleted: [], ...JSON.parse(readFileSync(STATE, 'utf8')) } } catch {}
+const seen = new Set(st.seen)
+const deleted = new Set(st.deleted)
+const save = () => { if (DRY) return; mkdirSync(DIR, { recursive: true }); writeFileSync(STATE, JSON.stringify({ seen: [...seen].slice(-5000), deleted: [...deleted].slice(-2000) })) }
+
+// ── 운영 DB ──
+let db = null
+let who = null // 사람 → { id, login, name }
+function dbUrl() {
+  return new Promise((res, rej) => execFile(RAILWAY, ['variables', '--service', 'Postgres', '--kv'], { cwd: API_DIR, timeout: 30000, env: { ...process.env, PATH: `${HOME}/.nvm/versions/node/v20.20.2/bin:/usr/bin:/bin` } }, (e, so) => {
+    const line = String(so || '').split('\n').find((l) => l.startsWith('DATABASE_PUBLIC_URL='))
+    if (e || !line) return rej(new Error('railway 로 DB 주소를 못 받음'))
+    res(line.slice('DATABASE_PUBLIC_URL='.length).trim())
+  }))
+}
+async function connect() {
+  if (db) return db
+  const url = process.env.DATABASE_URL || (await dbUrl())
+  const c = new Client({ connectionString: url, ssl: { rejectUnauthorized: false } })
+  c.on('error', () => { db = null })
+  await c.connect()
+  db = c
+  who = await loadWho(c)
+  return c
+}
+async function loadWho(c) {
+  const m = await c.query(`select id, login_id, nickname, exec_role from office.office_members where is_active and deleted_at is null`)
+  const byRole = Object.fromEntries(m.rows.filter((x) => x.exec_role).map((x) => [x.exec_role, x]))
+  const out = {}
+  for (const [name, role] of Object.entries(MEMBER)) {
+    const x = byRole[role]
+    if (x) out[name] = { id: x.id, login: x.login_id, name: x.nickname }
+  }
+  return out
+}
+async function personOf(c, raw) {
+  const name = NAME[raw] ?? (raw || '(알 수 없음)')
+  if (who[name]) return who[name]
+  const r = await c.query(`select md5('kakao-import:' || $1)::uuid as id`, [name])
+  who[name] = { id: r.rows[0].id, login: `kakao:${name}`, name: OTHER[name] ?? name }
+  return who[name]
+}
+
+// 카톡 글 → 앱 글(없으면 null = 옮기지 않음)
+function bodyOf(type, message, attachment) {
+  const msg = String(message ?? '').replace(/\r/g, '').trim()
+  if (type === 0 || type >= 16384) return null // 알림 줄(들어옴·나감·가림) · 지워진 글
+  if (type === 1 || type === 26) return msg || null
+  if (type === 2) return '사진'
+  if (type === 27) return msg || '사진'
+  if (type === 3) return '동영상'
+  if (type === 18) {
+    let name = msg
+    try { name = JSON.parse(attachment || '{}').name || msg } catch {}
+    return `파일: ${name || '파일'}`
+  }
+  if (type === 12 || type === 20 || type === 25) return msg || '이모티콘'
+  return msg || null
+}
+// 답장 원문 logId — JSON.parse 하면 19자리 숫자가 깨지므로 글자 그대로 뽑는다
+const replySrc = (attachment) => String(attachment || '').match(/"src_logId"\s*:\s*"?(\d+)/)?.[1] ?? null
+
+async function relayOnce() {
+  const since = Math.max(START_AFTER, Math.floor(Date.now() / 1000) - WINDOW_SEC)
+  const first = seen.size === 0
+  const from = first ? START_AFTER : since // 처음엔 12/8 이관 뒤 전부
+  const rows = await kq(`SELECT CAST(m.logId AS TEXT), m.type, m.sentAt, ${WHO}, m.message, m.attachment FROM NTChatMessage m
+    WHERE m.chatId=${KAKAO_CHAT} AND m.sentAt > ${from} ORDER BY m.sentAt, m.logId`)
+  const fresh = rows.filter((r) => !seen.has(r[0]))
+  if (!fresh.length) return 0
+  const plan = []
+  for (const [logId, type, sentAt, raw, message, attachment] of fresh) {
+    const body = bodyOf(Number(type), message, attachment)
+    if (body == null) { seen.add(logId); continue }
+    plan.push({ logId, sentAt: Number(sentAt), raw, body: body.slice(0, 4000), reply: Number(type) === 26 ? replySrc(attachment) : null })
+  }
+  if (DRY) {
+    const by = {}
+    for (const p of plan) by[NAME[p.raw] ?? p.raw] = (by[NAME[p.raw] ?? p.raw] || 0) + 1
+    const iso = (s) => new Date(s * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })
+    log(`[연습] 옮길 글 ${plan.length} (${plan.length ? iso(plan[0].sentAt) + ' ~ ' + iso(plan.at(-1).sentAt) : '-'}) · 답장 ${plan.filter((p) => p.reply).length}`)
+    log('[연습] 보낸 사람', Object.entries(by).map(([k, v]) => `${k} ${v}`).join(' · '))
+    const unknown = [...new Set(plan.map((p) => p.raw).filter((r) => !(r in NAME)))]
+    if (unknown.length) log('[연습] 표에 없는 이름', unknown.join(', '))
+    return plan.length
+  }
+  const c = await connect()
+  let n = 0
+  for (const p of plan) {
+    const person = await personOf(c, p.raw)
+    let replyId = null
+    if (p.reply) {
+      const r = await c.query(`select id from office.office_chat_messages where room_id = $1 and client_id = $2 and deleted_at is null limit 1`, [ROOM, 'kakao-' + p.reply])
+      replyId = r.rows[0]?.id ?? null
+    }
+    const r = await c.query(`insert into office.office_chat_messages (room_id, sender_id, sender_login, sender_name, body, category, category_source, ai_status, client_id, reply_to_id, created_at, updated_at)
+        values ($1, $2, $3, $4, $5, 'free', 'default', 'skipped', $6, $7, to_timestamp($8), now())
+        on conflict (sender_id, client_id) where client_id is not null do nothing`,
+      [ROOM, person.id, person.login, person.name, p.body, 'kakao-' + p.logId, replyId, p.sentAt])
+    n += r.rowCount
+    seen.add(p.logId)
+  }
+  // 첫 이어 붙이기(밀린 글)만 — 사내 계정 전원 이 방 읽음 = 지금(12/8 이관과 같이 '안 읽음 400'이 뜨지 않게). 그 뒤 새 글은 평소처럼 안 읽음.
+  if (first && n) await c.query(`insert into office.office_chat_reads (room_id, member_id, last_read_at)
+      select $1, id, now() from office.office_members where is_active and deleted_at is null
+      on conflict (room_id, member_id) do update set last_read_at = greatest(office.office_chat_reads.last_read_at, now())`, [ROOM])
+  save()
+  return n
+}
+
+async function syncDeletes() {
+  const rows = await kq(`SELECT CAST(m.logId AS TEXT) FROM NTChatMessage m WHERE m.chatId=${KAKAO_CHAT} AND m.type >= 16384 AND m.sentAt > ${Math.floor(Date.now() / 1000) - 3 * 86400}`)
+  const todo = rows.map((r) => r[0]).filter((id) => seen.has(id) && !deleted.has(id))
+  if (!todo.length || DRY) return 0
+  const c = await connect()
+  const r = await c.query(`update office.office_chat_messages set deleted_at = now(), updated_at = now() where room_id = $1 and client_id = any($2::text[]) and deleted_at is null`, [ROOM, todo.map((id) => 'kakao-' + id)])
+  for (const id of todo) deleted.add(id)
+  save()
+  return r.rowCount
+}
+
+let lastDel = 0
+let ticks = 0
+async function tick() {
+  try {
+    const n = await relayOnce()
+    if (n && !DRY) log(`옮김 ${n}`)
+    if (Date.now() - lastDel > DELETE_EVERY_MS) {
+      lastDel = Date.now()
+      const d = await syncDeletes()
+      if (d) log(`지움 ${d}(카톡에서 지운 글)`)
+    }
+  } catch (e) {
+    log('차례 실패(다음 차례에 다시):', e.message)
+    if (db) { db.end().catch(() => {}); db = null }
+  }
+  if (++ticks % 1200 === 0) log(`살아있음 (차례 ${ticks} · 옮긴 글 ${seen.size})`)
+}
+
+log(`시작 ${DRY ? '[연습]' : ''} · 카톡 ${KAKAO_CHAT} → 사내 방 · 기억한 글 ${seen.size}`)
+if (DRY || ONCE) { await tick(); if (db) await db.end(); process.exit(0) }
+for (;;) { await tick(); await new Promise((r) => setTimeout(r, POLL_MS)) }
