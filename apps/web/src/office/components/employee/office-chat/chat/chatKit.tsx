@@ -417,7 +417,7 @@ export function KSheet({ onClose, onLeave, children, height = 'auto', expandable
       <ChatStyles />
       {scrim && <div className={`k-scrim${out ? ' out' : ''}`} onClick={leave} />}
       {!scrim && <div style={{ position: 'fixed', inset: 0 }} onClick={leave} />}
-      <div role="dialog" aria-modal="true" className={`k-sheet${drag !== null ? ' drag' : ''}${out ? ' out' : ''}`}
+      <div role="dialog" aria-modal="true" data-native-search-surface className={`k-sheet${drag !== null ? ' drag' : ''}${out ? ' out' : ''}`}
         onTouchStart={(e) => onStart(e.touches[0].clientY, e.target)} onTouchMove={(e) => onMove(e.touches[0].clientY)} onTouchEnd={onEnd} onTouchCancel={onEnd}
         onMouseDown={(e) => { if ((e.target as HTMLElement).closest('[data-k-grab]')) { onStart(e.clientY, null); const mv = (ev: MouseEvent) => onMove(ev.clientY); const up = () => { onEnd(); window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up) }; window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up) } }}
         style={{ position: 'absolute', left: 0, right: 0, bottom: 0, margin: '0 auto', width: 'min(100%, 560px)', height: liveH ?? undefined, maxHeight: `calc(100% - ${maxTop}px)`,

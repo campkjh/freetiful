@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import type { Html5Qrcode } from 'html5-qrcode'
 import { GlassCircle, KAvatar, KPage, KToggle, Spinner, TossIcon, useBackHandler, useChatTheme, useChatZLift, useKToast, useLeave } from '@/office/components/employee/office-chat/chat/chatKit'
+import { ChatSearchField } from '@/office/components/employee/office-chat/chat/ChatSearchField'
 import { keepVideosInline } from '@/office/lib/utils/inline-video'
 import { readLocal, writeLocal, type FriendPerson } from './friendsData'
 import { friendCodeFromQr, friendQrText } from './friendsView'
@@ -147,9 +148,7 @@ export function FriendSearch({ me, people, topInset, bottomPad = 'calc(24px + va
   const [q, setQ] = useState('')
   const [recent, setRecent] = useState<Recent[]>(() => readLocal<Recent[]>(recentKey(me), []))
   const [off, setOff] = useState<boolean>(() => readLocal<boolean>(recentOffKey(me), false))
-  const inputRef = useRef<HTMLInputElement | null>(null)
   useBackHandler(true, onClose)
-  useEffect(() => { const t = window.setTimeout(() => inputRef.current?.focus(), 60); return () => window.clearTimeout(t) }, [])
   const saveRecent = (r: Recent) => {
     if (off) return
     const same = (x: Recent) => (x.kind === 'person' && r.kind === 'person' ? x.id === r.id : x.kind === 'text' && r.kind === 'text' ? x.q === r.q : false)
@@ -162,21 +161,10 @@ export function FriendSearch({ me, people, topInset, bottomPad = 'calc(24px + va
   return (
     <div data-friend-search="" style={{ position: 'absolute', inset: 0, zIndex: 30, background: 'var(--k-bg)', display: 'flex', flexDirection: 'column' }}>
       <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: `calc(10px + ${topInset}) 16px 10px` }}>
-        <label style={{ flex: 1, minWidth: 0, height: 38, borderRadius: 12, background: 'var(--k-input)', display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px 0 10px', color: 'var(--k-t3)' }}>
-          <TossIcon name="search" size={18} />
-          <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색" aria-label="친구 검색" enterKeyHint="search"
-            onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) saveRecent({ kind: 'text', q: q.trim() }) }}
-            style={{ flex: 1, minWidth: 0, height: '100%', border: 0, outline: 'none', background: 'transparent', color: 'var(--k-t1)', fontSize: 16 }} />
-          {q ? (
-            <button type="button" aria-label="지우기" onClick={() => { setQ(''); inputRef.current?.focus() }} style={{ width: 28, height: 28, border: 0, borderRadius: 14, background: 'transparent', color: 'var(--k-t3)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
-              <span style={{ width: 18, height: 18, borderRadius: 9, background: 'var(--k-t4)', color: 'var(--k-bg)', display: 'grid', placeItems: 'center' }}><TossIcon name="close" size={12} /></span>
-            </button>
-          ) : (
-            <button type="button" aria-label="QR 코드 스캔" onClick={onScan} style={{ width: 30, height: 30, border: 0, background: 'transparent', color: 'var(--k-t2)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
-              <TossIcon name="scan" size={20} />
-            </button>
-          )}
-        </label>
+        {/* 검색칸 = iOS 앱이면 네이티브 유리 글칸 · QR 은 옆 유리 동그라미(261219 사장 "인풋이나 버튼 전부 네이티브 리퀴드 글래스로") */}
+        <ChatSearchField autoFocus value={q} onChange={setQ} label="친구 검색" placeholder="검색" onClose={onClose}
+          onNext={() => { if (q.trim()) saveRecent({ kind: 'text', q: q.trim() }) }} />
+        {!q && <GlassCircle icon="scan" label="QR 코드 스캔" size={44} iconSize={20} onClick={onScan} />}
         <button type="button" onClick={onClose} data-friend-search-cancel="" style={{ border: 0, background: 'transparent', padding: 0, fontSize: 16, color: 'var(--k-t1)', cursor: 'pointer', flexShrink: 0 }}>취소</button>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', paddingBottom: bottomPad }}>

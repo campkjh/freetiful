@@ -14,6 +14,7 @@ import { KEmoji } from '../store/kakao/KakaoChat'
 import { YM_EMOJI_CHIPS, YM_EMOJI_GROUPS, ymEmojiName, ymEmojiSearch, ymRecentReactions, ymRememberReaction, type YmEmojiRow } from '@/office/lib/ym-talk/ym-emoji'
 import type { Msg } from './useRoomFeed'
 import { ChatStyles, GlassCircle, KAvatar, KPage, KSheet, Spinner, TossIcon, useBackHandler, useChatTheme, useChatZLift, useKToast, useLeave } from './chatKit'
+import { ChatSearchField } from './ChatSearchField'
 import { useFileActions } from './fileActions'
 import { useViewerZoom } from './viewerZoom'
 import { createPortal } from 'react-dom'
@@ -202,12 +203,9 @@ function YmReactGrid({ onPick }: { onPick: (e: string) => void }) {
   return (
     <div style={{ paddingBottom: 14 }}>
       <div style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--k-sheet)', padding: '4px 16px 8px' }}>
-        <label style={{ height: 38, borderRadius: 19, background: 'var(--k-card2)', display: 'flex', alignItems: 'center', gap: 7, padding: '0 14px', color: 'var(--k-t3)' }}>
-          <TossIcon name="search" size={16} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="찾고 싶은 공감 검색" aria-label="찾고 싶은 공감 검색" enterKeyHint="search"
-            style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--k-t1)', fontSize: 16, padding: 0 }} />
-          {q && <button type="button" aria-label="지우기" onClick={() => setQ('')} style={{ width: 18, height: 18, borderRadius: 9, border: 0, padding: 0, background: 'var(--k-t3)', color: 'var(--k-sheet)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><TossIcon name="close" size={10} /></button>}
-        </label>
+        <div style={{ display: 'flex' }}>
+          <ChatSearchField value={q} onChange={setQ} label="찾고 싶은 공감 검색" />
+        </div>
         <div role="group" aria-label="공감 찾기 낱말" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none', marginTop: 10 }}>
           {YM_EMOJI_CHIPS.map((t) => {
             const on = q.trim() === t
@@ -482,7 +480,7 @@ export function NoticeBanner({ notice, top, onJump, onRemove, removeLabel = '내
   const [hidden, setHidden] = useState(false)
   if (hidden) {
     return (
-      <button type="button" aria-label="공지 보기" className="k-glass k-pop" onClick={() => setHidden(false)}
+      <button type="button" aria-label="공지 보기" className="k-glass k-pop" data-native-glass="icon" data-native-glass-surface onClick={() => setHidden(false)}
         style={{ position: 'absolute', right: 16, top, zIndex: 6, width: 40, height: 40, borderRadius: 20, border: 0, color: 'var(--k-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
         <TossIcon name="loudspeaker" size={19} />
       </button>

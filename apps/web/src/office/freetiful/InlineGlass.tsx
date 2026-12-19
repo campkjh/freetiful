@@ -63,8 +63,10 @@ export function InlineGlass() {
       const { dialogs, blocked } = context
       if (element instanceof HTMLInputElement) {
         const owner = element.closest('[role="dialog"]')
-        if (dialogs.some((dialog) => !dialog.contains(element))) return false
         if (owner && !owner.hasAttribute('data-native-search-surface')) return false
+        // 판 밖 검색칸은 판이 떠 있으면 안 그린다. 판 안 검색칸(시트 · 261219)은 그 아래 다른 판(채팅방)이 있어도 그린다 —
+        // 위에 무엇이 덮였는지는 아래 다섯 점 검사가 본다(채팅방 위 공감 시트 검색이 웹으로 남던 것)
+        if (!owner && dialogs.length) return false
       } else if (dialogs.length || blocked) {
         const owner = element.closest('[data-native-glass-surface]')
         if (!owner || dialogs.some((dialog) => !dialog.contains(element))) return false

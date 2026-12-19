@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { OFFICE_ROOM_NAME_MAX, type OfficeMember, type OfficeRoomSummary } from '@/office/lib/office-chat/contract'
 import { dmCandidates, dmPeerIds, listTime, roomView } from '@/office/lib/office-chat/room-logic'
 import { ChatStyles, GlassCircle, KAvatar, KSheet, RoomCollage, SheetRow, Spinner, TossIcon, useChatTheme } from './chatKit'
+import { ChatSearchField } from './ChatSearchField'
 import { MentionBadge } from './MentionChip'
 import { BusyLabel } from '../../BusyLabel'
 import { MasterGlassHeader } from '../../master-ui/MasterGlassHeader'
@@ -100,13 +101,9 @@ export default function ChatList({ rooms, members, meId, meName, notReady, onOpe
         </GlassCircle>
       </MasterGlassHeader>
       {searching && (
-        <div className="k-rise" style={{ padding: '2px 16px 10px', flexShrink: 0 }}>
-          <div style={{ height: 40, borderRadius: 20, background: 'var(--k-input)', display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', color: 'var(--k-t3)' }}>
-            <TossIcon name="search" size={17} />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="채팅방 이름, 메시지 검색" aria-label="채팅방 검색어"
-              style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--k-t1)', fontSize: 16 }} />
-            {q && <button type="button" aria-label="지우기" onClick={() => setQ('')} style={{ border: 0, background: 'var(--k-t4)', width: 18, height: 18, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--k-bg)', cursor: 'pointer', padding: 0 }}><TossIcon name="close" size={11} /></button>}
-          </div>
+        // 검색칸 = iOS 앱이면 네이티브 유리 글칸(ChatSearchField · 261219 사장 "인풋이나 버튼 전부 네이티브 리퀴드 글래스로")
+        <div className="k-rise" style={{ padding: '2px 16px 10px', flexShrink: 0, display: 'flex' }}>
+          <ChatSearchField autoFocus value={q} onChange={setQ} label="채팅방 검색어" placeholder="채팅방 이름, 메시지 검색" onClose={() => { setSearching(false); setQ('') }} />
         </div>
       )}
       <div onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', paddingBottom: 'calc(24px + var(--oneline-native-nav-h, 0px))' }}>
@@ -290,13 +287,8 @@ export function NewChatSheet({ members, meId, rooms, v2, onClose, onCreate, onOp
         </div>
       ) : (
         <div style={{ paddingBottom: 16 }}>
-          <div style={{ padding: '2px 16px 8px' }}>
-            <div style={{ height: 42, borderRadius: 21, background: 'var(--k-input)', display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', color: 'var(--k-t3)' }}>
-              <TossIcon name="search" size={17} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 아이디 검색" aria-label="대화상대 검색" enterKeyHint="search"
-                style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--k-t1)', fontSize: 16 }} />
-              {q && <button type="button" aria-label="지우기" onClick={() => setQ('')} style={{ border: 0, background: 'var(--k-t4)', width: 18, height: 18, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--k-bg)', cursor: 'pointer', padding: 0 }}><TossIcon name="close" size={11} /></button>}
-            </div>
+          <div style={{ padding: '2px 16px 8px', display: 'flex' }}>
+            <ChatSearchField value={q} onChange={setQ} label="대화상대 검색" placeholder="이름, 아이디 검색" />
           </div>
           {!q && (
             <button type="button" className="k-row k-rise" onClick={() => setStep('group')} disabled={!!busy} style={{ height: 62, padding: '0 20px', gap: 12 }}>

@@ -1009,7 +1009,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
             <span style={{ display: 'flex', color: 'var(--k-t3)', flexShrink: 0 }}><TossIcon name="arrowDown" size={16} /></span>
           </button>
         ) : !search && !capture && away && (
-          <button type="button" aria-label="맨 아래로" className="k-circle k-glass k-pop" onClick={() => toBottom(true)} style={{ pointerEvents: 'auto', alignSelf: 'flex-end', width: 40, height: 40 }}>
+          <button type="button" aria-label="맨 아래로" className="k-circle k-glass k-pop" data-native-glass="icon" data-native-glass-surface onClick={() => toBottom(true)} style={{ pointerEvents: 'auto', alignSelf: 'flex-end', width: 40, height: 40 }}>
             <TossIcon name="arrowDown" size={19} />
           </button>
         )}

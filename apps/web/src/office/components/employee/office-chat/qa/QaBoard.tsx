@@ -21,6 +21,7 @@ import {
   type QaCard, type QaCardSummary, type QaDevice, type QaKind, type QaSort, type QaSource, type QaStatus,
 } from '@/office/lib/office-chat/qa'
 import { KSheet, Spinner, TossIcon, useKToast } from '../chat/chatKit'
+import { ChatSearchField } from '../chat/ChatSearchField'
 import { DeviceTag, KindTag, QA_CSS, QaCover, QaPageIcon, StatusPill, Tag, agoLabel, toneOf, usDate } from './qaKit'
 import { QaCardPage } from './QaCardPage'
 
@@ -55,7 +56,7 @@ export function QaBoard({ employeeId, dark, native, cmd, onOverlay }: {
   const [sheet, setSheet] = useState<Sheet>(null)
   const [open, setOpen] = useState<{ id: string; seed: QaCardSummary | null } | null>(null)
   const [toastNode, toast] = useKToast()
-  const searchRef = useRef<HTMLInputElement | null>(null)
+  const searchBoxRef = useRef<HTMLDivElement | null>(null)
   const loading = useRef(false)
   /** 이미 보이는 카드가 있으면 다시 읽기 실패로 화면을 오류로 덮지 않는다 */
   const hasCards = useRef(false)
@@ -90,7 +91,8 @@ export function QaBoard({ employeeId, dark, native, cmd, onOverlay }: {
 
   const openSearch = useCallback(() => {
     setSearchOpen(true)
-    window.setTimeout(() => { searchRef.current?.focus(); searchRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 60)
+    // 이미 열린 칸을 다시 부르면(떠 있는 '이슈 찾기') 글칸에 손을 준다 — iOS 앱이면 InlineGlass 가 이 포커스를 네이티브 유리 글칸으로 넘긴다
+    window.setTimeout(() => { const box = searchBoxRef.current; box?.querySelector('input')?.focus(); box?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 60)
   }, [])
   // 앱 떠 있는 단추
   const lastCmd = useRef(0)
@@ -173,9 +175,9 @@ export function QaBoard({ employeeId, dark, native, cmd, onOverlay }: {
         </button>
       </div>
       {searchOpen && (
-        <div className="k-fade" style={{ margin: '0 12px 6px', height: 42, borderRadius: 10, background: 'var(--k-input)', display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 12px' }}>
-          <span style={{ display: 'flex', color: 'var(--k-t3)' }}><TossIcon name="search" size={17} /></span>
-          <input ref={searchRef} className="qa-in" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="제목 · 기능 · 기기로 찾기" aria-label="QA 찾기" enterKeyHint="search" />
+        // 검색칸 = iOS 앱이면 네이티브 유리 글칸(261219 사장 "인풋이나 버튼 전부 네이티브 리퀴드 글래스로")
+        <div ref={searchBoxRef} className="k-fade" style={{ margin: '0 12px 6px', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <ChatSearchField autoFocus value={query} onChange={setQuery} label="QA 찾기" placeholder="제목 · 기능 · 기기로 찾기" onClose={() => { setQuery(''); setSearchOpen(false) }} />
           <button type="button" className="qa-tool" aria-label="검색 닫기" onClick={() => { setQuery(''); setSearchOpen(false) }} style={{ width: 30, height: 30 }}><TossIcon name="close" size={15} /></button>
         </div>
       )}
