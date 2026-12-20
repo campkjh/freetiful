@@ -1025,7 +1025,7 @@ export default function BusinessListPage() {
       {/* iOS 앱(261014)은 상태바 칸(--ft-sat)만큼 위를 띄우고 흰 바탕이 그 뒤까지 — 토큰 0 이면 그대로 */}
       <div className="sticky top-0 z-30 bg-white pt-[var(--ft-sat)]">
         <div className="flex h-[52px] items-center gap-3 px-4">
-          <button onClick={() => router.back()} className="-ml-2 shrink-0 p-1 transition-transform active:scale-90" aria-label="뒤로">
+          <button onClick={() => router.back()} className="-ml-1.5 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center transition-transform active:scale-90" aria-label="뒤로" data-native-glass="icon">
             <ChevronLeft size={24} className="text-gray-800" />
           </button>
           {/* 제목은 고정 — 고른 분류는 아래 칩 색으로 보인다(분류를 넣으면 서버는 주소를 몰라 '웨딩파트너'로 그려 첫 화면 글자가 어긋난다) */}
@@ -1127,6 +1127,8 @@ export default function BusinessListPage() {
       {/* ─── Scroll to Top ─── 홈 표시줄(--ft-sab, iOS 앱만) 위로 띄운다 */}
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        aria-label="맨 위로"
+        data-native-glass="icon"
         className="fixed bottom-[calc(24px+var(--ft-sab))] right-4 w-11 h-11 rounded-full bg-white shadow-[0_2px_12px_rgba(0,0,0,0.12)] border border-gray-100 flex items-center justify-center active:scale-90 transition-all z-30"
         style={{
           opacity: showScrollTop ? 1 : 0,

@@ -91,6 +91,7 @@ function HeroHeader() {
         type="button"
         onClick={() => router.back()}
         aria-label="뒤로가기"
+        data-native-glass="icon"
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-[background-color] duration-300 active:scale-90"
         style={solid ? undefined : { backgroundColor: 'rgba(255,255,255,0.72)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}
       >

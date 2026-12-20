@@ -79,7 +79,7 @@ export default function SecretMissionEntryPage() {
   return (
     <div className="sm-page">
       <header className="ms-head" data-native-back-header>
-        <button type="button" className="ms-head-btn" aria-label="뒤로가기" onClick={() => (window.history.length > 1 ? router.back() : router.push('/my/mission'))}>
+        <button type="button" className="ms-head-btn" aria-label="뒤로가기" data-native-glass="icon" onClick={() => (window.history.length > 1 ? router.back() : router.push('/my/mission'))}>
           <IcBack className="h-6 w-6" />
         </button>
       </header>

@@ -117,6 +117,24 @@ final class InlineGlassSearch: InlineGlassControl, UITextFieldDelegate {
     private var filterButtons: [UIButton] = []
     private var filterSpecs: [InlineSearchFilter] = []
     private var filterFrames: [CGRect] = []
+    /// 보내기 글칸(빌드 160 compose) — 돋보기 대신 왼쪽 여백 18 · 지우기 없음 · 오른쪽 노란 ↑
+    private(set) var composeMode = false
+    private var sendable = false
+    private let sendButton = GlassSendButton()
+    private var leading: UIView?
+    /// 칩 판(빌드 161 'composeChips' · 261217 사장 "아가씨 검색 펼쳐졌을 때도 글래스로 펼쳐지게") — 펼치면 유리 한 장이 위로 자라 칩을 품는다
+    private let chips = InlineComposeChips()
+    private var chipsOpen = false
+    /// 판 최대 높이(웹 px)
+    private var chipsMax: CGFloat = 120
+    private var cellScale: CGFloat = 1
+    /// 지금 그려진 판 높이(pt · 글칸 위로 자란 만큼)
+    private var panelShown: CGFloat = 0
+    private var panelAnimPending = false
+    var cellID: String { id }
+    var isComposeEditing: Bool { composeMode && textField.isFirstResponder }
+    /// 프리티풀: 검색 글칸이든 보내기 글칸이든 커서가 있나(키보드 높이 알림)
+    var isFieldEditing: Bool { textField.isFirstResponder }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -141,14 +159,30 @@ final class InlineGlassSearch: InlineGlassControl, UITextFieldDelegate {
         leading.addSubview(searchIcon)
         textField.leftView = leading
         textField.leftViewMode = .always
+        self.leading = leading
         textField.addTarget(self, action: #selector(changed), for: .editingChanged)
         textField.onCommit = { [weak self] in self?.scheduleCommittedChange() }
+        sendButton.alpha = 0
+        sendButton.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
+        sendButton.isUserInteractionEnabled = false
+        sendButton.isHidden = true
+        sendButton.addTarget(self, action: #selector(sendTapped), for: .touchUpInside)
+        addSubview(sendButton)
+        chips.isHidden = true
+        surface.contentView.addSubview(chips)
+        chips.onTap = { [weak self] key in
+            guard let self else { return }
+            GlassHaptics.selection()
+            self.onEvent?(["type": "chip", "id": self.id, "key": key])
+        }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func configure(_ item: InlineGlassItem, scale: CGFloat = 1) {
         id = item.id
+        cellScale = scale.isFinite && scale > 0 ? scale : 1
         applyFilters(item, scale: scale)
+        applyCompose(item.compose)
         limit = item.searchLimit
         textField.accessibilityLabel = String(item.label.prefix(100))
         textField.accessibilityIdentifier = "oneline-inline-search-\(id)"
@@ -185,6 +219,12 @@ final class InlineGlassSearch: InlineGlassControl, UITextFieldDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if composeMode {
+            let target = chipsOpen ? panelTarget() : 0
+            if abs(target - panelShown) > 0.5 { schedulePanel() }
+            placeCompose()
+            return
+        }
         surface.frame = bounds
         guard !filterButtons.isEmpty else {
             textField.frame = bounds.insetBy(dx: 14, dy: 0)
@@ -206,9 +246,122 @@ final class InlineGlassSearch: InlineGlassControl, UITextFieldDelegate {
         let firstX = filterButtons.map(\.frame.minX).min() ?? bounds.width
         textField.frame = CGRect(x: 14, y: 0, width: max(40, firstX - 4 - 14), height: bounds.height)
     }
+    /// 보내기 글칸 자리 — 유리 = 글칸 + 위로 자란 판(panelShown) 한 장 · 글칸·↑ 는 늘 맨 아래 줄(톡 유리 입력창 치수: 높이 48 기준 ↑ 32 · 끝 여백 8 · 글 왼쪽 18)
+    private func placeCompose() {
+        let h = bounds.height
+        let k = h / 48
+        let extra = panelShown
+        let sf = CGRect(x: 0, y: -extra, width: bounds.width, height: h + extra)
+        if surface.frame != sf { surface.frame = sf }
+        surface.shape = .rounded(h / 2)
+        let cf = CGRect(x: 0, y: 0, width: bounds.width, height: extra)
+        if chips.frame != cf { chips.frame = cf }
+        let side = min(32 * k, h - 8)
+        let inset = (h - side) / 2
+        let t = sendButton.transform
+        sendButton.transform = .identity
+        sendButton.frame = CGRect(x: bounds.width - inset - side, y: inset, width: side, height: side)
+        sendButton.transform = t
+        let left = 18 * k
+        textField.frame = CGRect(x: left, y: extra, width: max(40, sendButton.frame.minX - 6 - left), height: h)
+    }
+    /// 펼친 판 높이(pt) = 칩이 차지하는 높이 · 최대 chipsMax(넘치면 판 안 스크롤)
+    private func panelTarget() -> CGFloat {
+        let fit = chips.fitHeight(width: bounds.width)
+        return max(0, min(fit, chipsMax * cellScale))
+    }
+    /// 판 높이 바꾸기는 다음 차례에 스프링으로(웹 자리 맞춤 layout 은 애니 없이 돌아서 그 안에서 하면 끊긴다) — 웹 .ggp-grow 0.36s 박자
+    private func schedulePanel() {
+        guard !panelAnimPending else { return }
+        panelAnimPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.panelAnimPending = false
+            let target = self.composeMode && self.chipsOpen ? self.panelTarget() : 0
+            guard abs(target - self.panelShown) > 0.5 else { return }
+            let opening = self.panelShown < 0.5 && target > 0
+            let closing = target < 0.5
+            if opening { self.chips.isHidden = false; self.chips.setContentShown(false) }
+            let changes = {
+                self.panelShown = target
+                self.placeCompose()
+                self.surface.layoutIfNeeded()
+                self.chips.layoutIfNeeded()
+                if opening { self.chips.setContentShown(true) }
+                if closing { self.chips.setContentShown(false) }
+            }
+            let done: (Bool) -> Void = { _ in if self.panelShown < 0.5 { self.chips.isHidden = true } }
+            if UIAccessibility.isReduceMotionEnabled || self.window == nil { changes(); done(true); return }
+            UIView.animate(withDuration: closing ? 0.32 : 0.42, delay: 0, usingSpringWithDamping: closing ? 1 : 0.86, initialSpringVelocity: 0,
+                           options: [.allowUserInteraction, .beginFromCurrentState], animations: changes, completion: done)
+        }
+    }
+    /// 위로 자란 판도 누를 수 있게(칸 자리 = 웹 글칸 줄 · 판은 그 위로 삐져나온다)
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if composeMode && panelShown > 0.5 {
+            return CGRect(x: 0, y: -panelShown, width: bounds.width, height: bounds.height + panelShown).contains(point)
+        }
+        return super.point(inside: point, with: event)
+    }
+
     override func appear() {
         layoutIfNeeded()
         surface.setMaterialized(true, animated: true)
+    }
+
+    /// 보내기 글칸 켜고 끄기 — 모양(돋보기·지우기·리턴 글)은 바뀔 때만 · ↑ 는 sendable 따라 스프링
+    private func applyCompose(_ spec: InlineComposeSpec?) {
+        let on = spec != nil
+        if on != composeMode {
+            composeMode = on
+            textField.leftView = on ? nil : leading
+            textField.leftViewMode = on ? .never : .always
+            textField.clearButtonMode = on ? .never : .whileEditing
+            textField.returnKeyType = on ? .send : .search
+            if textField.isFirstResponder { textField.reloadInputViews() }
+            sendButton.isHidden = !on
+            if !on { surface.shape = .capsule; panelShown = 0; chipsOpen = false; chips.isHidden = true }
+            setNeedsLayout()
+        }
+        // 칩이 실려 오면(빌드 161) 유리를 걷지 않고 앱이 판을 그린다 · 닫히는 동안은 마지막 칩 그대로
+        let wantsChips = (spec?.open ?? false) && spec?.chips != nil
+        surface.setBare((spec?.open ?? false) && !wantsChips, animated: window != nil)
+        if wantsChips, let spec {
+            if let m = spec.chipsMax, m.isFinite, m > 0 { chipsMax = min(m, 400) }
+            chips.configure(spec.chips ?? [], empty: spec.empty, onTint: GlassColor.parse(spec.chipOn), scale: cellScale)
+        }
+        if wantsChips != chipsOpen { chipsOpen = wantsChips }
+        if composeMode { setNeedsLayout() }
+        // 리턴 키 글(프리티풀 · 일반 글칸 = 완료/다음)
+        let returnType: UIReturnKeyType = !on ? .search : spec?.returnKey == "done" ? .done : spec?.returnKey == "next" ? .next : .send
+        if textField.returnKeyType != returnType {
+            textField.returnKeyType = returnType
+            if textField.isFirstResponder { textField.reloadInputViews() }
+        }
+        guard let spec else { setSendable(false); return }
+        sendButton.fill = GlassColor.parse(spec.tint) ?? UIColor(red: 0xFE / 255, green: 0xE5 / 255, blue: 0, alpha: 1)
+        sendButton.foreground = GlassColor.parse(spec.ink) ?? .black
+        setSendable(spec.sendable ?? false)
+    }
+    private func setSendable(_ next: Bool) {
+        guard next != sendable else { return }
+        sendable = next
+        sendButton.isUserInteractionEnabled = next
+        let changes = {
+            self.sendButton.alpha = next ? 1 : 0
+            self.sendButton.transform = next ? .identity : CGAffineTransform(scaleX: 0.5, y: 0.5)
+        }
+        if UIAccessibility.isReduceMotionEnabled || window == nil { changes(); return }
+        UIView.animate(withDuration: 0.34, delay: 0, usingSpringWithDamping: next ? 0.62 : 0.9, initialSpringVelocity: 0,
+                       options: [.allowUserInteraction, .beginFromCurrentState], animations: changes)
+    }
+    @objc private func sendTapped() {
+        guard sendable else { return }
+        // 조합 중인 글자까지 확정해 보낸다(웹이 그 글로 고른다)
+        textField.unmarkText()
+        publishCommittedChange()
+        GlassHaptics.send()
+        emit("submit")
     }
 
     private static let filterOn = UIColor(red: 72 / 255, green: 128 / 255, blue: 236 / 255, alpha: 1) // #4880EC — 웹 .jj-board-filter.is-on
@@ -307,6 +460,165 @@ final class InlineGlassSearch: InlineGlassControl, UITextFieldDelegate {
         publishCommittedChange()
         emit("submit")
         return false
+    }
+}
+
+// MARK: - 보내기 글칸 위 칩 판(빌드 161)
+
+/// 웹 .ggp-chips 와 같은 치수 — 위·좌우 여백 8 · 칩 높이 32 r16 · 사이 가로 6 세로 8 · 이름 16/500 · 옆 방 글 13 · 넘치면 위·아래 끝 흐림.
+/// 유리 위에 얹으므로 칩 바탕은 반투명 흰 막(다크 = 옅은 흰 막) · 고른 칩 = 웹 파랑 · 다른 방에 든 아가씨 = 주황 글 · 못 넣음 = 흐림.
+final class InlineComposeChips: UIView, UIScrollViewDelegate {
+    var onTap: ((String) -> Void)?
+    private let scroll = UIScrollView()
+    private let fade = CAGradientLayer()
+    private let emptyLabel = UILabel()
+    private var buttons: [InlineComposeChipButton] = []
+    private var specs: [InlineComposeChip] = []
+    private var emptyText: String?
+    private var scale: CGFloat = 1
+    private var onTint = UIColor(red: 92 / 255, green: 149 / 255, blue: 1, alpha: 1)
+    private var laidWidth: CGFloat = -1
+    private var contentHeight: CGFloat = 0
+
+    private static let busyInk = UIColor { tc in
+        tc.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0xB0 / 255, blue: 0x67 / 255, alpha: 1) : UIColor(red: 0xC2 / 255, green: 0x41 / 255, blue: 0x0C / 255, alpha: 1)
+    }
+    private static let chipFill = UIColor { tc in
+        tc.userInterfaceStyle == .dark ? UIColor.white.withAlphaComponent(0.12) : UIColor.white.withAlphaComponent(0.74)
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+        scroll.showsVerticalScrollIndicator = false
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.delaysContentTouches = false
+        scroll.alwaysBounceVertical = false
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.delegate = self
+        addSubview(scroll)
+        emptyLabel.font = .systemFont(ofSize: 15)
+        emptyLabel.textColor = .tertiaryLabel
+        emptyLabel.isHidden = true
+        scroll.addSubview(emptyLabel)
+        fade.startPoint = CGPoint(x: 0.5, y: 0)
+        fade.endPoint = CGPoint(x: 0.5, y: 1)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func configure(_ list: [InlineComposeChip], empty: String?, onTint tint: UIColor?, scale nextScale: CGFloat) {
+        let next = Array(list.filter { !$0.key.isEmpty && $0.key.count <= 150 && !$0.text.isEmpty }.prefix(80))
+        let s = nextScale.isFinite && nextScale > 0 ? nextScale : 1
+        let t = tint ?? onTint
+        guard next != specs || s != scale || t != onTint || empty != emptyText else { return }
+        specs = next; scale = s; onTint = t; emptyText = empty
+        while buttons.count < next.count {
+            let b = InlineComposeChipButton(type: .custom)
+            b.addTarget(self, action: #selector(tapped(_:)), for: .touchUpInside)
+            scroll.addSubview(b)
+            buttons.append(b)
+        }
+        while buttons.count > next.count { buttons.removeLast().removeFromSuperview() }
+        for (i, c) in next.enumerated() { style(buttons[i], c) }
+        emptyLabel.text = String((empty ?? "").prefix(30))
+        emptyLabel.font = .systemFont(ofSize: 15 * s)
+        emptyLabel.isHidden = !next.isEmpty || (empty ?? "").isEmpty
+        laidWidth = -1
+        setNeedsLayout()
+    }
+
+    private func style(_ b: InlineComposeChipButton, _ c: InlineComposeChip) {
+        b.key = c.key
+        let on = c.on == true
+        let ink: UIColor = on ? .white : (c.busy == true ? Self.busyInk : .label)
+        let text = NSMutableAttributedString(string: String(c.text.prefix(30)), attributes: [.font: UIFont.systemFont(ofSize: 16 * scale, weight: .medium), .foregroundColor: ink])
+        if let sub = c.sub, !sub.isEmpty {
+            text.append(NSAttributedString(string: " " + String(sub.prefix(30)), attributes: [.font: UIFont.monospacedDigitSystemFont(ofSize: 13 * scale, weight: .medium), .foregroundColor: ink.withAlphaComponent(0.85)]))
+        }
+        b.setAttributedTitle(text, for: .normal)
+        b.backgroundColor = on ? onTint : Self.chipFill
+        b.layer.cornerRadius = 16 * scale
+        b.layer.cornerCurve = .continuous
+        b.alpha = c.dim == true ? 0.35 : 1
+        b.accessibilityLabel = [c.text, c.sub ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+        b.accessibilityTraits = on ? [.button, .selected] : .button
+        b.titleSize = text.size()
+    }
+
+    /// 칩이 차지하는 높이(pt · 위 여백 8 포함 · 아래 여백 없음 — 바로 밑이 글칸 줄)
+    func fitHeight(width: CGFloat) -> CGFloat {
+        layoutChips(width: width)
+        return contentHeight
+    }
+
+    private func layoutChips(width: CGFloat) {
+        guard width > 0, width != laidWidth else { return }
+        laidWidth = width
+        let pad = 8 * scale, h = 32 * scale, gx = 6 * scale, gy = 8 * scale
+        var x = pad, y = pad
+        for b in buttons {
+            let w = min(width - pad * 2, ceil(b.titleSize.width) + 24 * scale)
+            if x > pad && x + w > width - pad { x = pad; y += h + gy }
+            let t = b.transform
+            b.transform = .identity
+            b.frame = CGRect(x: x, y: y, width: w, height: h)
+            b.transform = t
+            x += w + gx
+        }
+        if buttons.isEmpty {
+            contentHeight = emptyLabel.isHidden ? 0 : pad + 26 * scale
+            emptyLabel.frame = CGRect(x: pad + 10 * scale, y: pad, width: width - pad * 2, height: 22 * scale)
+        } else {
+            contentHeight = y + h
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layoutChips(width: bounds.width)
+        scroll.frame = bounds
+        scroll.contentSize = CGSize(width: bounds.width, height: contentHeight)
+        updateFade()
+    }
+
+    /// 칩이 흐림에서 또렷하게(웹 .ggp-chips 등장) — 애니 블록 안에서 부른다
+    func setContentShown(_ on: Bool) {
+        scroll.alpha = on ? 1 : 0
+        scroll.isUserInteractionEnabled = on
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { updateFade() }
+
+    /// 넘치면 위(넘김)·아래(더 있음) 끝을 흐리게(웹 data-fade) — 판 자체에 가림막
+    private func updateFade() {
+        let top = scroll.contentOffset.y > 2
+        let bottom = scroll.contentSize.height - scroll.bounds.height - scroll.contentOffset.y > 2
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard top || bottom, bounds.height > 1 else { layer.mask = nil; return }
+        let hgt = bounds.height
+        let a = top ? min(0.45, 22 * scale / hgt) : 0
+        let b = bottom ? max(0.55, 1 - 30 * scale / hgt) : 1
+        fade.frame = bounds
+        fade.colors = [top ? UIColor.clear.cgColor : UIColor.black.cgColor, UIColor.black.cgColor, UIColor.black.cgColor, bottom ? UIColor.clear.cgColor : UIColor.black.cgColor]
+        fade.locations = [0, NSNumber(value: Double(a)), NSNumber(value: Double(b)), 1]
+        if layer.mask !== fade { layer.mask = fade }
+    }
+
+    @objc private func tapped(_ sender: InlineComposeChipButton) { onTap?(sender.key) }
+}
+
+final class InlineComposeChipButton: UIButton {
+    var key = ""
+    var titleSize: CGSize = .zero
+    override var isHighlighted: Bool {
+        didSet {
+            guard isHighlighted != oldValue else { return }
+            UIView.animate(withDuration: 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+                self.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.95, y: 0.95) : .identity
+            }
+        }
     }
 }
 

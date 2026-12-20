@@ -420,6 +420,7 @@ export default function CorporateMcPage() {
           <button
             type="button"
             aria-label="뒤로"
+            data-native-glass="icon"
             onClick={() => { if (window.history.length > 1) router.back(); else router.push('/main'); }}
             className={`flex h-10 w-10 items-center justify-center -ml-1 rounded-full transition ${scrolled && !darkZone ? 'text-[#191F28] hover:bg-black/5' : 'text-white hover:bg-white/10'}`}
           >

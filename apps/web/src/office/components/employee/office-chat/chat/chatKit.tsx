@@ -420,7 +420,8 @@ export function KSheet({ onClose, onLeave, children, height = 'auto', expandable
       <div role="dialog" aria-modal="true" data-native-search-surface className={`k-sheet${drag !== null ? ' drag' : ''}${out ? ' out' : ''}`}
         onTouchStart={(e) => onStart(e.touches[0].clientY, e.target)} onTouchMove={(e) => onMove(e.touches[0].clientY)} onTouchEnd={onEnd} onTouchCancel={onEnd}
         onMouseDown={(e) => { if ((e.target as HTMLElement).closest('[data-k-grab]')) { onStart(e.clientY, null); const mv = (ev: MouseEvent) => onMove(ev.clientY); const up = () => { onEnd(); window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up) }; window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up) } }}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, margin: '0 auto', width: 'min(100%, 560px)', height: liveH ?? undefined, maxHeight: `calc(100% - ${maxTop}px)`,
+        // 앱 유리 글칸에 커서가 있으면 키보드 높이(--native-kb · InlineGlass)만큼 올린다 — 앱 키보드라 웹 화면은 안 줄어 시트가 키보드 뒤에 깔리던 것
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 'var(--native-kb, 0px)', transition: 'bottom .28s cubic-bezier(.2,.9,.3,1)', margin: '0 auto', width: 'min(100%, 560px)', height: liveH ?? undefined, maxHeight: `calc(100% - ${maxTop}px - var(--native-kb, 0px))`,
           background: 'var(--k-sheet)', borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column', overflow: 'hidden',
           transform: shift ? `translateY(${shift}px)` : undefined, boxShadow: 'var(--k-shadow)', paddingBottom: 'var(--k-sb)' }}>
         <div data-k-grab style={{ flexShrink: 0, height: title ? 'auto' : 22, paddingTop: 8, cursor: 'grab', touchAction: 'none' }}>

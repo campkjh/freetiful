@@ -51,6 +51,7 @@ import NaverMap from '@/components/map/NaverMap';
 import { MapFetchError, fetchMapJson, isInKorea, naverMapLinkProps } from '@/lib/naver-map';
 import { SearchIcon as MonoSearchIcon } from '@/components/icons/mono';
 import { useNativeStatusBar } from '@/lib/safe-area';
+import { useNativeGlassDark } from '@/components/NativeInlineGlassMount';
 export type { Message, ChatPartner, SystemPayload };
 
 // ─── Helpers ───
@@ -60,6 +61,7 @@ const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🙏'];
 // 이미지 전체보기 — body 로 포털(채팅 fixed 컨테이너 스태킹 컨텍스트 탈출, 안드 WebView 에서 안 뜨던 문제),
 // 화면 맞춤(object-contain), 로딩/실패 폴백, 연 직후 고스트 탭으로 즉시 닫힘 방지(가드).
 function ChatImageViewer({ url, onClose }: { url: string; onClose: () => void }) {
+  useNativeGlassDark(true); // 검은 사진 보기 = iOS 앱 유리도 어둡게
   const [errored, setErrored] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const openedAt = useRef(0);
@@ -74,7 +76,7 @@ function ChatImageViewer({ url, onClose }: { url: string; onClose: () => void })
       style={{ touchAction: 'none' }}
       onClick={guardedClose}
     >
-      <button onClick={onClose} className="absolute right-4 top-[calc(16px+var(--ft-sat))] z-10 text-white" aria-label="닫기"><X size={28} /></button>
+      <button onClick={onClose} className="absolute right-4 top-[calc(16px+var(--ft-sat))] z-10 -mr-1.5 -mt-1.5 flex h-10 w-10 items-center justify-center text-white" aria-label="닫기" data-native-glass="icon"><X size={28} /></button>
       {!errored ? (
         <img
           src={url}

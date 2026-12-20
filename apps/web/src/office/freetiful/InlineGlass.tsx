@@ -8,7 +8,12 @@
  *    앱이 ack 한 단추만 웹 단추를 투명하게(data-native-glass-ready) — 옛 앱·안드·브라우저는 웹 단추 그대로.
  *  · 자리는 웹이 정한다: 스크롤·애니메이션·키보드마다 다시 재서 보낸다. 시트(role=dialog)·덮개(data-native-nav-blocked)가 뜨면
  *    그 안 [data-native-glass-surface] 것만 — 다섯 점이 가려진 단추는 빼서 시트 위로 유리가 뜨지 않게.
- *  · 붙는 곳 = OfficeTabView(채팅 탭 사내 칸) 하나 — 프리티풀 일반 화면엔 이 스캐너가 없다. 사내 칸을 떠나면(언마운트) items:[] 로 앱 유리를 전부 거둔다.
+ *  · 붙는 곳 = 루트 layout 의 NativeInlineGlassMount(261219 사장 "인풋이나 버튼 등등을 전부" — 예전엔 사내 칸 OfficeTabView 만).
+ *    iOS 앱(다리 있음)일 때만 이 모듈을 불러온다. 주소가 바뀌면 items:[] 로 앱 유리를 전부 거두고 새로 잰다.
+ *  · 아이콘 = 단추 안 <svg> · <img src> · CSS 마스크(mask-image url) 중 먼저 있는 것 — 그림·마스크는 한 색 실루엣으로 굽는다.
+ *  · 글칸(261219 · 앱 compose 능력 · 원라인 빌드 160 이식): input[data-native-glass="field"](일반 한 줄 글칸 · 보내기 없음 · 리턴=완료)
+ *    · input[data-native-glass="compose"](오른쪽 파랑 ↑ 보내기 · 글이 있으면 튀어나옴 · 리턴=보내기). 보이는 칸 = 가장 가까운 [data-native-search-shell].
+ *    앱 글칸에 커서가 있는 동안 키보드 높이를 html 의 --native-kb 로 알린다(KSheet 가 그만큼 올라간다).
  *  · 유리 밝기 = html[data-native-glass-theme](있으면) → 사내 나이트판 html[data-mu-theme="night"] → 그 밖 라이트(프리티풀은 라이트).
  *  · 원라인과 다른 점: 머리 통유리 판(data-native-glass-panel · 유앤미 전용)은 뺐다.
  * 계약 = 앱 NativeInlineGlass.swift / NativeInlineGlassModel.swift 머리.
@@ -18,7 +23,7 @@ import { usePathname } from 'next/navigation'
 import { rasterize, rasterizeSvg } from '@/office/lib/native-glass/useNativeGlass'
 import { MASTER_UI_THEME_APPLIED_EVENT } from '@/office/lib/employee/master-ui'
 
-type InlineEvent = { type: 'ack' | 'tap' | 'scroll' | 'reset' | 'input' | 'focus' | 'blur' | 'submit'; revision?: number; ids?: string[]; capabilities?: string[]; id?: string; dy?: number; value?: string }
+type InlineEvent = { type: 'ack' | 'tap' | 'scroll' | 'reset' | 'input' | 'focus' | 'blur' | 'submit' | 'keyboard' | 'chip' | 'filter'; revision?: number; ids?: string[]; capabilities?: string[]; id?: string; dy?: number; value?: string }
 type BridgeWindow = Window & {
   webkit?: { messageHandlers?: { onelineInlineGlass?: { postMessage: (value: unknown) => void } } }
   __onelineInlineGlass?: { dispatch: (documentID: string, event: InlineEvent) => void }
@@ -31,6 +36,65 @@ function glassDark(): boolean {
   if (own === 'dark' || own === 'light') return own === 'dark'
   return root.dataset.muTheme === 'night'
 }
+
+/**
+ * 단추 안 '지금 보이는' svg — 돋보기↔X 처럼 svg 두 개를 투명도·display 로 바꿔 보이는 단추(채팅 목록·웨딩숲 검색 열기)가 있어
+ * 첫 svg 만 읽으면 닫힌 쪽 그림이 그려진다. 단추 자신은 유리가 덮은 뒤 투명(data-native-glass-ready)이라 단추 아래만 본다.
+ */
+function visibleSvg(button: HTMLElement): SVGElement | undefined {
+  const all = Array.from(button.querySelectorAll('svg')).filter((svg) => !svg.parentElement?.closest('svg'))
+  const shown = all.find((svg) => {
+    for (let node: Element | null = svg; node && node !== button; node = node.parentElement) {
+      const style = getComputedStyle(node)
+      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) < 0.5) return false
+    }
+    return true
+  })
+  return shown || all[0]
+}
+
+/** 그림·마스크 아이콘(같은 출처 svg/png) → 한 색 실루엣 PNG(72px) — 캔버스 source-in 으로 칠한다. 못 그리면 '' */
+const tintCache = new Map<string, Promise<string>>()
+function rasterizeTinted(url: string, color: string): Promise<string> {
+  const key = `${color}|${url}`
+  const hit = tintCache.get(key)
+  if (hit) return hit
+  const job = new Promise<string>((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas')
+        c.width = c.height = 72
+        const g = c.getContext('2d')!
+        const w = img.naturalWidth || 72, h = img.naturalHeight || 72, k = 72 / Math.max(w, h)
+        g.drawImage(img, (72 - w * k) / 2, (72 - h * k) / 2, w * k, h * k)
+        g.globalCompositeOperation = 'source-in'
+        g.fillStyle = color
+        g.fillRect(0, 0, 72, 72)
+        resolve(c.toDataURL('image/png'))
+      } catch { resolve('') }
+    }
+    img.onerror = () => resolve('')
+    img.src = url
+  })
+  tintCache.set(key, job)
+  return job
+}
+
+/** 단추 안 그림·마스크 아이콘 주소 — <img src> 먼저, 없으면 mask-image: url(…) 을 단 칸 */
+function iconUrlOf(button: HTMLElement): string | null {
+  const img = button.querySelector('img')
+  if (img && (img.currentSrc || img.src)) return img.currentSrc || img.src
+  for (const el of [button, ...button.querySelectorAll<HTMLElement>('*')]) {
+    const cs = getComputedStyle(el)
+    const mask = cs.getPropertyValue('mask-image') || cs.getPropertyValue('-webkit-mask-image')
+    const m = mask && /url\(["']?([^"')]+)["']?\)/.exec(mask)
+    if (m) return new URL(m[1], location.href).href
+  }
+  return null
+}
+
+const FIELD_SELECTOR = 'input[data-native-glass="search"], input[data-native-glass="field"], input[data-native-glass="compose"]'
 
 export function InlineGlass() {
   const pathname = usePathname()
@@ -45,6 +109,19 @@ export function InlineGlass() {
     const focused = new Set<string>()
     const focusRequested = new Set<string>()
     let supportsSearch = false
+    // 'compose' = 앱이 일반 글칸·보내기 글칸을 그린다(프리티풀 2.2.4(26)+ · 원라인 160+)
+    let supportsCompose = false
+    const glassKind = (element: HTMLElement) => element.dataset.nativeGlass
+    const fieldSupported = (element: HTMLElement) => {
+      const k = glassKind(element)
+      return k === 'search' ? supportsSearch : (k === 'field' || k === 'compose') ? supportsSearch && supportsCompose : true
+    }
+    const root = document.documentElement
+    const setKeyboard = (dy: number) => {
+      const v = Math.max(0, Math.round(dy))
+      if (v) root.style.setProperty('--native-kb', `${v}px`); else root.style.removeProperty('--native-kb')
+      window.dispatchEvent(new CustomEvent('native-glass-keyboard', { detail: { dy: v } }))
+    }
     let revision = 0, generation = 0, nextID = 0, frame = 0, disposed = false, previous = '', dirty = true
     let timeout: ReturnType<typeof setTimeout> | undefined
     const reveal = (element: HTMLElement, aria: string | null) => {
@@ -108,17 +185,24 @@ export function InlineGlass() {
       const token = ++generation
       const dark = glassDark()
       controls.forEach((element, id) => { if (!element.isConnected) { controls.delete(id); focused.delete(id); focusRequested.delete(id) } })
-      const elements = [...document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button[data-native-glass], input[data-native-glass="search"]')]
+      const elements = [...document.querySelectorAll<HTMLButtonElement | HTMLInputElement>(`button[data-native-glass], ${FIELD_SELECTOR}`)]
       const items = await Promise.all(elements.map(async (element) => {
         const search = element instanceof HTMLInputElement
-        if (search && !supportsSearch) return null
+        if (search && !fieldSupported(element)) return null
         if (!element.dataset.nativeGlassId) element.dataset.nativeGlassId = `${documentID}-${++nextID}`
         const id = element.dataset.nativeGlassId
         controls.set(id, element)
         if (search) {
           const wantsFocus = focused.has(id) || document.activeElement === element || (element.dataset.nativeSearchAutofocus === 'true' && !focusRequested.has(id))
+          const k = glassKind(element)
+          // 일반 글칸(field) = 보내기 없는 보내기 글칸 · 보내기 글칸(compose) = 글이 있으면 파랑 ↑
+          const compose = k === 'field' ? { sendable: false, returnKey: element.enterKeyHint === 'next' || element.enterKeyHint === 'send' ? element.enterKeyHint : 'done' }
+            : k === 'compose' ? { sendable: element.dataset.nativeSendable ? element.dataset.nativeSendable === 'true' : !!element.value.trim(),
+              tint: element.dataset.nativeSendTint || '#3182F6', ink: element.dataset.nativeSendInk || '#FFFFFF', returnKey: 'send' }
+            : undefined
           return { id, kind: 'search', label: element.getAttribute('aria-label') || element.placeholder, value: element.value,
-            placeholder: element.placeholder, focused: wantsFocus, enabled: !element.disabled, maxLength: element.maxLength > 0 ? element.maxLength : 500 }
+            placeholder: element.placeholder, focused: wantsFocus, enabled: !element.disabled && !element.readOnly, maxLength: element.maxLength > 0 ? element.maxLength : 500,
+            ...(compose ? { compose } : {}) }
         }
         const kind = element.dataset.nativeGlass
         const text = kind === 'text' || kind === 'shield' ? element.textContent?.trim() || '' : undefined
@@ -130,10 +214,14 @@ export function InlineGlass() {
         const foreground = soft ? (dark ? '#8db4f7' : '#3182f6') : selected ? '#ffffff' : dark ? '#f1f2f4' : '#191f28'
         let icon = kind === 'chat' || kind === 'document' || kind === 'close' ? await rasterize(kind, foreground) : undefined
         if (kind === 'shield' || kind === 'icon') {
-          const svg = element.querySelector('svg')?.cloneNode(true) as SVGElement | undefined
+          const svg = visibleSvg(element)?.cloneNode(true) as SVGElement | undefined
           if (svg) {
             svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
             icon = await rasterizeSvg(new XMLSerializer().serializeToString(svg).replaceAll('currentColor', foreground))
+          } else {
+            // 그림(<img>)·CSS 마스크 아이콘(프리티풀 qd-back·Ic 등) — 한 색 실루엣으로
+            const url = iconUrlOf(element)
+            if (url) icon = (await rasterizeTinted(url, foreground)) || undefined
           }
         }
         // 모서리 — 숫자가 있으면 그 반지름, 없으면 앱 기본(알약) · 아이콘 크기(pt) — 없으면 앱 기본 23
@@ -162,13 +250,14 @@ export function InlineGlass() {
         if (event.revision !== revision) return
         clearTimeout(timeout)
         const newSearchSupport = event.capabilities?.includes('search') === true
-        if (newSearchSupport !== supportsSearch) { supportsSearch = newSearchSupport; previous = ''; schedule() }
+        const newComposeSupport = event.capabilities?.includes('compose') === true
+        if (newSearchSupport !== supportsSearch || newComposeSupport !== supportsCompose) { supportsSearch = newSearchSupport; supportsCompose = newComposeSupport; previous = ''; dirty = true; schedule() }
         const active = new Set(event.ids)
         const context = visibilityContext()
         const nextHidden = new Set<HTMLElement>()
         // 자리 읽기를 먼저 끝내고 보임을 바꾼다 — 그대로 있는 단추는 앱 유리를 계속 쥔다
         controls.forEach((element, key) => {
-          if (!active.has(key) || !available(element, context) || (element instanceof HTMLInputElement && !supportsSearch)) return
+          if (!active.has(key) || !available(element, context) || (element instanceof HTMLInputElement && !fieldSupported(element))) return
           nextHidden.add(surface(element))
         })
         hidden.forEach((aria, element) => { if (!nextHidden.has(element)) reveal(element, aria) })
@@ -180,17 +269,32 @@ export function InlineGlass() {
         })
         return
       }
+      // 앱 글칸에 커서가 있는 동안 키보드 높이(웹 px) — 시트가 그만큼 올라간다
+      if (event.type === 'keyboard') { setKeyboard(Number(event.dy) || 0); return }
       const control = event.id ? controls.get(event.id) : null
       if (!control || (control instanceof HTMLButtonElement && control.disabled) || !available(control)) return
       if (control instanceof HTMLInputElement) {
-        if (event.type === 'input' && typeof event.value === 'string') {
+        // 리턴(submit)·커서 빠짐(blur)에도 앱이 그때 값을 싣는다 — 웹 칸이 아직 옛 값이면 먼저 맞춘다(Enter 처리가 새 값을 보게)
+        if ((event.type === 'input' || ((event.type === 'submit' || event.type === 'blur') && event.value !== control.value)) && typeof event.value === 'string') {
           const value = event.value.slice(0, control.maxLength > 0 ? control.maxLength : 500)
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(control, value)
           control.dispatchEvent(new Event('input', { bubbles: true }))
         }
         if (event.type === 'focus') { focused.add(event.id!); focusRequested.add(event.id!); control.blur() }
-        if (event.type === 'blur' || event.type === 'submit') { focused.delete(event.id!); focusRequested.add(event.id!) }
-        if (event.type === 'submit') control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
+        // 보내기 글칸(compose)은 보낸 뒤에도 커서 그대로(톡처럼 이어 넣기) · 검색·일반 글칸은 리턴이면 키보드를 내린다
+        const keep = glassKind(control) === 'compose'
+        if (event.type === 'blur' || (event.type === 'submit' && !keep)) { focused.delete(event.id!); focusRequested.add(event.id!) }
+        if (event.type === 'submit') {
+          // 한 박자 뒤에 — 앱은 '마지막 글자(input)'와 '리턴(submit)'을 한 번에 보낸다. 바로 Enter 를 쏘면 React 가 새 값을 그리기 전이라
+          // onKeyDown 이 옛 값(빈 칸)을 본다(261219 시뮬레이터: 방 이름 글칸 리턴이 빈 이름으로 처리)
+          window.setTimeout(() => {
+            if (disposed || !control.isConnected) return
+            const enter = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true })
+            control.dispatchEvent(enter)
+            // 일반 글칸이 폼 안이고 아무도 Enter 를 안 받았으면 폼을 보낸다(웹 키보드의 리턴과 같게)
+            if (!enter.defaultPrevented && glassKind(control) === 'field' && control.form) control.form.requestSubmit()
+          }, 0)
+        }
         schedule(); return
       }
       if (event.type === 'tap') { if (control instanceof HTMLButtonElement) control.click(); schedule() }
@@ -201,11 +305,14 @@ export function InlineGlass() {
       }
     } }
     const observer = new MutationObserver(schedule)
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'disabled', 'aria-pressed', 'aria-selected', 'data-native-glass-theme', 'data-native-nav-blocked', 'value', 'data-native-glass', 'data-native-glass-soft', 'data-leaving', 'hidden'] })
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'disabled', 'readonly', 'aria-pressed', 'aria-selected', 'data-native-glass-theme', 'data-native-nav-blocked', 'value', 'data-native-glass', 'data-native-glass-soft', 'data-native-sendable', 'data-leaving', 'hidden', 'placeholder', 'src'] })
     // 테마 표지는 html 에 붙는다(body 아래만 보는 위 관찰자에 안 잡힘)
     const rootObserver = new MutationObserver(schedule)
     rootObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-native-glass-theme', 'data-mu-theme'] })
     const motionEvents = ['animationstart', 'animationend', 'animationcancel', 'transitionrun', 'transitionend', 'transitioncancel']
+    // 유리 단추 안 그림이 투명도로 바뀌면(돋보기↔X) 끝난 뒤 다시 읽는다 — 바뀌는 중엔 옛 그림이 아직 보이는 값이라
+    const iconSwap = (event: Event) => { if (event.target instanceof Element && event.target.closest('button[data-native-glass]')) schedule() }
+    document.addEventListener('transitionend', iconSwap, true)
     motionEvents.forEach((event) => document.addEventListener(event, updatePosition, true))
     window.addEventListener('scroll', updatePosition, { capture: true, passive: true })
     document.addEventListener('input', schedule)
@@ -217,14 +324,15 @@ export function InlineGlass() {
     document.addEventListener('visibilitychange', schedule)
     schedule()
     return () => {
-      disposed = true; cancelAnimationFrame(frame); clearTimeout(timeout); observer.disconnect(); rootObserver.disconnect(); restore()
+      disposed = true; cancelAnimationFrame(frame); clearTimeout(timeout); observer.disconnect(); rootObserver.disconnect(); restore(); setKeyboard(0)
       motionEvents.forEach((event) => document.removeEventListener(event, updatePosition, true))
+      document.removeEventListener('transitionend', iconSwap, true)
       window.removeEventListener('scroll', updatePosition, true); window.removeEventListener('resize', schedule)
       document.removeEventListener('input', schedule); document.removeEventListener('focusin', schedule)
       window.visualViewport?.removeEventListener('resize', schedule)
       window.visualViewport?.removeEventListener('scroll', updatePosition)
       window.removeEventListener(MASTER_UI_THEME_APPLIED_EVENT, schedule); document.removeEventListener('visibilitychange', schedule)
-      // 사내 칸을 떠남 — 앱 유리를 전부 거둔다(제일 흔한 버그: 다른 화면에 유리 조각이 남음)
+      // 화면을 떠남 — 앱 유리를 전부 거둔다(제일 흔한 버그: 다른 화면에 유리 조각이 남음)
       bridge.postMessage({ documentID, revision: ++revision, width: innerWidth, dark: false, items: [] })
       delete win.__onelineInlineGlass
     }

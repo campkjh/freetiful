@@ -58,6 +58,7 @@ import NaverMap from '@/components/map/NaverMap';
 import { isInKorea, toFiniteNumber, type LatLngLiteral } from '@/lib/naver-map-shared';
 import { naverMapLinkProps, openExternalMapLink } from '@/lib/naver-map-links';
 import { fetchMapJson } from '@/lib/naver-map';
+import { useNativeGlassDark } from '@/components/NativeInlineGlassMount';
 
 interface BizDetail {
   id: string;
@@ -164,6 +165,7 @@ function onImgError(e: React.SyntheticEvent<HTMLImageElement>) {
 
 /* ─── 사진 크게 보기 — 검은 바탕, 쓸어 넘김, N/M, 닫기(✕·Esc) ─────────────────── */
 function PhotoViewer({ images, start, name, onClose }: { images: string[]; start: number; name: string; onClose: () => void }) {
+  useNativeGlassDark(true); // 검은 사진 보기 = iOS 앱 유리도 어둡게
   const railRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(start);
   // 닫기는 ref 로 — 부모가 다시 그려질 때마다 아래 효과가 다시 돌면 처음 사진으로 튄다
@@ -186,9 +188,9 @@ function PhotoViewer({ images, start, name, onClose }: { images: string[]; start
   return (
     <div className="fixed inset-0 z-[720] flex flex-col bg-black pt-[var(--ft-sat)]" role="dialog" aria-modal="true" aria-label={`${name} 사진`}>
       {/* iOS 앱(261014)은 위를 상태바 칸(--ft-sat)만큼 띄운다 — 검정 바탕이 상태바 뒤까지 */}
-      <div className="flex h-14 shrink-0 items-center justify-between px-3 text-white">
+      <div className="flex h-14 shrink-0 items-center justify-between px-3 text-white" data-native-glass-surface>
         <span className="pl-2 text-[15px] font-semibold tracking-[-0.2px] text-white/85">{index + 1} / {images.length}</span>
-        <button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/10" aria-label="닫기">
+        <button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/10" aria-label="닫기" data-native-glass="icon">
           <TossCloseIcon size={26} />
         </button>
       </div>
@@ -566,13 +568,13 @@ export default function BusinessDetailPage() {
         {/* iOS 앱(261014)은 바깥 칸이 상태바 칸(--ft-sat)만큼 위를 띄우고, 그림자·흰 바탕은 그 뒤까지 깔린다 */}
         {!solidHeader && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[calc(80px+var(--ft-sat))] bg-gradient-to-b from-black/35 to-transparent" />}
         <div className="relative flex h-14 items-center justify-between px-2">
-          <button onClick={() => router.back()} className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${solidHeader ? 'text-[#191F28]' : 'text-white'}`} aria-label="뒤로">
+          <button onClick={() => router.back()} className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${solidHeader ? 'text-[#191F28]' : 'text-white'}`} aria-label="뒤로" data-native-glass="icon">
             <TossBackIcon size={28} />
           </button>
           <p className={`min-w-0 flex-1 truncate px-1 text-center text-[17px] font-bold leading-[1.6] tracking-[-0.3px] text-[#191F28] transition-opacity duration-200 ${solidHeader ? 'opacity-100' : 'opacity-0'}`}>
             {biz.businessName}
           </p>
-          <button onClick={share} className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${solidHeader ? 'text-[#191F28]' : 'text-white'}`} aria-label="공유">
+          <button onClick={share} className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${solidHeader ? 'text-[#191F28]' : 'text-white'}`} aria-label="공유" data-native-glass="icon">
             <TossShareBoxIcon size={24} />
           </button>
         </div>

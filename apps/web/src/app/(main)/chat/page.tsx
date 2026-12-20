@@ -960,6 +960,7 @@ export default function ChatListPage() {
               aria-label={showSearch ? '검색 닫기' : '검색'}
               aria-expanded={showSearch}
               data-open={showSearch ? 'true' : 'false'}
+              data-native-glass="icon"
               // 홈 헤더 돋보기와 같은 아이콘(260926 사장 "검색 버튼 홈 것으로 다 통일") — 글리프 오른쪽 끝이 화면 끝에서 20
               className="hdr-search-toggle -mr-1.5 flex h-11 w-11 items-center justify-center transition-transform active:scale-90"
             >
@@ -970,11 +971,12 @@ export default function ChatListPage() {
 
           {/* 검색칸 — 늘 붙어 있고 높이만 0↔56 으로 벌어진다(globals .chatlist-search): 아래 목록이 부드럽게 밀려 내려가고, 닫으면 다시 올라온다 */}
           <div className={`chatlist-search ${showSearch ? 'is-open' : ''}`} aria-hidden={!showSearch}>
-            <div className="field relative">
+            <div className="field relative" data-native-search-shell>
               <SearchIcon size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#A4ABBA]" />
               <input
                 ref={mobileSearchRef}
                 type="text"
+                data-native-glass="search"
                 value={search}
                 tabIndex={showSearch ? 0 : -1}
                 onChange={(e) => setSearch(e.target.value)}

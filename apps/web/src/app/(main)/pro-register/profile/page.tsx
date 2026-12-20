@@ -568,7 +568,7 @@ export default function ProfilePage() {
           >
             {/* 머리 — 퀵매칭 뒤로 화살표. iOS 앱(261014)은 상태바 칸(--ft-sat)만큼 위를 띄운다 */}
             <header className="flex h-[calc(56px+var(--ft-sat))] flex-none items-center gap-1 pl-2 pr-5 pt-[var(--ft-sat)]">
-              <button type="button" onClick={closeYoutubeSearch} aria-label="뒤로가기" className="qd-back">
+              <button type="button" onClick={closeYoutubeSearch} aria-label="뒤로가기" className="qd-back" data-native-glass="icon">
                 <QdBackIcon />
               </button>
               <h2 className="text-[17px] font-semibold text-[#191F28]">YouTube 영상 검색</h2>
@@ -577,6 +577,7 @@ export default function ProfilePage() {
             <div className="flex flex-none gap-2 border-b border-[#F2F4F6] px-5 pb-4">
               <input
                 type="text"
+                data-native-glass="search"
                 value={ytChannelQuery}
                 onChange={(e) => setYtChannelQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && searchYtChannels()}

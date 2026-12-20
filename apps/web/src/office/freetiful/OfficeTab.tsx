@@ -14,7 +14,6 @@ import { OfficeGate } from '@/office/components/employee/office-chat/officeKit'
 import { OfficeSessionProvider } from './OfficeSession'
 import type { OfficeMe } from './useOfficeMe'
 import { ChatSectionChips, type ChatSection } from './OfficeChips'
-import { InlineGlass } from './InlineGlass'
 
 export type { ChatSection }
 
@@ -46,7 +45,7 @@ export function OfficeTabView({ me, section, onSection }: { me: OfficeMe; sectio
   return (
     <div className="ft-office-view" data-office-view={section} style={{ ['--oneline-native-nav-h' as string]: '0px' }}>
       <style>{VIEW_CSS}</style>
-      <InlineGlass />{/* iOS 앱 = 사내 칸 단추 제자리 네이티브 유리(떠나면 거둠) */}
+      {/* iOS 앱 제자리 네이티브 유리 = 루트 layout 의 NativeInlineGlassMount(261219 — 앱 전체) */}
       <Toaster position="top-center" duration={2000} offset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }} mobileOffset={{ top: 'calc(env(safe-area-inset-top, 0px) + 8px)' }} />
       <ChatSectionChips me={me} value={section} onChange={onSection} className="ft-office-chips" />
       <div key={section} className="ft-office-body">

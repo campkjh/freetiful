@@ -24,6 +24,7 @@ import { VideoThumb, VideoViewer } from './VideoBubble'
 import { FileBadge } from './FileBadge'
 import { FilePreview } from './filePreviewLazy'
 import { KAvatar, KPage, KSheet, KToggle, RoomCollage, Spinner, TossIcon, useChatTheme, useKToast, type TossIconName } from './chatKit'
+import { glassField } from './ChatSearchField'
 import { ProfileSheet } from './ProfileSheet'
 import { OfficeBoard } from '../board/OfficeBoard'
 
@@ -512,8 +513,8 @@ function RenameSheet({ name, onSave, onClose }: { name: string; onSave: (n: stri
     <KSheet onClose={onClose} title="채팅방 이름" z={170}>
       {(close) => (
         <div style={{ padding: '6px 16px 16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 50, padding: '0 14px', borderRadius: 12, background: 'var(--k-input)' }}>
-            <input value={v} onChange={(e) => setV(e.target.value)} maxLength={OFFICE_ROOM_NAME_MAX} autoFocus aria-label="채팅방 이름"
+          <div data-native-search-shell style={{ display: 'flex', alignItems: 'center', gap: 8, height: 50, padding: '0 14px', borderRadius: 12, background: 'var(--k-input)' }}>
+            <input value={v} onChange={(e) => setV(e.target.value)} maxLength={OFFICE_ROOM_NAME_MAX} {...glassField('field', true)} aria-label="채팅방 이름"
               style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--k-t1)', fontSize: 16 }} />
             <span style={{ fontSize: 12, color: 'var(--k-t4)', letterSpacing: 0 }}>{v.length}/{OFFICE_ROOM_NAME_MAX}</span>
           </div>

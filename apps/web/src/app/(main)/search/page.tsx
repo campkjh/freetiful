@@ -249,16 +249,18 @@ export default function SearchPage() {
             type="button"
             onClick={goBack}
             aria-label="뒤로"
+            data-native-glass="icon"
             className="srch-back flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#191F28] transition-colors active:bg-[#F2F4F6]"
           >
             <ArrowBackIcon size={24} />
           </button>
           <div className="flex min-w-0 flex-1 justify-end">
-            <div className="srch-field relative h-12 w-full overflow-hidden rounded-[14px] bg-[#F2F4F6] transition-colors focus-within:bg-[#EDEFF2]">
+            <div className="srch-field relative h-12 w-full overflow-hidden rounded-[14px] bg-[#F2F4F6] transition-colors focus-within:bg-[#EDEFF2]" data-native-search-shell>
               <SearchIcon size={19} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B95A1]" />
               <input
                 ref={inputRef}
                 type="search"
+                data-native-glass="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {

@@ -80,7 +80,7 @@ final class GlassSurface: UIView {
     var clearStyle = false {
         didSet {
             guard clearStyle != oldValue else { return }
-            if materialized { effectView.effect = makeEffect() }
+            if materialized && !bare { effectView.effect = makeEffect() }
             if #unavailable(iOS 26.0) {
                 effectView.layer.borderWidth = clearStyle ? 0 : 1 / UIScreen.main.scale
                 layer.shadowOpacity = clearStyle ? 0 : 0.12
@@ -91,7 +91,7 @@ final class GlassSurface: UIView {
     var tint: UIColor? {
         didSet {
             guard tint != oldValue else { return }
-            if materialized { effectView.effect = makeEffect() }
+            if materialized && !bare { effectView.effect = makeEffect() }
             applyFallbackTint()
             setNeedsLayout()
         }
@@ -179,13 +179,31 @@ final class GlassSurface: UIView {
     func setMaterialized(_ on: Bool, animated: Bool) {
         guard on != materialized else { return }
         materialized = on
-        let effect: UIVisualEffect? = on ? makeEffect() : nil
+        let effect: UIVisualEffect? = on && !bare ? makeEffect() : nil
         glassAnimate(animated, duration: 0.36, damping: 0.9, {
             self.effectView.effect = effect
             self.effectView.contentView.alpha = on ? 1 : 0
             if #unavailable(iOS 26.0) { self.layer.shadowOpacity = on && !self.clearStyle ? 0.12 : 0 }
         })
         if on { applyFallbackTint() }
+    }
+
+    /// 유리만 걷기 — 안 내용(글칸·단추)은 그대로(원라인 빌드 160 이식 · 보내기 글칸 위로 웹 판이 펼쳐질 때)
+    private(set) var bare = false
+    func setBare(_ on: Bool, animated: Bool) {
+        guard on != bare else { return }
+        bare = on
+        guard materialized else { return }
+        let effect: UIVisualEffect? = on ? nil : makeEffect()
+        glassAnimate(animated, duration: 0.3, damping: 1, {
+            self.effectView.effect = effect
+            self.fillView.alpha = on ? 0 : 1
+            if #unavailable(iOS 26.0) {
+                self.effectView.layer.borderWidth = on || self.clearStyle ? 0 : 1 / UIScreen.main.scale
+                self.layer.shadowOpacity = on || self.clearStyle ? 0 : 0.12
+            }
+        })
+        if !on { applyFallbackTint() } else if #unavailable(iOS 26.0) { effectView.contentView.backgroundColor = .clear }
     }
 
     func setDimmed(_ dimmed: Bool, animated: Bool) {
@@ -1085,7 +1103,7 @@ final class GlassTabStripView: UIView, GlassHitTarget {
 
 // MARK: - 입력창
 
-private final class GlassSendButton: UIControl {
+final class GlassSendButton: UIControl {
     private let arrow = UIImageView()
     /// 투입 명령이면(composer.textGlow) 단색 대신 오로라(빛 덩어리가 도는 그라데이션 · 빌드 39 — 38 의 일직선 띠 대신)
     private let aura = GlassAuraView()

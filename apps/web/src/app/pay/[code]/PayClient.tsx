@@ -171,7 +171,7 @@ export default function PayClient({ code, clientKey }: { code: string; clientKey
     <header className="pq-head">
       <div className="pq-head-in">
         {preview ? (
-          <button type="button" className="pq-back" onClick={back} aria-label="뒤로가기">
+          <button type="button" className="pq-back" onClick={back} aria-label="뒤로가기" data-native-glass="icon">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M15 5l-7 7 7 7" stroke="#191F28" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         ) : <span className="pq-head-side" />}

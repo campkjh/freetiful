@@ -5,6 +5,7 @@ import NaturalReveal from '@/components/NaturalReveal';
 import UpdateNotifier from '@/components/UpdateNotifier';
 import PageViewTracker from '@/components/PageViewTracker';
 import NativeSafeAreaSync from '@/components/NativeSafeAreaSync';
+import NativeInlineGlassMount from '@/components/NativeInlineGlassMount';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -126,6 +127,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </noscript>
         <Providers>
           <NativeSafeAreaSync />
+          <NativeInlineGlassMount />
           <NaturalReveal />
           {children}
           <AppToaster />

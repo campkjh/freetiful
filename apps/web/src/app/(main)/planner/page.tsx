@@ -397,9 +397,9 @@ export default function PlannerPage() {
           </div>
         ) : tab === 'customers' ? (
           <div className="sl-rise" style={{ animationDelay: '40ms' }}>
-            <div className="pl-search">
+            <div className="pl-search" data-native-search-shell>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><circle cx="11" cy="11" r="6.5" stroke="#8B95A1" strokeWidth="2" /><path d="M16 16l4 4" stroke="#8B95A1" strokeWidth="2" strokeLinecap="round" /></svg>
-              <input value={cSearch} onChange={(e) => setCSearch(e.target.value)} placeholder="이름 · 번호 · 예식장 검색" aria-label="고객 검색" />
+              <input data-native-glass="search" value={cSearch} onChange={(e) => setCSearch(e.target.value)} placeholder="이름 · 번호 · 예식장 검색" aria-label="고객 검색" />
             </div>
             <div className="pl-chips">
               <button type="button" className={cFilter === 'all' ? 'on' : ''} onClick={() => setCFilter('all')}>전체 {data.customers.length}</button>

@@ -721,6 +721,7 @@ export default function CommunityPostDetailClient({ postId }: CommunityPostDetai
           type="button"
           className="tdet-icon-btn tdet-back"
           aria-label="웨딩숲 목록으로"
+          data-native-glass="icon"
           onClick={goBackToFeed}
         >
           <BackIcon />
@@ -728,7 +729,7 @@ export default function CommunityPostDetailClient({ postId }: CommunityPostDetai
         <span className="tdet-topbar-title">{post?.groupName ?? ""}</span>
         <div className="tdet-topbar-actions">
           {post && (
-            <button type="button" className="tdet-icon-btn" aria-label="공유" onClick={sharePost}>
+            <button type="button" className="tdet-icon-btn" aria-label="공유" data-native-glass="icon" onClick={sharePost}>
               <TossShareIcon />
             </button>
           )}
@@ -738,6 +739,7 @@ export default function CommunityPostDetailClient({ postId }: CommunityPostDetai
                 type="button"
                 className="tdet-icon-btn"
                 aria-label="더보기"
+                data-native-glass="icon"
                 aria-haspopup="menu"
                 aria-expanded={ownerMenuOpen}
                 onClick={() => setOwnerMenuOpen((v) => !v)}

@@ -363,7 +363,7 @@ export default function EmailAuthFlow({ initialMode }: { initialMode: Mode }) {
 function Header({ onBack, progress }: { onBack: () => void; progress?: { at: number; total: number } }) {
   return (
     <header className="em-header">
-      <button type="button" onClick={onBack} aria-label="뒤로"><Ic name="back" size={26} color="#191F28" /></button>
+      <button type="button" onClick={onBack} aria-label="뒤로" data-native-glass="icon"><Ic name="back" size={26} color="#191F28" /></button>
       {progress && (
         <div className="em-progress" role="progressbar" aria-valuemin={1} aria-valuemax={progress.total} aria-valuenow={progress.at} aria-label={`전체 ${progress.total}단계 중 ${progress.at}단계`}>
           <span className="em-progress-track">

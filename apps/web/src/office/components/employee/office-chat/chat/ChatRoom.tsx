@@ -50,7 +50,7 @@ import { isVideoAttachment } from '@/office/lib/office-chat/video'
 import { dropVideos, VideoViewer } from './VideoBubble'
 import { MENTION_CHIP_PAD, MENTION_ROW_CLASS, MentionChip, mentionSendExtras, useMentionHits } from './MentionChip'
 import { ChatStyles, HeadFade, KAvatar, KSheet, Spinner, TossIcon, useBackHandler, useChatTheme, useKToast, useLeave } from './chatKit'
-import { ChatSearchField, ChatSearchMotion, useChatSearch } from './ChatSearchField'
+import { ChatSearchField, ChatSearchMotion, glassField, useChatSearch } from './ChatSearchField'
 import { NewChatSheet } from './ChatList'
 import { ProfileSheet } from './ProfileSheet'
 import { BusyLabel } from '../../BusyLabel'
@@ -1189,8 +1189,8 @@ function NewRoomSheet({ onCreate, onClose }: { onCreate: (name: string) => Promi
     <KSheet title="새 채팅방" onClose={onClose} z={170}>
       {(close) => (
         <div style={{ padding: '8px 20px 20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 52, borderRadius: 14, background: 'var(--k-input)', padding: '0 14px' }}>
-            <input autoFocus value={name} maxLength={OFFICE_ROOM_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="채팅방 이름" aria-label="채팅방 이름"
+          <div data-native-search-shell style={{ display: 'flex', alignItems: 'center', gap: 8, height: 52, borderRadius: 14, background: 'var(--k-input)', padding: '0 14px' }}>
+            <input {...glassField('field', true)} value={name} maxLength={OFFICE_ROOM_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="채팅방 이름" aria-label="채팅방 이름"
               style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--k-t1)', fontSize: 16 }} />
             <span style={{ fontSize: 12.5, color: 'var(--k-t4)', letterSpacing: 0 }}>{name.length}/{OFFICE_ROOM_NAME_MAX}</span>
           </div>

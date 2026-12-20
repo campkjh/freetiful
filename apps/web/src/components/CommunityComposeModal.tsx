@@ -467,13 +467,14 @@ export default function CommunityComposeModal({
       role="dialog"
       aria-label="새로운 스레드"
       aria-modal="true"
+      data-native-search-surface
       /* 높이(bottom)를 줄이면 이 요소를 재서 덮인 높이를 구하는 훅이 0 을 보고 되돌려
          진동한다 → 테두리 상자는 그대로 두고 padding 으로만 안쪽을 좁힌다. */
       style={keyboardInset > 0 ? { paddingBottom: keyboardInset } : undefined}
     >
       {/* 헤더 */}
-      <div className="cmp-head">
-        <button type="button" className="cmp-cancel" onClick={onClose}>취소</button>
+      <div className="cmp-head" data-native-glass-surface>
+        <button type="button" className="cmp-cancel" data-native-glass="text" onClick={onClose}>취소</button>
         <span className="cmp-title">새로운 스레드</span>
         <span className="cmp-head-right" aria-hidden="true" />
       </div>
@@ -735,18 +736,19 @@ export default function CommunityComposeModal({
       {/* 문제 고르기 시트 — 최근 푼 문제 또는 검색 */}
       {qPickOpen && (
         <div className="cmp-gif-sheet">
-          <div className="cmp-head">
-            <button type="button" className="cmp-cancel" onClick={() => { setQPickOpen(false); setQQuery(""); setQCat(null); setQSet(null); }}>취소</button>
+          <div className="cmp-head" data-native-glass-surface>
+            <button type="button" className="cmp-cancel" data-native-glass="text" onClick={() => { setQPickOpen(false); setQQuery(""); setQCat(null); setQSet(null); }}>취소</button>
             <span className="cmp-title">문제 고르기</span>
             <span className="cmp-head-right" aria-hidden="true" />
           </div>
           <div className="cmp-qpick">
-            <div className="cmp-qsearch">
+            <div className="cmp-qsearch" data-native-search-shell>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.2-3.2" />
               </svg>
               <input
+                data-native-glass="search"
                 value={qQuery}
                 onChange={(e) => setQQuery(e.target.value)}
                 placeholder="문제 내용으로 검색"
@@ -850,13 +852,14 @@ export default function CommunityComposeModal({
       {/* GIF 피커 시트 */}
       {gifOpen && (
         <div className="cmp-gif-sheet">
-          <div className="cmp-head">
-            <button type="button" className="cmp-cancel" onClick={() => setGifOpen(false)}>취소</button>
+          <div className="cmp-head" data-native-glass-surface>
+            <button type="button" className="cmp-cancel" data-native-glass="text" onClick={() => setGifOpen(false)}>취소</button>
             <span className="cmp-title">GIF</span>
             <span className="cmp-head-right" aria-hidden="true" />
           </div>
           <div className="cmp-gif-search">
             <input
+              data-native-glass="search"
               value={gifQuery}
               onChange={(e) => setGifQuery(e.target.value)}
               placeholder="GIF 검색"
@@ -920,7 +923,8 @@ function ComposeStyles() {
         padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
         border-bottom: 1px solid var(--c-bg-muted-6);
       }
-      .cmp-cancel { justify-self: start; border: none; background: none; padding: 0; font-size: 16px; font-weight: 500; color: var(--c-text); cursor: pointer; }
+      /* 누름 칸 40 높이(iOS 앱 네이티브 유리 글자 단추 자리) — 늘린 만큼 음수 여백으로 되돌려 글자 자리는 그대로 */
+      .cmp-cancel { justify-self: start; border: none; background: none; padding: 8px 12px; margin: -8px -12px; font-size: 16px; font-weight: 500; color: var(--c-text); cursor: pointer; }
       .cmp-title { justify-self: center; font-size: 16px; font-weight: 700; color: var(--c-text); }
       .cmp-head-right { justify-self: end; }
       .cmp-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px; }

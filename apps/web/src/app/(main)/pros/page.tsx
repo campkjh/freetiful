@@ -653,7 +653,7 @@ function ProsListContent() {
       {/* Header — iOS 앱(261014)은 상태바 칸(--ft-sat)만큼 위를 띄우고 흰 바탕이 그 뒤까지 */}
       <div className="sticky top-0 z-20 bg-white pt-[var(--ft-sat)]">
         <div className="h-[52px] flex items-center px-4 gap-3">
-          <button onClick={() => router.back()} className="p-1 -ml-2 shrink-0 active:scale-90 transition-transform">
+          <button onClick={() => router.back()} aria-label="뒤로가기" data-native-glass="icon" className="-ml-1.5 -mr-1 flex h-10 w-10 items-center justify-center shrink-0 active:scale-90 transition-transform">
             <ChevronLeft size={24} className="text-gray-800" />
           </button>
           <>
@@ -694,6 +694,7 @@ function ProsListContent() {
             <button
               onClick={() => setShowSearch(true)}
               aria-label="검색"
+              data-native-glass="icon"
               className="-mr-1.5 flex h-11 w-11 shrink-0 items-center justify-center transition-transform active:scale-90"
             >
               <HeaderSearchIcon />
@@ -775,6 +776,8 @@ function ProsListContent() {
         {scrolled && (
           <button
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            aria-label="맨 위로"
+            data-native-glass="icon"
             className="fixed bottom-24 right-4 z-30 w-10 h-10 rounded-full bg-white shadow-lg border border-gray-200 flex items-center justify-center"
           >
             <ChevronUp size={18} className="text-gray-600" />

@@ -357,7 +357,7 @@ export default function PhotosPage() {
           >
             {/* Crop header — iOS 앱(261014)은 상태바 칸(--ft-sat)만큼 위를 띄우고 검정이 그 뒤까지 */}
             <div className="shrink-0 flex items-center justify-between px-4 h-[calc(52px+var(--ft-sat))] pt-[var(--ft-sat)] bg-black/80 z-10">
-              <motion.button whileTap={{ scale: 0.9 }} onClick={() => { setCropImage(null); setFaceError(''); }} className="text-white text-[14px] font-medium">
+              <motion.button whileTap={{ scale: 0.9 }} onClick={() => { setCropImage(null); setFaceError(''); }} data-native-glass="text" className="-mx-3 -my-2 px-3 py-2 text-white text-[14px] font-medium">
                 취소
               </motion.button>
               <span className="text-white text-[16px] font-bold">사진 크롭</span>
@@ -365,7 +365,8 @@ export default function PhotosPage() {
                 whileTap={{ scale: 0.9 }}
                 onClick={handleCropSave}
                 disabled={checking}
-                className="text-[#3182F6] text-[14px] font-bold"
+                data-native-glass="text"
+                className="-mx-3 -my-2 px-3 py-2 text-[#3182F6] text-[14px] font-bold"
               >
                 {checking ? '확인중...' : '완료'}
               </motion.button>

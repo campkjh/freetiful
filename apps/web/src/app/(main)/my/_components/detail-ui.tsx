@@ -51,7 +51,7 @@ export function QdBackHeader({ right, onBack }: { right?: React.ReactNode; onBac
   const router = useRouter();
   return (
     <header className="qd-header" data-native-back-header>
-      <button type="button" onClick={onBack || (() => router.back())} aria-label="뒤로가기" className="qd-back">
+      <button type="button" onClick={onBack || (() => router.back())} aria-label="뒤로가기" className="qd-back" data-native-glass="icon">
         <BackIcon />
       </button>
       {right && <div className="ml-auto flex items-center gap-1 pr-2">{right}</div>}

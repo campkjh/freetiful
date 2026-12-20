@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { OFFICE_ROOM_NAME_MAX, type OfficeMember, type OfficeRoomSummary } from '@/office/lib/office-chat/contract'
 import { dmCandidates, dmPeerIds, listTime, roomView } from '@/office/lib/office-chat/room-logic'
 import { ChatStyles, GlassCircle, KAvatar, KSheet, RoomCollage, SheetRow, Spinner, TossIcon, useChatTheme } from './chatKit'
-import { ChatSearchField } from './ChatSearchField'
+import { ChatSearchField, glassField } from './ChatSearchField'
 import { MentionBadge } from './MentionChip'
 import { BusyLabel } from '../../BusyLabel'
 import { MasterGlassHeader } from '../../master-ui/MasterGlassHeader'
@@ -229,8 +229,8 @@ function CreateRoom({ onCreate, v2, count }: { onCreate: (name: string) => Promi
   if (!v2) return <div style={{ padding: '10px 24px 28px', fontSize: 15, color: 'var(--k-t3)', lineHeight: 1.6 }}>새 채팅방은 준비 중이에요. 잠시 뒤 다시 열어 주세요.</div>
   return (
     <div style={{ padding: '8px 20px 20px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 52, borderRadius: 14, background: 'var(--k-input)', padding: '0 14px' }}>
-        <input autoFocus value={name} maxLength={OFFICE_ROOM_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="채팅방 이름" aria-label="채팅방 이름"
+      <div data-native-search-shell style={{ display: 'flex', alignItems: 'center', gap: 8, height: 52, borderRadius: 14, background: 'var(--k-input)', padding: '0 14px' }}>
+        <input {...glassField('field', true)} value={name} maxLength={OFFICE_ROOM_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="채팅방 이름" aria-label="채팅방 이름"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && name.trim() && !busy) { setBusy(true); void onCreate(name.trim()).finally(() => setBusy(false)) } }}
           style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--k-t1)', fontSize: 16 }} />
         <span style={{ fontSize: 12.5, color: 'var(--k-t4)' }}>{name.length}/{OFFICE_ROOM_NAME_MAX}</span>

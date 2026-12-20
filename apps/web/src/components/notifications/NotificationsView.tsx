@@ -389,6 +389,7 @@ export default function NotificationsView({
             type="button"
             onClick={() => (onBack ? onBack() : window.history.length > 1 ? router.back() : router.replace('/main'))}
             aria-label={drawer ? '알림 닫기' : '뒤로'}
+            data-native-glass="icon"
             className="flex h-11 w-11 items-center justify-center rounded-full transition-colors active:bg-[#F2F4F6]"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">

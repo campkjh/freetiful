@@ -1638,7 +1638,7 @@ export default function ProEditPage() {
           >
             {/* iOS 앱(261014)은 상태바 칸(--ft-sat)만큼 위를 띄운다 */}
             <header className="flex h-[calc(56px+var(--ft-sat))] flex-none items-center px-2 pt-[var(--ft-sat)]">
-              <button type="button" onClick={closeYoutubeSearch} aria-label="뒤로가기" className="qd-back">
+              <button type="button" onClick={closeYoutubeSearch} aria-label="뒤로가기" className="qd-back" data-native-glass="icon">
                 <QdBackIcon />
               </button>
             </header>
@@ -1647,6 +1647,7 @@ export default function ProEditPage() {
               <div className="mt-4 flex gap-2">
                 <input
                   type="text"
+                  data-native-glass="search"
                   value={ytChannelQuery}
                   onChange={(e) => setYtChannelQuery(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && searchYtChannels()}

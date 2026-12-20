@@ -312,11 +312,12 @@ export default function FaqPage() {
 
         {/* 검색 */}
         <FadeUp y={24} delay={240}>
-          <label className="relative mt-8 flex h-[56px] items-center rounded-[18px] bg-[#F2F4F6] pl-12 pr-3 transition-shadow focus-within:shadow-[0_0_0_2px_#3182F6] lg:mt-10 lg:h-[60px]">
+          <label className="relative mt-8 flex h-[56px] items-center rounded-[18px] bg-[#F2F4F6] pl-12 pr-3 transition-shadow focus-within:shadow-[0_0_0_2px_#3182F6] lg:mt-10 lg:h-[60px]" data-native-search-shell>
             <span className="sr-only">{t({ ko: '질문 검색', en: 'Search questions', ja: '質問を検索', zh: '搜索问题' })}</span>
             <Search aria-hidden className="pointer-events-none absolute left-4 h-5 w-5 text-[#8B95A1]" strokeWidth={2.2} />
             <input
               type="search"
+              data-native-glass="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t({ ko: '궁금한 내용을 검색해 보세요', en: 'Search for a question', ja: '気になる内容を検索', zh: '搜索您想了解的内容' })}

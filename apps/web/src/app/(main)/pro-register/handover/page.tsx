@@ -167,6 +167,8 @@ export default function ProfileHandoverPage() {
             onClick={() => router.back()}
             whileTap={{ scale: 0.9 }}
             className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-gray-50"
+            aria-label="뒤로가기"
+            data-native-glass="icon"
           >
             <ArrowLeft size={22} className="text-gray-900" />
           </motion.button>
@@ -176,9 +178,10 @@ export default function ProfileHandoverPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-2xl bg-gray-50 px-4 py-3">
+        <div className="flex items-center gap-2 rounded-2xl bg-gray-50 px-4 py-3" data-native-search-shell>
           <Search size={18} className="shrink-0 text-gray-400" />
           <input
+            data-native-glass="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="이름으로 검색"

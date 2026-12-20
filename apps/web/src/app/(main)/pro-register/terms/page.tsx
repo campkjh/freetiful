@@ -70,6 +70,7 @@ export default function TermsPage() {
             localStorage.setItem('proRegister_terms', JSON.stringify(terms));
           }}
           className="-mr-2.5 ml-2 h-8 flex-none rounded-full px-2.5 text-[13px] font-medium text-[#8B95A1] transition-colors active:bg-[#F2F4F6]"
+          data-native-glass="text"
         >
           중간저장
         </button>

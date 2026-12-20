@@ -121,10 +121,11 @@ export default function FaqPage() {
 
       {/* 검색 + 카테고리 — 스크롤해도 따라온다. .qd-header 높이(56+상태바)만큼 아래에 붙는다(261014) */}
       <div className="sticky top-[calc(56px+var(--ft-sat))] z-10 bg-white px-6 pb-2 pt-1">
-        <div className="relative">
+        <div className="relative" data-native-search-shell>
           <SearchIcon size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#A4ABBA]" />
           <input
             type="text"
+            data-native-glass="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="궁금한 내용을 검색해보세요"

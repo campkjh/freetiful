@@ -1055,6 +1055,7 @@ export default function CommunityClient() {
             type="button"
             className="community-icon-button hdr-search-toggle"
             data-open={searchOpen ? "true" : "false"}
+            data-native-glass="icon"
             onClick={() => {
               if (searchOpen) {
                 setQuery("");
@@ -1077,13 +1078,14 @@ export default function CommunityClient() {
         </div>
         {/* 검색칸 — 늘 붙어 있고 높이만 0↔48 로 벌어진다(채팅 목록과 같은 결): 아래 글 목록이 부드럽게 밀려 내려가고 닫으면 올라온다 */}
         <div className={`community-search-reveal${searchOpen ? " is-open" : ""}`} aria-hidden={!searchOpen}>
-          <div className="field relative">
+          <div className="field relative" data-native-search-shell>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#A4ABBA]">
               <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="2.2" />
               <path d="M16 16L21 21" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
             </svg>
             <input
               ref={communitySearchRef}
+              data-native-glass="search"
               className="community-search-input h-12 w-full rounded-[14px] bg-[#F2F3F5] pl-11 pr-10 text-[16px] font-medium text-[#2B313D] outline-none transition-colors placeholder:font-normal placeholder:text-[#A4ABBA] focus:bg-[#EDEFF2]"
               value={query}
               tabIndex={searchOpen ? 0 : -1}

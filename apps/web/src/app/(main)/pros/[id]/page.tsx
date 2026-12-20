@@ -31,6 +31,7 @@ import ReviewCommentRow from '@/components/pros/ReviewCommentRow';
 import InquirySheet from '@/components/pros/InquirySheet';
 import ArticleLinkCard, { readArticleLinks, type ArticleLink } from '@/components/pros/ArticleLinkCard';
 import { useImageTone } from '@/lib/image-tone';
+import { useNativeGlassDark } from '@/components/NativeInlineGlassMount';
 
 // ─── Brand Color ────────────────────────────────────────────
 const BRAND = '#3180F7';
@@ -1233,6 +1234,7 @@ export default function ProDetailPage() {
   const [confirmInquiryOpen, setConfirmInquiryOpen] = useState(false);
   const [expandedPanel, setExpandedPanel] = useState<string | null>(null);
   const [imageModal, setImageModal] = useState<string | null>(null);
+  useNativeGlassDark(!!imageModal); // 검은 사진 확대 = iOS 앱 유리도 어둡게
   // 사진 확대(검정 바탕)가 열려 있는 동안 상태바 흰 글자(261014 iOS 앱 화면 끝까지)
   useNativeStatusBar(!!imageModal);
   // 서비스 설명 본문(dangerouslySetInnerHTML)의 <img> 클릭 시 확대 모달 — 이벤트 위임.
@@ -2279,6 +2281,8 @@ export default function ProDetailPage() {
         {!inFrame && (
           <button
             onClick={() => router.back()}
+            aria-label="뒤로가기"
+            data-native-glass="icon"
             className={`flex items-center justify-center shrink-0 active:scale-90 transition-all ${
               headerSolid
                 ? 'w-9 h-9 text-gray-900'
@@ -2313,6 +2317,8 @@ export default function ProDetailPage() {
         <div className={`flex items-center gap-2 shrink-0 ${headerSolid ? '' : 'ml-auto'}`}>
           <button
             onClick={handleShare}
+            aria-label="공유하기"
+            data-native-glass="icon"
             className={`flex items-center justify-center active:scale-90 transition-all ${
               headerSolid
                 ? 'w-9 h-9 text-gray-900'
@@ -2699,6 +2705,8 @@ export default function ProDetailPage() {
         >
           <button
             onClick={() => setImageModal(null)}
+            aria-label="닫기"
+            data-native-glass="icon"
             className="absolute top-[calc(16px+var(--ft-sat))] right-4 z-10 w-10 h-10 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center text-white"
           >
             <X size={24} />

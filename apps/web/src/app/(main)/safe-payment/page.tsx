@@ -102,6 +102,7 @@ export default function SafePaymentGuidePage() {
               type="button"
               onClick={() => { if (window.history.length > 1) router.back(); else router.replace('/chat'); }}
               aria-label="뒤로가기"
+              data-native-glass="icon"
               className="flex h-11 w-11 items-center justify-center rounded-full text-[#191F28] transition-colors active:bg-[#F2F4F6]"
             >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>

@@ -1,7 +1,8 @@
 import UIKit
 
 // Probe with items:[] before sending search items: old apps decode every item as a button.
-// Every ack advertises protocol:2, capabilities:[search,button,shield,panel(65+),searchFilters(68+),segments(70+)]. Geometry stays web-owned.
+// Every ack advertises protocol:2, capabilities:[search,button,shield,panel(65+),searchFilters(68+),segments(70+),compose(160+),composeChips(161+)]. Geometry stays web-owned.
+// 프리티풀: 원라인 OnelineApp-iOS(-secure 빌드 161) 이 파일 그대로 + compose.returnKey(261219). compose 는 프리티풀 2.2.4(26)부터.
 // Search input/clear events contain committed value + valueRevision; echo that revision to
 // prevent an asynchronous DOM scan from replacing newer native text. Focus can be an edge-
 // triggered focused bool or the existing tokenized GlassFocusSpec for repeated requests.
@@ -35,6 +36,9 @@ struct InlineGlassItem: Decodable {
     let filters: [InlineSearchFilter]?
     /// 알약 세그먼트(빌드 70+ · 261208 사장 "유앤미 정산마감탭 이거 네이티브 글래스 아님") — 유리 알약 한 장 안 칸 여러 개(나 | 계정 ⌄ | 전체). 칸 자리는 웹 화면 좌표.
     let segments: [InlineSegment]?
+    /// 보내기 단추 달린 유리 글칸(빌드 160 'compose' · 261217 사장 더갤러리 아가씨 찾기 "x필요없고 채팅처럼 옆에 보내기 버튼 · ios는 글래스 네이티브로") —
+    /// 돋보기·지우기 없음 · 리턴 = 보내기 · 오른쪽 노란 ↑(sendable 일 때 튀어나옴) 누름 = submit. 커서가 있는 동안 키보드 높이를 웹에 알린다(keyboard{dy}).
+    let compose: InlineComposeSpec?
     var isPanel: Bool { kind == "panel" }
     var isSegments: Bool { kind == "segments" }
 
@@ -99,6 +103,36 @@ func inlineSearchPrefix(_ value: String, limit: Int) -> String {
         length += character.utf16.count
         return length <= limit
     })
+}
+
+// MARK: - 보내기 글칸(빌드 160)
+
+struct InlineComposeSpec: Decodable, Equatable {
+    let sendable: Bool?
+    let tint: String?
+    let ink: String?
+    /// 웹 칩 판이 글칸 위로 펼쳐져 있나 — 칩(chips)이 없으면 유리를 걷어 웹 판과 한 장으로 잇는다(빌드 160)
+    let open: Bool?
+    /// 칩 판(빌드 161 'composeChips' · 261217 사장 "아가씨 검색 펼쳐졌을 때도 글래스로 펼쳐지게") — 있으면 앱이 유리 한 장을 위로 키워 칩을 그린다(웹 판은 숨김)
+    let chips: [InlineComposeChip]?
+    /// 칩 판 최대 높이(웹 px · 위·아래 여백 포함) — 넘치면 판 안에서 스크롤
+    let chipsMax: CGFloat?
+    /// 맞는 칩이 없을 때 글('없음')
+    let empty: String?
+    /// 고른 칩 바탕색(웹 파랑 · 텐카페 #5C95FF)
+    let chipOn: String?
+    /// 리턴 키 글(프리티풀 261219 · 일반 글칸 field = "done"/"next" · 없으면 "send") — 웹 data-native-glass="field"·"compose"
+    let returnKey: String?
+}
+
+/// 칩 하나 — key = 웹 칩 표지(누르면 chip{id,key}) · sub = 옆 작은 글(든 방) · busy = 주황 글 · dim = 흐림 · on = 고름(파랑)
+struct InlineComposeChip: Decodable, Equatable {
+    let key: String
+    let text: String
+    let sub: String?
+    let busy: Bool?
+    let dim: Bool?
+    let on: Bool?
 }
 
 // MARK: - 검색 알약 거르기(빌드 68+)

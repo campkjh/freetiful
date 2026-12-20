@@ -185,6 +185,7 @@ export default function CheckoutClient({
         <button
           type="button"
           data-native-back-header
+          data-native-glass="icon"
           onClick={() => router.back()}
           className="-ml-2 mb-5 flex h-10 w-10 items-center justify-center rounded-full text-[#2B313D] transition-colors active:bg-[#F2F3F5]"
           aria-label="뒤로가기"

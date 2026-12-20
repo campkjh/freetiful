@@ -26,6 +26,7 @@ import IssueCard from './IssueCard'
 import { Avatar, catTone, EmptyState, NotReady } from './officeKit'
 import { TossIcon } from './TossIcon'
 import { KPage, useChatTheme, useKToast } from './chat/chatKit'
+import { glassField } from './chat/ChatSearchField'
 import { isVideoAttachment } from '@/office/lib/office-chat/video'
 import { VideoThumb } from './chat/VideoBubble'
 import { FileBadge } from './chat/FileBadge'
@@ -319,7 +320,7 @@ function CredRow({ c, employeeId, onChanged, toast }: { c: OfficeCredential; emp
       </div>
       {editing && (
         <div className="oc-rise" style={{ marginTop: 8, display: 'flex', gap: 8 }}>
-          <input value={folder} onChange={(e) => setFolder(e.target.value)} maxLength={60} className="oc-field" style={{ flex: 1, minWidth: 0, height: 44, background: 'var(--oc-card)' }} />
+          <input {...glassField('field')} aria-label="폴더 이름" value={folder} onChange={(e) => setFolder(e.target.value)} maxLength={60} className="oc-field" style={{ flex: 1, minWidth: 0, height: 44, background: 'var(--oc-card)' }} />
           <button type="button" className="oc-btn sm primary" style={{ flex: '0 0 auto', padding: '0 16px', height: 44 }} onClick={async () => {
             const r = await officeCall(employeeId, 'credential_folder', { id: c.id, folder })
             if (r.data?.ok) { setEditing(false); onChanged() } else toast(r.data?.error ?? '못 바꿨어요')

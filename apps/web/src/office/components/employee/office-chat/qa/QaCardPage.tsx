@@ -19,6 +19,7 @@ import {
 } from '@/office/lib/office-chat/qa'
 import { useNativeGlass } from '@/office/lib/native-glass/useNativeGlass'
 import { GlassCircle, KAvatar, KPage, KSheet, Spinner, TossIcon, useBackHandler, useChatTheme, useKToast, useLeave } from '../chat/chatKit'
+import { glassField } from '../chat/ChatSearchField'
 import { DeviceTag, KindTag, QA_CSS, QaCover, QaPageIcon, StatusPill, agoLabel, toneOf, usDate } from './qaKit'
 import { createPortal } from 'react-dom'
 
@@ -595,7 +596,7 @@ function Comments({ employeeId, cardId, list, canDeleteAny, onChange, toast }: {
       ))}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44 }}>
         <span aria-hidden style={{ width: 26, height: 26, borderRadius: 13, background: 'var(--k-card2)', color: 'var(--k-t3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><TossIcon name="user" size={15} /></span>
-        <input className="qa-in" value={text} onChange={(e) => setText(e.target.value)} maxLength={QA_LIMITS.comment} placeholder="댓글 추가" aria-label="댓글 추가" enterKeyHint="send"
+        <input {...glassField('field')} className="qa-in" value={text} onChange={(e) => setText(e.target.value)} maxLength={QA_LIMITS.comment} placeholder="댓글 추가" aria-label="댓글 추가" enterKeyHint="send"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
         {text.trim() && (
           <button type="button" aria-label="댓글 올리기" className="k-press" onClick={() => void send()} disabled={busy}

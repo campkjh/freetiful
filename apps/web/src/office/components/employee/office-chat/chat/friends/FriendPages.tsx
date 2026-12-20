@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import type { Html5Qrcode } from 'html5-qrcode'
 import { GlassCircle, KAvatar, KPage, KToggle, Spinner, TossIcon, useBackHandler, useChatTheme, useChatZLift, useKToast, useLeave } from '@/office/components/employee/office-chat/chat/chatKit'
-import { ChatSearchField } from '@/office/components/employee/office-chat/chat/ChatSearchField'
+import { ChatSearchField, glassField } from '@/office/components/employee/office-chat/chat/ChatSearchField'
 import { keepVideosInline } from '@/office/lib/utils/inline-video'
 import { readLocal, writeLocal, type FriendPerson } from './friendsData'
 import { friendCodeFromQr, friendQrText } from './friendsView'
@@ -685,7 +685,7 @@ export function FriendSettingsPage({ p, realName, alias, hidden, blocked, canDel
           <div style={{ display: 'flex', justifyContent: 'center', padding: '26px 0 34px' }}><KAvatar name={p.name} seed={p.id} size={118} photo={p.photo} /></div>
           {editing ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 16px 6px' }}>
-              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={20} aria-label="친구 이름" placeholder={realName} enterKeyHint="done"
+              <input {...glassField('field', true)} value={name} onChange={(e) => setName(e.target.value)} maxLength={20} aria-label="친구 이름" placeholder={realName} enterKeyHint="done"
                 onKeyDown={(e) => { if (e.key === 'Enter') void saveName() }}
                 style={{ flex: 1, minWidth: 0, height: 46, borderRadius: 12, border: 0, outline: 'none', background: 'var(--k-input)', color: 'var(--k-t1)', padding: '0 14px', fontSize: 16 }} />
               <PillButton tone="blue" busy={busy} data-friend-alias-save="" onClick={() => void saveName()}>완료</PillButton>

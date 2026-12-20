@@ -1137,6 +1137,7 @@ export default function BizInquiryChat({ variant = 'page', onClose, active = tru
                 type="button"
                 onClick={goBack}
                 aria-label={t(S.back)}
+                data-native-glass="icon"
                 className="relative z-[1] flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#191F28] transition-colors active:bg-black/5"
               >
                 <ArrowBackIcon size={24} />

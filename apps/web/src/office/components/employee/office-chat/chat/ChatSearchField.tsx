@@ -7,6 +7,21 @@ import { Search } from '@/office/components/employee/jj-mono-icons'
 
 export const CHAT_SEARCH_EXIT_MS = 180
 
+/** iOS 앱 제자리 유리 다리(onelineInlineGlass)가 있나 */
+export function hasInlineGlass(): boolean {
+  return typeof window !== 'undefined' && !!(window as unknown as { webkit?: { messageHandlers?: { onelineInlineGlass?: unknown } } }).webkit?.messageHandlers?.onelineInlineGlass
+}
+
+/**
+ * 한 줄 글칸을 iOS 앱 유리 글칸으로(261219 사장 "인풋이나 버튼 등등을 전부 네이티브 리퀴드 글래스로") — input 에 펼쳐 쓴다.
+ * 보이는 칸(배경·모서리)이 input 을 감싼 div 면 그 div 에 data-native-search-shell 을 단다(앱 유리가 그 칸을 덮고 웹 칸은 숨김).
+ * autoFocus = 앱이면 웹 커서 대신 앱 글칸에 커서(웹 키보드가 먼저 떴다 바뀌지 않게). 앱이 글칸 능력(compose)이 없으면 웹 글칸 그대로.
+ * 리턴 키 글은 input 의 enterKeyHint(send·next · 그 밖 완료)를 따른다.
+ */
+export function glassField(kind: 'field' | 'compose' = 'field', autoFocus = false) {
+  return { 'data-native-glass': kind, 'data-native-search-autofocus': autoFocus ? 'true' : undefined, autoFocus: autoFocus && !hasInlineGlass() }
+}
+
 /** Keep the search mounted until its exit finishes; cancel a pending exit on reopen. */
 export function useChatSearch<T>() {
   const [search, setSearch] = useState<T | null>(null)

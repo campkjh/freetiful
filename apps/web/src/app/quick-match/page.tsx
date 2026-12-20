@@ -1592,7 +1592,7 @@ const QUICK_PROGRESS: Partial<Record<Step, { at: number; from: number; to: numbe
 function Header({ onBack, progress, right }: { onBack: () => void; progress?: { at: number; total: number; from: number; to: number }; right?: React.ReactNode }) {
   return (
     <header className="qm-header">
-      <button type="button" onClick={onBack} aria-label="뒤로"><Ic name="back" size={26} color="#191F28" /></button>
+      <button type="button" onClick={onBack} aria-label="뒤로" data-native-glass="icon"><Ic name="back" size={26} color="#191F28" /></button>
       {progress && (
         <div className="qm-progress" role="progressbar" aria-valuemin={1} aria-valuemax={progress.total} aria-valuenow={progress.at} aria-label={`전체 ${progress.total}단계 중 ${progress.at}단계`}>
           <span className="qm-progress-track">

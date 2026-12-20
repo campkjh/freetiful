@@ -83,7 +83,7 @@ function PartnerKeypadGate({ onUnlock }: { onUnlock: () => void }) {
   const dotCount = Math.max(6, entry.length);
   return (
     <div className={`pk${leaving ? ' is-leaving is-busy' : ''}`} role="dialog" aria-modal="true" aria-label="파트너 신청 비밀번호 입력">
-      <button type="button" onClick={() => router.back()} aria-label="뒤로가기" className="qd-back pk-back">
+      <button type="button" onClick={() => router.back()} aria-label="뒤로가기" className="qd-back pk-back" data-native-glass="icon" data-native-glass-surface>
         <QdBackIcon />
       </button>
       <div ref={padRef} tabIndex={-1} className={`pk-pad${shake ? ' is-shake' : ''}`}>

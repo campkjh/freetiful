@@ -228,7 +228,7 @@ export default function ReviewsPage() {
       {/* Header — iOS 앱(261014)은 상태바 칸(--ft-sat)만큼 위를 띄우고 흰 바탕이 그 뒤까지 */}
       <div className="sticky top-0 z-30 bg-white border-b border-gray-50 pt-[var(--ft-sat)]" data-native-back-header>
         <div className="flex items-center px-3 h-[52px]">
-          <button onClick={() => router.back()} className="p-1.5 active:scale-90 transition-transform">
+          <button onClick={() => router.back()} aria-label="뒤로가기" data-native-glass="icon" className="p-1.5 active:scale-90 transition-transform">
             <ChevronLeft size={26} className="text-gray-900" />
           </button>
           <h1 className="ml-1 text-[18px] font-bold text-gray-900">리뷰 전체보기</h1>

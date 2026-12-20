@@ -1383,7 +1383,7 @@ export default function ChatRoomPage({
         {/* Header skeleton — 위 여백 12, iOS 앱(261014 화면 끝까지)은 상태바 높이(--ft-sat)까지 — 진짜 머리(pt-safe)와 같은 자리 */}
         <div className="absolute left-0 right-0 top-0 z-30 px-3 pb-2 pt-[max(12px,var(--ft-sat))]">
           <div className="flex items-center gap-2 max-w-[680px] mx-auto">
-            <button onClick={() => router.back()} className="w-12 h-12 rounded-full bg-white/90 shadow-[0_4px_24px_rgba(0,0,0,0.08)] border border-gray-200/60 flex items-center justify-center shrink-0">
+            <button onClick={() => router.back()} aria-label="뒤로" data-native-glass="icon" className="w-12 h-12 rounded-full bg-white/90 shadow-[0_4px_24px_rgba(0,0,0,0.08)] border border-gray-200/60 flex items-center justify-center shrink-0">
               <ChevronLeft size={24} className="text-gray-600" />
             </button>
             <div className="flex-1 flex items-center gap-3 bg-white/90 rounded-full shadow-[0_4px_24px_rgba(0,0,0,0.08)] border border-gray-200/60 pl-1.5 pr-4 h-12">
@@ -1503,6 +1503,7 @@ export default function ChatRoomPage({
                       }
                     }}
                     aria-label="뒤로"
+                    data-native-glass="icon"
                     className="relative z-[1] flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#191F28] transition-colors active:bg-[#F2F3F5]"
                   >
                     <ChevronLeft size={24} />
@@ -1528,6 +1529,7 @@ export default function ChatRoomPage({
                 <button
                   onClick={() => setShowHeaderMenu(!showHeaderMenu)}
                   aria-label="채팅방 메뉴"
+                  data-native-glass="icon"
                   className="relative z-[1] ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#191F28] transition-colors active:bg-[#F2F3F5]"
                 >
                   <MoreVertical size={22} />
@@ -1538,11 +1540,12 @@ export default function ChatRoomPage({
                   className={`chat-room-search absolute inset-0 z-[2] flex items-center gap-1 bg-white pl-3 pr-1.5 ${searchOpen ? 'is-open' : ''}`}
                   aria-hidden={!searchOpen}
                 >
-                  <div className="relative min-w-0 flex-1">
+                  <div className="relative min-w-0 flex-1" data-native-search-shell>
                     <MonoSearchIcon size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B95A1]" />
                     <input
                       ref={searchInputRef}
                       type="search"
+                      data-native-glass="search"
                       value={searchQ}
                       tabIndex={searchOpen ? 0 : -1}
                       onChange={(e) => setSearchQ(e.target.value)}
@@ -1576,6 +1579,7 @@ export default function ChatRoomPage({
                     type="button"
                     onClick={closeSearch}
                     tabIndex={searchOpen ? 0 : -1}
+                    data-native-glass="text"
                     className="h-11 shrink-0 rounded-[12px] px-2.5 text-[16px] font-semibold text-[#4E5968] transition-colors active:bg-[#F2F4F6]"
                   >
                     닫기
