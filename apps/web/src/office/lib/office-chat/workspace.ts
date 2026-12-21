@@ -1,0 +1,179 @@
+/**
+ * 사내 워크스페이스(261221 사장 — "업무용 구글 드라이브랑 사내채팅 연동 · 스케줄 옆에 워크스페이스 · 이사진별로 조작 가능한
+ * 워크스페이스를 모바일로 · 서로 연동 · 간편한 UI · CTO 는 전부 다 볼 수 있게 · 캘린더에도 시트 내용이 알아서").
+ *
+ * 화면 ↔ 서버 약속(서버 = apps/api/src/office-chat/workspace-server.ts, 같은 /api/v1/office-chat 에 action 으로).
+ *  · 구글 쪽 = 업무용 계정에 붙인 Apps Script 웹 앱('다리') — 그 계정 드라이브의 구글 시트를 읽고 고친다(서버만 부른다).
+ *  · 이사 = office_members.exec_role(CEO·COO·CSO·CTO·CMO·CPO·CFO·본부장). 내 직함 워크스페이스만 보고 고친다.
+ *    CTO · 사내 루트 = 전부(can_all) + 연결 설정(can_setup).
+ *  · '서로 연동' = 다른 이사 시트의 담당자 칸에 내 이름·직함이 있으면 내 워크스페이스 '나에게 온 업무'에 뜨고 그 줄은 나도 고칠 수 있다.
+ *  · 캘린더 = 시트의 날짜 칸이 있는 줄은 사내 캘린더에 저절로(source 'sheet' · 그 시트를 볼 수 있는 사람에게만).
+ *
+ * 칸 번호(col)는 0부터 · 줄 번호(r)는 시트의 실제 줄(1부터 — 구글 시트 왼쪽 숫자와 같다).
+ */
+import { officeCall, type OfficeCallResult } from './client'
+
+/** 이사 직함 순서(칩 순서) */
+export const WS_ROLES = ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장'] as const
+
+/** 칸 뜻(머리글로 짐작) — 화면은 title 을 카드 제목, status 를 알약, date/end_date 를 날짜로 그린다 */
+export type WsColKind = 'title' | 'date' | 'end_date' | 'time' | 'status' | 'owner' | 'priority' | 'notes' | 'location' | 'amount' | 'text'
+
+export type WsMe = {
+  exec_role: string | null
+  /** 표시 이름(닉네임) */
+  name: string
+  /** 모든 이사 워크스페이스를 보고 고침(CTO · 루트) */
+  can_all: boolean
+  /** 구글 연결 · 폴더 등록(CTO · 루트) */
+  can_setup: boolean
+}
+
+export type WsBridge = {
+  connected: boolean
+  /** 연결된 구글 계정(다리가 알려 준 값) */
+  email: string | null
+  checked_at: string | null
+  /** 마지막 오류(사람이 읽을 말) */
+  error: string | null
+}
+
+export type WsRoleCard = {
+  role: string
+  /** 이 직함 멤버 닉네임들 */
+  names: string[]
+  /** 연결된 시트 수 */
+  files: number
+  /** 내가 볼 수 있나 */
+  can_view: boolean
+}
+
+export type WsHome = {
+  me: WsMe
+  bridge: WsBridge
+  /** WS_ROLES 순서 + 멤버가 있는 다른 직함 · can_view 아닌 것도 이름은 보인다(칩 회색) */
+  roles: WsRoleCard[]
+}
+
+export type WsSource = {
+  id: string
+  role: string
+  kind: 'folder' | 'sheet'
+  drive_id: string
+  title: string
+  url: string
+  added_at: string
+}
+
+export type WsFile = {
+  id: string
+  title: string
+  url: string
+  role: string
+  /** 폴더에서 찾은 시트면 그 폴더 이름(경로) */
+  folder: string | null
+  /** 구글이 알려 준 마지막 수정 */
+  updated_at: string | null
+  /** 서버가 마지막으로 읽은 때 · 못 읽었으면 null */
+  fetched_at: string | null
+  error: string | null
+}
+
+/** 다른 화면(역할 홈 · 캘린더)이 한 줄을 가리킬 때 */
+export type WsRowRef = {
+  file_id: string
+  file_title: string
+  role: string
+  sheet: string
+  r: number
+  title: string
+  date: string | null
+  time: string | null
+  status: string | null
+  owner: string | null
+}
+
+export type WsRoleView = {
+  role: string
+  names: string[]
+  sources: WsSource[]
+  files: WsFile[]
+  /** 오늘부터 45일 안 날짜가 있는 줄(날짜순, 최대 40) */
+  upcoming: WsRowRef[]
+  /** 다른 이사 시트에서 담당자가 나(이 직함)인 줄 — 서로 연동 */
+  assigned: WsRowRef[]
+  /** 지난 날짜인데 상태가 끝남이 아닌 줄(최대 30) */
+  overdue: WsRowRef[]
+}
+
+export type WsRow = {
+  r: number
+  cells: string[]
+  /** 날짜 칸 = 'YYYY-MM-DD'(시각 있으면 'YYYY-MM-DDTHH:mm') · 칸 번호 → 값 */
+  d?: Record<number, string>
+}
+
+export type WsSheet = {
+  name: string
+  /** 머리글 줄(실제 줄 번호) · 0 = 머리글 못 찾음(칸 이름 = A, B, C …) */
+  header_row: number
+  headers: string[]
+  kinds: Record<number, WsColKind>
+  rows: WsRow[]
+  /** 수식 칸(고치면 안 됨) — "r,col" */
+  formulas: string[]
+  /** 상태 칸에 쓰인 값들(고르기 목록) */
+  statuses: string[]
+  /** 줄이 너무 많아 잘렸나 */
+  truncated: boolean
+  /** 내가 고칠 수 있나(역할이 맞거나 can_all) · false 면 assigned 줄만 고칠 수 있다 */
+  can_edit: boolean
+}
+
+export type WsFileView = {
+  file: WsFile
+  sheets: WsSheet[]
+}
+
+export type WsBrowseItem = { id: string; title: string; kind: 'folder' | 'sheet' | 'excel' | 'other'; url: string; updated_at: string | null }
+export type WsBrowse = { folder: { id: string; title: string; url: string } | null; items: WsBrowseItem[] }
+
+export type WsSetup = {
+  bridge: WsBridge
+  /** Apps Script 에 붙여 넣을 코드(비밀값 들어 있음 — can_setup 에게만) */
+  script: string
+  sources: WsSource[]
+}
+
+/** 고친 칸 — 고치기 전 값(expect)이 시트와 다르면 CONFLICT(누가 먼저 고침) */
+export type WsCellEdit = { c: number; v: string; expect: string }
+
+type R<T> = Promise<OfficeCallResult<T>>
+const call = <T>(action: string, params: Record<string, unknown> = {}, ms = 30_000): R<T> => officeCall<T>('', action, params, ms)
+
+export const wsApi = {
+  home: () => call<WsHome>('ws_home', {}, 15_000),
+  role: (role: string, refresh = false) => call<WsRoleView>('ws_role', { role, refresh }, 45_000),
+  file: (file_id: string, refresh = false) => call<WsFileView>('ws_file', { file_id, refresh }, 45_000),
+  rowSave: (file_id: string, sheet: string, r: number, cells: WsCellEdit[]) =>
+    call<{ row: WsRow; current?: string[] }>('ws_row_save', { file_id, sheet, r, cells }, 45_000),
+  rowAdd: (file_id: string, sheet: string, cells: Array<{ c: number; v: string }>) =>
+    call<{ row: WsRow }>('ws_row_add', { file_id, sheet, cells }, 45_000),
+  rowDelete: (file_id: string, sheet: string, r: number, expect: string[]) =>
+    call<{ current?: string[] }>('ws_row_delete', { file_id, sheet, r, expect }, 45_000),
+  setup: () => call<WsSetup>('ws_setup', {}, 15_000),
+  connect: (url: string) => call<{ bridge: WsBridge }>('ws_connect', { url }, 45_000),
+  browse: (folder_id?: string) => call<WsBrowse>('ws_browse', folder_id ? { folder_id } : {}, 45_000),
+  sourceAdd: (role: string, id_or_url: string) => call<{ source: WsSource }>('ws_source_add', { role, id_or_url }, 45_000),
+  sourceRemove: (id: string) => call<Record<string, never>>('ws_source_remove', { id }, 15_000),
+  sync: () => call<{ files: number; events: number }>('ws_sync', {}, 120_000),
+}
+
+/** 끝난 상태로 치는 말(달력 할 일 완료 · 지난 일 빼기) */
+/** 서버 workspace-parse.ts DONE_WORDS 와 같게('배정 확정'·'운영 중' 은 안 끝남 · '완료 예정' 도) */
+export const WS_DONE_WORDS = ['완료', '끝', '종료', '취소', '보류', '중단', '완료됨', 'done', 'closed', 'cancel', 'canceled', 'cancelled', '계약 완료', '진행 완료']
+export const wsIsDone = (s: string | null | undefined) => {
+  const t = String(s ?? '').trim().toLowerCase()
+  if (!t || /예정|전$|필요|대기/.test(t)) return false
+  return WS_DONE_WORDS.some((w) => t === w.toLowerCase() || t.startsWith(w.toLowerCase()))
+}

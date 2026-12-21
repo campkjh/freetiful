@@ -197,8 +197,11 @@ export type OfficeEvent = {
   /** KST HH:MM · null = 종일 */
   start_time: string | null
   approximate: boolean
-  source: 'ai' | 'rule' | 'manual'
+  /** sheet = 워크스페이스 구글 시트의 날짜 줄(261221 — 고치기는 워크스페이스에서, 캘린더는 보기만) */
+  source: 'ai' | 'rule' | 'manual' | 'sheet'
   source_message_id: string | null
+  /** source 'sheet' 면 그 줄 — 눌러서 워크스페이스로(/chat?office=workspace&ws_file=…&ws_sheet=…&ws_r=…) */
+  ws?: { file_id: string; sheet: string; r: number; role: string } | null
   created_by_login: string | null
   created_at: string
   updated_at: string

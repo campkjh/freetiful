@@ -14,7 +14,7 @@ import { TossIcon } from '@/office/components/employee/office-chat/TossIcon'
 import { buildItems, DEFAULT_FILTERS, kindOf, KIND_COLOR, normalizeEvent, type CalItem } from './items'
 import { useEnterExit } from './motion'
 import { BSheet, Layer, Switch } from './Sheets'
-import { chatLink, EventRow } from './DaySheet'
+import { chatLink, EventRow, SheetTag } from './DaySheet'
 
 export type Prefs = { weekStart: 0 | 1; lunar: boolean }
 export const DEFAULT_PREFS: Prefs = { weekStart: 0, lunar: true }
@@ -69,7 +69,7 @@ export function BellSheet({ employeeId, today, onOpen, onClose }: { employeeId: 
     return list.sort((a, b) => (a.start < today ? today : a.start).localeCompare(b.start < today ? today : b.start) || a.order - b.order || (a.time ?? '').localeCompare(b.time ?? ''))
   }, [events, today])
   const ai = useMemo(() => (events ?? [])
-    .filter((e) => e.source !== 'manual' && e.created_at && nowMs - new Date(e.created_at).getTime() < 14 * 86_400_000)
+    .filter((e) => e.source !== 'manual' && e.source !== 'sheet' && e.created_at && nowMs - new Date(e.created_at).getTime() < 14 * 86_400_000)
     .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 12), [events, nowMs])
   return (
     <BSheet onClose={onClose} maxHeight="86%">
@@ -117,7 +117,7 @@ function BellRow({ it, i, label, onOpen }: { it: CalItem; i: number; label: stri
       <span className="cal-evbar" style={{ background: it.color }} />
       <span style={{ width: 44, flexShrink: 0, fontSize: 12.5, fontWeight: 700, color: label === '오늘' ? 'var(--c-blue)' : 'var(--c-t2)' }}>{label}</span>
       <span className="cal-evtxt">
-        <b style={hol ? { color: 'var(--c-sun)' } : undefined}>{it.title}{it.ai && <span className="cal-ai"><TossIcon name="twinkle" size={9} />AI</span>}</b>
+        <b style={hol ? { color: 'var(--c-sun)' } : undefined}>{it.title}{it.ai && <span className="cal-ai"><TossIcon name="twinkle" size={9} />AI</span>}<SheetTag it={it} /></b>
         <small>{hol ? '대한민국 공휴일' : it.kind === 'todo' ? `할 일${it.time ? ` · 알림 ${timeLabel(it.time)}` : ''}` : it.time ? timeLabel(it.time) : '하루 종일'}{it.ev?.remind_minutes != null ? ' · 알림 설정됨' : ''}</small>
       </span>
     </div>

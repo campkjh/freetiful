@@ -1,7 +1,7 @@
 'use client'
 /**
  * 프리티풀 채팅 탭 › 사내(261208 사장 "원라인처럼 네비게이션바 채팅에 칩 — 사내 채팅 · 스케줄 · 원라인솔루션 어드민 master 처럼 똑같이 · AI 로 구분까지").
- *  · 칩 [채팅 | 사내 채팅 | 스케줄] — 사내 멤버(office_me)에게만. 주소 ?office=chat|schedule 로 고른다(새로고침·푸시 딥링크 그대로).
+ *  · 칩 [채팅 | 사내 채팅 | 스케줄 | 워크스페이스] — 사내 멤버(office_me)에게만. 주소 ?office=chat|schedule|workspace 로 고른다(새로고침·푸시 딥링크 그대로).
  *  · 칩을 고르면 채팅 탭 **내용이 바뀐다**(원래 채팅 목록 위에 덮는 것 아님 — 사장 '덧붙여 되는 것 같다' 261208): 채팅 페이지가 이 칸만 그린다.
  *    폰 = 칩 줄 + 원라인 사내 화면(높이 = 화면 − 하단 탭바) · PC = 공통 헤더 아래 둥근 흰 칸(채팅 2단 카드와 같은 자리·높이).
  *  · 채팅방·시트는 원라인 그대로 몸 밖 포털(화면 전체 · role=dialog 라 iOS 네이티브 탭바도 숨는다).
@@ -10,6 +10,7 @@ import { useEffect } from 'react'
 import { Toaster } from 'sonner'
 import OfficeChatScreen from '@/office/components/employee/office-chat/OfficeChatScreen'
 import OfficeCalendarScreen from '@/office/components/employee/office-chat/OfficeCalendarScreen'
+import WorkspaceScreen from '@/office/components/employee/workspace/WorkspaceScreen'
 import { OfficeGate } from '@/office/components/employee/office-chat/officeKit'
 import { OfficeSessionProvider } from './OfficeSession'
 import type { OfficeMe } from './useOfficeMe'
@@ -52,7 +53,9 @@ export function OfficeTabView({ me, section, onSection }: { me: OfficeMe; sectio
         <OfficeSessionProvider me={me}>
           {section === 'office'
             ? <OfficeGate feature="chat">{(s) => <OfficeChatScreen session={s} listTitle="사내 채팅" />}</OfficeGate>
-            : <OfficeGate feature="calendar">{(s) => <OfficeCalendarScreen session={s} />}</OfficeGate>}
+            : section === 'workspace'
+              ? <OfficeGate feature="chat">{(s) => <WorkspaceScreen session={s} />}</OfficeGate>
+              : <OfficeGate feature="calendar">{(s) => <OfficeCalendarScreen session={s} />}</OfficeGate>}
         </OfficeSessionProvider>
       </div>
     </div>

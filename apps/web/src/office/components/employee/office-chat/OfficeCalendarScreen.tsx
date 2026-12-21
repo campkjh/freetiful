@@ -17,6 +17,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { useRouter } from 'next/navigation'
 import type { OfficeEvent } from '@/office/lib/office-chat/contract'
 import { kstYmd, officeCall } from '@/office/lib/office-chat/client'
 import { addDays, addMonths, DOW_KO, lunarLabel, monthWeeks } from '@/office/lib/office-chat/calendar'
@@ -53,6 +54,7 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
   const cls = useOcClass()
   const night = cls.includes('oc-night')
   const employeeId = session.employee_id
+  const router = useRouter()
   const [today, setToday] = useState(() => kstYmd())
   const [prefs, setPrefs] = useDeviceState('oc-cal-prefs-v1', DEFAULT_PREFS, isPrefs)
   const [filters, setFilters] = useDeviceState('oc-cal-filters-v1', DEFAULT_FILTERS, isFilters)
@@ -250,10 +252,21 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
   }
   const newDate = view === 'month' && !compact && selected.slice(0, 7) !== month ? firstOrToday(month) : selected
   const openItem = (it: CalItem) => { if (it.ev) openEvent(it.ev) }
-  const openEvent = (e: OfficeEvent) => setForm({ type: e.item_type === 'todo' ? 'todo' : 'event', event: e, date: e.start_date })
+  // 워크스페이스 구글 시트에서 온 일정(source 'sheet', 261221) = 폼 대신 워크스페이스 그 줄로 — 고치기·완료는 시트에서(구글 시트에 그대로 저장)
+  const openSheetRow = (e: OfficeEvent) => {
+    const ws = e.ws
+    if (!ws) { toast('워크스페이스 시트에서 온 일정이에요'); return }
+    const q = new URLSearchParams({ office: 'workspace', ws_file: ws.file_id, ws_sheet: ws.sheet, ws_r: String(ws.r) })
+    router.push(`/chat?${q.toString()}`)
+  }
+  const openEvent = (e: OfficeEvent) => {
+    if (e.source === 'sheet') { openSheetRow(e); return }
+    setForm({ type: e.item_type === 'todo' ? 'todo' : 'event', event: e, date: e.start_date })
+  }
   const toggleTodo = async (it: CalItem) => {
     const e = it.ev
     if (!e || it.kind !== 'todo') return
+    if (e.source === 'sheet') { openSheetRow(e); return }
     const done = !it.done
     const rep = e.repeat !== 'none'
     const patch = (list: OfficeEvent[]) => list.map((x) => x.id !== e.id ? x : rep

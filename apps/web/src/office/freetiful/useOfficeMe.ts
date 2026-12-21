@@ -13,6 +13,8 @@ export type OfficeMe = {
   nickname: string | null
   is_root: boolean
   perms: { chat: boolean; calendar: boolean }
+  /** 이사 직함(CEO·COO·CSO·CTO …) — 워크스페이스 칩 · 없으면 null(261221) */
+  exec_role?: string | null
 }
 type Entry = { member: boolean; me: OfficeMe | null; at: number }
 

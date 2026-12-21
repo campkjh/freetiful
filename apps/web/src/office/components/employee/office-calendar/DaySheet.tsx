@@ -12,6 +12,12 @@ import { dayTitle, timeLabel } from '@/office/lib/office-chat/calendar'
 import { hatch, type CalItem } from './items'
 import { useLatest } from './motion'
 
+/** 워크스페이스 구글 시트에서 온 일정 표시(초록 · 직함) — 누르면 워크스페이스 그 줄로(261221) */
+export function SheetTag({ it }: { it: CalItem }) {
+  if (it.ev?.source !== 'sheet') return null
+  return <span className="cal-ai" style={{ color: '#03A66A', background: 'rgba(3,166,106,.14)' }}><TossIcon name="excel" size={9} />{it.ev.ws?.role ?? '시트'}</span>
+}
+
 export type SheetDrag = { start: (y: number) => void; move: (y: number) => void; end: () => void }
 
 export function chatLink(messageId: string) {
@@ -52,7 +58,7 @@ export function EventRow({ it, onOpen, onToggle, i = 0 }: { it: CalItem; onOpen:
       )}
       <span className="cal-evtxt">
         <b style={it.done ? { textDecoration: 'line-through', color: 'var(--c-t3)' } : hol ? { color: 'var(--c-sun)' } : undefined}>
-          {it.title}{it.ai && <span className="cal-ai"><TossIcon name="twinkle" size={9} />AI</span>}
+          {it.title}{it.ai && <span className="cal-ai"><TossIcon name="twinkle" size={9} />AI</span>}<SheetTag it={it} />
         </b>
         <small>{itemSub(it)}</small>
       </span>

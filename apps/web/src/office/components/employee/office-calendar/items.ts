@@ -71,7 +71,7 @@ function itemOf(e: OfficeEvent, s: string): CalItem {
   return {
     key: e.repeat !== 'none' ? `${e.id}@${s}` : e.id, start: s, end: addDays(s, span), order: kind === 'todo' ? 2 : 1,
     ev: e, title: e.title, time: e.start_time, endTime: e.end_time, color: colorOf(e), icon: iconOf(e), kind,
-    approximate: e.approximate, done, ai: e.source !== 'manual' || !!e.source_message_id,
+    approximate: e.approximate, done, ai: (e.source !== 'manual' && e.source !== 'sheet') || !!e.source_message_id,
   }
 }
 

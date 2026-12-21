@@ -43,7 +43,7 @@ function Face({ name, photo }: { name: string; photo: string | null }) {
   return <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-[#E8F3FF] text-[16px] font-bold text-[#3182F6]">{(name || '?').slice(0, 1)}</span>
 }
 
-const EXEC_ROLES = ['CEO', 'COO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장'] as const
+const EXEC_ROLES = ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장'] as const
 
 /** 임원 직함 고르기(최종 관리자만) — 고른 것을 다시 누르면 뺀다 */
 function RolePicker({ value, onPick, disabled }: { value: string | null | undefined; onPick: (v: string | null) => void; disabled?: boolean }) {

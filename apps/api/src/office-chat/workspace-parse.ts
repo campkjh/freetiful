@@ -198,10 +198,12 @@ export function rowTitle(s: ParsedSheet, row: WsRow): string {
   return ''
 }
 
-export const DONE_WORDS = ['완료', '끝', '종료', '취소', '보류', '중단', '완료됨', 'done', 'closed', 'cancel', 'canceled', 'cancelled', '계약 완료', '진행 완료', '배정 확정', '운영 중']
+/** 끝난 상태(할 일 체크 · 지난 일 빼기) — '배정 확정'·'운영 중'은 앞으로 할 일이라 넣지 않는다 · '완료 예정'은 안 끝남 */
+export const DONE_WORDS = ['완료', '끝', '종료', '취소', '보류', '중단', '완료됨', 'done', 'closed', 'cancel', 'canceled', 'cancelled', '계약 완료', '진행 완료']
 export const isDone = (s: string | null | undefined) => {
   const t = String(s ?? '').trim().toLowerCase()
-  return !!t && DONE_WORDS.some((w) => t === w.toLowerCase() || t.startsWith(w.toLowerCase()))
+  if (!t || /예정|전$|필요|대기/.test(t)) return false
+  return DONE_WORDS.some((w) => t === w.toLowerCase() || t.startsWith(w.toLowerCase()))
 }
 
 /** 닉네임 → 담당자 칸에서 찾을 이름('김정훈이사' → '김정훈') */

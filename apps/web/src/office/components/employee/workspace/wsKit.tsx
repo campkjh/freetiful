@@ -1,0 +1,220 @@
+'use client'
+/**
+ * 사내 워크스페이스 공용 조각 — 색은 사내 키트 CSS 변수(.oc-root · 나이트 따라감), 굵기 최대 700.
+ * 직함 색 · 날짜 말 · 상대 시각 · 카드 · 알약 · 칩.
+ */
+import type { ReactNode } from 'react'
+import type { WsColKind, WsRow, WsSheet } from '@/office/lib/office-chat/workspace'
+
+export const WS_CSS = `
+.ws-root { height: 100%; display: flex; flex-direction: column; background: var(--oc-sub); }
+.ws-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 16px 10px; background: var(--oc-bg); }
+.ws-chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.ws-chips::-webkit-scrollbar { display: none; }
+.ws-chip { flex: none; height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: var(--oc-fill); color: var(--oc-t2); font-size: 14.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: transform .12s ease, background-color .15s ease; }
+.ws-chip:active { transform: scale(.95); }
+.ws-chip.on { background: var(--oc-t1); color: var(--oc-bg); font-weight: 700; }
+.ws-chip.soft { height: 30px; padding: 0 12px; font-size: 13.5px; border-radius: 15px; }
+.ws-chip.soft.on { background: var(--oc-accent-soft); color: var(--oc-accent); }
+.ws-ibtn { width: 38px; height: 38px; border-radius: 19px; border: 0; background: var(--oc-fill); color: var(--oc-t2); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; transition: transform .12s ease; }
+.ws-ibtn:active { transform: scale(.9); }
+.ws-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
+.ws-card { background: var(--oc-card); border-radius: 20px; padding: 18px; box-shadow: var(--oc-shadow-sm); }
+.ws-sec { margin-top: 22px; }
+.ws-sec-h { display: flex; align-items: center; gap: 8px; padding: 0 4px 10px; font-size: 15px; font-weight: 700; color: var(--oc-t1); }
+.ws-sec-h small { font-size: 13px; font-weight: 600; color: var(--oc-t3); }
+.ws-list { background: var(--oc-card); border-radius: 20px; overflow: hidden; box-shadow: var(--oc-shadow-sm); }
+.ws-item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 0; background: transparent; text-align: left; cursor: pointer; transition: background-color .15s ease; }
+.ws-item + .ws-item { border-top: 1px solid var(--oc-line2); }
+.ws-item:active { background: var(--oc-fill); }
+.ws-item b { display: block; font-size: 15.5px; font-weight: 600; color: var(--oc-t1); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ws-item small { display: block; margin-top: 3px; font-size: 13px; color: var(--oc-t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-date { flex: none; width: 46px; height: 50px; border-radius: 14px; background: var(--oc-fill); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.ws-date b { font-size: 16px; font-weight: 700; color: var(--oc-t1); -webkit-line-clamp: unset; display: block; }
+.ws-date small { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--oc-t3); }
+.ws-date.red { background: var(--oc-red-soft); }
+.ws-date.red b, .ws-date.red small { color: var(--oc-red); }
+.ws-date.today { background: var(--oc-accent-soft); }
+.ws-date.today b, .ws-date.today small { color: var(--oc-accent); }
+.ws-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 8px; font-size: 12.5px; font-weight: 700; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.ws-fileico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(3,166,106,.11); color: #03A66A; }
+.ws-row { width: 100%; display: block; text-align: left; border: 0; background: var(--oc-card); border-radius: 18px; padding: 15px 16px; box-shadow: var(--oc-shadow-sm); cursor: pointer; transition: transform .12s ease; }
+.ws-row + .ws-row { margin-top: 10px; }
+.ws-row:active { transform: scale(.985); }
+.ws-row-t { display: flex; align-items: flex-start; gap: 10px; }
+.ws-row-t b { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.38; color: var(--oc-t1); word-break: break-word; }
+.ws-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 13.5px; color: var(--oc-t2); }
+.ws-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.ws-kv { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 13px; line-height: 1.45; }
+.ws-kv dt { color: var(--oc-t3); white-space: nowrap; }
+.ws-kv dd { margin: 0; color: var(--oc-t2); min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.ws-search { position: relative; }
+.ws-search input { width: 100%; height: 44px; border-radius: 14px; border: 0; background: var(--oc-card); color: var(--oc-t1); font-size: 15.5px; padding: 0 14px 0 40px; outline: none; box-shadow: var(--oc-shadow-sm); }
+.ws-search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--oc-t3); }
+.ws-note { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--oc-fill); color: var(--oc-t2); font-size: 13.5px; line-height: 1.5; }
+.ws-fab { position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); height: 52px; padding: 0 20px; border-radius: 26px; border: 0; background: var(--oc-accent-fill); color: #fff; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; box-shadow: 0 8px 24px rgba(49,130,246,.35); cursor: pointer; transition: transform .12s ease; z-index: 3; }
+.ws-fab:active { transform: scale(.95); }
+.ws-lbl { display: block; margin: 16px 2px 7px; font-size: 13.5px; font-weight: 600; color: var(--oc-t3); }
+.ws-lbl em { font-style: normal; color: var(--oc-t4); margin-left: 4px; font-weight: 500; }
+.ws-ta { width: 100%; min-height: 96px; resize: vertical; font-size: 16px; line-height: 1.5; padding: 13px 16px; border-radius: 14px; border: 1.5px solid transparent; background: var(--oc-input); color: var(--oc-t1); outline: none; }
+.ws-ta:focus { border-color: var(--oc-accent-fill); background: var(--oc-card); }
+.ws-step { display: flex; gap: 12px; padding: 14px 0; }
+.ws-step + .ws-step { border-top: 1px solid var(--oc-line2); }
+.ws-step i { flex: none; width: 26px; height: 26px; border-radius: 13px; background: var(--oc-accent-soft); color: var(--oc-accent); font-style: normal; font-size: 13.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.ws-step p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--oc-t2); }
+.ws-step p b { color: var(--oc-t1); font-weight: 700; }
+.ws-spin { animation: wsSpin .9s linear infinite; }
+@keyframes wsSpin { to { transform: rotate(360deg); } }
+.ws-rise { animation: ocRise .42s cubic-bezier(.16,1,.3,1) both; }
+@media (min-width: 1024px) { .ws-body { padding-left: max(24px, calc(50% - 380px)); padding-right: max(24px, calc(50% - 380px)); } .ws-top { padding-left: 20px; padding-right: 20px; } }
+@media (prefers-reduced-motion: reduce) { .ws-rise, .ws-spin { animation: none; } }
+`
+
+/** 직함 색(칩 점 · 머리 카드 · 캘린더 색과 같게) */
+export const ROLE_COLOR: Record<string, string> = {
+  CEO: '#3182F6', COO: '#03A66A', CSO: '#E8830C', CTO: '#7C5CFF', CMO: '#F04452', CPO: '#00A7C4', CFO: '#8B6A00', 본부장: '#4E5968',
+}
+export const roleColor = (role: string) => ROLE_COLOR[role] ?? '#4E5968'
+
+const DOW = ['일', '월', '화', '수', '목', '금', '토']
+
+/** 'YYYY-MM-DD…' → { md: '12.24', dow: '수' } */
+export function dateParts(ymd: string): { md: string; dow: string; y: number } {
+  const [y, m, d] = ymd.slice(0, 10).split('-').map(Number)
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1))
+  return { md: `${m}.${d}`, dow: DOW[dt.getUTCDay()], y }
+}
+
+/** 오늘 기준 말(오늘 · 내일 · 3일 뒤 · 2일 지남) */
+export function relDayText(ymd: string, today: string): string {
+  const a = Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10))
+  const b = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10))
+  const n = Math.round((a - b) / 86_400_000)
+  if (n === 0) return '오늘'
+  if (n === 1) return '내일'
+  if (n === -1) return '어제'
+  return n > 0 ? `${n}일 뒤` : `${-n}일 지남`
+}
+
+/** ISO → '방금 · 3분 전 · 2시간 전 · 3일 전 · 12.21' */
+export function agoText(iso: string | null | undefined, nowMs: number): string {
+  if (!iso) return ''
+  const t = new Date(iso).getTime()
+  if (!Number.isFinite(t)) return ''
+  const s = Math.max(0, Math.round((nowMs - t) / 1000))
+  if (s < 60) return '방금'
+  if (s < 3600) return `${Math.floor(s / 60)}분 전`
+  if (s < 86_400) return `${Math.floor(s / 3600)}시간 전`
+  if (s < 86_400 * 7) return `${Math.floor(s / 86_400)}일 전`
+  const d = new Date(t)
+  return `${d.getMonth() + 1}.${d.getDate()}`
+}
+
+/** 'HH:MM' → '오후 2:00' */
+export function timeText(hm: string | null | undefined): string {
+  if (!hm) return ''
+  const m = /^(\d{1,2}):(\d{2})/.exec(hm)
+  if (!m) return hm
+  const h = +m[1]
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}:${m[2]}`
+}
+
+/** 상태 알약 색 — 끝남 초록 · 진행 파랑 · 대기/확인 주황 · 보류/취소 빨강 · 그 밖 회색 */
+export function statusTone(s: string): { bg: string; fg: string } {
+  const t = s.trim().toLowerCase()
+  const has = (...w: string[]) => w.some((x) => t.includes(x))
+  if (has('완료', '끝', '종료', '확정', 'done', '운영 중', '계약 완료')) return { bg: 'rgba(3,166,106,.12)', fg: 'var(--oc-ok)' }
+  if (has('보류', '취소', '중단', '지연', '실패')) return { bg: 'var(--oc-red-soft)', fg: 'var(--oc-red)' }
+  if (has('진행', '협의', '모집', '검토', 'doing', 'progress')) return { bg: 'var(--oc-accent-soft)', fg: 'var(--oc-accent)' }
+  if (has('대기', '예정', '확인', '필요', '요청', 'todo')) return { bg: 'rgba(232,131,12,.12)', fg: 'var(--oc-warn)' }
+  return { bg: 'var(--oc-fill)', fg: 'var(--oc-t2)' }
+}
+
+export function StatusPill({ s }: { s: string | null | undefined }) {
+  if (!s || !s.trim()) return null
+  const tone = statusTone(s)
+  return <span className="ws-pill" style={{ background: tone.bg, color: tone.fg }}>{s.trim()}</span>
+}
+
+export function RoleBadge({ role, size = 44 }: { role: string; size?: number }) {
+  const c = roleColor(role)
+  const long = role.length > 3
+  return (
+    <span aria-hidden style={{
+      width: size, height: size, borderRadius: Math.round(size * 0.32), flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      background: `color-mix(in srgb, ${c} 13%, transparent)`, color: c, fontWeight: 700, fontSize: Math.round(size * (long ? 0.27 : 0.32)), letterSpacing: '-0.3px',
+    }}>{role}</span>
+  )
+}
+
+export function Section({ title, sub, children, right }: { title: string; sub?: string; children: ReactNode; right?: ReactNode }) {
+  return (
+    <section className="ws-sec ws-rise">
+      <div className="ws-sec-h"><span>{title}</span>{sub && <small>{sub}</small>}{right && <span style={{ marginLeft: 'auto' }}>{right}</span>}</div>
+      {children}
+    </section>
+  )
+}
+
+/** 줄 하나의 대표 값들(카드 제목 · 상태 · 날짜 …) */
+export function rowSummary(sheet: WsSheet, row: WsRow) {
+  const colOf = (k: WsColKind) => {
+    for (const [c, kind] of Object.entries(sheet.kinds)) if (kind === k) return Number(c)
+    return -1
+  }
+  const tc = colOf('title')
+  const cells = row.cells
+  let titleCol = tc >= 0 && (cells[tc] ?? '').trim() ? tc : -1
+  if (titleCol < 0) titleCol = cells.findIndex((v, i) => (v ?? '').trim() && !['date', 'end_date', 'time', 'status'].includes(sheet.kinds[i] ?? ''))
+  if (titleCol < 0) titleCol = cells.findIndex((v) => (v ?? '').trim())
+  const dc = colOf('date'), ec = colOf('end_date'), tmc = colOf('time'), sc = colOf('status'), oc = colOf('owner'), pc = colOf('priority')
+  const dateIso = dc >= 0 ? row.d?.[dc] ?? null : null
+  const endIso = ec >= 0 ? row.d?.[ec] ?? null : null
+  const time = tmc >= 0 ? (cells[tmc] ?? '').trim() || null : dateIso && dateIso.length > 10 ? dateIso.slice(11, 16) : null
+  return {
+    titleCol,
+    title: titleCol >= 0 ? (cells[titleCol] ?? '').trim() : '',
+    date: dateIso ? dateIso.slice(0, 10) : null,
+    dateText: dc >= 0 ? (cells[dc] ?? '').trim() : '',
+    end: endIso ? endIso.slice(0, 10) : null,
+    time,
+    status: sc >= 0 ? (cells[sc] ?? '').trim() : '',
+    owner: oc >= 0 ? (cells[oc] ?? '').trim() : '',
+    priority: pc >= 0 ? (cells[pc] ?? '').trim() : '',
+    used: new Set([titleCol, dc, ec, tmc, sc, oc, pc].filter((c) => c >= 0)),
+  }
+}
+
+/** 칸 이름(머리글 없으면 A · B · C …) */
+export function colName(sheet: WsSheet, c: number): string {
+  const h = (sheet.headers[c] ?? '').trim()
+  if (h) return h
+  let n = c + 1
+  let s = ''
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26) }
+  return `${s}열`
+}
+
+/** 시트에 보이는 날짜 글자 → 'YYYY-MM-DD'(시각 있으면 'YYYY-MM-DDTHH:mm') · 못 읽으면 null(서버가 d 를 안 준 줄 — 충돌 최신값 등) */
+export function parseSheetDate(text: string | null | undefined): string | null {
+  const t = String(text ?? '').trim()
+  const m = /^(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*[.일]?(?:\s*\([^)]*\))?(?:\s+(?:(오전|오후)\s*)?(\d{1,2}):(\d{2}))?/.exec(t)
+  if (!m) return null
+  const ymd = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+  if (!m[5]) return ymd
+  let h = Number(m[5])
+  if (m[4] === '오후' && h < 12) h += 12
+  if (m[4] === '오전' && h === 12) h = 0
+  return `${ymd}T${String(h).padStart(2, '0')}:${m[6]}`
+}
+
+/** 칸 글자만 있는 줄에 날짜 칸(d)을 채운다 */
+export function rowWithDates(sheet: WsSheet, r: number, cells: string[]): WsRow {
+  const d: Record<number, string> = {}
+  for (const [c, k] of Object.entries(sheet.kinds)) {
+    if (k !== 'date' && k !== 'end_date') continue
+    const v = parseSheetDate(cells[Number(c)])
+    if (v) d[Number(c)] = v
+  }
+  return Object.keys(d).length ? { r, cells, d } : { r, cells }
+}

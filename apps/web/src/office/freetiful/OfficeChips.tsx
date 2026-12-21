@@ -1,6 +1,6 @@
 'use client'
 /**
- * 프리티풀 채팅 탭 칩 [채팅 | 사내 채팅 | 스케줄](261208) — 사내 멤버에게만. 가벼운 조각만 둔다(사내 화면 코드는 OfficeTab 이 고를 때 받는다).
+ * 프리티풀 채팅 탭 칩 [채팅 | 사내 채팅 | 스케줄 | 워크스페이스](261208 · 워크스페이스 261221) — 사내 멤버에게만. 가벼운 조각만 둔다(사내 화면 코드는 OfficeTab 이 고를 때 받는다).
  * 모양(261208 사장 견본 = 카톡 폴더 칩): 알약 · 고름=진한 바탕 흰 굵은 글자 · 안 고름=회색 바탕 · 안 읽음 수=주황빨강 알약(globals .ft-seg-*).
  */
 import { useEffect, useSyncExternalStore } from 'react'
@@ -8,16 +8,16 @@ import { useChatStore } from '@/lib/store/chat.store'
 import { officeCall } from '@/office/lib/office-chat/client'
 import type { OfficeMe } from './useOfficeMe'
 
-export type ChatSection = 'chat' | 'office' | 'schedule'
+export type ChatSection = 'chat' | 'office' | 'schedule' | 'workspace'
 
 /** 주소 ?office= → 칸 */
 export function sectionFromParam(v: string | null | undefined): ChatSection {
-  return v === 'chat' ? 'office' : v === 'schedule' ? 'schedule' : 'chat'
+  return v === 'chat' ? 'office' : v === 'schedule' ? 'schedule' : v === 'workspace' ? 'workspace' : 'chat'
 }
 
 /** 칸 → 주소(다른 쿼리는 지운다 — room·m·from 은 그 칸 안에서만 뜻이 있다) */
 export function sectionHref(s: ChatSection): string {
-  return s === 'office' ? '/chat?office=chat' : s === 'schedule' ? '/chat?office=schedule' : '/chat'
+  return s === 'office' ? '/chat?office=chat' : s === 'schedule' ? '/chat?office=schedule' : s === 'workspace' ? '/chat?office=workspace' : '/chat'
 }
 
 /* ── 사내 채팅 안 읽음 합계 — 칩이 PC·모바일 두 곳에 그려져도 부르는 건 한 번(모듈 하나가 돌린다) ── */
@@ -83,6 +83,8 @@ export function ChatSectionChips({ me, value, onChange, className = '' }: {
   const items: Array<{ key: ChatSection; label: string; badge?: number }> = [{ key: 'chat', label: '채팅', badge: chatUnread }]
   if (canChat) items.push({ key: 'office', label: '사내 채팅', badge: officeN })
   if (me.is_root || me.perms.calendar) items.push({ key: 'schedule', label: '스케줄' })
+  // 워크스페이스(261221) = 이사 직함(exec_role)이 있거나 루트 — 구글 드라이브 업무 시트를 직함별로 보고 고친다
+  if (me.is_root || me.exec_role) items.push({ key: 'workspace', label: '워크스페이스' })
   if (items.length < 2) return null
   return (
     <div role="tablist" aria-label="채팅 종류" className={`flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}>

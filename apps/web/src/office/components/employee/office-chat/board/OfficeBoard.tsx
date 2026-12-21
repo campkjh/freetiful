@@ -170,7 +170,7 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
   }
 
   const roles = useMemo(() => {
-    const base = data?.roles ?? ['CEO', 'COO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장']
+    const base = data?.roles ?? ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장']
     const extra = new Map<string, number>()
     for (const t of data?.todos ?? []) { const k = roleKey(t); if (!base.includes(k) && k !== OTHER) extra.set(k, (extra.get(k) ?? 0) + 1) }
     const hasOther = (data?.todos ?? []).some((t) => roleKey(t) === OTHER)
