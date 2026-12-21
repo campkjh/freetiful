@@ -14,9 +14,10 @@ import { randomBytes } from 'node:crypto'
 import { q, iso, withTx, isTableMissing, pgCode, type DiDb, type DiQueryable } from './shims/db'
 import { json, noNul, uuidOf, type OfficeAuthed } from './lib/server-util'
 import { bridgeScript, callBridge, BridgeError, type BridgeSettings } from './workspace-bridge'
+import { mediaAlbums, mediaPage, verifyFolderToken, forgetAlbum, DRIVE_ID_RX } from './workspace-media'
 import { parseSheet, calendarRows, colOf, rowTitle, isDone, personTokens, ownerMatches, wellFormed, type ParsedSheet, type RawSheet, type WsRow } from './workspace-parse'
 
-export const WS_ACTIONS = new Set(['ws_home', 'ws_role', 'ws_file', 'ws_row_save', 'ws_row_add', 'ws_row_delete', 'ws_setup', 'ws_connect', 'ws_browse', 'ws_source_add', 'ws_source_remove', 'ws_sync'])
+export const WS_ACTIONS = new Set(['ws_home', 'ws_role', 'ws_file', 'ws_row_save', 'ws_row_add', 'ws_row_delete', 'ws_setup', 'ws_connect', 'ws_browse', 'ws_source_add', 'ws_source_remove', 'ws_sync', 'ws_media', 'ws_media_list'])
 export const WS_ROLES = ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장']
 
 const ROLE_COLORS: Record<string, string> = {
@@ -110,9 +111,9 @@ const BRIDGE_URL_RE = /^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.
 
 // ── 시트 목록 풀기 · 내용 읽기 · 캘린더 ───────────────────────────────────────
 
-type SourceRow = { id: string; role: string; kind: 'folder' | 'sheet'; drive_id: string; title: string; url: string; added_at: string | null }
+type SourceRow = { id: string; role: string; kind: 'folder' | 'sheet' | 'media'; drive_id: string; title: string; url: string; added_at: string | null }
 const sourceOf = (x: Record<string, unknown>): SourceRow => ({
-  id: String(x.id), role: String(x.exec_role), kind: x.kind === 'folder' ? 'folder' : 'sheet', drive_id: String(x.drive_id), title: String(x.title ?? ''), url: String(x.url ?? ''), added_at: iso(x.created_at),
+  id: String(x.id), role: String(x.exec_role), kind: x.kind === 'folder' ? 'folder' : x.kind === 'media' ? 'media' : 'sheet', drive_id: String(x.drive_id), title: String(x.title ?? ''), url: String(x.url ?? ''), added_at: iso(x.created_at),
 })
 async function sourcesOf(db: DiQueryable, role?: string): Promise<SourceRow[]> {
   const r = role
@@ -166,7 +167,7 @@ async function resolveSources(db: DiQueryable, br: BridgeSettings, sources: Sour
     }
   }
   for (const s of sources) {
-    if (s.kind === 'sheet') continue
+    if (s.kind !== 'folder') continue // 사진첩(media)은 시트를 안 찾는다
     if (!force && Date.now() - (lastResolved.get(s.id) ?? 0) < RESOLVE_MS) continue
     try {
       const res = await callBridge<{ files?: BridgeFile[] }>(br, 'sheets_in', { folderId: s.drive_id, depth: 3 }, 40_000)
@@ -459,6 +460,8 @@ export async function handleWorkspaceAction(action: string, db: DiDb, auth: Auth
       case 'ws_browse': return v.canSetup ? await actBrowse(db, body) : NEED_SETUP()
       case 'ws_source_add': return v.canSetup ? await actSourceAdd(db, v, body) : NEED_SETUP()
       case 'ws_source_remove': return v.canSetup ? await actSourceRemove(db, body) : NEED_SETUP()
+      case 'ws_media': return await actMedia(db, v, body)
+      case 'ws_media_list': return await actMediaList(db, v, body)
       case 'ws_sync': {
         if (!v.canSetup) return NEED_SETUP()
         const p = runWorkspaceSync(db, true)
@@ -805,10 +808,20 @@ async function actSourceAdd(db: DiDb, v: Viewer, body: Record<string, unknown>):
   const res = await callBridge<{ file?: BridgeFile }>(br, 'file', { id }, 30_000)
   const f = res.file
   if (!f) return json(404, { ok: false, code: 'NOT_FOUND', error: '드라이브에서 찾지 못했어요' })
+  if (body.kind === 'media') {
+    if (f.kind !== 'folder') return json(400, { ok: false, code: 'NOT_FOLDER', error: '사진·영상은 폴더로 넣어 주세요' })
+    const m = await q(db, `insert into office.office_ws_sources (exec_role, kind, drive_id, title, url, added_by) values ($1, 'media', $2, $3, $4, $5)
+                           on conflict (exec_role, kind, drive_id) where deleted_at is null do update set title = excluded.title, url = excluded.url
+                           returning id, exec_role, kind, drive_id, title, url, created_at`,
+      [role, f.id ? String(f.id) : id, String(f.title ?? '').slice(0, 300), String(f.url ?? ''), v.id])
+    const ms = sourceOf(m.rows[0])
+    forgetAlbum(ms.drive_id)
+    return json(200, { ok: true, source: { ...ms, added_at: ms.added_at ?? '' } })
+  }
   if (f.kind === 'excel') return json(400, { ok: false, code: 'EXCEL', error: '엑셀 파일이에요 — 구글 시트에서 열고 [파일 › Google Sheets로 저장] 한 뒤 그 시트를 넣어 주세요' })
   if (f.kind !== 'folder' && f.kind !== 'sheet') return json(400, { ok: false, code: 'NOT_SHEET', error: '폴더나 구글 시트만 넣을 수 있어요' })
   const r = await q(db, `insert into office.office_ws_sources (exec_role, kind, drive_id, title, url, added_by) values ($1, $2, $3, $4, $5, $6)
-                         on conflict (exec_role, drive_id) where deleted_at is null do update set title = excluded.title, url = excluded.url
+                         on conflict (exec_role, kind, drive_id) where deleted_at is null do update set title = excluded.title, url = excluded.url
                          returning id, exec_role, kind, drive_id, title, url, created_at`,
     [role, f.kind, f.id ? String(f.id) : id, String(f.title ?? '').slice(0, 300), String(f.url ?? ''), v.id])
   const src = sourceOf(r.rows[0])
@@ -825,6 +838,38 @@ async function actSourceAdd(db: DiDb, v: Viewer, body: Record<string, unknown>):
     })().catch((e) => console.warn('[office-ws] 새 폴더 읽기 실패', pgCode(e) || (e as Error)?.name))
   })
   return json(200, { ok: true, source: { ...src, added_at: src.added_at ?? '' } })
+}
+
+// ── 사진·영상(사진첩 = kind 'media' · workspace-media.ts) ─────────────────────
+
+async function actMedia(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {
+  const role = str(body.role, 20)
+  if (!role) return json(400, { ok: false, code: 'BAD_ROLE', error: '직함이 필요해요' })
+  if (!canView(v, role)) return FORBID()
+  const sources = (await sourcesOf(db, role)).filter((s) => s.kind === 'media')
+  if (!sources.length) return json(200, { ok: true, role, albums: [] })
+  const br = bridgeOf(await settingsOf(db))
+  if (!br) return NOT_CONNECTED()
+  const albums = await mediaAlbums(br, sources)
+  return json(200, { ok: true, role, albums })
+}
+
+async function actMediaList(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {
+  const sid = uuidOf(body.source_id)
+  if (!sid) return json(400, { ok: false, code: 'BAD_ID', error: '사진첩 id 가 필요해요' })
+  const r = await q(db, `select id, exec_role, kind, drive_id, title, url, created_at from office.office_ws_sources where id = $1 and kind = 'media' and deleted_at is null`, [sid])
+  if (!r.rows[0]) return json(404, { ok: false, code: 'NOT_FOUND', error: '사진첩이 없어요 — 연결이 빠졌을 수 있어요' })
+  const src = sourceOf(r.rows[0])
+  if (!canView(v, src.role)) return FORBID()
+  // 하위 폴더 = 이 사진첩 목록에서 받은 폴더 열쇠가 맞을 때만
+  const sub = str(body.folder_id, 200)
+  if (sub && (!DRIVE_ID_RX.test(sub) || !verifyFolderToken(src.id, sub, str(body.ft, 64)))) return json(403, { ok: false, code: 'BAD_FOLDER', error: '이 사진첩 밖 폴더예요' })
+  const folderId = sub || src.drive_id
+  const cursor = str(body.cursor, 1000) || null
+  const br = bridgeOf(await settingsOf(db))
+  if (!br) return NOT_CONNECTED()
+  const page = await mediaPage(br, src.id, folderId, cursor)
+  return json(200, { ok: true, source: { id: src.id, role: src.role, title: src.title, url: src.url }, folder_id: folderId, ...page })
 }
 
 // ── 캘린더(server.ts 가 부른다) ──────────────────────────────────────────────

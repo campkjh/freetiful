@@ -72,6 +72,11 @@ export const WS_CSS = `
 .ws-search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--oc-t3); }
 .ws-note { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--oc-fill); color: var(--oc-t2); font-size: 13.5px; line-height: 1.5; }
 /* 줄 추가 = 동그란 + 단추(261221 사장 "+ 줄 추가 말고 + 동그라미") */
+/* 사진첩 표지(직함 홈 줄 · MediaView AlbumCover) */
+.wsm-cover { flex: none; width: 52px; height: 52px; border-radius: 14px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 1px; background: var(--ws-blue-soft); }
+.wsm-cover.one { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.wsm-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wsm-cover .wsm-ph { grid-column: 1 / -1; grid-row: 1 / -1; display: flex; align-items: center; justify-content: center; color: var(--ws-blue); }
 .ws-fab { position: absolute; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; padding: 0; border-radius: 28px; border: 0; background: var(--ws-blue); color: #fff;
   display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(49,128,247,.32); z-index: 5; cursor: pointer; transition: transform .14s ease; -webkit-tap-highlight-color: transparent; }
 .ws-fab:active { transform: scale(.95); }

@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { handleOffice } from './lib/server';
 import { officeDeps } from './office-deps';
 import { handleOfficeFile, handleOfficeUpload } from './file-server';
+import { handleWsMedia } from './workspace-media-http';
 
 /**
  * 사내 채팅·캘린더 API(원라인 /api/office-chat 이식, 261208).
@@ -11,6 +12,7 @@ import { handleOfficeFile, handleOfficeUpload } from './file-server';
  *                                     '나' = req.user.id 를 deps.authUserId 로만 넘긴다(본문 employee_id·session_token 은 handleOffice 가 지운다).
  *  PUT  /api/v1/office-chat/upload — 서명 주소(JWT 아님) · 원본 바이트(main.ts 가 이 길에 express.raw 50MB).
  *  GET  /api/v1/office-chat/file   — 서명 주소(JWT 아님) · Range 지원.
+ *  GET  /api/v1/office-chat/ws-media — 워크스페이스 사진·영상(구글 드라이브 대리) · 서명 주소(JWT 아님) · Range 지원.
  */
 @Controller('office-chat')
 export class OfficeChatController {
@@ -38,5 +40,10 @@ export class OfficeChatController {
   @Get('file')
   async file(@Req() req: ExpressRequest, @Res() res: ExpressResponse): Promise<void> {
     await handleOfficeFile(req, res);
+  }
+
+  @Get('ws-media')
+  async wsMedia(@Req() req: ExpressRequest, @Res() res: ExpressResponse): Promise<void> {
+    await handleWsMedia(req, res);
   }
 }

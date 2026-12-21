@@ -54,6 +54,7 @@ function handle_(req) {
     case 'write': return write_(req);
     case 'append': return append_(req);
     case 'delete': return delete_(req);
+    case 'token': return { ok: true, token: ScriptApp.getOAuthToken() };
   }
   return { ok: false, error: 'UNKNOWN_OP' };
 }

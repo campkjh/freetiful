@@ -6,6 +6,7 @@
  *  · 위 = 직함 글자 탭(프리티풀 홈 머리 '전체 · 남성사회자' 모양 · 볼 수 없는 직함은 흐리게 · CEO·CTO·루트는 전부) + [설정](CTO·루트)
  *  · 직함 홈 = 머리(원라인 노션 판 이사 카드 — 이름 · 직함 꼬리표 · 시트 수 · 한 줄 숫자) → 놓친 업무 · 나에게 온 업무(다른 이사 시트의 담당자 = 나) · 다가오는 일정 · 시트 목록
  *  · 새로고침 단추 없음 — 서버가 보관본으로 바로 답하고 뒤에서 구글과 맞춰 본다(checking) → 몇 초 뒤 조용히 다시 묻는다
+ *  · 사진·영상 = 직함에 '사진첩'(드라이브 폴더)을 넣으면 직함 홈 맨 아래 줄 → 누르면 사진첩 판(MediaView — 격자 · 크게 보기 · 영상 재생)
  *  · 시트를 누르면 화면 전체 판(FileView) — 줄 = 카드, 누르면 아래 시트에서 바로 고침(구글 시트에 그대로 저장)
  *  · 캘린더 딥링크 /chat?office=workspace&ws_file=…&ws_sheet=…&ws_r=… → 그 줄을 바로 연다
  * 데이터·권한 판정은 서버(ws_*) — 화면은 숨김만 한다.
@@ -15,16 +16,17 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import type { EmployeeSession } from '@/office/lib/employee/session'
 import { kstYmd } from '@/office/lib/office-chat/client'
-import { wsApi, type WsHome, type WsRoleCard, type WsRoleView, type WsRowRef, type WsFile } from '@/office/lib/office-chat/workspace'
+import { wsApi, type WsHome, type WsRoleCard, type WsRoleView, type WsRowRef, type WsFile, type WsMediaAlbum, type WsSource } from '@/office/lib/office-chat/workspace'
 import { OFFICE_CSS, useOcClass, EmptyState } from '../office-chat/officeKit'
 import { TossIcon } from '../office-chat/TossIcon'
 import { WS_CSS, Section, StatusPill, agoText, dateParts, relDayText, timeText } from './wsKit'
 import FileView, { type FileFocus } from './FileView'
 import SetupView from './SetupView'
+import MediaView, { AlbumCover, albumLine } from './MediaView'
 
 const ROLE_KEY = 'ft-ws-role-v1'
 
-type Panel = null | { kind: 'file'; file_id: string; title: string; focus: FileFocus | null } | { kind: 'setup'; role: string | null }
+type Panel = null | { kind: 'file'; file_id: string; title: string; focus: FileFocus | null } | { kind: 'setup'; role: string | null } | { kind: 'media'; source: WsSource; album: WsMediaAlbum | null }
 
 /** 주소의 딥링크(ws_file · ws_sheet · ws_r) — 한 번 읽고 지운다 */
 function readDeepLink(): { file_id: string; focus: FileFocus | null } | null {
@@ -130,6 +132,7 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
   const openRef = (it: WsRowRef) => setPanel({ kind: 'file', file_id: it.file_id, title: it.file_title, focus: { sheet: it.sheet, r: it.r } })
   const openFile = (f: WsFile) => setPanel({ kind: 'file', file_id: f.id, title: f.title, focus: null })
 
+  const closeMedia = useCallback(() => setPanel(null), [])
   const closePanel = useCallback(() => {
     setPanel(null)
     void loadHome()
@@ -204,12 +207,16 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
             onOpenRef={openRef}
             onOpenFile={openFile}
             onSetup={() => setPanel({ kind: 'setup', role })}
+            onOpenAlbum={(source, album) => setPanel({ kind: 'media', source, album })}
           />
         )}
       </div>
 
       {panel?.kind === 'file' && me && (
         <FileView fileId={panel.file_id} titleHint={panel.title} focus={panel.focus} me={me} onClose={closePanel} />
+      )}
+      {panel?.kind === 'media' && (
+        <MediaView source={panel.source} album={panel.album} onClose={closeMedia} />
       )}
       {panel?.kind === 'setup' && (
         <SetupView initialRole={panel.role} onClose={closePanel} />
@@ -219,7 +226,7 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
 }
 
 /* ── 직함 홈 ─────────────────────────────────────────────────────────────── */
-function RoleHome({ role, view, err, loading, canSetup, isMine, today, nowMs, onRetry, onOpenRef, onOpenFile, onSetup }: {
+function RoleHome({ role, view, err, loading, canSetup, isMine, today, nowMs, onRetry, onOpenRef, onOpenFile, onSetup, onOpenAlbum }: {
   role: string
   view: WsRoleView | null
   err: string | null
@@ -232,7 +239,20 @@ function RoleHome({ role, view, err, loading, canSetup, isMine, today, nowMs, on
   onOpenRef: (it: WsRowRef) => void
   onOpenFile: (f: WsFile) => void
   onSetup: () => void
+  onOpenAlbum: (source: WsSource, album: WsMediaAlbum | null) => void
 }) {
+  const media = useMemo(() => (view?.sources ?? []).filter((x) => x.kind === 'media'), [view])
+  const mediaKey = media.map((x) => x.id).join(',')
+  const [albums, setAlbums] = useState<Record<string, WsMediaAlbum>>({})
+  useEffect(() => {
+    if (!mediaKey) return
+    let alive = true
+    void wsApi.media(role).then((r) => {
+      if (!alive || !r.data?.ok) return
+      setAlbums(Object.fromEntries(r.data.albums.map((a) => [a.source_id, a])))
+    })
+    return () => { alive = false }
+  }, [role, mediaKey])
   const lastFetch = useMemo(() => {
     const ts = (view?.files ?? []).map((f) => f.fetched_at).filter((x): x is string => !!x).sort()
     return ts.length ? ts[ts.length - 1] : null
@@ -258,6 +278,7 @@ function RoleHome({ role, view, err, loading, canSetup, isMine, today, nowMs, on
   }
 
   const noSources = view.sources.length === 0 && view.files.length === 0
+  const noSheets = view.sources.every((x) => x.kind === 'media') && view.files.length === 0
   const jump = (id: string | null) => { if (id) document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
 
   return (
@@ -270,7 +291,7 @@ function RoleHome({ role, view, err, loading, canSetup, isMine, today, nowMs, on
           {isMine && <span className="ws-tag me">나</span>}
         </div>
         <div className="ws-head-s">
-          시트 {view.files.length}개{lastFetch ? ` · ${agoText(lastFetch, nowMs)} 읽음` : ''}{view.checking ? ' · 구글 확인 중' : ''}
+          시트 {view.files.length}개{media.length ? ` · 사진첩 ${media.length}개` : ''}{lastFetch ? ` · ${agoText(lastFetch, nowMs)} 읽음` : ''}{view.checking ? ' · 구글 확인 중' : ''}
         </div>
         <div className="ws-head-n">
           <button type="button" onClick={() => jump(view.overdue.length ? 'ws-sec-overdue' : null)}>놓친 업무<b style={view.overdue.length ? { color: 'var(--oc-red)' } : undefined}>{view.overdue.length}</b></button>
@@ -302,7 +323,7 @@ function RoleHome({ role, view, err, loading, canSetup, isMine, today, nowMs, on
         </Section>
       )}
 
-      {!noSources && (
+      {!noSheets && (
         <Section id="ws-sec-upcoming" title="다가오는 일정" sub={view.upcoming.length ? `${view.upcoming.length}` : undefined}>
           {view.upcoming.length === 0
             ? <div style={{ padding: '14px 2px', fontSize: 14.5, color: 'var(--oc-t3)' }}>45일 안에 날짜가 있는 업무가 없어요</div>
@@ -326,6 +347,26 @@ function RoleHome({ role, view, err, loading, canSetup, isMine, today, nowMs, on
                 <span style={{ color: 'var(--oc-t4)', display: 'flex' }}><TossIcon name="arrowRight" size={18} /></span>
               </button>
             ))}
+          </div>
+        </Section>
+      )}
+
+      {media.length > 0 && (
+        <Section id="ws-sec-media" title="사진·영상" sub={`${media.length}`} right={canSetup ? <button type="button" onClick={onSetup} style={{ border: 0, background: 'none', color: 'var(--oc-t3)', fontSize: 14, fontWeight: 600, cursor: 'pointer', padding: 0 }}>폴더 관리</button> : undefined}>
+          <div className="ws-list">
+            {media.map((m) => {
+              const a = albums[m.id]
+              return (
+                <button key={m.id} type="button" className="ws-item" onClick={() => onOpenAlbum(m, a ?? null)}>
+                  <AlbumCover album={a} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <b>{m.title}</b>
+                    <small style={a?.error ? { color: 'var(--oc-red)' } : undefined}>{albumLine(a)}</small>
+                  </span>
+                  <span style={{ color: 'var(--oc-t4)', display: 'flex' }}><TossIcon name="arrowRight" size={18} /></span>
+                </button>
+              )
+            })}
           </div>
         </Section>
       )}

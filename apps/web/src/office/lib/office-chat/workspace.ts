@@ -58,7 +58,8 @@ export type WsHome = {
 export type WsSource = {
   id: string
   role: string
-  kind: 'folder' | 'sheet'
+  /** media = 사진첩(드라이브 폴더 안 사진·영상을 앱에서 본다 · 시트 찾기·캘린더와는 따로) */
+  kind: 'folder' | 'sheet' | 'media'
   drive_id: string
   title: string
   url: string
@@ -142,6 +143,32 @@ export type WsFileView = {
 export type WsBrowseItem = { id: string; title: string; kind: 'folder' | 'sheet' | 'excel' | 'other'; url: string; updated_at: string | null }
 export type WsBrowse = { folder: { id: string; title: string; url: string } | null; items: WsBrowseItem[] }
 
+/** 사진첩 요약(직함 홈 줄) — 바로 아래 사진·영상·폴더 수 · 표지 4장(구글 그림 서버 주소) */
+export type WsMediaAlbum = { source_id: string; images: number; videos: number; folders: number; covers: string[]; more: boolean; error: string | null }
+export type WsMediaItem = {
+  id: string; name: string; kind: 'image' | 'video'; mime: string; size: number; at: string | null
+  /** 영상 길이(초) */
+  dur: number | null
+  /** 격자용 작은 그림(구글 그림 서버 · 없으면 null) */
+  thumb: string | null
+  /** 크게 보기(사진 = 큰 그림 · 영상 = 표지) */
+  view: string | null
+  /** 원본(영상 재생 · Range) — 서버 서명 주소 */
+  src: string
+  /** 내려받기 */
+  dl: string
+  /** 작은 그림 대리(구글 그림이 안 뜰 때) */
+  tp: string
+}
+export type WsMediaFolder = { id: string; name: string; ft: string }
+export type WsMediaPage = {
+  source: { id: string; role: string; title: string; url: string }
+  folder_id: string
+  folders: WsMediaFolder[]
+  items: WsMediaItem[]
+  next: string | null
+}
+
 export type WsSetup = {
   bridge: WsBridge
   /** Apps Script 에 붙여 넣을 코드(비밀값 들어 있음 — can_setup 에게만) */
@@ -168,7 +195,10 @@ export const wsApi = {
   setup: () => call<WsSetup>('ws_setup', {}, 15_000),
   connect: (url: string) => call<{ bridge: WsBridge }>('ws_connect', { url }, 45_000),
   browse: (folder_id?: string) => call<WsBrowse>('ws_browse', folder_id ? { folder_id } : {}, 45_000),
-  sourceAdd: (role: string, id_or_url: string) => call<{ source: WsSource }>('ws_source_add', { role, id_or_url }, 45_000),
+  sourceAdd: (role: string, id_or_url: string, kind?: 'media') => call<{ source: WsSource }>('ws_source_add', kind ? { role, id_or_url, kind } : { role, id_or_url }, 45_000),
+  media: (role: string) => call<{ role: string; albums: WsMediaAlbum[] }>('ws_media', { role }, 45_000),
+  mediaList: (source_id: string, folder?: { id: string; ft: string } | null, cursor?: string | null) =>
+    call<WsMediaPage>('ws_media_list', { source_id, ...(folder ? { folder_id: folder.id, ft: folder.ft } : {}), ...(cursor ? { cursor } : {}) }, 45_000),
   sourceRemove: (id: string) => call<Record<string, never>>('ws_source_remove', { id }, 15_000),
   /** 20초 안에 끝나면 숫자 · 아니면 running(뒤에서 계속) */
   sync: () => call<{ files: number; events: number; running?: boolean }>('ws_sync', {}, 60_000),

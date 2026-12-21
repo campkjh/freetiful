@@ -27,7 +27,7 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
   const [role, setRole] = useState<string>(initialRole && (WS_ROLES as readonly string[]).includes(initialRole) ? initialRole : 'CEO')
   const [paste, setPaste] = useState('')
   const [adding, setAdding] = useState(false)
-  const [browse, setBrowse] = useState(false)
+  const [browse, setBrowse] = useState<null | 'sheet' | 'media'>(null)
   const [syncing, setSyncing] = useState(false)
   const [nowMs, setNowMs] = useState(() => Date.now())
 
@@ -71,16 +71,16 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
     void load()
   }
 
-  const addSource = async (idOrUrl: string, label?: string) => {
+  const addSource = async (idOrUrl: string, label?: string, kind?: 'media') => {
     const v = idOrUrl.trim()
     if (!v) return false
     setAdding(true)
-    const r = await wsApi.sourceAdd(role, v)
+    const r = await wsApi.sourceAdd(role, v, kind)
     setAdding(false)
     if (!r.data?.ok || !r.data.source) { toast.error(r.data?.error ?? '등록하지 못했어요'); return false }
     const s = r.data.source
     setData((d) => d && ({ ...d, sources: [...d.sources.filter((x) => x.id !== s.id), s] }))
-    toast.success(`${role}에 ‘${label ?? s.title}’ 연결했어요`)
+    toast.success(`${role}에 ‘${label ?? s.title}’ ${s.kind === 'media' ? '사진첩으로 ' : ''}연결했어요`)
     return true
   }
 
@@ -183,7 +183,7 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
 
             {/* 직함별 폴더 · 시트 */}
             <section className="ws-sec ws-rise">
-              <div className="ws-sec-h"><span>직함별 폴더 · 시트</span><small>폴더를 넣으면 안의 시트를 전부 찾아요</small></div>
+              <div className="ws-sec-h"><span>직함별 폴더 · 시트 · 사진첩</span><small>폴더를 넣으면 안의 시트를 전부 찾아요</small></div>
               <div className="ws-chips" style={{ paddingBottom: 10 }}>
                 {WS_ROLES.map((r) => (
                   <button key={r} type="button" className={`ws-chip soft${role === r ? ' on' : ''}`} onClick={() => setRole(r)}>
@@ -196,12 +196,12 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
                 {roleSources.length === 0 && <div style={{ padding: '16px', fontSize: 14, color: 'var(--oc-t3)' }}>{role}에 연결된 폴더·시트가 없어요</div>}
                 {roleSources.map((s) => (
                   <div key={s.id} className="ws-item" style={{ cursor: 'default' }}>
-                    <span className="ws-fileico" style={s.kind === 'folder' ? { background: 'rgba(49,130,246,.10)', color: 'var(--oc-accent)' } : undefined}>
-                      <TossIcon name={s.kind === 'folder' ? 'folder' : 'excel'} size={20} />
+                    <span className="ws-fileico" style={s.kind === 'folder' || s.kind === 'media' ? { background: 'rgba(49,130,246,.10)', color: 'var(--oc-accent)' } : undefined}>
+                      <TossIcon name={s.kind === 'folder' ? 'folder' : s.kind === 'media' ? 'picture' : 'excel'} size={20} />
                     </span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <b>{s.title}</b>
-                      <small>{s.kind === 'folder' ? '폴더 · 안의 시트 전부' : '시트 하나'}</small>
+                      <small>{s.kind === 'folder' ? '폴더 · 안의 시트 전부' : s.kind === 'media' ? '사진첩 · 안의 사진·영상을 앱에서 보기' : '시트 하나'}</small>
                     </span>
                     <button type="button" className="ws-ibtn" aria-label={`${s.title} 연결 빼기`} onClick={() => void removeSource(s)} style={{ width: 34, height: 34 }}>
                       <TossIcon name="close" size={16} />
@@ -210,8 +210,11 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
                 ))}
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <button type="button" className="oc-btn primary sm oc-press" disabled={!connected} onClick={() => setBrowse(true)}>
-                  <TossIcon name="folder" size={18} />드라이브에서 고르기
+                <button type="button" className="oc-btn primary sm oc-press" disabled={!connected} onClick={() => setBrowse('sheet')}>
+                  <TossIcon name="folder" size={18} />시트 고르기
+                </button>
+                <button type="button" className="oc-btn secondary sm oc-press" disabled={!connected} onClick={() => setBrowse('media')}>
+                  <TossIcon name="picture" size={18} />사진·영상 폴더
                 </button>
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
@@ -240,8 +243,9 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
       </div>
 
       {browse && (
-        <DriveBrowser role={role} added={new Set((data?.sources ?? []).filter((s) => s.role === role).map((s) => s.drive_id))}
-          onAdd={(it) => addSource(it.id, it.title)} onClose={() => setBrowse(false)} />
+        <DriveBrowser role={role} mode={browse}
+          added={new Set((data?.sources ?? []).filter((s) => s.role === role && (browse === 'media' ? s.kind === 'media' : s.kind !== 'media')).map((s) => s.drive_id))}
+          onAdd={(it) => addSource(it.id, it.title, browse === 'media' ? 'media' : undefined)} onClose={() => setBrowse(null)} />
       )}
     </div>,
     document.body,
@@ -249,9 +253,11 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
 }
 
 /* ── 드라이브 둘러보기 ────────────────────────────────────────────────────── */
-function DriveBrowser({ role, added, onAdd, onClose }: {
-  role: string; added: Set<string>; onAdd: (it: WsBrowseItem) => Promise<boolean>; onClose: () => void
+function DriveBrowser({ role, mode, added, onAdd, onClose }: {
+  /** media = 사진첩으로 넣기(폴더만) */
+  role: string; mode: 'sheet' | 'media'; added: Set<string>; onAdd: (it: WsBrowseItem) => Promise<boolean>; onClose: () => void
 }) {
+  const media = mode === 'media'
   const [stack, setStack] = useState<Array<{ id: string | null; title: string }>>([{ id: null, title: '내 드라이브' }])
   const [data, setData] = useState<WsBrowse | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -259,7 +265,9 @@ function DriveBrowser({ role, added, onAdd, onClose }: {
   const [done, setDone] = useState<Set<string>>(() => new Set())
   const cur = stack[stack.length - 1]
   /** 지금 폴더나 그 위 폴더가 이미 연결됨 = 안의 시트는 따로 넣을 필요 없음 */
-  const covered = stack.some((s) => !!s.id && (added.has(s.id) || done.has(s.id)))
+  const covered = !media && stack.some((s) => !!s.id && (added.has(s.id) || done.has(s.id)))
+  /** 사진첩 모드 — 지금 폴더가 이미 사진첩 */
+  const curAdded = !!cur.id && (added.has(cur.id) || done.has(cur.id))
 
   useEffect(() => {
     let alive = true
@@ -295,13 +303,22 @@ function DriveBrowser({ role, added, onAdd, onClose }: {
               <button type="button" className="ws-ibtn" aria-label="위 폴더" onClick={() => setStack((s) => s.slice(0, -1))}><TossIcon name="back" size={20} /></button>
             )}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: roleColor(role) }}>{role}에 연결</div>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: roleColor(role) }}>{role}에 {media ? '사진첩 연결' : '연결'}</div>
               <div style={{ fontSize: 19, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cur.title}</div>
             </div>
+            {media && cur.id && curAdded && (
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--oc-ok)', display: 'flex', alignItems: 'center', gap: 3, whiteSpace: 'nowrap' }}><TossIcon name="check" size={15} />사진첩 연결됨</span>
+            )}
+            {media && cur.id && !curAdded && (
+              <button type="button" className="ws-chip soft on" disabled={busy === cur.id}
+                onClick={() => void add({ id: cur.id!, title: cur.title, kind: 'folder', url: data?.folder?.url ?? '', updated_at: null })}>
+                이 폴더를 사진첩으로
+              </button>
+            )}
             {cur.id && covered && (
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--oc-ok)', display: 'flex', alignItems: 'center', gap: 3, whiteSpace: 'nowrap' }}><TossIcon name="check" size={15} />폴더 연결됨</span>
             )}
-            {cur.id && !covered && (
+            {!media && cur.id && !covered && (
               <button type="button" className="ws-chip soft on" disabled={busy === cur.id}
                 onClick={() => void add({ id: cur.id!, title: cur.title, kind: 'folder', url: data?.folder?.url ?? '', updated_at: null })}>
                 이 폴더 통째로
@@ -321,7 +338,7 @@ function DriveBrowser({ role, added, onAdd, onClose }: {
               <div className="ws-list" style={{ boxShadow: 'none', background: 'var(--oc-fill)' }}>
                 {items.map((it) => {
                   const isAdded = added.has(it.id) || done.has(it.id)
-                  const canAdd = it.kind === 'folder' || it.kind === 'sheet'
+                  const canAdd = media ? it.kind === 'folder' : it.kind === 'folder' || it.kind === 'sheet'
                   return (
                     <div key={it.id} className="ws-item" role={it.kind === 'folder' ? 'button' : undefined}
                       style={{ cursor: it.kind === 'folder' ? 'pointer' : 'default' }}
@@ -330,8 +347,8 @@ function DriveBrowser({ role, added, onAdd, onClose }: {
                         <TossIcon name={it.kind === 'folder' ? 'folder' : it.kind === 'other' ? 'file' : 'excel'} size={19} />
                       </span>
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        <b style={it.kind === 'other' || it.kind === 'excel' ? { color: 'var(--oc-t3)' } : undefined}>{it.title}</b>
-                        <small>{it.kind === 'folder' ? '폴더' : it.kind === 'sheet' ? '구글 시트' : it.kind === 'excel' ? '엑셀 파일 — 구글 시트로 변환하면 연결돼요' : '시트가 아니에요'}</small>
+                        <b style={it.kind === 'other' || it.kind === 'excel' || (media && it.kind !== 'folder') ? { color: 'var(--oc-t3)' } : undefined}>{it.title}</b>
+                        <small>{it.kind === 'folder' ? '폴더' : media ? '폴더를 골라 주세요' : it.kind === 'sheet' ? '구글 시트' : it.kind === 'excel' ? '엑셀 파일 — 구글 시트로 변환하면 연결돼요' : '시트가 아니에요'}</small>
                       </span>
                       {canAdd && covered && !isAdded && it.kind === 'sheet' && <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--oc-t4)', whiteSpace: 'nowrap' }}>폴더로 연결됨</span>}
                       {canAdd && !(covered && !isAdded && it.kind === 'sheet') && (isAdded
