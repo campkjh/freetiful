@@ -896,7 +896,6 @@ final class RailActionCluster: UIView {
     private let usesNativeGlass = LiquidGlassEffectFactory.supportsNativeLiquidGlass
     private let surface = UIVisualEffectView(effect: LiquidGlassEffectFactory.bizSurfaceEffect(interactive: true))
     private let tint = UIView()
-    private let dotView = UIView()
     private var buttons: [UIButton] = []
     private(set) var actions: [Action] = []
 
@@ -921,10 +920,6 @@ final class RailActionCluster: UIView {
         tint.isUserInteractionEnabled = false
         tint.backgroundColor = UIColor.white.withAlphaComponent(usesNativeGlass ? 0 : 0.62)
         surface.contentView.addSubview(tint)
-        dotView.isUserInteractionEnabled = false
-        dotView.backgroundColor = UIColor(red: 0xF0 / 255, green: 0x44 / 255, blue: 0x52 / 255, alpha: 1)
-        dotView.layer.cornerRadius = 3
-        dotView.isHidden = true
         accessibilityElements = []
     }
 
@@ -936,9 +931,7 @@ final class RailActionCluster: UIView {
         buttons.forEach { $0.removeFromSuperview() }
         buttons = next.map { action in
             let button = UIButton(type: .system)
-            let name = action == .bell ? "bell" : "magnifyingglass"
-            button.setImage(UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)), for: .normal)
-            button.tintColor = UIColor(red: 0x19 / 255, green: 0x1F / 255, blue: 0x28 / 255, alpha: 1)
+            button.setImage(Self.icon(action, dot: false), for: .normal)
             button.accessibilityLabel = action == .bell ? "알림" : "검색"
             button.addAction(UIAction { [weak self] _ in
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -947,7 +940,6 @@ final class RailActionCluster: UIView {
             surface.contentView.addSubview(button)
             return button
         }
-        if let bell = next.firstIndex(of: .bell) { buttons[bell].addSubview(dotView) }
         accessibilityElements = buttons
         applyDot()
         setNeedsLayout()
@@ -955,10 +947,69 @@ final class RailActionCluster: UIView {
 
     private func applyDot() {
         let has = showsDot && actions.contains(.bell)
-        dotView.isHidden = !has
-        if let bell = actions.firstIndex(of: .bell) {
+        if let bell = actions.firstIndex(of: .bell), bell < buttons.count {
+            buttons[bell].setImage(Self.icon(.bell, dot: has), for: .normal)
             buttons[bell].accessibilityValue = has ? "새 알림" : nil
         }
+    }
+
+    /// 웹 머리줄 종 · 돋보기(components/icons/HeaderIcons.tsx — 사장 시안 3배 캔버스 좌표)를 그대로 그린다.
+    /// 한 칸 132 = 44pt, 선 #191F28 종 6 · 돋보기 6.8, 빨간 점 #EC6964 는 종 오른쪽 위에 떨어져
+    private static var iconCache: [String: UIImage] = [:]
+    static func icon(_ action: Action, dot: Bool) -> UIImage {
+        let key = "\(action.rawValue)-\(dot)"
+        if let hit = iconCache[key] { return hit }
+        let size: CGFloat = 44, unit = size / 132
+        let ink = UIColor(red: 0x19 / 255, green: 0x1F / 255, blue: 0x28 / 255, alpha: 1)
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.opaque = false
+        let image = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format).image { ctx in
+            let cg = ctx.cgContext
+            cg.scaleBy(x: unit, y: unit)
+            ink.setStroke()
+            switch action {
+            case .bell:
+                cg.translateBy(x: -44, y: -20.5)
+                let body = UIBezierPath()
+                body.move(to: CGPoint(x: 83, y: 88))
+                body.addLine(to: CGPoint(x: 83, y: 78))
+                body.addArc(withCenter: CGPoint(x: 110, y: 78), radius: 27, startAngle: .pi, endAngle: .pi * 2, clockwise: true)
+                body.addLine(to: CGPoint(x: 137, y: 88))
+                body.addLine(to: CGPoint(x: 141.3, y: 95))
+                body.addCurve(to: CGPoint(x: 137, y: 105), controlPoint1: CGPoint(x: 143, y: 97.8), controlPoint2: CGPoint(x: 141.5, y: 105))
+                body.addLine(to: CGPoint(x: 83, y: 105))
+                body.addCurve(to: CGPoint(x: 78.7, y: 95), controlPoint1: CGPoint(x: 78.5, y: 105), controlPoint2: CGPoint(x: 77, y: 97.8))
+                body.close()
+                body.lineWidth = 6
+                body.lineJoinStyle = .round
+                body.stroke()
+                let clapper = UIBezierPath()
+                clapper.move(to: CGPoint(x: 97, y: 105))
+                clapper.addLine(to: CGPoint(x: 97, y: 109))
+                clapper.addArc(withCenter: CGPoint(x: 110, y: 109), radius: 13, startAngle: .pi, endAngle: 0, clockwise: false)
+                clapper.addLine(to: CGPoint(x: 123, y: 105))
+                clapper.lineWidth = 6
+                clapper.lineJoinStyle = .round
+                clapper.stroke()
+                if dot {
+                    UIColor(red: 0xEC / 255, green: 0x69 / 255, blue: 0x64 / 255, alpha: 1).setFill()
+                    UIBezierPath(arcCenter: CGPoint(x: 148, y: 47.5), radius: 10.75, startAngle: 0, endAngle: .pi * 2, clockwise: true).fill()
+                }
+            case .search:
+                cg.translateBy(x: -176, y: -20)
+                let lens = UIBezierPath(arcCenter: CGPoint(x: 236, y: 80), radius: 26.5, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+                lens.lineWidth = 6.8
+                lens.stroke()
+                let handle = UIBezierPath()
+                handle.move(to: CGPoint(x: 254.7, y: 98.7))
+                handle.addLine(to: CGPoint(x: 274.1, y: 118.1))
+                handle.lineWidth = 6.8
+                handle.lineCapStyle = .round
+                handle.stroke()
+            }
+        }.withRenderingMode(.alwaysOriginal)
+        iconCache[key] = image
+        return image
     }
 
     override func layoutSubviews() {
@@ -971,10 +1022,6 @@ final class RailActionCluster: UIView {
         #endif
         for (index, button) in buttons.enumerated() {
             button.frame = CGRect(x: 0, y: Self.padY + CGFloat(index) * Self.slot, width: bounds.width, height: Self.slot)
-        }
-        if let bell = actions.firstIndex(of: .bell), bell < buttons.count {
-            let b = buttons[bell].bounds
-            dotView.frame = CGRect(x: b.midX + 5, y: b.midY - 11, width: 6, height: 6)
         }
     }
 }
