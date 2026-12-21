@@ -4,6 +4,7 @@
  *  · 저장 = 고친 칸만 { c, v, expect(고치기 전 값) } → 서버가 구글 시트에 쓰기 전에 지금 값과 맞춰 본다(누가 먼저 고쳤으면 CONFLICT → 최신값으로 바꿔 줌)
  *  · 수식 칸은 못 고친다(보기만) · 날짜 칸 = 날짜 고르기(값은 'YYYY-MM-DD') · 상태 칸 = 쓰인 값 칩 + 직접 쓰기
  *  · 내 직함 시트가 아니면(can_edit=false) 담당자 칸에 내 이름·직함이 있는 줄만 고친다(서버가 다시 막는다)
+ *  · 새 줄 추가(261221 사장 "필수 선택 넣어줘") = 칸마다 필수(제목 · 날짜)/선택/자동(순번·id 는 다음 값을 미리 채움) · 필수가 비면 안 넣는다
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -122,7 +123,7 @@ export default function FileView({ fileId, titleHint, focus, me, onClose }: {
   if (typeof document === 'undefined') return null
   return createPortal(
     <div className={`${cls} oc-panel`} role="dialog" aria-modal="true" aria-label={title} data-pull-refresh-ignore
-      style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', flexDirection: 'column', background: 'var(--oc-sub)', animation: closing ? 'ocOut .26s cubic-bezier(.4,0,1,1) forwards' : undefined }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', flexDirection: 'column', background: 'var(--oc-bg)', animation: closing ? 'ocOut .26s cubic-bezier(.4,0,1,1) forwards' : undefined }}>
       <style>{OFFICE_CSS}</style>
       <style>{WS_CSS}</style>
 
@@ -295,6 +296,30 @@ function FragmentKV({ k, v }: { k: string; v: string }) {
   return (<><dt>{k}</dt><dd>{v}</dd></>)
 }
 
+/* ── 새 줄 규칙 — 필수 · 선택 · 자동 ─────────────────────────────────────── */
+type Need = 'need' | 'opt' | 'auto'
+const AUTO_HEAD = /^(순번|번호|연번|no\.?|#|id)$/i
+
+function addRules(sheet: WsSheet, ncol: number): { need: Need[]; auto: string[] } {
+  const head = (c: number) => (sheet.headers[c] ?? '').replace(/\s+/g, '').trim()
+  const need: Need[] = Array.from({ length: ncol }, () => 'opt')
+  const auto: string[] = Array.from({ length: ncol }, () => '')
+  for (let c = 0; c < ncol; c++) {
+    if (!AUTO_HEAD.test(head(c))) continue
+    need[c] = 'auto'
+    if (/^id$/i.test(head(c))) { auto[c] = `ws${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`; continue }
+    const nums = sheet.rows.map((r) => Number(String(r.cells[c] ?? '').trim())).filter((n) => Number.isInteger(n) && n >= 0)
+    auto[c] = String(nums.length ? Math.max(...nums) + 1 : sheet.rows.length + 1)
+  }
+  const kindCol = (k: string) => Number(Object.entries(sheet.kinds).find(([c, kind]) => kind === k && need[Number(c)] !== 'auto')?.[0] ?? -1)
+  let tc = kindCol('title')
+  if (tc < 0) tc = Array.from({ length: ncol }, (_, c) => c).find((c) => need[c] !== 'auto' && !['date', 'end_date', 'time', 'status', 'amount'].includes(sheet.kinds[c] ?? '')) ?? -1
+  if (tc >= 0) need[tc] = 'need'
+  const dc = kindCol('date')
+  if (dc >= 0) need[dc] = 'need'
+  return { need, auto }
+}
+
 /* ── 고치기 시트 ─────────────────────────────────────────────────────────── */
 function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, onConflict, onDeleted, onClose }: {
   fileId: string
@@ -319,8 +344,10 @@ function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, 
     if (k === 'date' || k === 'end_date') return r.d?.[c] ?? parseSheetDate(r.cells[c]) ?? r.cells[c] ?? ''
     return r.cells[c] ?? ''
   }, [sheet.kinds])
+  const rules = useMemo(() => (row ? null : addRules(sheet, ncol)), [row, sheet, ncol])
   const [base, setBase] = useState<WsRow | null>(row)
-  const [draft, setDraft] = useState<string[]>(() => cols.map((c) => initial(c, row)))
+  const [draft, setDraft] = useState<string[]>(() => cols.map((c) => (row ? initial(c, row) : rules?.auto[c] ?? '')))
+  const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
   const [conflict, setConflict] = useState(false)
@@ -332,6 +359,8 @@ function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, 
   const save = async (close: () => void) => {
     if (saving) return
     if (!row) {
+      const missing = cols.filter((c) => rules?.need[c] === 'need' && !(draft[c] ?? '').trim())
+      if (missing.length) { setTried(true); toast.error(`필수 칸을 채워 주세요 — ${missing.map((c) => colName(sheet, c)).join(', ')}`); return }
       const cells = cols.filter((c) => (draft[c] ?? '').trim()).map((c) => ({ c, v: draft[c].trim() }))
       if (!cells.length) { toast('한 칸 이상 적어 주세요'); return }
       setSaving(true)
@@ -408,6 +437,7 @@ function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, 
           <div style={{ marginTop: 4 }}>
             {cols.map((c) => (
               <Field key={c} label={colName(sheet, c)} kind={sheet.kinds[c] ?? 'text'} value={draft[c] ?? ''} display={base?.cells[c] ?? ''}
+                need={rules?.need[c]} miss={tried && rules?.need[c] === 'need' && !(draft[c] ?? '').trim()}
                 statuses={sheet.statuses} readOnly={!editable || isFormula(c)} formula={isFormula(c)} changed={!!row && changed.includes(c)}
                 onChange={(v) => setDraft((d) => { const n = d.slice(); n[c] = v; return n })} />
             ))}
@@ -435,12 +465,17 @@ function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, 
   )
 }
 
-function Field({ label, kind, value, display, statuses, readOnly, formula, changed, onChange }: {
-  label: string; kind: string; value: string; display: string; statuses: string[]; readOnly: boolean; formula: boolean; changed: boolean; onChange: (v: string) => void
+function Field({ label, kind, value, display, statuses, readOnly, formula, changed, need, miss, onChange }: {
+  label: string; kind: string; value: string; display: string; statuses: string[]; readOnly: boolean; formula: boolean; changed: boolean
+  need?: Need; miss?: boolean; onChange: (v: string) => void
 }) {
   const lbl = (
-    <span className="ws-lbl" style={changed ? { color: 'var(--oc-accent)' } : undefined}>
-      {label}{formula && <em>수식 · 시트에서 계산돼요</em>}{changed && !formula && <em style={{ color: 'var(--oc-accent)' }}>고침</em>}
+    <span className={`ws-lbl${miss ? ' miss' : ''}`} style={changed ? { color: 'var(--ws-blue)' } : undefined}>
+      {label}
+      {need === 'need' && <span className="ws-need">필수</span>}
+      {need === 'opt' && <span className="ws-need opt">선택</span>}
+      {need === 'auto' && <span className="ws-need auto">자동</span>}
+      {formula && <em>수식 · 시트에서 계산돼요</em>}{changed && !formula && <em style={{ color: 'var(--ws-blue)' }}>고침</em>}
     </span>
   )
   if (readOnly) {

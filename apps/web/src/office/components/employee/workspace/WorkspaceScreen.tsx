@@ -3,7 +3,7 @@
  * 사내 워크스페이스(261221 사장 — "구글 드라이브 업무 시트를 폴더 뒤져 하나하나 찾지 말고, 스케줄 옆 '워크스페이스'에서
  * 이사진(CEO·COO·CSO·CMO …)이 한 번에 보고 앱 안에서 고치게 · 서로 연동 · 아주 간편하게 · CTO 는 전부 다 보이게").
  *
- *  · 위 = 직함 칩(내가 볼 수 있는 것만 진하게 · CTO·루트는 전부) + [설정](CTO·루트)
+ *  · 위 = 직함 글자 탭(프리티풀 홈 머리 '전체 · 남성사회자' 모양 · 볼 수 없는 직함은 흐리게 · CEO·CTO·루트는 전부) + [설정](CTO·루트)
  *  · 직함 홈 = 머리 카드(직함 · 사람 · 시트 수 · 동기화) → 놓친 업무 · 나에게 온 업무(다른 이사 시트의 담당자 = 나) · 다가오는 일정 · 시트 목록
  *  · 시트를 누르면 화면 전체 판(FileView) — 줄 = 카드, 누르면 아래 시트에서 바로 고침(구글 시트에 그대로 저장)
  *  · 캘린더 딥링크 /chat?office=workspace&ws_file=…&ws_sheet=…&ws_r=… → 그 줄을 바로 연다
@@ -17,7 +17,7 @@ import { kstYmd } from '@/office/lib/office-chat/client'
 import { wsApi, type WsHome, type WsRoleCard, type WsRoleView, type WsRowRef, type WsFile } from '@/office/lib/office-chat/workspace'
 import { OFFICE_CSS, useOcClass, EmptyState } from '../office-chat/officeKit'
 import { TossIcon } from '../office-chat/TossIcon'
-import { WS_CSS, RoleBadge, Section, StatusPill, agoText, dateParts, relDayText, roleColor, timeText } from './wsKit'
+import { WS_CSS, RoleBadge, Section, StatusPill, agoText, dateParts, relDayText, timeText } from './wsKit'
 import FileView, { type FileFocus } from './FileView'
 import SetupView from './SetupView'
 
@@ -101,7 +101,7 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
     if (!role) return
     try { window.localStorage.setItem(ROLE_KEY, role) } catch { /* 저장 못 해도 그만 */ }
     // 고른 칩이 칩 줄 밖이면 보이게(칩 줄만 옆으로 — 페이지는 안 움직인다)
-    const chip = document.querySelector<HTMLElement>(`.ws-chips [data-ws-role="${CSS.escape(role)}"]`)
+    const chip = document.querySelector<HTMLElement>(`.ws-tabs [data-ws-role="${CSS.escape(role)}"]`)
     const row = chip?.parentElement
     if (chip && row) {
       const l = chip.offsetLeft - row.offsetLeft
@@ -143,25 +143,23 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
       <style>{WS_CSS}</style>
 
       <div className="ws-top">
-        <div className="ws-chips" role="tablist" aria-label="이사 직함">
-          {!home && !homeErr && [0, 1, 2, 3].map((i) => <span key={i} className="oc-skel" style={{ flex: 'none', width: 64, height: 34, borderRadius: 17 }} />)}
+        <div className="ws-tabs" role="tablist" aria-label="이사 직함">
+          {!home && !homeErr && [0, 1, 2, 3].map((i) => <span key={i} className="oc-skel" style={{ flex: 'none', width: 40, height: 20, borderRadius: 7, marginTop: 10 }} />)}
           {chips.map((c) => (
             <button key={c.role} type="button" role="tab" aria-selected={role === c.role} data-ws-role={c.role}
-              className={`ws-chip${role === c.role ? ' on' : ''}`}
-              style={c.can_view ? undefined : { opacity: 0.42 }}
+              className={`ws-tab${role === c.role ? ' on' : ''}${c.can_view ? '' : ' off'}`}
               onClick={() => {
-                if (!c.can_view) { toast(`${c.role} 워크스페이스는 ${c.role}와 CTO만 볼 수 있어요`); return }
+                if (!c.can_view) { toast(`${c.role} 워크스페이스는 ${c.role}·대표·CTO만 볼 수 있어요`); return }
                 setRole(c.role)
               }}>
-              <span aria-hidden style={{ width: 7, height: 7, borderRadius: 4, background: roleColor(c.role), opacity: role === c.role ? 1 : 0.8 }} />
               {c.role}
-              {c.role === me?.exec_role && <span style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7 }}>나</span>}
+              {c.role === me?.exec_role && <i aria-label="내 직함" />}
             </button>
           ))}
         </div>
         {me?.can_setup && (
-          <button type="button" className="ws-ibtn" aria-label="구글 드라이브 연결 설정" onClick={() => setPanel({ kind: 'setup', role })}>
-            <TossIcon name="setting" size={20} />
+          <button type="button" className="oc-ibtn" aria-label="구글 드라이브 연결 설정" onClick={() => setPanel({ kind: 'setup', role })}>
+            <TossIcon name="setting" size={22} />
           </button>
         )}
       </div>
@@ -239,7 +237,6 @@ function RoleHome({ role, view, err, loading, refreshing, canSetup, connected, i
   onOpenFile: (f: WsFile) => void
   onSetup: () => void
 }) {
-  const c = roleColor(role)
   const lastFetch = useMemo(() => {
     const ts = (view?.files ?? []).map((f) => f.fetched_at).filter((x): x is string => !!x).sort()
     return ts.length ? ts[ts.length - 1] : null
@@ -257,7 +254,7 @@ function RoleHome({ role, view, err, loading, refreshing, canSetup, connected, i
     }
     return (
       <div style={{ marginTop: 6 }}>
-        <div className="oc-skel" style={{ height: 136, borderRadius: 20 }} />
+        <div className="oc-skel" style={{ height: 176, borderRadius: 22 }} />
         <div className="oc-skel" style={{ height: 22, width: 120, borderRadius: 8, marginTop: 26 }} />
         <div className="oc-skel" style={{ height: 210, borderRadius: 20, marginTop: 12 }} />
       </div>
@@ -268,28 +265,30 @@ function RoleHome({ role, view, err, loading, refreshing, canSetup, connected, i
 
   return (
     <>
-      {/* 머리 카드 */}
-      <div className="ws-card ws-rise" style={{ marginTop: 4, position: 'relative', overflow: 'hidden' }}>
-        <div aria-hidden style={{ position: 'absolute', right: -40, top: -50, width: 160, height: 160, borderRadius: 80, background: `color-mix(in srgb, ${c} 8%, transparent)` }} />
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <RoleBadge role={role} size={48} />
+      {/* 머리 카드 — 프리티풀 파랑 */}
+      <div className="ws-hero ws-rise" style={{ marginTop: 6 }}>
+        <div aria-hidden style={{ position: 'absolute', right: -34, top: -44, width: 150, height: 150, borderRadius: 75, background: 'rgba(255,255,255,.1)' }} />
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <RoleBadge role={role} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.4px' }}>{role} 워크스페이스{isMine && <span style={{ marginLeft: 6, fontSize: 13, fontWeight: 600, color: c }}>내 업무</span>}</div>
-            <div style={{ marginTop: 3, fontSize: 13.5, color: 'var(--oc-t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {role} 워크스페이스{isMine && <span style={{ marginLeft: 6, padding: '2px 7px', borderRadius: 7, background: 'rgba(255,255,255,.22)', fontSize: 12, fontWeight: 700, verticalAlign: 2 }}>내 업무</span>}
+            </div>
+            <div style={{ marginTop: 3, fontSize: 13.5, opacity: 0.82, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {view.names.length ? view.names.join(' · ') : '아직 이 직함인 사람이 없어요'}
             </div>
           </div>
-          <button type="button" className="ws-ibtn" aria-label="구글 시트에서 새로 읽기" disabled={refreshing || !connected} onClick={onRefresh} style={!connected ? { opacity: 0.4 } : undefined}>
+          <button type="button" className="ws-hero-btn" aria-label="구글 시트에서 새로 읽기" disabled={refreshing || !connected} onClick={onRefresh} style={!connected ? { opacity: 0.4 } : undefined}>
             <span className={refreshing ? 'ws-spin' : undefined} style={{ display: 'flex' }}><TossIcon name="refresh" size={19} /></span>
           </button>
         </div>
-        <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 16 }}>
-          <Stat n={view.overdue.length} label="놓친 업무" tone={view.overdue.length ? 'var(--oc-red)' : undefined} />
-          <Stat n={week} label="이번 주" tone={week ? 'var(--oc-accent)' : undefined} />
-          <Stat n={view.assigned.length} label="나에게 온 업무" tone={view.assigned.length ? c : undefined} />
+        <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 18 }}>
+          <Stat n={view.overdue.length} label="놓친 업무" />
+          <Stat n={week} label="이번 주" />
+          <Stat n={view.assigned.length} label="나에게 온 업무" />
         </div>
-        <div style={{ position: 'relative', marginTop: 12, fontSize: 12.5, color: 'var(--oc-t4)' }}>
-          시트 {view.files.length}개{lastFetch ? ` · ${agoText(lastFetch, nowMs)} 읽음` : ''} · 날짜가 있는 줄은 스케줄에도 들어가요
+        <div style={{ position: 'relative', marginTop: 12, fontSize: 12.5, opacity: 0.78 }}>
+          시트 {view.files.length}개{lastFetch ? ` · ${agoText(lastFetch, nowMs)} 읽음` : ''} · 날짜 있는 줄은 스케줄에도 들어가요
         </div>
       </div>
 
@@ -319,13 +318,13 @@ function RoleHome({ role, view, err, loading, refreshing, canSetup, connected, i
       {!noSources && (
         <Section title="다가오는 일정" sub={view.upcoming.length ? `${view.upcoming.length}` : undefined}>
           {view.upcoming.length === 0
-            ? <div className="ws-list" style={{ padding: '18px 16px', fontSize: 14, color: 'var(--oc-t3)' }}>45일 안에 날짜가 있는 업무가 없어요</div>
+            ? <div style={{ padding: '14px 2px', fontSize: 14.5, color: 'var(--oc-t3)' }}>45일 안에 날짜가 있는 업무가 없어요</div>
             : <RefList items={view.upcoming} today={today} onOpen={onOpenRef} showFile />}
         </Section>
       )}
 
       {view.files.length > 0 && (
-        <Section title="시트" sub={`${view.files.length}`} right={canSetup ? <button type="button" onClick={onSetup} style={{ border: 0, background: 'none', color: 'var(--oc-accent)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', padding: 0 }}>폴더 관리</button> : undefined}>
+        <Section title="시트" sub={`${view.files.length}`} right={canSetup ? <button type="button" onClick={onSetup} style={{ border: 0, background: 'none', color: 'var(--oc-t3)', fontSize: 14, fontWeight: 600, cursor: 'pointer', padding: 0 }}>폴더 관리</button> : undefined}>
           <div className="ws-list">
             {view.files.map((f) => (
               <button key={f.id} type="button" className="ws-item" onClick={() => onOpenFile(f)}>
@@ -354,13 +353,8 @@ function relWithin(ymd: string, today: string, days: number) {
   return n >= 0 && n < days
 }
 
-function Stat({ n, label, tone }: { n: number; label: string; tone?: string }) {
-  return (
-    <div style={{ background: 'var(--oc-fill)', borderRadius: 14, padding: '11px 12px' }}>
-      <div style={{ fontSize: 21, fontWeight: 700, color: tone ?? 'var(--oc-t2)', letterSpacing: '-0.5px' }}>{n}</div>
-      <div style={{ marginTop: 1, fontSize: 12.5, fontWeight: 600, color: 'var(--oc-t3)', whiteSpace: 'nowrap' }}>{label}</div>
-    </div>
-  )
+function Stat({ n, label }: { n: number; label: string }) {
+  return <div className="ws-hero-stat"><b>{n}</b><small>{label}</small></div>
 }
 
 function RefList({ items, today, onOpen, tone, showFile, showRole }: {
@@ -387,7 +381,7 @@ function RefList({ items, today, onOpen, tone, showFile, showRole }: {
             <span style={{ flex: 1, minWidth: 0 }}>
               <b>{it.title || `${it.sheet} ${it.r}행`}</b>
               <small>
-                {showRole && <span style={{ color: roleColor(it.role), fontWeight: 700 }}>{it.role} · </span>}
+                {showRole && <span style={{ color: 'var(--ws-blue)', fontWeight: 700 }}>{it.role} · </span>}
                 {sub || it.file_title}
               </small>
             </span>
