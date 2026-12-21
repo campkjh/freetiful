@@ -910,7 +910,7 @@ export default function CorporateMcPage() {
               <button
                 type="button"
                 onClick={() => { if (policyModal === 'privacy') setConsent(true); setPolicyModal(null); }}
-                className="h-[54px] w-full rounded-[16px] bg-[#3182F6] text-[16px] font-bold text-white transition active:scale-[0.98]"
+                className="ft-btn primary w-full"
               >
                 {policyModal === 'privacy' ? '동의하고 닫기' : '확인'}
               </button>

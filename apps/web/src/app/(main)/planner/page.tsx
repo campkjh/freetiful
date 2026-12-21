@@ -632,14 +632,14 @@ function CustomerSheet({
       })}
 
       <div style={{ height: 18 }} />
-      <button type="button" className="sl-btn" onClick={onQuote}>이 고객 견적서 작성하기</button>
+      <button type="button" className="ft-btn primary" onClick={onQuote}>이 고객 견적서 작성하기</button>
       <div className="sl-btns" style={{ marginTop: 8 }}>
         {c.stage === 'lost' ? (
-          <button type="button" className="sl-btn gray" onClick={() => onSave({ stage: 'lead' })}>상담 중으로 되돌리기</button>
+          <button type="button" className="ft-btn secondary" onClick={() => onSave({ stage: 'lead' })}>상담 중으로 되돌리기</button>
         ) : c.stage === 'lead' || c.stage === 'quoted' ? (
-          <button type="button" className="sl-btn gray" onClick={() => onSave({ stage: 'lost' })}>보류로 옮기기</button>
+          <button type="button" className="ft-btn secondary" onClick={() => onSave({ stage: 'lost' })}>보류로 옮기기</button>
         ) : null}
-        {c.quoteCount === 0 && <button type="button" className="sl-btn gray" style={{ color: '#E42939' }} onClick={onRemove}>고객 지우기</button>}
+        {c.quoteCount === 0 && <button type="button" className="ft-btn danger" onClick={onRemove}>고객 지우기</button>}
       </div>
     </Sheet>
   );
@@ -701,7 +701,7 @@ function CustomerForm({ c, onClose, onSave }: { c: SalesCustomer | null; onClose
         </div>
       )}
       <div style={{ height: 20 }} />
-      <button type="button" className="sl-btn" disabled={busy || !f.name.trim()} onClick={save}>{busy ? '저장 중…' : c ? '저장' : '고객 추가'}</button>
+      <button type="button" className="ft-btn primary" disabled={busy || !f.name.trim()} onClick={save}>{busy ? '저장 중…' : c ? '저장' : '고객 추가'}</button>
     </Sheet>
   );
 }

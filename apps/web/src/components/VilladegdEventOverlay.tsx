@@ -228,7 +228,7 @@ export default function VilladegdEventOverlay() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={LOGO_WHITE} alt="빌라드지디" className="mx-auto mb-6 h-[38px] w-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] md:h-[46px]" />
           <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.22em] text-white/70 md:text-[15px]">Villa de GD · Wedding</p>
-          <h1 className="text-[32px] font-extrabold leading-[1.28] tracking-[-0.02em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] md:text-[52px]">
+          <h1 className="text-[32px] font-bold leading-[1.28] tracking-[-0.02em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] md:text-[52px]">
             빛과 웨딩이<br />어우러지다
           </h1>
           <p className="mx-auto mt-4 max-w-[520px] text-[15px] leading-[1.7] text-white/85 md:text-[18px]">
@@ -248,7 +248,7 @@ export default function VilladegdEventOverlay() {
       {/* ── 강점 (왜 빌라드지디) ── */}
       <section className="px-6 py-16 text-center md:py-24">
         <p className="vgd-pop mb-3 text-[14px] font-semibold uppercase tracking-[0.18em] text-[#B7C0CC] md:text-[16px]">Why Villa de GD</p>
-        <h2 className="vgd-pop vgd-d1 text-[26px] font-extrabold leading-[1.32] tracking-[-0.02em] text-[#191F28] md:text-[40px]">
+        <h2 className="vgd-pop vgd-d1 text-[26px] font-bold leading-[1.32] tracking-[-0.02em] text-[#191F28] md:text-[40px]">
           웨딩은 왜<br />빌라드지디일까요?
         </h2>
         <ul className="mx-auto mt-10 max-w-[440px] space-y-6 text-left">
@@ -277,7 +277,7 @@ export default function VilladegdEventOverlay() {
               <p className="vgd-reveal mb-2 text-[13px] font-semibold uppercase tracking-[0.02em] text-[#9AA3AF] md:text-[14px]">
                 VILLA DE GD {b.en}
               </p>
-              <h3 className="vgd-reveal vgd-d1 text-[27px] font-extrabold leading-[1.2] tracking-[-0.02em] text-[#191F28] md:text-[40px]">
+              <h3 className="vgd-reveal vgd-d1 text-[27px] font-bold leading-[1.2] tracking-[-0.02em] text-[#191F28] md:text-[40px]">
                 빌라드지디 {b.name}
               </h3>
               <p className="vgd-reveal vgd-d2 mx-auto mt-4 max-w-[560px] text-[16px] leading-[1.75] text-[#6B7684] md:text-[19px]">
@@ -328,14 +328,14 @@ export default function VilladegdEventOverlay() {
         <div className="absolute inset-0 bg-black/70" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/55 to-black/70" />
         <div className="relative z-10">
-          <h2 className="vgd-reveal text-[28px] font-extrabold leading-[1.3] tracking-[-0.02em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] md:text-[44px]">
+          <h2 className="vgd-reveal text-[28px] font-bold leading-[1.3] tracking-[-0.02em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] md:text-[44px]">
             당신의 웨딩,<br />빌라드지디에서 시작하세요
           </h2>
           <p className="vgd-reveal vgd-d1 mx-auto mt-4 max-w-[440px] text-[15px] leading-[1.7] text-white/80 md:text-[18px]">
             원하는 지점의 홀과 상담을 프리티풀에서 바로 확인하세요.
           </p>
           <div className="vgd-reveal vgd-d2 mt-9 flex flex-col items-center gap-3">
-            <button onClick={goWeddingHalls} className="inline-flex items-center gap-2 rounded-full bg-[#3182F6] px-10 py-4 text-[16px] font-bold text-white transition active:scale-95 hover:bg-[#2f78e6]">
+            <button onClick={goWeddingHalls} className="ft-btn primary !flex-none !px-10">
               웨딩홀 둘러보기 <ChevronRight size={18} strokeWidth={2.4} />
             </button>
             <button onClick={close} className="rounded-full px-6 py-3 text-[15px] font-semibold text-white/60 transition hover:text-white/90">

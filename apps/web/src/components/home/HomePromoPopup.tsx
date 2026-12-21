@@ -144,7 +144,7 @@ export default function HomePromoPopup({
                     <button type="button" onClick={() => onCta(index)} tabIndex={index === activeIndex ? 0 : -1} aria-label={item.ctaLabel} className="relative block w-full overflow-hidden" style={{ aspectRatio: String(item.aspect) }}>
                       <motion.img src={item.imageUrl} alt="" draggable={false} decoding="async" className="absolute inset-0 h-full w-full select-none object-cover" style={{ objectPosition: '50% 0%' }} initial={{ scale: 1.12 }} animate={{ scale: 1 }} transition={{ duration: 1.4, ease: EASE_OUT, delay: 0.06 }} />
                     </button>
-                    <motion.button type="button" onClick={() => onCta(index)} tabIndex={index === activeIndex ? 0 : -1} className="flex h-14 w-full items-center justify-center gap-1 bg-[#3182F6] text-[17px] font-bold tracking-[0] text-white transition-colors hover:bg-[#2272EB] active:bg-[#1B64DA]" initial={{ y: '100%' }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 30, delay: 0.32 }}>
+                    <motion.button type="button" onClick={() => onCta(index)} tabIndex={index === activeIndex ? 0 : -1} className="flex h-14 w-full items-center justify-center gap-1 bg-[#3182F6] text-[17px] font-semibold tracking-[-0.2px] text-white transition-colors hover:bg-[#2272EB] active:bg-[#1B64DA]" initial={{ y: '100%' }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 30, delay: 0.32 }}>
                       {item.ctaLabel}<ChevronRight size={20} aria-hidden="true" />
                     </motion.button>
                   </div>

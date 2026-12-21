@@ -1401,14 +1401,14 @@ export default function BizInquiryChat({ variant = 'page', onClose, active = tru
               <button
                 type="button"
                 onClick={restart}
-                className="h-14 flex-1 rounded-[17px] bg-[#F2F4F6] text-[17px] font-bold text-[#4E5968] transition-transform active:scale-[0.98]"
+                className="ft-btn secondary"
               >
                 {t(S.again)}
               </button>
               <button
                 type="button"
                 onClick={leave}
-                className="h-14 flex-[1.4] rounded-[17px] bg-[#3182F6] text-[17px] font-bold text-white transition-transform active:scale-[0.98]"
+                className="ft-btn primary !flex-[1.4]"
               >
                 {t(modal ? S.close : S.home)}
               </button>

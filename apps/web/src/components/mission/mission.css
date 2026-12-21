@@ -139,8 +139,8 @@
 @keyframes msCheck { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .ms-day.is-today .ms-day-label { color: #1B64DA; font-weight: 700; }
 
-/* 확인했어요 */
-.ms-ov-btn { flex: none; width: 100%; height: 48px; margin-top: 24px; border: 0; border-radius: 17px; background: #DCE9FB; color: #1B64DA; font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: -.3px; cursor: pointer; opacity: 0; transform: translateY(26px); pointer-events: none; -webkit-tap-highlight-color: transparent; transition: background-color .12s ease, scale .12s ease; }
+/* 확인했어요 — 모달 공통 버튼(.ft-btn)과 같은 값: 56 · r17 · 17/600 · 보조 #E8F3FF/#1B64DA(261221 사장 견본 '0원 뽑기 | 구매하기') */
+.ms-ov-btn { flex: none; width: 100%; height: 56px; margin-top: 24px; border: 0; border-radius: 17px; background: #E8F3FF; color: #1B64DA; font-family: inherit; font-size: 17px; font-weight: 600; letter-spacing: -.2px; cursor: pointer; opacity: 0; transform: translateY(26px); pointer-events: none; -webkit-tap-highlight-color: transparent; transition: background-color .12s ease, scale .12s ease; }
 .ms-ov[data-phase='roll'] .ms-ov-btn { pointer-events: auto; animation: msUp .45s cubic-bezier(.16, 1, .3, 1) .35s forwards; }
 .ms-ov[data-phase='out'] .ms-ov-btn { opacity: 1; transform: none; }
 
@@ -151,12 +151,12 @@
 .ms-ov.is-home .ms-ov-col { justify-content: flex-end; padding-top: 0; }
 .ms-ov.is-home .ms-ov-stack { flex: none; }
 .ms-ov.is-home > .ms-ov-col > .ms-ov-btn, .ms-ov.is-home .ms-ov-btns { margin-top: 47px; }
-.ms-ov-btn:active { background: #CCDDF6; scale: .96; }
+.ms-ov-btn:active { background: #D6E9FF; scale: .96; }
 /* 단추 두 개 — [확인](연한 파랑) + [진행상황](파랑), 오른쪽이 살짝 늦게 올라온다 */
 .ms-ov-btns { flex: none; display: flex; gap: 8px; width: 100%; margin-top: 24px; }
 .ms-ov-btns .ms-ov-btn { flex: 1; width: auto; margin-top: 0; }
 .ms-ov-btn.primary { background: #3182F6; color: #fff; }
-.ms-ov-btn.primary:active { background: #1B64DA; }
+.ms-ov-btn.primary:active { background: #2272EB; }
 .ms-ov[data-phase='roll'] .ms-ov-btns .ms-ov-btn.primary { animation-delay: .42s; }
 
 @media (prefers-reduced-motion: reduce) {
