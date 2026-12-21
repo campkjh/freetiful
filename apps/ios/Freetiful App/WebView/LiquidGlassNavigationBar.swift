@@ -883,6 +883,102 @@ private final class RailGlassTabBar: UIView {
     }
 }
 
+/// 아이폰 듀오 옆 기둥 위쪽 유리 알약 — 웹 머리줄의 알림 · 검색을 네이티브로(261221 사장 "검색버튼이랑 알림버튼은 우측으로 네이티브로 가야지").
+/// 시계 · 카메라(가림 영역) 바로 아래에 선다. 누르면 웹의 같은 단추([data-rail-action])를 대신 누른다(ViewController)
+final class RailActionCluster: UIView {
+    enum Action: String { case bell, search }
+    var onTap: ((Action) -> Void)?
+
+    static let width: CGFloat = 64
+    static let slot: CGFloat = 52
+    private static let padY: CGFloat = 6
+
+    private let usesNativeGlass = LiquidGlassEffectFactory.supportsNativeLiquidGlass
+    private let surface = UIVisualEffectView(effect: LiquidGlassEffectFactory.bizSurfaceEffect(interactive: true))
+    private let tint = UIView()
+    private let dotView = UIView()
+    private var buttons: [UIButton] = []
+    private(set) var actions: [Action] = []
+
+    /// 알림에 안 읽은 게 있으면 빨간 점
+    var showsDot = false {
+        didSet { if oldValue != showsDot { applyDot() } }
+    }
+
+    /// 단추 다 들어갔을 때 길이(2칸) — 자리가 되는지 잴 때
+    static var fullLength: CGFloat { slot * 2 + padY * 2 }
+    var length: CGFloat { actions.isEmpty ? 0 : CGFloat(actions.count) * Self.slot + Self.padY * 2 }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        overrideUserInterfaceStyle = .light
+        surface.clipsToBounds = !usesNativeGlass
+        surface.layer.cornerCurve = .continuous
+        surface.layer.borderWidth = 0.5
+        surface.layer.borderColor = UIColor(white: 0, alpha: 0.07).cgColor
+        addSubview(surface)
+        tint.isUserInteractionEnabled = false
+        tint.backgroundColor = UIColor.white.withAlphaComponent(usesNativeGlass ? 0 : 0.62)
+        surface.contentView.addSubview(tint)
+        dotView.isUserInteractionEnabled = false
+        dotView.backgroundColor = UIColor(red: 0xF0 / 255, green: 0x44 / 255, blue: 0x52 / 255, alpha: 1)
+        dotView.layer.cornerRadius = 3
+        dotView.isHidden = true
+        accessibilityElements = []
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func setActions(_ next: [Action]) {
+        guard next != actions else { return }
+        actions = next
+        buttons.forEach { $0.removeFromSuperview() }
+        buttons = next.map { action in
+            let button = UIButton(type: .system)
+            let name = action == .bell ? "bell" : "magnifyingglass"
+            button.setImage(UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)), for: .normal)
+            button.tintColor = UIColor(red: 0x19 / 255, green: 0x1F / 255, blue: 0x28 / 255, alpha: 1)
+            button.accessibilityLabel = action == .bell ? "알림" : "검색"
+            button.addAction(UIAction { [weak self] _ in
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                self?.onTap?(action)
+            }, for: .touchUpInside)
+            surface.contentView.addSubview(button)
+            return button
+        }
+        if let bell = next.firstIndex(of: .bell) { buttons[bell].addSubview(dotView) }
+        accessibilityElements = buttons
+        applyDot()
+        setNeedsLayout()
+    }
+
+    private func applyDot() {
+        let has = showsDot && actions.contains(.bell)
+        dotView.isHidden = !has
+        if let bell = actions.firstIndex(of: .bell) {
+            buttons[bell].accessibilityValue = has ? "새 알림" : nil
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        surface.frame = bounds
+        tint.frame = surface.contentView.bounds
+        surface.layer.cornerRadius = min(bounds.width, bounds.height) / 2
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { surface.cornerConfiguration = .capsule() }
+        #endif
+        for (index, button) in buttons.enumerated() {
+            button.frame = CGRect(x: 0, y: Self.padY + CGFloat(index) * Self.slot, width: bounds.width, height: Self.slot)
+        }
+        if let bell = actions.firstIndex(of: .bell), bell < buttons.count {
+            let b = buttons[bell].bounds
+            dotView.frame = CGRect(x: b.midX + 5, y: b.midY - 11, width: 6, height: 6)
+        }
+    }
+}
+
 final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
     weak var delegate: LiquidGlassNavigationBarDelegate?
 
@@ -1005,7 +1101,7 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         contentStack.isHidden = isBizStyle || isRail
         bizBar.isHidden = !isBizStyle || isRail
         railBar.isHidden = !isRail
-        railBar.showsBack = isBizStyle
+        railBar.showsBack = isBizStyle || railBackRequested
         if isBizStyle || isRail {
             layer.shadowOpacity = usesNativeLiquidGlass ? 0 : 0.05
             layer.shadowRadius = 10
@@ -1204,8 +1300,15 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         onVisibilityChange?()   // 유리 크롬(떠 있는 단추 · 입력창)이 아래 막대를 비켜 서던 걸 다시 잰다
     }
 
+    /// 옆 기둥에 ← 도 세울지 — 듀오 펼친 PC 화면의 상세 화면(ViewController 가 정한다, 261221). 비즈 묶음은 원래 늘 ←
+    var railBackRequested = false {
+        didSet { if oldValue != railBackRequested { applyBarStyle() } }
+    }
+
     /// 옆 기둥 막대 길이 — 칸 56 이면(다 들어가면) 이만큼, 낮은 기둥이면 칸을 줄여 minRailLength 까지
     var railLength: CGFloat { railBar.length() }
+    /// 지금 기둥 막대에 ← 가 서 있는지(기둥 위 알림 · 검색 알약 자리를 잴 때 — ← 가 생겨도 알약이 들고나지 않게)
+    var isRailBackShown: Bool { isRail && (isBizStyle || railBackRequested) }
     var minRailLength: CGFloat { railBar.length(slot: RailGlassTabBar.minSlot) }
 
     private func rebuildTabBarItems() {

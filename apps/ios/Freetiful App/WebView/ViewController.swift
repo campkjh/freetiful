@@ -367,6 +367,49 @@ class ViewController: UIViewController,
         return best;
       }
 
+      // 듀오 기둥 위 알림 · 검색(261221) — 웹 머리줄의 [data-rail-action] 중 지금 보일 자리(부모가 화면에 있음)에 있는 것.
+      // 단추 자신은 html[data-ios-rail-actions] 로 숨어 있으니 부모로 잰다. 알림 안 읽음 = data-rail-dot="1"
+      function railActions() {
+        var out = { bell: false, search: false, dot: false };
+        if (!window.__freetifulRailSide) return out;
+        var l = document.querySelectorAll('[data-rail-action]');
+        for (var i = 0; i < l.length; i++) {
+          var p = l[i].parentElement;
+          if (!p || !p.getClientRects().length) continue;
+          var k = l[i].getAttribute('data-rail-action');
+          if (k === 'bell') { out.bell = true; if (l[i].getAttribute('data-rail-dot') === '1') out.dot = true; }
+          else if (k === 'search') out.search = true;
+        }
+        return out;
+      }
+
+      // 듀오 기둥 딤(261221) — 창이 떠 있으면 기둥 쪽 끝 가운데의 반투명 바탕(딤) 색 · 투명도. 앱이 기둥(안전영역)에도 같은 딤을 깐다
+      function railDim() {
+        var side = window.__freetifulRailSide;
+        if (!side) return '';
+        var W = window.innerWidth, H = window.innerHeight;
+        var el = document.elementFromPoint(side === 'left' ? 1 : W - 2, Math.round(H * 0.5));
+        while (el && el.nodeType === 1) {
+          var cs = getComputedStyle(el);
+          var m = (cs.backgroundColor || '').match(/rgba\\(([^)]+)\\)/);
+          if (m) {
+            var p = m[1].split(','), a = parseFloat(p[3]);
+            // 보이는 투명도 = 자기 · 조상 opacity 를 다 곱한 값(열리기 전 투명한 창 · 닫히며 사라지는 딤까지 그대로 따라가게)
+            for (var q = el; q && q.nodeType === 1; q = q.parentElement) {
+              var qs = q === el ? cs : getComputedStyle(q);
+              if (qs.visibility === 'hidden' || qs.display === 'none') { a = 0; break; }
+              var o = parseFloat(qs.opacity);
+              if (!isNaN(o)) a *= o;
+            }
+            if (p.length >= 4 && a >= 0.06 && a < 0.95 && (cs.position === 'fixed' || cs.position === 'absolute')) {
+              return 'rgba(' + p[0].trim() + ',' + p[1].trim() + ',' + p[2].trim() + ',' + a.toFixed(3) + ')';
+            }
+          }
+          el = el.parentElement;
+        }
+        return '';
+      }
+
       function readState() {
         var auth = {};
         try { auth = JSON.parse(localStorage.getItem('prettyful-auth') || '{}'); } catch (e) {}
@@ -376,6 +419,7 @@ class ViewController: UIViewController,
         try { badges = window.__freetifulNavBadges || {}; } catch (e) {}
         // 비즈 탭바 — 고른 탭은 웹이 정한 값(data-active-tab: home|news|inquiry|company)을 그대로 쓴다(누른 직후 · 화면 묶음까지 웹이 안다)
         var bizNav = document.querySelector('[data-ios-biz-bottom-nav]');
+        var blocking = overlayOpen();
         return {
           path: window.location.pathname || '/',
           actualIsPro: role === 'pro',
@@ -383,12 +427,14 @@ class ViewController: UIViewController,
           hasWebNav: !!document.querySelector('[data-ios-mobile-bottom-nav]'),
           biz: !!bizNav,
           bizTab: bizNav ? (bizNav.getAttribute('data-active-tab') || '') : '',
-          hasBlockingOverlay: overlayOpen(),
+          hasBlockingOverlay: blocking,
           badges: badges,
           // 상태바 글자색 — 웹(useNativeStatusBar)이 html[data-status-bar="light"] 를 달면 흰 글자, 아니면 검정(261014)
           statusBar: document.documentElement.getAttribute('data-status-bar') === 'light' ? 'light' : 'dark',
           rail: window.__freetifulRailSide || '',
-          railTint: railTint()
+          railTint: railTint(),
+          railActions: railActions(),
+          railDim: blocking ? railDim() : ''
         };
       }
 
@@ -419,6 +465,9 @@ class ViewController: UIViewController,
       window.addEventListener('popstate', notify);
       window.addEventListener('storage', notify);
       window.addEventListener('pageshow', function() { window.__freetifulNativeNavPostState(true); });
+      // 창 딤이 서서히 사라지고 · 나타나는 끝(듀오 기둥 딤이 웹 딤과 같이 걷히게, 261221) — 요소가 그대로 있고 투명도만 바뀌면 위 관찰에 안 잡힌다
+      document.addEventListener('transitionend', schedule, true);
+      document.addEventListener('animationend', schedule, true);
 
       if (window.MutationObserver) {
         var observe = function() {
@@ -427,7 +476,7 @@ class ViewController: UIViewController,
           // + 비즈 탭바의 고른 탭(data-active-tab) — 같은 화면에서 고름만 바뀌면 자식 변화가 없어 이걸 봐야 바로 따라간다
           new MutationObserver(schedule).observe(document.body, {
             childList: true, subtree: true,
-            attributes: true, attributeFilter: ['aria-hidden', 'aria-modal', 'role', 'open', 'hidden', 'inert', 'data-active-tab']
+            attributes: true, attributeFilter: ['aria-hidden', 'aria-modal', 'role', 'open', 'hidden', 'inert', 'data-active-tab', 'data-rail-dot']
           });
         };
         observe();
@@ -436,10 +485,14 @@ class ViewController: UIViewController,
           attributes: true, attributeFilter: ['data-status-bar', 'data-ios-app', 'data-ios-edge']
         });
       }
-      // 안전장치 — 탭바가 모달 때문에 숨어 있는 동안엔 1초마다 다시 본다(닫힘을 어떤 식으로 놓쳐도 1초 안에 돌아오게)
+      // 안전장치 — 탭바가 모달 때문에 숨어 있는 동안엔 다시 본다(닫힘을 어떤 식으로 놓쳐도 곧 돌아오게).
+      // 듀오 기둥 딤(261221)은 웹 딤이 인라인 스타일로 서서히 걷히는 것(framer exit)까지 따라가야 해 기둥이 있으면 0.25초마다, 없으면 1초마다
+      var overlayTick = 0;
       setInterval(function() {
-        if (last.indexOf('"hasBlockingOverlay":true') !== -1) window.__freetifulNativeNavPostState(false);
-      }, 1000);
+        if (last.indexOf('"hasBlockingOverlay":true') === -1) return;
+        overlayTick++;
+        if (window.__freetifulRailSide || overlayTick % 4 === 0) window.__freetifulNativeNavPostState(false);
+      }, 250);
 
       window.__freetifulNativeNavPostState(true);
       setTimeout(function() { window.__freetifulNativeNavPostState(false); }, 800);
@@ -477,12 +530,14 @@ class ViewController: UIViewController,
 
     // MARK: - 듀오 펼친 가로 = PC 화면(261221 사장 "펼쳐졌을 때 화면 pc화면으로 되게끔 해줘라")
     //  · 펼친 가로 웹 칸은 PC 기준(웹 lg = 1024)보다 좁아 태블릿 모양이었다 → 웹을 PC 폭으로 그리고 칸에 맞게 줄인다(viewport meta 를 바꿈).
-    //  · PC 화면은 웹 머리줄이 메뉴를 가지므로 네이티브 탭바는 내리고, 웹은 상태바 아래부터(PC 머리줄은 env() 를 모른다).
+    //  · 그래도 앱처럼(사장 "pc지만 네이티브 네비게이션바 곁들인 버전으로"): 옆 기둥 탭바는 모든 화면에 · 상세 화면엔 ← 도(renderNavigation),
+    //    웹은 html[data-ios-desktop] 을 보고 PC 머리줄 탭 알약을 빼고 머리줄을 유리로(globals.css). 웹은 상태바 아래부터(PC 머리줄은 env() 를 모른다).
     //  · 접은 화면 · 펼친 세로 · 보통 아이폰(짧은 변 < 560)은 그대로 모바일.
-    //  · 새 문서는 문서 시작 스크립트(desktopUserScript)가 첫 그림 전에 바꾼다 — 모바일로 한 번 그렸다 바뀌는 깜빡임 없이.
+    //  · 새 문서는 문서 시작 스크립트(layoutUserScript)가 첫 그림 전에 바꾼다 — 모바일로 한 번 그렸다 바뀌는 깜빡임 없이.
     private static let desktopLayoutWidth: CGFloat = 1024
     private var desktopLayout: (width: Int, scale: CGFloat)?
-    private var desktopUserScript: WKUserScript?
+    private var layoutUserScript: WKUserScript?
+    private var layoutScriptSource = ""
     private var webTopEdgeConstraint: NSLayoutConstraint?
     private var webTopSafeConstraint: NSLayoutConstraint?
     private var isDesktopLayout: Bool { desktopLayout != nil }
@@ -513,38 +568,53 @@ class ViewController: UIViewController,
                 webTopEdgeConstraint?.isActive = true
             }
         }
-        // 문서 시작 스크립트를 지금 값으로 갈아 끼우고(다른 스크립트는 그대로), 지금 문서에도 바로
-        let source = Self.desktopViewportJS(next)
-        let controller = webView.configuration.userContentController
-        let keep = controller.userScripts.filter { $0 !== desktopUserScript }
-        controller.removeAllUserScripts()
-        keep.forEach { controller.addUserScript($0) }
-        let script = WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
-        controller.addUserScript(script)
-        desktopUserScript = script
-        webView.evaluateJavaScript(source, completionHandler: nil)
+        updateLayoutScript()
         if modeChanged { renderNavigation(animated: true) }
     }
 
-    /// viewport meta 를 PC 폭(또는 원래 모바일 값)으로 — Next 가 meta 를 다시 그려도 지켜보다 다시 바꾼다
-    private static func desktopViewportJS(_ d: (width: Int, scale: CGFloat)?) -> String {
-        let want = d.map { d -> String in
+    /// 화면 모양 값(PC viewport · 기둥 쪽 · 기둥 위 단추)을 웹에 — 문서 시작 스크립트를 지금 값으로 갈아 끼우고(다른 스크립트는 그대로) 지금 문서에도 바로.
+    /// 보통 아이폰은 값이 바뀔 일이 없어 한 번도 안 불린다
+    private func updateLayoutScript(force: Bool = false) {
+        guard let webView else { return }
+        let source = Self.layoutStateJS(desktop: desktopLayout, rail: railSide?.rawValue ?? "", actions: railActionsOn)
+        if source == layoutScriptSource && !force { return }
+        if source != layoutScriptSource {
+            layoutScriptSource = source
+            let controller = webView.configuration.userContentController
+            let keep = controller.userScripts.filter { $0 !== layoutUserScript }
+            controller.removeAllUserScripts()
+            keep.forEach { controller.addUserScript($0) }
+            let script = WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            controller.addUserScript(script)
+            layoutUserScript = script
+        }
+        webView.evaluateJavaScript(source, completionHandler: nil)
+    }
+
+    /// html 표시(data-ios-desktop · data-ios-nav-rail · data-ios-rail-actions) + viewport meta(PC 폭 또는 원래 모바일 값).
+    /// Next 가 meta 를 다시 그리거나 하이드레이션이 html 속성을 지워도 지켜보다 다시 단다
+    private static func layoutStateJS(desktop d: (width: Int, scale: CGFloat)?, rail: String, actions: Bool) -> String {
+        let vp = d.map { d -> String in
             let s = String(format: "%.4f", d.scale)
             return "'width=\(d.width), initial-scale=\(s), minimum-scale=\(s), maximum-scale=\(s), user-scalable=no, viewport-fit=cover'"
         } ?? "null"
         return """
         (function(){
-          window.__freetifulDesktopViewport = \(want);
-          var apply = window.__freetifulApplyDesktopViewport = function(){
-            var want = window.__freetifulDesktopViewport, r = document.documentElement;
-            if (r) { if (want) { if (r.getAttribute('data-ios-desktop') !== '1') r.setAttribute('data-ios-desktop', '1'); } else if (r.hasAttribute('data-ios-desktop')) r.removeAttribute('data-ios-desktop'); }
+          window.__freetifulLayout = { vp: \(vp), rail: '\(rail)', actions: \(actions ? "true" : "false") };
+          window.__freetifulRailSide = '\(rail)';
+          var apply = window.__freetifulApplyLayout = function(){
+            var L = window.__freetifulLayout || {}, r = document.documentElement;
+            var attr = function(n, v){ if (!r) return; if (v) { if (r.getAttribute(n) !== v) r.setAttribute(n, v); } else if (r.hasAttribute(n)) r.removeAttribute(n); };
+            attr('data-ios-desktop', L.vp ? '1' : '');
+            attr('data-ios-nav-rail', L.rail || '');
+            attr('data-ios-rail-actions', L.actions ? '1' : '');
             // meta 가 둘일 수 있다(Next 가 하나 더 그림 — WebKit 은 마지막 것을 쓴다) → 전부
             var list = document.querySelectorAll('meta[name="viewport"]');
             for (var i = 0; i < list.length; i++) {
               var m = list[i];
-              if (want) {
+              if (L.vp) {
                 if (!m.hasAttribute('data-ft-mobile')) m.setAttribute('data-ft-mobile', m.getAttribute('content') || '');
-                if (m.getAttribute('content') !== want) m.setAttribute('content', want);
+                if (m.getAttribute('content') !== L.vp) m.setAttribute('content', L.vp);
               } else if (m.hasAttribute('data-ft-mobile')) {
                 m.setAttribute('content', m.getAttribute('data-ft-mobile'));
                 m.removeAttribute('data-ft-mobile');
@@ -552,12 +622,102 @@ class ViewController: UIViewController,
             }
           };
           apply();
-          if (!window.__freetifulDesktopObserver && window.MutationObserver) {
-            window.__freetifulDesktopObserver = new MutationObserver(function(){ if (window.__freetifulApplyDesktopViewport) window.__freetifulApplyDesktopViewport(); });
-            window.__freetifulDesktopObserver.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['content'] });
+          if (!window.__freetifulLayoutObserver && window.MutationObserver) {
+            window.__freetifulLayoutObserver = new MutationObserver(function(){ if (window.__freetifulApplyLayout) window.__freetifulApplyLayout(); });
+            window.__freetifulLayoutObserver.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['content', 'data-ios-desktop', 'data-ios-nav-rail', 'data-ios-rail-actions'] });
           }
         })();
         """
+    }
+
+    // MARK: - 듀오 기둥 위 알림 · 검색(261221 사장 "검색버튼이랑 알림버튼은 우측으로 네이티브로 가야지")
+    //  · 웹 머리줄의 [data-rail-action](알림 · 검색 — 지금 보일 자리에 있는 것만, readState 의 railActions)을 기둥 위쪽 유리 알약으로 옮겨 세운다.
+    //    누르면 웹의 그 단추를 대신 누른다(PC = 알림 서랍 · 모바일 = 알림 화면 · 검색 화면 — 웹이 하던 그대로).
+    //  · 시계 · 카메라 아래 ~ 탭 막대(+ ←) 위에 2칸이 다 들어갈 때만 — 웹은 html[data-ios-rail-actions] 일 때만 머리줄 단추를 숨긴다.
+    //    낮은 기둥(접은 가로)은 자리가 없어 웹 단추 그대로.
+    private var railActionCluster: RailActionCluster?
+    private var railActionsOn = false
+    private var railActionItems: [RailActionCluster.Action] = []
+    private var railActionDot = false
+    private var railActionTop: NSLayoutConstraint?
+    private var railActionHeight: NSLayoutConstraint?
+    private var railActionCenter: NSLayoutConstraint?
+    private var railActionSide: RailSide?
+
+    private func layoutRailActions(side: RailSide, width: CGFloat, top: CGFloat) {
+        let c: RailActionCluster
+        if let existing = railActionCluster { c = existing } else {
+            c = RailActionCluster()
+            c.translatesAutoresizingMaskIntoConstraints = false
+            c.alpha = 0
+            c.isHidden = true
+            c.onTap = { [weak self] action in self?.tapWebRailAction(action) }
+            view.insertSubview(c, aboveSubview: webView)
+            let t = c.topAnchor.constraint(equalTo: view.topAnchor, constant: top)
+            let h = c.heightAnchor.constraint(equalToConstant: 0)
+            NSLayoutConstraint.activate([t, h, c.widthAnchor.constraint(equalToConstant: RailActionCluster.width)])
+            railActionTop = t
+            railActionHeight = h
+            railActionCluster = c
+        }
+        if railActionSide != side || railActionCenter == nil {
+            railActionCenter?.isActive = false
+            let center = side == .right
+                ? c.centerXAnchor.constraint(equalTo: view.trailingAnchor, constant: -width / 2)
+                : c.centerXAnchor.constraint(equalTo: view.leadingAnchor, constant: width / 2)
+            center.isActive = true
+            railActionCenter = center
+            railActionSide = side
+        }
+        let cx = side == .right ? -width / 2 : width / 2
+        if railActionCenter?.constant != cx { railActionCenter?.constant = cx }
+        if railActionTop?.constant != top { railActionTop?.constant = top }
+    }
+
+    private func updateRailActions(animated: Bool) {
+        guard let c = railActionCluster else { return }
+        c.setActions(railActionItems)
+        c.showsDot = railActionDot
+        if railActionHeight?.constant != c.length { railActionHeight?.constant = c.length }
+        let show = railSide != nil && railActionsOn && !railActionItems.isEmpty && didShowFirstPage && !hasBlockingOverlay && !isBizScreen
+        let target: CGFloat = show ? 1 : 0
+        guard abs(c.alpha - target) > 0.01 || c.isHidden == show else { return }
+        if show { c.isHidden = false }
+        UIView.animate(withDuration: animated ? 0.22 : 0, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            c.alpha = target
+            c.transform = show ? .identity : CGAffineTransform(scaleX: 0.9, y: 0.9)
+        } completion: { _ in
+            if c.alpha < 0.01 { c.isHidden = true }
+        }
+    }
+
+    /// 기둥 위 단추 → 웹 머리줄의 같은 단추(지금 보일 자리에 있는 것)를 대신 누른다
+    private func tapWebRailAction(_ action: RailActionCluster.Action) {
+        webView?.evaluateJavaScript("""
+        (function(k){var l=document.querySelectorAll('[data-rail-action="'+k+'"]');for(var i=0;i<l.length;i++){var p=l[i].parentElement;if(p&&p.getClientRects().length){l[i].click();return;}}})('\(action.rawValue)');
+        """, completionHandler: nil)
+    }
+
+    // MARK: - 듀오 기둥 딤(261221 사장 "팝업이나 이런거 뜰 때 세이프티에어리어까지 딤드가 들어가게")
+    //  · 웹 창(팝업)의 딤은 웹뷰 안에만 깔려 기둥(안전영역) 띠가 하얗게 남았다 → 웹이 잰 딤 색(readState railDim)을 웹뷰 밑 판에 깔아 기둥도 같이 어둡게.
+    private var edgeDimView: UIView?
+
+    private func applyEdgeDim(_ color: UIColor?) {
+        guard let webView else { return }
+        if color == nil && edgeDimView == nil { return }
+        let v: UIView
+        if let existing = edgeDimView { v = existing } else {
+            v = UIView(frame: view.bounds)
+            v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            v.isUserInteractionEnabled = false
+            v.alpha = 0
+            view.insertSubview(v, belowSubview: webView)
+            edgeDimView = v
+        }
+        if let color { v.backgroundColor = color }
+        let target: CGFloat = color == nil ? 0 : 1
+        guard abs(v.alpha - target) > 0.01 else { return }
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { v.alpha = target }
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -584,8 +744,10 @@ class ViewController: UIViewController,
             }
             print("📱 [duo] 탭바 \(rail.map { "옆 기둥 \($0.side.rawValue) \(Int($0.width))" } ?? "아래")")
             nativeNavBar.setRail(rail != nil)
+            if rail == nil { railActionsOn = false }
             applyRailTint()
             syncRailToWeb()
+            updateRailActions(animated: false)
         }
         guard let rail else { return }
         // 기둥 가운데 · 홈 막대 위 4 · 위 끝은 시계 · 카메라(가림 영역) 아래 — 다 안 들어가면 칸을 줄인다
@@ -606,6 +768,18 @@ class ViewController: UIViewController,
         if railCenterConstraint?.constant != centerX { railCenterConstraint?.constant = centerX }
         if railBottomConstraint.constant != -gap { railBottomConstraint.constant = -gap }
         if abs(railHeightConstraint.constant - length) > 0.5 { railHeightConstraint.constant = length }
+        // 기둥 위 알림 · 검색 — PC 화면(상세에 ← 가 섬)은 ← 가 없을 때도 ← 몫(66)까지 비워 두고 잰다(상세 ↔ 탭 오갈 때 단추가 웹 ↔ 기둥으로 들락거리지 않게).
+        // 모바일(접은 화면)의 ← 는 비즈 화면뿐인데 비즈에선 단추를 안 세우니 몫을 안 둔다
+        layoutRailActions(side: rail.side, width: rail.width, top: top)
+        let barMax = length + (isDesktopLayout && !nativeNavBar.isRailBackShown ? 66 : 0)
+        let room = b.height - gap - barMax - top
+        let fits = room >= RailActionCluster.fullLength + 8
+        if fits != railActionsOn {
+            print("📱 [duo] 기둥 위 알림·검색 \(fits ? "세움" : "자리 없음") (남는 \(Int(room)) · 필요 \(Int(RailActionCluster.fullLength + 8)))")
+            railActionsOn = fits
+            updateLayoutScript()
+            updateRailActions(animated: true)
+        }
     }
 
     /// 기둥 바탕 — 기둥일 때만 웹 끝 바탕색, 아니면 원래 흰색(보통 아이폰 가로의 노치 옆 띠도 흰색 그대로)
@@ -619,19 +793,16 @@ class ViewController: UIViewController,
     /// 문서가 새로 열리면 값이 사라지니 handleNavState 가 웹이 보낸 rail 값과 다르면 다시 부른다
     private func syncRailToWeb() {
         guard let webView else { return }
-        let side = railSide?.rawValue ?? ""
-        webView.evaluateJavaScript("""
-        (function(){window.__freetifulRailSide='\(side)';var r=document.documentElement;if(r){if('\(side)')r.setAttribute('data-ios-nav-rail','\(side)');else r.removeAttribute('data-ios-nav-rail');}
-        if(window.__freetifulNativeNavPostState)window.__freetifulNativeNavPostState(true);})();
-        """, completionHandler: nil)
+        updateLayoutScript(force: true)
+        webView.evaluateJavaScript("if(window.__freetifulNativeNavPostState)window.__freetifulNativeNavPostState(true);", completionHandler: nil)
     }
 
-    /// 웹이 보낸 "rgb(r, g, b)" → UIColor
+    /// 웹이 보낸 "rgb(r, g, b)" · "rgba(r, g, b, a)" → UIColor
     private static func cssColor(_ s: String) -> UIColor? {
         guard let open = s.firstIndex(of: "("), let close = s.lastIndex(of: ")") else { return nil }
         let parts = s[s.index(after: open)..<close].split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
         guard parts.count >= 3 else { return nil }
-        return UIColor(red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255, alpha: 1)
+        return UIColor(red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255, alpha: parts.count >= 4 ? parts[3] : 1)
     }
 
     // MARK: - 탭바
@@ -668,6 +839,19 @@ class ViewController: UIViewController,
         } else if railSide != nil, let tint = Self.cssColor((state["railTint"] as? String) ?? "") {
             if railTint != tint { railTint = tint; applyRailTint() }
         }
+        // 듀오 기둥 위 알림 · 검색(웹 머리줄에 지금 보이는 것) + 창이 떴을 때 기둥 딤
+        if let actions = state["railActions"] as? [String: Any] {
+            var items: [RailActionCluster.Action] = []
+            if (actions["bell"] as? Bool) == true { items.append(.bell) }
+            if (actions["search"] as? Bool) == true { items.append(.search) }
+            railActionItems = items
+            railActionDot = (actions["dot"] as? Bool) == true
+        } else {
+            railActionItems = []
+            railActionDot = false
+        }
+        let dim = hasBlockingOverlay && railSide != nil ? Self.cssColor((state["railDim"] as? String) ?? "") : nil
+        applyEdgeDim(dim)
         renderNavigation(animated: true)
     }
 
@@ -676,8 +860,8 @@ class ViewController: UIViewController,
     }
 
     private func renderNavigation(animated: Bool) {
-        // 듀오 펼친 가로(PC 화면)엔 웹 PC 머리줄이 메뉴라 네이티브 탭바를 내린다
-        let shouldShow = didShowFirstPage && (hasWebNav || isBizScreen) && !hasBlockingOverlay && !isDesktopLayout
+        // 듀오 펼친 가로(PC 화면)는 상세 화면에도 옆 기둥 탭바를 세운다(261221 사장 "pc지만 네이티브 네비게이션바 곁들인 버전으로") — 웹 PC 머리줄 탭 알약은 웹이 숨긴다
+        let shouldShow = didShowFirstPage && (hasWebNav || isBizScreen || isDesktopLayout) && !hasBlockingOverlay
         // 비즈 화면이면 비즈 탭 4개(고름 = 웹 탭바의 data-active-tab), 아니면 웹과 동일: role === 'pro' 이면 사회자 탭, 아니면 고객 탭.
         // 숨는 중엔 묶음을 그대로 둔다 — 비즈 → 상담 채팅(/biz/inquiry, 탭 없음)처럼 탭이 없어지는 순간 바가 내려가며
         // 앱 탭(홈 · 웨딩숲 …)으로 바뀌어 비치지 않게. 묶음은 다시 보일 때 그 화면 것으로 바꾼다
@@ -710,7 +894,10 @@ class ViewController: UIViewController,
         if currentPath == "/chat" || currentPath.hasPrefix("/chat/") { displayBadges["chat"] = 0 }
         nativeNavBar.setBadges(displayBadges)
 
+        // PC 화면의 상세 화면(탭 맨 위가 아님)엔 기둥 알약 위에 ← — PC 웹엔 뒤로 단추가 없다
+        nativeNavBar.railBackRequested = isDesktopLayout && !bizMode && !isTopLevelTab(currentPath)
         nativeNavBar.setVisible(shouldShow, animated: animated)
+        updateRailActions(animated: animated)
         if railSide != nil { view.setNeedsLayout() }   // 묶음이 바뀌면(비즈 ← 단추 · 칸 수) 기둥 막대 길이도 다시
         // 탭 화면에선 WKWebView 스와이프 뒤로가기를 끈다 — 탭 전환은 기록을 안 쌓아서(replace)
         // 스와이프하면 엉뚱한 옛 화면으로 가던 것. 상세 화면에선 켠다.
@@ -774,6 +961,11 @@ class ViewController: UIViewController,
     ///  · 비즈 밖 기록이 없거나(푸시 · 링크로 비즈가 바로 열림) 바깥 사이트면 프리티풀 홈(/main)으로 replace —
     ///    지금 비즈 화면 자리를 홈으로 바꿔 끼워 기록에 비즈가 남지 않게(앱 탭 전환과 같은 방식)
     func liquidGlassNavigationBarDidTapBack(_ navBar: LiquidGlassNavigationBar) {
+        // 듀오 PC 화면 상세의 ← (비즈 밖) — 바로 앞 화면으로, 기록이 없으면 홈
+        if !isBizScreen {
+            if webView.canGoBack { webView.goBack() } else { navigateWeb(to: "/main", replace: true) }
+            return
+        }
         let exitItem = webView.backForwardList.backList.reversed().first { !isBizURL($0.url) }
         if let exitItem, let host = exitItem.url.host?.lowercased(), kWebHosts.contains(host) {
             webView.go(to: exitItem)
