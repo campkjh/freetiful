@@ -26,7 +26,6 @@ export default function FileView({ fileId, titleHint, focus, me, onClose }: {
   const [closing, close] = useClosing(onClose, 260)
   const [data, setData] = useState<WsFileView | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
   const [sheetName, setSheetName] = useState<string | null>(focus?.sheet ?? null)
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<string | null>(null)
@@ -39,21 +38,24 @@ export default function FileView({ fileId, titleHint, focus, me, onClose }: {
   const nowMs = useMemo(() => Date.now(), [data]) // eslint-disable-line react-hooks/exhaustive-deps
   const today = useMemo(() => kstYmd(), [])
 
-  const load = useCallback(async (refresh = false) => {
-    if (refresh) setRefreshing(true)
-    const r = await wsApi.file(fileId, refresh)
-    setRefreshing(false)
+  // 서버가 보관본으로 바로 답하고 뒤에서 구글과 맞춰 본다(checking) → 3초 뒤 조용히 다시(최대 6번) · 새로고침 단추 없음
+  const pollRef = useRef<number | null>(null)
+  useEffect(() => () => { if (pollRef.current) window.clearTimeout(pollRef.current) }, [])
+  const load = useCallback(async (tries = 0) => {
+    if (pollRef.current) { window.clearTimeout(pollRef.current); pollRef.current = null }
+    const r = await wsApi.file(fileId)
     if (!r.data?.ok) {
       const m = r.data?.code === 'FORBIDDEN' ? '이 시트는 볼 수 없어요' : r.data?.error ?? '시트를 불러오지 못했어요'
-      if (refresh || hasData.current) toast.error(m)
-      else setErr(m)
+      if (!hasData.current) setErr(m)
+      else if (!tries) toast.error(m)
       return
     }
     setErr(null)
     hasData.current = true
-    setData(r.data)
-    setSheetName((s) => (s && r.data!.sheets.some((x) => x.name === s) ? s : r.data!.sheets[0]?.name ?? null))
-    if (refresh) toast.success('구글 시트에서 새로 읽었어요')
+    const next = r.data
+    setData((d) => (tries && d && d.file.fetched_at === next.file.fetched_at ? d : next))
+    setSheetName((s) => (s && next.sheets.some((x) => x.name === s) ? s : next.sheets[0]?.name ?? null))
+    if (next.checking && tries < 6) pollRef.current = window.setTimeout(() => { void load(tries + 1) }, 3000)
   }, [fileId])
 
   useEffect(() => {
@@ -140,9 +142,6 @@ export default function FileView({ fileId, titleHint, focus, me, onClose }: {
               </div>
             )}
           </div>
-          <button type="button" className="oc-ibtn" aria-label="구글 시트에서 새로 읽기" disabled={refreshing} onClick={() => void load(true)}>
-            <span className={refreshing ? 'ws-spin' : undefined} style={{ display: 'flex' }}><TossIcon name="refresh" size={21} /></span>
-          </button>
           {data?.file.url && (
             <a className="oc-ibtn" aria-label="구글 시트로 열기" href={data.file.url} target="_blank" rel="noopener noreferrer"><TossIcon name="share" size={21} /></a>
           )}

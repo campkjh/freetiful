@@ -3395,11 +3395,11 @@ mark.chat-list-hl, mark.srch-hl { background: none; color: #3182F6; font-weight:
 .qd-body > :nth-child(9) { animation-delay: .86s; }
 .qd-body > :nth-child(n+10) { animation-delay: .93s; }
 .qd-card { border: 1.5px solid #E5E8EB; border-radius: 16px; background: #fff; }
-.qd-cta { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 56px; border: 0; border-radius: 16px; background: #3182F6; color: #fff; font-size: 17px; font-weight: 600; cursor: pointer; transition: transform .05s, background-color .15s; font-family: inherit; }
+.qd-cta { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 56px; border: 0; border-radius: 17px; background: #3182F6; color: #fff; font-size: 17px; font-weight: 600; cursor: pointer; transition: transform .05s, background-color .15s; font-family: inherit; }
 .qd-cta:active:not(:disabled) { transform: scale(.99); background: #2272EB; }
 .qd-cta:disabled { background: #F2F4F6; color: #B0B8C1; cursor: default; }
-.qd-cta.ghost { background: #F2F4F6; color: #4E5968; }
-.qd-cta.ghost:active:not(:disabled) { background: #E5E8EB; }
+.qd-cta.ghost { background: #E8F3FF; color: #1B64DA; }
+.qd-cta.ghost:active:not(:disabled) { background: #D6E9FF; }
 .qd-input { width: 100%; height: 60px; padding: 0 18px; border: 1.5px solid #E5E8EB; border-radius: 16px; background: #fff; font-size: 16px; color: #191F28; outline: none; transition: border-color .15s; font-family: inherit; }
 .qd-input:focus { border-color: #3182F6; }
 .qd-input::placeholder { color: #B0B8C1; }
@@ -3430,8 +3430,9 @@ textarea.qd-input { height: auto; min-height: 140px; padding: 16px 18px; line-he
 .ft-btn:disabled { opacity: .5; cursor: default; }
 .ft-btn.primary { background: #3182F6; color: #fff; }
 .ft-btn.primary:active:not(:disabled) { background: #2272EB; }
-.ft-btn.secondary { background: #F2F4F6; color: #4E5968; }
-.ft-btn.secondary:active:not(:disabled) { background: #E5E8EB; }
+/* 보조 = 연한 파랑 바탕 · 파란 글씨(261221 사장 견본 '0원 뽑기 | 구매하기' — 모달 버튼 전부) */
+.ft-btn.secondary { background: #E8F3FF; color: #1B64DA; }
+.ft-btn.secondary:active:not(:disabled) { background: #D6E9FF; }
 .ft-btn.danger { background: #F04452; color: #fff; }
 .ft-btn.danger:active:not(:disabled) { background: #E42939; }
 .ft-btn.ghost { background: transparent; color: #8B95A1; }

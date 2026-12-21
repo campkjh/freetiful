@@ -124,6 +124,26 @@ async function sourcesOf(db: DiQueryable, role?: string): Promise<SourceRow[]> {
 const lastResolved = new Map<string, number>()
 const RESOLVE_MS = 10 * 60_000
 
+/**
+ * 뒤에서 구글 확인(261221 사장 "COO 뜨는 게 너무 느려" — 열 때마다 다리 meta 3초 · 폴더 훑기 18초를 기다렸다).
+ * 화면은 보관본으로 바로 답하고, 확인은 여기서 — 같은 열쇠는 한 번에 하나 · 끝나고 45초 안엔 다시 안 한다.
+ * 돌려주는 값 = 지금 확인 중인가(화면이 몇 초 뒤 조용히 다시 묻는다).
+ */
+const checking = new Map<string, Promise<void>>()
+const lastCheck = new Map<string, number>()
+const CHECK_MS = 45_000
+function checkLater(key: string, job: () => Promise<unknown>): boolean {
+  if (checking.has(key)) return true
+  if (Date.now() - (lastCheck.get(key) ?? 0) < CHECK_MS) return false
+  lastCheck.set(key, Date.now())
+  const p = job()
+    .then(() => undefined)
+    .catch((e) => console.warn('[office-ws] 뒤 확인 실패', key, e instanceof BridgeError ? e.code : pgCode(e) || (e as Error)?.name))
+    .finally(() => { checking.delete(key); lastCheck.set(key, Date.now()) })
+  checking.set(key, p)
+  return true
+}
+
 type BridgeFile = { id: string; title: string; kind?: string; url: string; updated?: string; folder?: string | null }
 
 async function resolveSources(db: DiQueryable, br: BridgeSettings, sources: SourceRow[], force: boolean): Promise<void> {
@@ -203,6 +223,26 @@ async function parsedFor(db: DiQueryable, fileId: string): Promise<{ meta: Cache
   if (hit && hit.key === memoKey(m)) return { meta: m, sheets: hit.sheets }
   const c = await cacheRow(db, fileId)
   return c?.data ? { meta: c, sheets: parsedOf(c) } : null
+}
+
+/** 여러 파일의 파싱 결과 — 질의 두 번(메타 · 기억에 없는 것만 data) */
+async function parsedMany(db: DiQueryable, ids: string[]): Promise<Map<string, { meta: CacheRow; sheets: ParsedSheet[] }>> {
+  const out = new Map<string, { meta: CacheRow; sheets: ParsedSheet[] }>()
+  if (!ids.length) return out
+  const mr = await q(db, `select file_id, title, url, drive_updated_at, fetched_at, synced_at, error, data is not null as has_data from office.office_ws_cache where file_id = any($1::text[])`, [ids])
+  const miss: string[] = []
+  for (const x of mr.rows) {
+    if (x.has_data !== true) continue
+    const m = cacheOf({ ...x, data: null })
+    const hit = parsedMemo.get(m.file_id)
+    if (hit && hit.key === memoKey(m)) out.set(m.file_id, { meta: m, sheets: hit.sheets })
+    else miss.push(m.file_id)
+  }
+  if (miss.length) {
+    const dr = await q(db, `select file_id, title, url, drive_updated_at, fetched_at, synced_at, data, error from office.office_ws_cache where file_id = any($1::text[])`, [miss], 20_000)
+    for (const x of dr.rows) { const c = cacheOf(x); if (c.data) out.set(c.file_id, { meta: c, sheets: parsedOf(c) }) }
+  }
+  return out
 }
 
 /** 다리에서 온 시트 — 글은 짝 잃은 서로게이트·NUL 고치기(Postgres jsonb 가 거부) */
@@ -457,23 +497,11 @@ async function actRole(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
   const st = await settingsOf(db)
   const br = bridgeOf(st)
   const sources = await sourcesOf(db, role)
-  if (br) await resolveSources(db, br, sources, refresh)
-  let files = await filesOf(db, role)
-  // 바뀐 시트만 다시(드라이브 수정 시각) — 처음 보는 시트는 읽는다 · 한 번에 최대 12개
-  if (br && files.length) {
-    let changed: string[] = []
-    try {
-      const meta = await callBridge<{ files?: Array<{ id: string; updated?: string; error?: string }> }>(br, 'meta', { ids: files.map((f) => f.file_id).slice(0, 150) }, 30_000)
-      const up = new Map((meta.files ?? []).map((f) => [f.id, f.error ? null : f.updated ?? null]))
-      changed = files.filter((f) => refresh || !f.fetched_at || (up.get(f.file_id) && (!f.drive_updated_at || new Date(String(up.get(f.file_id))).getTime() !== new Date(f.drive_updated_at).getTime()))).map((f) => f.file_id)
-    } catch (e) {
-      if (!(e instanceof BridgeError)) throw e
-      await noteBridgeError(db, e)
-    }
-    const todo = changed.slice(0, 12)
-    for (let i = 0; i < todo.length; i += 2) await Promise.all(todo.slice(i, i + 2).map((id) => loadFile(db, br, id, true).catch((e) => { if (e instanceof BridgeError) return null; throw e })))
-    if (todo.length) files = await filesOf(db, role)
-  }
+  // 새로 읽기(refresh)만 기다린다 — 평소엔 보관본으로 바로 답하고 구글 확인은 뒤에서
+  let busy = false
+  if (br && refresh) await refreshRole(db, br, role, sources, true)
+  else if (br && sources.length) busy = checkLater(`role:${role}`, () => refreshRole(db, br, role, sources, false))
+  const files = await filesOf(db, role)
   const members = await roleMembers(db)
   const names = members.get(role) ?? []
   const today = kstToday()
@@ -481,8 +509,9 @@ async function actRole(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
   const past = addDays(today, -60)
   const upcoming: RowRef[] = []
   const overdue: RowRef[] = []
+  const mine = await parsedMany(db, files.map((f) => f.file_id))
   for (const f of files) {
-    const p = await parsedFor(db, f.file_id)
+    const p = mine.get(f.file_id)
     if (!p) continue
     for (const s of p.sheets) {
       const dc = colOf(s, 'date')
@@ -504,9 +533,10 @@ async function actRole(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
   const tokens = tokensOf(names)
   const others = await q(db, `select distinct on (f.file_id) f.file_id, f.exec_role from office.office_ws_files f
                                where f.exec_role <> $1 and not exists (select 1 from office.office_ws_files g where g.file_id = f.file_id and g.exec_role = $1)`, [role])
+  const theirs = await parsedMany(db, others.rows.map((o) => String(o.file_id)))
   for (const o of others.rows) {
     if (assigned.length >= 40) break
-    const p = await parsedFor(db, String(o.file_id))
+    const p = theirs.get(String(o.file_id))
     if (!p) continue
     for (const s of p.sheets) {
       const sc = colOf(s, 'status')
@@ -522,7 +552,27 @@ async function actRole(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
     sources: sources.map((s) => ({ ...s, added_at: s.added_at ?? '' })),
     files: files.map(fileView),
     upcoming: upcoming.slice(0, 40), overdue: overdue.slice(-30), assigned,
+    checking: busy,
   })
+}
+
+/** 직함의 폴더를 다시 풀고(10분마다) 드라이브에서 바뀐 시트만 다시 읽는다 — 처음 보는 시트도 읽는다 · 한 번에 최대 12개 */
+async function refreshRole(db: DiDb, br: BridgeSettings, role: string, sources: SourceRow[], force: boolean): Promise<void> {
+  await resolveSources(db, br, sources, force)
+  const files = await filesOf(db, role)
+  if (!files.length) return
+  let changed: string[] = []
+  try {
+    const meta = await callBridge<{ files?: Array<{ id: string; updated?: string; error?: string }> }>(br, 'meta', { ids: files.map((f) => f.file_id).slice(0, 150) }, 30_000)
+    const up = new Map((meta.files ?? []).map((f) => [f.id, f.error ? null : f.updated ?? null]))
+    changed = files.filter((f) => force || !f.fetched_at || (up.get(f.file_id) && (!f.drive_updated_at || new Date(String(up.get(f.file_id))).getTime() !== new Date(f.drive_updated_at).getTime()))).map((f) => f.file_id)
+    for (const f of files) if (!changed.includes(f.file_id) && up.get(f.file_id)) lastChecked.set(f.file_id, Date.now())
+  } catch (e) {
+    if (!(e instanceof BridgeError)) throw e
+    await noteBridgeError(db, e)
+  }
+  const todo = changed.slice(0, 12)
+  for (let i = 0; i < todo.length; i += 2) await Promise.all(todo.slice(i, i + 2).map((id) => loadFile(db, br, id, true).catch((e) => { if (e instanceof BridgeError) return null; throw e })))
 }
 
 type Access = { full: boolean; rows: Map<string, Set<number>> | null; role: string; tokens: string[] }
@@ -554,7 +604,13 @@ async function actFile(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
   const pre = await parsedFor(db, fileId)
   let acc = await accessOf(db, v, fileId, pre?.sheets ?? null)
   if (!acc) return FORBID()
-  const c = await loadFile(db, br, fileId, acc.full && body.refresh === true)
+  const refresh = acc.full && body.refresh === true
+  let busy = false
+  let c: CacheRow | null
+  if (!refresh && pre) {
+    c = await cacheRow(db, fileId)
+    if (br) busy = checkLater(`file:${fileId}`, () => loadFile(db, br, fileId, false))
+  } else c = await loadFile(db, br, fileId, refresh)
   if (!c?.data) return json(c?.error ? 502 : 409, { ok: false, code: c?.error ? 'BRIDGE_ERROR' : 'NOT_CONNECTED', error: c?.error ?? '구글 드라이브가 아직 연결되지 않았어요' })
   if (!acc.full) acc = await accessOf(db, v, fileId, parsedOf(c)) // 새로 읽었으면 담당 줄도 다시
   if (!acc) return FORBID()
@@ -568,6 +624,7 @@ async function actFile(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
     file: fileView({ role: a.role, file_id: fileId, title: c.title, url: c.url, folder: a.full && fr.rows[0]?.folder ? String(fr.rows[0].folder) : null, drive_updated_at: c.drive_updated_at, fetched_at: c.fetched_at, error: c.error }),
     sheets,
     limited: !a.full,
+    checking: busy,
   })
 }
 

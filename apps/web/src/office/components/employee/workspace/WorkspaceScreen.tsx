@@ -4,7 +4,8 @@
  * 이사진(CEO·COO·CSO·CMO …)이 한 번에 보고 앱 안에서 고치게 · 서로 연동 · 아주 간편하게 · CTO 는 전부 다 보이게").
  *
  *  · 위 = 직함 글자 탭(프리티풀 홈 머리 '전체 · 남성사회자' 모양 · 볼 수 없는 직함은 흐리게 · CEO·CTO·루트는 전부) + [설정](CTO·루트)
- *  · 직함 홈 = 머리 카드(직함 · 사람 · 시트 수 · 동기화) → 놓친 업무 · 나에게 온 업무(다른 이사 시트의 담당자 = 나) · 다가오는 일정 · 시트 목록
+ *  · 직함 홈 = 머리(원라인 노션 판 이사 카드 — 이름 · 직함 꼬리표 · 시트 수 · 한 줄 숫자) → 놓친 업무 · 나에게 온 업무(다른 이사 시트의 담당자 = 나) · 다가오는 일정 · 시트 목록
+ *  · 새로고침 단추 없음 — 서버가 보관본으로 바로 답하고 뒤에서 구글과 맞춰 본다(checking) → 몇 초 뒤 조용히 다시 묻는다
  *  · 시트를 누르면 화면 전체 판(FileView) — 줄 = 카드, 누르면 아래 시트에서 바로 고침(구글 시트에 그대로 저장)
  *  · 캘린더 딥링크 /chat?office=workspace&ws_file=…&ws_sheet=…&ws_r=… → 그 줄을 바로 연다
  * 데이터·권한 판정은 서버(ws_*) — 화면은 숨김만 한다.
@@ -17,7 +18,7 @@ import { kstYmd } from '@/office/lib/office-chat/client'
 import { wsApi, type WsHome, type WsRoleCard, type WsRoleView, type WsRowRef, type WsFile } from '@/office/lib/office-chat/workspace'
 import { OFFICE_CSS, useOcClass, EmptyState } from '../office-chat/officeKit'
 import { TossIcon } from '../office-chat/TossIcon'
-import { WS_CSS, RoleBadge, Section, StatusPill, agoText, dateParts, relDayText, timeText } from './wsKit'
+import { WS_CSS, Section, StatusPill, agoText, dateParts, relDayText, timeText } from './wsKit'
 import FileView, { type FileFocus } from './FileView'
 import SetupView from './SetupView'
 
@@ -46,11 +47,12 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
   const [view, setView] = useState<WsRoleView | null>(null)
   const [viewErr, setViewErr] = useState<string | null>(null)
   const [loadingRole, setLoadingRole] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
   const [panel, setPanel] = useState<Panel>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const today = useMemo(() => kstYmd(), [])
   const reqRef = useRef(0)
+  const pollRef = useRef<number | null>(null)
+  useEffect(() => () => { if (pollRef.current) window.clearTimeout(pollRef.current) }, [])
 
   const loadHome = useCallback(async () => {
     const r = await wsApi.home()
@@ -60,19 +62,19 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
     return r.data
   }, [])
 
-  const loadRole = useCallback(async (rl: string, refresh = false) => {
+  // quiet = 이미 그린 화면을 조용히 바꿈(뼈대·오류 안 띄움) · 서버가 checking 이면 3.5초 뒤 다시(최대 6번)
+  const loadRole = useCallback(async (rl: string, quiet = false, tries = 0) => {
     const id = ++reqRef.current
-    if (refresh) setRefreshing(true)
-    else setLoadingRole(true)
-    const r = await wsApi.role(rl, refresh)
+    if (pollRef.current) { window.clearTimeout(pollRef.current); pollRef.current = null }
+    if (!quiet) setLoadingRole(true)
+    const r = await wsApi.role(rl)
     if (id !== reqRef.current) return
     setLoadingRole(false)
-    setRefreshing(false)
     setNowMs(Date.now())
-    if (!r.data?.ok) { setViewErr(r.data?.error ?? '불러오지 못했어요'); if (refresh) toast.error(r.data?.error ?? '새로 읽지 못했어요'); return }
+    if (!r.data?.ok) { if (!quiet) setViewErr(r.data?.error ?? '불러오지 못했어요'); return }
     setViewErr(null)
     setView(r.data)
-    if (refresh) toast.success('구글 시트에서 새로 읽었어요')
+    if (r.data.checking && tries < 6) pollRef.current = window.setTimeout(() => { void loadRole(rl, true, tries + 1) }, 3500)
   }, [])
 
   // 첫 진입 — 홈 → 고를 직함(저장해 둔 것 > 내 직함 > 볼 수 있는 첫 직함) · 딥링크면 그 시트를 바로 연다
@@ -114,7 +116,7 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
 
   // 앞으로 돌아오면 다시 읽기(다른 사람이 시트를 고쳤을 수 있다)
   useEffect(() => {
-    const on = () => { if (document.visibilityState === 'visible' && role && !panel) void loadRole(role) }
+    const on = () => { if (document.visibilityState === 'visible' && role && !panel) void loadRole(role, true) }
     document.addEventListener('visibilitychange', on)
     return () => document.removeEventListener('visibilitychange', on)
   }, [role, panel, loadRole])
@@ -131,7 +133,7 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
   const closePanel = useCallback(() => {
     setPanel(null)
     void loadHome()
-    if (role) void loadRole(role)
+    if (role) void loadRole(role, true)
   }, [loadHome, loadRole, role])
 
   const me = home?.me
@@ -194,13 +196,10 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
             view={view && view.role === role ? view : null}
             err={viewErr}
             loading={loadingRole}
-            refreshing={refreshing}
             canSetup={!!me?.can_setup}
-            connected={!!bridge?.connected}
             isMine={role === me?.exec_role}
             today={today}
             nowMs={nowMs}
-            onRefresh={() => void loadRole(role, true)}
             onRetry={() => void loadRole(role)}
             onOpenRef={openRef}
             onOpenFile={openFile}
@@ -220,18 +219,15 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
 }
 
 /* ── 직함 홈 ─────────────────────────────────────────────────────────────── */
-function RoleHome({ role, view, err, loading, refreshing, canSetup, connected, isMine, today, nowMs, onRefresh, onRetry, onOpenRef, onOpenFile, onSetup }: {
+function RoleHome({ role, view, err, loading, canSetup, isMine, today, nowMs, onRetry, onOpenRef, onOpenFile, onSetup }: {
   role: string
   view: WsRoleView | null
   err: string | null
   loading: boolean
-  refreshing: boolean
   canSetup: boolean
-  connected: boolean
   isMine: boolean
   today: string
   nowMs: number
-  onRefresh: () => void
   onRetry: () => void
   onOpenRef: (it: WsRowRef) => void
   onOpenFile: (f: WsFile) => void
@@ -254,7 +250,7 @@ function RoleHome({ role, view, err, loading, refreshing, canSetup, connected, i
     }
     return (
       <div style={{ marginTop: 6 }}>
-        <div className="oc-skel" style={{ height: 176, borderRadius: 22 }} />
+        <div className="oc-skel" style={{ height: 108, borderRadius: 16 }} />
         <div className="oc-skel" style={{ height: 22, width: 120, borderRadius: 8, marginTop: 26 }} />
         <div className="oc-skel" style={{ height: 210, borderRadius: 20, marginTop: 12 }} />
       </div>
@@ -262,33 +258,24 @@ function RoleHome({ role, view, err, loading, refreshing, canSetup, connected, i
   }
 
   const noSources = view.sources.length === 0 && view.files.length === 0
+  const jump = (id: string | null) => { if (id) document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
 
   return (
     <>
-      {/* 머리 카드 — 프리티풀 파랑 */}
-      <div className="ws-hero ws-rise" style={{ marginTop: 6 }}>
-        <div aria-hidden style={{ position: 'absolute', right: -34, top: -44, width: 150, height: 150, borderRadius: 75, background: 'rgba(255,255,255,.1)' }} />
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <RoleBadge role={role} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {role} 워크스페이스{isMine && <span style={{ marginLeft: 6, padding: '2px 7px', borderRadius: 7, background: 'rgba(255,255,255,.22)', fontSize: 12, fontWeight: 700, verticalAlign: 2 }}>내 업무</span>}
-            </div>
-            <div style={{ marginTop: 3, fontSize: 13.5, opacity: 0.82, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {view.names.length ? view.names.join(' · ') : '아직 이 직함인 사람이 없어요'}
-            </div>
-          </div>
-          <button type="button" className="ws-hero-btn" aria-label="구글 시트에서 새로 읽기" disabled={refreshing || !connected} onClick={onRefresh} style={!connected ? { opacity: 0.4 } : undefined}>
-            <span className={refreshing ? 'ws-spin' : undefined} style={{ display: 'flex' }}><TossIcon name="refresh" size={19} /></span>
-          </button>
+      {/* 머리 — 원라인 노션 판 이사 카드처럼: 이름 · 직함 꼬리표 · 한 줄 숫자(누르면 그 섹션으로) */}
+      <div className="ws-head ws-rise">
+        <div className="ws-head-t">
+          <b>{view.names.length ? view.names.join(', ') : `${role} 업무`}</b>
+          <span className="ws-tag">{role}</span>
+          {isMine && <span className="ws-tag me">나</span>}
         </div>
-        <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 18 }}>
-          <Stat n={view.overdue.length} label="놓친 업무" />
-          <Stat n={week} label="이번 주" />
-          <Stat n={view.assigned.length} label="나에게 온 업무" />
+        <div className="ws-head-s">
+          시트 {view.files.length}개{lastFetch ? ` · ${agoText(lastFetch, nowMs)} 읽음` : ''}{view.checking ? ' · 구글 확인 중' : ''}
         </div>
-        <div style={{ position: 'relative', marginTop: 12, fontSize: 12.5, opacity: 0.78 }}>
-          시트 {view.files.length}개{lastFetch ? ` · ${agoText(lastFetch, nowMs)} 읽음` : ''} · 날짜 있는 줄은 스케줄에도 들어가요
+        <div className="ws-head-n">
+          <button type="button" onClick={() => jump(view.overdue.length ? 'ws-sec-overdue' : null)}>놓친 업무<b style={view.overdue.length ? { color: 'var(--oc-red)' } : undefined}>{view.overdue.length}</b></button>
+          <button type="button" onClick={() => jump(week ? 'ws-sec-upcoming' : null)}>이번 주<b style={week ? { color: 'var(--ws-blue)' } : undefined}>{week}</b></button>
+          <button type="button" onClick={() => jump(view.assigned.length ? 'ws-sec-assigned' : null)}>나에게 온 업무<b style={view.assigned.length ? { color: 'var(--ws-blue)' } : undefined}>{view.assigned.length}</b></button>
         </div>
       </div>
 
@@ -304,19 +291,19 @@ function RoleHome({ role, view, err, loading, refreshing, canSetup, connected, i
       )}
 
       {view.overdue.length > 0 && (
-        <Section title="놓친 업무" sub={`${view.overdue.length}`}>
+        <Section id="ws-sec-overdue" title="놓친 업무" sub={`${view.overdue.length}`}>
           <RefList items={view.overdue} today={today} onOpen={onOpenRef} tone="red" showFile />
         </Section>
       )}
 
       {view.assigned.length > 0 && (
-        <Section title="나에게 온 업무" sub="다른 이사 시트에서">
+        <Section id="ws-sec-assigned" title="나에게 온 업무" sub="다른 이사 시트에서">
           <RefList items={view.assigned} today={today} onOpen={onOpenRef} showRole />
         </Section>
       )}
 
       {!noSources && (
-        <Section title="다가오는 일정" sub={view.upcoming.length ? `${view.upcoming.length}` : undefined}>
+        <Section id="ws-sec-upcoming" title="다가오는 일정" sub={view.upcoming.length ? `${view.upcoming.length}` : undefined}>
           {view.upcoming.length === 0
             ? <div style={{ padding: '14px 2px', fontSize: 14.5, color: 'var(--oc-t3)' }}>45일 안에 날짜가 있는 업무가 없어요</div>
             : <RefList items={view.upcoming} today={today} onOpen={onOpenRef} showFile />}
@@ -351,10 +338,6 @@ function relWithin(ymd: string, today: string, days: number) {
   const b = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10))
   const n = Math.round((a - b) / 86_400_000)
   return n >= 0 && n < days
-}
-
-function Stat({ n, label }: { n: number; label: string }) {
-  return <div className="ws-hero-stat"><b>{n}</b><small>{label}</small></div>
 }
 
 function RefList({ items, today, onOpen, tone, showFile, showRole }: {

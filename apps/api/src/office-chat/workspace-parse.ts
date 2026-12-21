@@ -279,10 +279,15 @@ export function rowTitle(s: ParsedSheet, row: WsRow): string {
   const tc = colOf(s, 'title')
   const t = tc != null ? row.cells[tc].trim() : ''
   if (t) return t
+  // 제목 칸이 비면 다른 글 칸 — O·X 같은 표시와 '○○ 사회자' 칸은 빼고(261221 'O' 가 일정 제목이 됨)
   for (let c = 0; c < row.cells.length; c++) {
     const v = row.cells[c].trim()
-    if (v && s.kinds[c] !== 'date' && s.kinds[c] !== 'end_date' && s.kinds[c] !== 'time' && !isNumLike(v)) return v
+    if (!v || ['date', 'end_date', 'time', 'status'].includes(s.kinds[c] ?? '') || isNumLike(v)) continue
+    if (MARK.test(v) || /^(x|✕|✗|×|-|–|—|n|no|false|미정)$/i.test(v) || MC_HEAD.test((s.headers[c] ?? '').replace(/\s+/g, ''))) continue
+    return v
   }
+  // 날짜는 있는데 이름이 아직 없는 줄 — '신랑&신부 미정'(제목 칸 이름 + 미정)
+  if (tc != null && (s.headers[tc] ?? '').trim()) return `${s.headers[tc].trim()} 미정`
   return ''
 }
 

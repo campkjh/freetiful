@@ -104,6 +104,8 @@ export type WsRoleView = {
   assigned: WsRowRef[]
   /** 지난 날짜인데 상태가 끝남이 아닌 줄(최대 30) */
   overdue: WsRowRef[]
+  /** 서버가 뒤에서 구글과 맞춰 보는 중 — 몇 초 뒤 조용히 다시 묻는다 */
+  checking?: boolean
 }
 
 export type WsRow = {
@@ -133,6 +135,8 @@ export type WsSheet = {
 export type WsFileView = {
   file: WsFile
   sheets: WsSheet[]
+  /** 서버가 뒤에서 구글과 맞춰 보는 중 — 몇 초 뒤 조용히 다시 묻는다 */
+  checking?: boolean
 }
 
 export type WsBrowseItem = { id: string; title: string; kind: 'folder' | 'sheet' | 'excel' | 'other'; url: string; updated_at: string | null }

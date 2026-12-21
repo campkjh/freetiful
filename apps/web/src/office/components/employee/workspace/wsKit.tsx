@@ -1,14 +1,15 @@
 'use client'
 /**
  * 사내 워크스페이스 공용 조각 — 색은 사내 키트 CSS 변수(.oc-root · 나이트 따라감), 굵기 최대 700.
- * 톤(261221 사장 "프리티풀 톤앤매너가 아님") = 흰 바탕 · 프리티풀 파랑(#3180F7) 한 색 · 직함 = 홈 머리 같은 글자 탭 · 머리 카드 = 파랑 그라데이션.
+ * 톤(261221 사장 "프리티풀 톤앤매너가 아님") = 흰 바탕 · 프리티풀 파랑(#3180F7) 한 색 · 직함 = 홈 머리 같은 글자 탭.
+ * 머리 = 원라인 노션 판 이사 카드처럼(사장 "원라인처럼 깔끔하게") — 이름 + 직함 꼬리표 · 한 줄 숫자(놓친 업무 · 이번 주 · 나에게 온 업무) · 새로고침 단추 없음.
  */
 import type { ReactNode } from 'react'
 import type { WsColKind, WsRow, WsSheet } from '@/office/lib/office-chat/workspace'
 
 export const WS_CSS = `
-.oc-root { --ws-blue: #3180F7; --ws-blue2: #5B9DFF; --ws-blue-soft: #EDF4FF; --ws-line: #EEF0F3; }
-.oc-root.oc-night { --ws-blue-soft: #1A2C47; --ws-line: #262D38; }
+.oc-root { --ws-blue: #3180F7; --ws-blue-soft: #EDF4FF; --ws-line: #EEF0F3; --ws-card2: #F7F8FA; }
+.oc-root.oc-night { --ws-blue-soft: #1A2C47; --ws-line: #262D38; --ws-card2: var(--oc-card); }
 .ws-root { height: 100%; display: flex; flex-direction: column; background: var(--oc-bg); }
 .ws-top { flex: none; display: flex; align-items: center; gap: 4px; padding: 2px 8px 4px 16px; background: var(--oc-bg); }
 .ws-tabs { flex: 1; min-width: 0; display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none; padding-right: 14px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
@@ -29,13 +30,15 @@ export const WS_CSS = `
 .ws-ibtn:active { transform: scale(.9); }
 .ws-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
 .ws-card { background: var(--oc-card); border-radius: 20px; padding: 18px; border: 1px solid var(--ws-line); }
-.ws-hero { position: relative; overflow: hidden; border-radius: 22px; padding: 20px 18px 16px; color: #fff; background: linear-gradient(135deg, var(--ws-blue) 0%, var(--ws-blue2) 100%); box-shadow: 0 10px 26px rgba(49,128,247,.22); }
-.ws-hero-badge { flex: none; width: 46px; height: 46px; border-radius: 15px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.2); color: #fff; font-size: 14.5px; font-weight: 700; letter-spacing: -0.3px; }
-.ws-hero-btn { flex: none; width: 38px; height: 38px; border-radius: 19px; border: 0; background: rgba(255,255,255,.18); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .12s ease; }
-.ws-hero-btn:active { transform: scale(.9); }
-.ws-hero-stat { background: rgba(255,255,255,.14); border-radius: 14px; padding: 11px 12px; }
-.ws-hero-stat b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.2; }
-.ws-hero-stat small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 600; opacity: .8; white-space: nowrap; }
+.ws-head { margin-top: 6px; border-radius: 16px; background: var(--ws-card2); padding: 16px 18px; }
+.ws-head-t { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.ws-head-t b { min-width: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.4px; color: var(--oc-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-tag { flex: none; height: 20px; padding: 0 6px; border-radius: 5px; background: var(--oc-fill2); color: var(--oc-t2); font-size: 11.5px; font-weight: 700; line-height: 20px; letter-spacing: 0; }
+.ws-tag.me { background: var(--ws-blue-soft); color: var(--ws-blue); }
+.ws-head-s { margin-top: 4px; font-size: 13px; color: var(--oc-t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-head-n { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 13.5px; color: var(--oc-t3); }
+.ws-head-n button { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ws-head-n b { margin-left: 4px; font-weight: 700; color: var(--oc-t4); }
 .ws-sec { margin-top: 28px; }
 .ws-sec-h { display: flex; align-items: center; gap: 6px; padding: 0 2px 4px; font-size: 17px; font-weight: 700; letter-spacing: -0.3px; color: var(--oc-t1); }
 .ws-sec-h small { font-size: 15px; font-weight: 700; color: var(--ws-blue); }
@@ -155,13 +158,9 @@ export function StatusPill({ s }: { s: string | null | undefined }) {
   return <span className="ws-pill" style={{ background: tone.bg, color: tone.fg }}>{s.trim()}</span>
 }
 
-export function RoleBadge({ role }: { role: string }) {
-  return <span aria-hidden className="ws-hero-badge" style={role.length > 3 ? { fontSize: 12.5 } : undefined}>{role}</span>
-}
-
-export function Section({ title, sub, children, right }: { title: string; sub?: string; children: ReactNode; right?: ReactNode }) {
+export function Section({ id, title, sub, children, right }: { id?: string; title: string; sub?: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <section className="ws-sec ws-rise">
+    <section id={id} className="ws-sec ws-rise" style={{ scrollMarginTop: 8 }}>
       <div className="ws-sec-h"><span>{title}</span>{sub && <small>{sub}</small>}{right && <span style={{ marginLeft: 'auto' }}>{right}</span>}</div>
       {children}
     </section>

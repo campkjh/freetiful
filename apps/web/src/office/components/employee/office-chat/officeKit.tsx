@@ -68,8 +68,11 @@ export const OFFICE_CSS = `
 .oc-btn:disabled { opacity: .45; cursor: default; }
 .oc-btn.primary { background: var(--oc-accent-fill); color: #FFFFFF; }
 .oc-btn.primary:active:not(:disabled) { background: var(--oc-accent-press); }
-.oc-btn.secondary { background: var(--oc-fill); color: var(--oc-t2); }
-.oc-btn.secondary:active:not(:disabled) { background: var(--oc-fill2); }
+/* 보조 = 연한 파랑 바탕 · 파란 글씨(261221 사장 견본 — 모달 버튼 전부) · 나이트는 어두운 파랑 */
+.oc-btn.secondary { background: #E8F3FF; color: #1B64DA; }
+.oc-btn.secondary:active:not(:disabled) { background: #D6E9FF; }
+.oc-night .oc-btn.secondary { background: #1A2C47; color: #8AB8FF; }
+.oc-night .oc-btn.secondary:active:not(:disabled) { background: #22385A; }
 .oc-btn.danger { background: var(--oc-red-soft); color: var(--oc-red); }
 .oc-btn.sm { height: 44px; border-radius: 13px; font-size: 15px; }
 .oc-field { width: 100%; height: 52px; font-size: 16px; padding: 0 16px; border-radius: 14px; border: 1.5px solid transparent; background: var(--oc-input); color: var(--oc-t1); outline: none; transition: border-color .15s ease, background-color .15s ease; }
