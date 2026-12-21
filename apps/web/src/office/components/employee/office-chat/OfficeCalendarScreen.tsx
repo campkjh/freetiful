@@ -190,6 +190,16 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
       { stiffness: 330, damping: 33 })
   }, [setP])
   useEffect(() => () => stopAnim.current?.(), [])
+  // 날 시트가 올라와 있는 동안 = 프리티풀 iOS 앱 아래 탭바를 내린다(261221 사장 "해당 일을 클릭할 때 네비게이션바가 살짝 숨겨졌다가")
+  //  · 앱(ViewController overlayOpen)은 보이는 [aria-modal=true] 가 있으면 탭바를 스프링으로 내리고, 없어지면 올린다 → 아래 표시 조각
+  //  · html[data-ft-nav-tuck] = 사내 칸(OfficeTab)이 탭바 자리까지 늘어 시트가 화면 끝까지 닿는다(iOS 앱만 · 웹 탭은 그대로)
+  const navTuck = compact && view === 'month'
+  useEffect(() => {
+    if (!navTuck) return
+    const root = document.documentElement
+    root.setAttribute('data-ft-nav-tuck', '1')
+    return () => root.removeAttribute('data-ft-nav-tuck')
+  }, [navTuck])
   // 다른 보기로 가면 접힘 풀기
   useEffect(() => {
     if (view !== 'month' && pRef.current !== 0) {
@@ -317,6 +327,8 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
       <style>{OFFICE_CSS}</style>
       <style>{CAL_CSS}</style>
       <div ref={sabRef} aria-hidden style={{ position: 'absolute', width: 0, visibility: 'hidden', pointerEvents: 'none', height: 'var(--cal-sab, env(safe-area-inset-bottom, 0px))' }} />
+      {/* iOS 탭바 내림 표시 — role=dialog 는 안 쓴다(InlineGlass 가 '창 밖' 유리 단추를 지움) · aria-hidden 도 안 단다(앱이 aria-hidden 안 표시는 건너뜀) */}
+      {navTuck && <span data-ios-nav-tuck aria-modal="true" style={{ position: 'fixed', left: 0, top: '50%', width: 4, height: 4, opacity: 0, pointerEvents: 'none' }} />}
 
       <div className="cal-head" style={{ height: headH, padding: glass.active ? 0 : undefined }}>
         {!glass.active && (
