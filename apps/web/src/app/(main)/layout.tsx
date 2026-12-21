@@ -664,6 +664,8 @@ export default function MainLayout({ children }: { children: ReactNode }) {
             )}
             <button
               type="button"
+              data-rail-action="bell"
+              data-rail-dot={notifUnread > 0 ? '1' : undefined}
               onClick={() => setNotifOpen(true)}
               aria-label={notifUnread > 0 ? `알림 (안 읽은 알림 ${notifUnread}개)` : '알림'}
               className="flex h-11 w-11 items-center justify-center rounded-full transition duration-150 hover:bg-[#F2F4F6] active:scale-90"
@@ -673,6 +675,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
             {!communityRoute && (
               <Link
                 href="/search"
+                data-rail-action="search"
                 aria-label="검색"
                 className="flex h-11 w-11 items-center justify-center rounded-full transition duration-150 hover:bg-[#F2F4F6] active:scale-90"
               >

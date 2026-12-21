@@ -1517,6 +1517,9 @@ html[data-ios-app] .home-pc-floating-app-promo, html[data-android-app] .home-pc-
 /* 아이폰 듀오 펼친 가로 = 앱이 PC 폭으로 그린 화면(html[data-ios-desktop], 앱 ViewController.layoutDesktopMode) — 그래도 앱처럼(261221 사장 "pc지만 네이티브 네비게이션바 곁들인 버전으로"):
    탭은 네이티브 옆 기둥 탭바가 맡으니 PC 머리줄 가운데 탭 알약(+ 프리티풀 비즈)은 빼고(자리는 그대로 — 좌우 칸이 밀리지 않게), 머리줄은 비치는 유리 */
 html[data-ios-desktop] [data-pc-tabs] { visibility: hidden; pointer-events: none; }
+/* 아이폰 듀오 옆 기둥 위에 앱이 네이티브 알림 · 검색 단추를 세웠을 때(html[data-ios-rail-actions], 261221 사장 "검색버튼이랑 알림버튼은 우측으로 네이티브로") — 웹 머리줄 것은 숨긴다.
+   앱은 부모가 보이는 [data-rail-action] 을 찾아 대신 누른다(그래서 단추 자신만 숨김) */
+html[data-ios-rail-actions="1"] [data-rail-action] { display: none !important; }
 html[data-ios-desktop] [data-pc-header] { background: rgba(255, 255, 255, 0.78); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom-color: rgba(0, 0, 0, 0.06); }
 html[data-ios-app] :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-selectable]),
 html[data-android-app] :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-selectable]) { -webkit-user-select: text; user-select: text; }

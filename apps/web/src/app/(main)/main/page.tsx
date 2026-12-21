@@ -3103,6 +3103,8 @@ export default function HomePage() {
           <div className="ml-auto flex items-center">
             <Link
               href="/notifications"
+              data-rail-action="bell"
+              data-rail-dot={unreadNotifications > 0 ? '1' : undefined}
               aria-label={unreadNotifications > 0 ? `알림 (안 읽은 알림 ${unreadNotifications}개)` : '알림'}
               className="flex h-[42px] w-11 items-center justify-center transition-transform duration-150 active:scale-90"
             >
@@ -3110,6 +3112,7 @@ export default function HomePage() {
             </Link>
             <Link
               href="/search"
+              data-rail-action="search"
               aria-label="검색"
               onTouchStart={warmProsList}
               onMouseEnter={warmProsList}
