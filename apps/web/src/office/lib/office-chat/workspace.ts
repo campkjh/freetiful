@@ -5,7 +5,7 @@
  * 화면 ↔ 서버 약속(서버 = apps/api/src/office-chat/workspace-server.ts, 같은 /api/v1/office-chat 에 action 으로).
  *  · 구글 쪽 = 업무용 계정에 붙인 Apps Script 웹 앱('다리') — 그 계정 드라이브의 구글 시트를 읽고 고친다(서버만 부른다).
  *  · 이사 = office_members.exec_role(CEO·COO·CSO·CTO·CMO·CPO·CFO·본부장). 내 직함 워크스페이스만 보고 고친다.
- *    CTO · 사내 루트 = 전부(can_all) + 연결 설정(can_setup).
+ *    CEO · CTO · 사내 루트 = 전부(can_all) · 연결 설정(can_setup)은 CTO · 루트만.
  *  · '서로 연동' = 다른 이사 시트의 담당자 칸에 내 이름·직함이 있으면 내 워크스페이스 '나에게 온 업무'에 뜨고 그 줄은 나도 고칠 수 있다.
  *  · 캘린더 = 시트의 날짜 칸이 있는 줄은 사내 캘린더에 저절로(source 'sheet' · 그 시트를 볼 수 있는 사람에게만).
  *

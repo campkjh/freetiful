@@ -26,7 +26,8 @@ const roleColor = (r: string) => ROLE_COLORS[r] ?? '#6B7684'
 const roleRank = (r: string) => { const i = WS_ROLES.indexOf(r); return i < 0 ? 99 : i }
 
 type Auth = OfficeAuthed & { isRoot?: boolean }
-type Viewer = { id: string; name: string; role: string | null; canAll: boolean }
+/** canAll = 전 직함 보고 고치기(CEO·CTO·루트) · canSetup = 드라이브 연결·폴더 설정(CTO·루트) */
+type Viewer = { id: string; name: string; role: string | null; canAll: boolean; canSetup: boolean }
 
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
 const str = (v: unknown, max: number) => (typeof v === 'string' ? noNul(v).trim().slice(0, max) : '')
@@ -43,7 +44,7 @@ const bridgeFail = (e: BridgeError) => json(502, { ok: false, code: e.code, erro
 async function viewerOf(db: DiQueryable, auth: Auth): Promise<Viewer> {
   const r = await q(db, `select exec_role, nickname from office.office_members where id = $1`, [auth.accountId])
   const role = r.rows[0]?.exec_role == null ? null : String(r.rows[0].exec_role).trim() || null
-  return { id: auth.accountId, name: String(r.rows[0]?.nickname ?? auth.name ?? ''), role, canAll: auth.isRoot === true || role === 'CTO' }
+  return { id: auth.accountId, name: String(r.rows[0]?.nickname ?? auth.name ?? ''), role, canAll: auth.isRoot === true || role === 'CTO' || role === 'CEO', canSetup: auth.isRoot === true || role === 'CTO' }
 }
 const canView = (v: Viewer, role: string) => v.canAll || (v.role != null && v.role === role)
 
@@ -413,13 +414,13 @@ export async function handleWorkspaceAction(action: string, db: DiDb, auth: Auth
       case 'ws_row_save': return await actRowSave(db, v, body)
       case 'ws_row_add': return await actRowAdd(db, v, body)
       case 'ws_row_delete': return await actRowDelete(db, v, body)
-      case 'ws_setup': return v.canAll ? await actSetup(db) : NEED_SETUP()
-      case 'ws_connect': return v.canAll ? await actConnect(db, v, body) : NEED_SETUP()
-      case 'ws_browse': return v.canAll ? await actBrowse(db, body) : NEED_SETUP()
-      case 'ws_source_add': return v.canAll ? await actSourceAdd(db, v, body) : NEED_SETUP()
-      case 'ws_source_remove': return v.canAll ? await actSourceRemove(db, body) : NEED_SETUP()
+      case 'ws_setup': return v.canSetup ? await actSetup(db) : NEED_SETUP()
+      case 'ws_connect': return v.canSetup ? await actConnect(db, v, body) : NEED_SETUP()
+      case 'ws_browse': return v.canSetup ? await actBrowse(db, body) : NEED_SETUP()
+      case 'ws_source_add': return v.canSetup ? await actSourceAdd(db, v, body) : NEED_SETUP()
+      case 'ws_source_remove': return v.canSetup ? await actSourceRemove(db, body) : NEED_SETUP()
       case 'ws_sync': {
-        if (!v.canAll) return NEED_SETUP()
+        if (!v.canSetup) return NEED_SETUP()
         const p = runWorkspaceSync(db, true)
         p.catch((e) => console.warn('[office-ws] 동기화 실패', e instanceof BridgeError ? e.code : pgCode(e) || (e as Error)?.name))
         const r = await Promise.race([p, new Promise<null>((res) => setTimeout(() => res(null), 20_000))])
@@ -445,7 +446,7 @@ async function actHome(db: DiDb, v: Viewer): Promise<Response> {
   const all = new Set<string>([...WS_ROLES.filter((r) => members.has(r) || n.has(r) || r === v.role), ...members.keys(), ...srcRoles.rows.map((x) => String(x.exec_role))])
   if (v.role) all.add(v.role)
   const roles = [...all].sort((a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b)).map((role) => ({ role, names: members.get(role) ?? [], files: n.get(role) ?? 0, can_view: canView(v, role) }))
-  return json(200, { ok: true, me: { exec_role: v.role, name: v.name, can_all: v.canAll, can_setup: v.canAll }, bridge: bridgeView(st), roles })
+  return json(200, { ok: true, me: { exec_role: v.role, name: v.name, can_all: v.canAll, can_setup: v.canSetup }, bridge: bridgeView(st), roles })
 }
 
 async function actRole(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {
