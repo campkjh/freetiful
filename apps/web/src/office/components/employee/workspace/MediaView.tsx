@@ -65,10 +65,11 @@ export function AlbumCover({ album }: { album: WsMediaAlbum | null | undefined }
 
 type Crumb = { folder: WsMediaFolder | null; name: string }
 
-export default function MediaView({ source, album, onClose }: { source: WsSource; album: WsMediaAlbum | null; onClose: () => void }) {
+/** start = 바로 열 하위 폴더(채팅 업로드 알림 [바로가기]) — 뒤로 누르면 사진첩 맨 위로 */
+export default function MediaView({ source, album, start = null, onClose }: { source: WsSource; album: WsMediaAlbum | null; start?: { folder: WsMediaFolder; name: string } | null; onClose: () => void }) {
   const cls = useOcClass()
   const [closing, close] = useClosing(onClose, 260)
-  const [stack, setStack] = useState<Crumb[]>([{ folder: null, name: source.title }])
+  const [stack, setStack] = useState<Crumb[]>(() => (start ? [{ folder: null, name: source.title }, { folder: start.folder, name: start.name }] : [{ folder: null, name: source.title }]))
   const [folders, setFolders] = useState<WsMediaFolder[]>([])
   const [items, setItems] = useState<WsMediaItem[]>([])
   const [folderId, setFolderId] = useState<string>(source.drive_id)

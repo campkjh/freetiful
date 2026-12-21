@@ -14,7 +14,9 @@ import { randomBytes } from 'node:crypto'
 import { q, iso, withTx, isTableMissing, pgCode, type DiDb, type DiQueryable } from './shims/db'
 import { json, noNul, uuidOf, type OfficeAuthed } from './lib/server-util'
 import { bridgeScript, callBridge, BridgeError, type BridgeSettings } from './workspace-bridge'
-import { mediaAlbums, mediaPage, verifyFolderToken, forgetAlbum, DRIVE_ID_RX } from './workspace-media'
+import { mediaAlbums, mediaPage, verifyFolderToken, forgetAlbum, folderTitle, DRIVE_ID_RX } from './workspace-media'
+import { announceUploads } from './workspace-notify'
+import { mentionPushPortFromEnv, messagePushPortFromEnv } from './lib/mention-server'
 import { parseSheet, calendarRows, colOf, rowTitle, isDone, personTokens, ownerMatches, wellFormed, type ParsedSheet, type RawSheet, type WsRow } from './workspace-parse'
 
 export const WS_ACTIONS = new Set(['ws_home', 'ws_role', 'ws_file', 'ws_row_save', 'ws_row_add', 'ws_row_delete', 'ws_setup', 'ws_connect', 'ws_browse', 'ws_source_add', 'ws_source_remove', 'ws_sync', 'ws_media', 'ws_media_list'])
@@ -395,6 +397,13 @@ async function doSync(db: DiDb, force: boolean): Promise<{ files: number; events
     }
   }
   await sweepOrphans(db)
+  // 새 업로드 알림(사진첩 사진·영상 · 시트 폴더 새 시트 → 사내 단체방 '워크스페이스' 글 + 바로가기 — workspace-notify.ts)
+  try {
+    const sent = await announceUploads(db, br, await sourcesOf(db), { mention: mentionPushPortFromEnv(), message: messagePushPortFromEnv() })
+    if (sent) console.log('[office-ws] 업로드 알림', sent)
+  } catch (e) {
+    console.warn('[office-ws] 업로드 알림 건너뜀', e instanceof BridgeError ? e.code : pgCode(e) || (e as Error)?.name)
+  }
   const ev = await q(db, `select count(*)::int as n from office.office_calendar_events where source = 'sheet' and deleted_at is null`)
   return { files: n, events: Number(ev.rows[0]?.n ?? 0) }
 }
@@ -860,7 +869,11 @@ async function actMediaList(db: DiDb, v: Viewer, body: Record<string, unknown>):
   const r = await q(db, `select id, exec_role, kind, drive_id, title, url, created_at from office.office_ws_sources where id = $1 and kind = 'media' and deleted_at is null`, [sid])
   if (!r.rows[0]) return json(404, { ok: false, code: 'NOT_FOUND', error: '사진첩이 없어요 — 연결이 빠졌을 수 있어요' })
   const src = sourceOf(r.rows[0])
-  if (!canView(v, src.role)) return FORBID()
+  // 같은 폴더가 내 직함에도 사진첩으로 걸려 있으면 볼 수 있다(채팅 업로드 알림의 바로가기는 그중 한 사진첩을 가리킨다)
+  if (!canView(v, src.role)) {
+    const mine = v.role ? await q(db, `select 1 from office.office_ws_sources where kind = 'media' and drive_id = $1 and exec_role = $2 and deleted_at is null limit 1`, [src.drive_id, v.role]) : null
+    if (!mine?.rows[0]) return FORBID()
+  }
   // 하위 폴더 = 이 사진첩 목록에서 받은 폴더 열쇠가 맞을 때만
   const sub = str(body.folder_id, 200)
   if (sub && (!DRIVE_ID_RX.test(sub) || !verifyFolderToken(src.id, sub, str(body.ft, 64)))) return json(403, { ok: false, code: 'BAD_FOLDER', error: '이 사진첩 밖 폴더예요' })
@@ -868,8 +881,8 @@ async function actMediaList(db: DiDb, v: Viewer, body: Record<string, unknown>):
   const cursor = str(body.cursor, 1000) || null
   const br = bridgeOf(await settingsOf(db))
   if (!br) return NOT_CONNECTED()
-  const page = await mediaPage(br, src.id, folderId, cursor)
-  return json(200, { ok: true, source: { id: src.id, role: src.role, title: src.title, url: src.url }, folder_id: folderId, ...page })
+  const [page, folderName] = await Promise.all([mediaPage(br, src.id, folderId, cursor), sub && !cursor ? folderTitle(br, sub).catch(() => '') : Promise.resolve('')])
+  return json(200, { ok: true, source: { id: src.id, role: src.role, title: src.title, url: src.url, drive_id: src.drive_id }, folder_id: folderId, folder_name: folderName || null, ...page })
 }
 
 // ── 캘린더(server.ts 가 부른다) ──────────────────────────────────────────────

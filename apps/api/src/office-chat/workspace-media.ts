@@ -271,6 +271,12 @@ export async function mediaAlbums(br: BridgeSettings, sources: Array<{ id: strin
   }))
 }
 
+/** 폴더 이름(바로가기로 하위 폴더를 바로 열 때 머리 제목) — 30분 보관 */
+const titleCache = new Map<string, { at: number; v: Promise<string> }>()
+export function folderTitle(br: BridgeSettings, folderId: string): Promise<string> {
+  return remember(titleCache, folderId, 30 * 60_000, 500, async () => String((await driveJson<{ name?: string }>(br, `/files/${folderId}?fields=name&supportsAllDrives=true`, 15_000)).name ?? ''))
+}
+
 /** 사진첩을 빼거나 새로 넣을 때 요약 보관본 비우기 */
 export function forgetAlbum(driveId: string) {
   albumCache.delete(driveId)

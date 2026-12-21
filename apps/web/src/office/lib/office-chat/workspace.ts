@@ -162,8 +162,10 @@ export type WsMediaItem = {
 }
 export type WsMediaFolder = { id: string; name: string; ft: string }
 export type WsMediaPage = {
-  source: { id: string; role: string; title: string; url: string }
+  source: { id: string; role: string; title: string; url: string; drive_id?: string }
   folder_id: string
+  /** 하위 폴더를 열었으면 그 폴더 이름(첫 쪽만) */
+  folder_name?: string | null
   folders: WsMediaFolder[]
   items: WsMediaItem[]
   next: string | null

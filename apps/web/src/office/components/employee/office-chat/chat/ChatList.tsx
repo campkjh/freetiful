@@ -18,6 +18,7 @@ import { BusyLabel } from '../../BusyLabel'
 import { MasterGlassHeader } from '../../master-ui/MasterGlassHeader'
 import { OFFICE_EMBEDDED_UNDER_CHIPS } from '@/office/freetiful/embed'
 import { ChatListAd } from '../../ChatListAd'
+import { wsLinkOf } from '@/office/lib/office-chat/ws-link'
 
 export function previewOf(r: OfficeRoomSummary): string {
   if (!r.last) return r.is_memo ? '나에게 보낸 메시지가 여기에 모여요' : r.is_dm ? '1:1 대화를 시작해 보세요' : '아직 대화가 없어요'
@@ -25,6 +26,9 @@ export function previewOf(r: OfficeRoomSummary): string {
   if (r.last.kind === 'gif' && !r.last.body) return 'GIF를 보냈습니다.'
   if (r.last.kind === 'file' && r.last.video && !r.last.body) return '동영상을 보냈습니다.'
   if (r.last.kind === 'file' && !r.last.body) return '파일을 보냈습니다.'
+  // 워크스페이스 업로드 알림 — 바로가기 주소는 빼고 첫 줄만
+  const ws = wsLinkOf(r.last.body)
+  if (ws) return ws.head
   return r.last.body
 }
 

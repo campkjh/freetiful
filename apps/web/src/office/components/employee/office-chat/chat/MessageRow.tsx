@@ -26,6 +26,8 @@ import { toast } from 'sonner'
 import { KEmoji, KakaoPhotoGrid, KakaoReactRow } from '../store/kakao/KakaoChat'
 import { firstPreviewUrl } from '@/office/lib/chat/link-preview'
 import { LinkPreviewCard, useLinkPreview } from './LinkPreviewCard'
+import { useRouter } from 'next/navigation'
+import { wsLinkOf } from '@/office/lib/office-chat/ws-link'
 
 export const AVATAR_X = 10
 export const BUBBLE_X = 52
@@ -287,7 +289,10 @@ export const MessageRow = memo(function MessageRow({ m, mine, head, tail, fresh,
   // 골타 = 17 — 꼬리 모양(BUBBLE_TAIL_PATH)이 한 줄 말풍선(높이 34 → 실제 모서리 17)에 맞춰 떠 있어서, 18 이면 두 줄 이상 말풍선에서 꼬리 이음매가 턱진다(261128 사장 "2줄 이상은 꼬리가 살짝 이상해")
   const R = imessage ? BUBBLE_RADIUS : 16
   // 링크 카드(261205 사장 — 카톡 단톡방 카드) — 글의 첫 링크 하나 · 지운 글·보내는 중엔 없음
-  const preview = useLinkPreview(!m.deleted && !m.pending && !m.failed ? firstPreviewUrl(m.body) : null, h.onImageLoad)
+  // 워크스페이스 업로드 알림(261221) — 주소 줄은 숨기고 글 아래 [바로가기] 단추 · 링크 카드는 안 만든다
+  const ws = m.deleted ? null : wsLinkOf(m.body)
+  const router = useRouter()
+  const preview = useLinkPreview(!m.deleted && !m.pending && !m.failed ? firstPreviewUrl(ws ? ws.text : m.body) : null, h.onImageLoad)
   // 꼬리(261205 — 모든 채팅) — 골타 = 묶음 마지막 아래 · 그 밖(카톡 판·사내 채팅) = 묶음 첫 위 모서리. 바탕 없는 그림·큰 이모지엔 없음
   const tailLook: 'imessage' | 'kakao' | null = big || imageOnly ? null : imessage ? (tail ? 'imessage' : null) : head ? 'kakao' : null
   // 카톡 꼬리가 붙는 모서리 = 0(꼬리 윗변과 이어짐) · 꼬리 없는 첫 줄(그림만)은 예전 그대로 4
@@ -352,7 +357,14 @@ export const MessageRow = memo(function MessageRow({ m, mine, head, tail, fresh,
           <div data-k-msg-text style={{ padding: dense ? '7px 11px' : '8px 12px', fontSize: `calc(${dense ? 15 : 16}px * var(--k-msg-scale, 1))`, lineHeight: `calc(${dense ? 20 : 23}px * var(--k-msg-scale, 1))`,
             fontFamily: 'var(--k-msg-font)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
             {m.activity_tag && <span data-chat-activity="assignment" style={{ display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle', marginRight: 6, padding: '1px 6px', borderRadius: 4, fontSize: 11, lineHeight: '17px', fontWeight: 700, letterSpacing: 0, background: mine ? 'rgba(255,255,255,.22)' : 'var(--k-hit)', color: mine ? 'inherit' : 'var(--k-blue)' }}>{m.activity_tag}</span>}
-            <Body text={m.body} names={names} query={query} mine={mine} meName={meName} />
+            <Body text={ws ? ws.head : m.body} names={names} query={query} mine={mine} meName={meName} />
+            {ws?.rest && <span data-chat-ws-path style={{ display: 'block', marginTop: 3, fontSize: `calc(13px * var(--k-msg-scale, 1))`, lineHeight: 1.45, opacity: 0.55 }}>{ws.rest}</span>}
+            {ws && <button type="button" data-chat-ws-open className="k-press" aria-label="워크스페이스에서 보기"
+              onClick={(e) => { e.stopPropagation(); triggerHaptic('light'); router.push(ws.path) }}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, width: '100%', minWidth: 200, height: 44, marginTop: 10, marginBottom: 2, border: 0, borderRadius: 14,
+                background: mine ? 'rgba(255,255,255,.22)' : 'var(--k-btn2, #E8F3FF)', color: mine ? 'inherit' : 'var(--k-on-btn2, #1B64DA)', fontSize: 15, fontWeight: 600, letterSpacing: '-.2px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              바로가기<TossIcon name="arrowRight" size={15} />
+            </button>}
             {/* 정산 공유 글 = 글 아래 버튼(261128 사장 "위에 있으니 이질적 · 하단에 자연스럽게"). 태그 안 된 사람은 잠금 → 누르면 '열람권한이 없습니다' */}
             {m.settlement_share_id && <button type="button" data-chat-settlement-open data-locked={m.settlement_locked || undefined} className="k-press"
               aria-label={m.settlement_locked ? '정산내역 열람권한 없음' : '정산내역 보기'}

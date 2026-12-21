@@ -9,6 +9,7 @@
  *  · 사진·영상 = 직함에 '사진첩'(드라이브 폴더)을 넣으면 직함 홈 맨 아래 줄 → 누르면 사진첩 판(MediaView — 격자 · 크게 보기 · 영상 재생)
  *  · 시트를 누르면 화면 전체 판(FileView) — 줄 = 카드, 누르면 아래 시트에서 바로 고침(구글 시트에 그대로 저장)
  *  · 캘린더 딥링크 /chat?office=workspace&ws_file=…&ws_sheet=…&ws_r=… → 그 줄을 바로 연다
+ *  · 채팅 업로드 알림 [바로가기] /chat?office=workspace&ws_m=사진첩(&ws_f=하위 폴더&ws_t=폴더 열쇠) → 그 사진첩(폴더)을 바로 연다
  * 데이터·권한 판정은 서버(ws_*) — 화면은 숨김만 한다.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -16,7 +17,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import type { EmployeeSession } from '@/office/lib/employee/session'
 import { kstYmd } from '@/office/lib/office-chat/client'
-import { wsApi, type WsHome, type WsRoleCard, type WsRoleView, type WsRowRef, type WsFile, type WsMediaAlbum, type WsSource } from '@/office/lib/office-chat/workspace'
+import { wsApi, type WsHome, type WsRoleCard, type WsRoleView, type WsRowRef, type WsFile, type WsMediaAlbum, type WsMediaFolder, type WsSource } from '@/office/lib/office-chat/workspace'
 import { OFFICE_CSS, useOcClass, EmptyState } from '../office-chat/officeKit'
 import { TossIcon } from '../office-chat/TossIcon'
 import { WS_CSS, Section, StatusPill, agoText, dateParts, relDayText, timeText } from './wsKit'
@@ -26,7 +27,18 @@ import MediaView, { AlbumCover, albumLine } from './MediaView'
 
 const ROLE_KEY = 'ft-ws-role-v1'
 
-type Panel = null | { kind: 'file'; file_id: string; title: string; focus: FileFocus | null } | { kind: 'setup'; role: string | null } | { kind: 'media'; source: WsSource; album: WsMediaAlbum | null }
+type Panel = null | { kind: 'file'; file_id: string; title: string; focus: FileFocus | null } | { kind: 'setup'; role: string | null } | { kind: 'media'; source: WsSource; album: WsMediaAlbum | null; start?: { folder: WsMediaFolder; name: string } | null }
+
+/** 주소의 사진첩 딥링크(ws_m · ws_f · ws_t) — 채팅 업로드 알림 [바로가기] */
+function readMediaLink(): { source_id: string; folder: { id: string; ft: string } | null } | null {
+  if (typeof window === 'undefined') return null
+  const q = new URLSearchParams(window.location.search)
+  const source_id = q.get('ws_m')
+  if (!source_id || !/^[0-9a-f-]{36}$/i.test(source_id)) return null
+  const f = q.get('ws_f')
+  const t = q.get('ws_t')
+  return { source_id, folder: f && t ? { id: f, ft: t } : null }
+}
 
 /** 주소의 딥링크(ws_file · ws_sheet · ws_r) — 한 번 읽고 지운다 */
 function readDeepLink(): { file_id: string; focus: FileFocus | null } | null {
@@ -83,10 +95,23 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
   useEffect(() => {
     let alive = true
     const deep = readDeepLink()
+    const media = deep ? null : readMediaLink()
     if (deep) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소에서 한 번 읽어 판을 연다
       setPanel({ kind: 'file', file_id: deep.file_id, title: '', focus: deep.focus })
       router.replace('/chat?office=workspace')
+    }
+    if (media) {
+      router.replace('/chat?office=workspace')
+      // 사진첩 이름·직함·(하위 폴더 이름)을 받아 판을 연다 — 권한 없음·빠진 사진첩이면 알림만
+      void wsApi.mediaList(media.source_id, media.folder).then((r) => {
+        if (!alive) return
+        if (!r.data?.ok) { toast(r.data?.code === 'FORBIDDEN' ? '이 사진첩을 볼 권한이 없어요' : r.data?.error ?? '사진첩을 열지 못했어요'); return }
+        const src = r.data.source
+        const source: WsSource = { id: src.id, role: src.role, kind: 'media', drive_id: src.drive_id ?? (media.folder ? '' : r.data.folder_id), title: src.title, url: src.url, added_at: '' }
+        const start = media.folder ? { folder: { id: media.folder.id, ft: media.folder.ft, name: r.data.folder_name ?? '' }, name: r.data.folder_name || '폴더' } : null
+        setPanel({ kind: 'media', source, album: null, start })
+      })
     }
     void loadHome().then((h) => {
       if (!alive || !h) return
@@ -216,7 +241,7 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
         <FileView fileId={panel.file_id} titleHint={panel.title} focus={panel.focus} me={me} onClose={closePanel} />
       )}
       {panel?.kind === 'media' && (
-        <MediaView source={panel.source} album={panel.album} onClose={closeMedia} />
+        <MediaView source={panel.source} album={panel.album} start={panel.start ?? null} onClose={closeMedia} />
       )}
       {panel?.kind === 'setup' && (
         <SetupView initialRole={panel.role} onClose={closePanel} />

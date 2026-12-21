@@ -39,6 +39,7 @@ import {
   resolveSendMentions,
   type MentionHit,
 } from './mentions'
+import { stripWsLinks } from './ws-link'
 
 // ── 포트 ─────────────────────────────────────────────────────────────────────
 
@@ -165,7 +166,8 @@ export async function pushOfficeMessage(db: DiQueryable, ports: OfficePushPorts,
     const pair = roomKindOf(x, '').dm_members
     if (x.deleted_at || x.room_deleted || (x.private_owner != null && !pair) || x.visible !== true || x.fresh !== true) return out
     const att = x.attachment as Record<string, unknown> | null
-    const text = String(x.body ?? '').trim()
+    // 워크스페이스 알림 글의 바로가기 주소 줄은 폰 알림에서 뺀다(화면은 [바로가기] 단추로 그린다 — lib/ws-link)
+    const text = stripWsLinks(String(x.body ?? '').trim())
     const roomId = String(x.room_id)
     const senderId = String(x.sender_id)
     const senderName = String(x.sender_name ?? '')
