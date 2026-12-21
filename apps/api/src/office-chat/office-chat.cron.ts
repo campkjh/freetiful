@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { isTableMissing, pgCode } from './shims/db';
 import { runDueScheduledPush } from './lib/server';
+import { runWorkspaceSync } from './workspace-server';
 import { officeDeps } from './office-deps';
 
 /**
@@ -12,6 +13,7 @@ import { officeDeps } from './office-deps';
 @Injectable()
 export class OfficeChatCron {
   private running = false;
+  private wsRunning = false;
 
   @Cron(CronExpression.EVERY_MINUTE)
   async scheduled(): Promise<void> {
@@ -27,6 +29,27 @@ export class OfficeChatCron {
       console.warn('[office-chat-scheduled] 건너뜀', pgCode(e) || (e as Error)?.name);
     } finally {
       this.running = false;
+    }
+  }
+
+  /**
+   * 10분마다: 워크스페이스 구글 시트 — 드라이브 수정 시각이 바뀐 시트만 다시 읽고 캘린더를 맞춘다(workspace-server.ts, 261221).
+   * 끄기 = env OFFICE_WS_SYNC_CRON=off. 다리가 연결 안 됐거나 표가 없으면(0004 미적용) 조용히 끝.
+   */
+  @Cron('0 */10 * * * *')
+  async workspace(): Promise<void> {
+    if (['off', '0', 'false'].includes((process.env.OFFICE_WS_SYNC_CRON ?? '').trim().toLowerCase())) return;
+    if (this.wsRunning) return;
+    this.wsRunning = true;
+    try {
+      const deps = officeDeps(null);
+      if (!deps.db) return;
+      await runWorkspaceSync(deps.db, false);
+    } catch (e) {
+      if (isTableMissing(e) || pgCode(e) === '42703' || pgCode(e) === '3F000') return;
+      console.warn('[office-ws-sync] 건너뜀', pgCode(e) || (e as Error)?.name);
+    } finally {
+      this.wsRunning = false;
     }
   }
 }

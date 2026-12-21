@@ -51,6 +51,7 @@ import { inlineSafeMime } from './file-kind'
 import { handleQaAction } from './qa-server'
 import { actLinkPreview, actOfficeMe, actProfileGet, handleStaffAction, STAFF_ACTIONS } from '../staff-server'
 import { BOARD_ACTIONS, handleBoardAction } from '../board-server'
+import { WS_ACTIONS, handleWorkspaceAction, wsEventFilter, wsRefOf } from '../workspace-server'
 
 // ── 주입 ────────────────────────────────────────────────────────────────────
 
@@ -272,7 +273,7 @@ function eventOf(r: Record<string, unknown>): OfficeEvent {
     end_date: String(r.end_date),
     start_time: r.start_time == null ? null : String(r.start_time),
     approximate: r.approximate === true,
-    source: r.source === 'ai' || r.source === 'rule' ? r.source : 'manual',
+    source: r.source === 'ai' || r.source === 'rule' || r.source === 'sheet' ? r.source : 'manual',
     source_message_id: r.source_message_id == null ? null : String(r.source_message_id),
     created_by_login: r.created_by_login == null ? null : String(r.created_by_login),
     created_at: iso(r.created_at) ?? '',
@@ -287,6 +288,7 @@ function eventOf(r: Record<string, unknown>): OfficeEvent {
     repeat: r.repeat === 'daily' || r.repeat === 'weekly' || r.repeat === 'monthly' || r.repeat === 'yearly' ? r.repeat : 'none',
     category: (OFFICE_EVENT_CATEGORIES as readonly string[]).includes(String(r.category)) ? (r.category as OfficeEventCategory) : null,
     color: typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color.toUpperCase() : null,
+    ws: wsRefOf(r),
   }
 }
 
@@ -327,6 +329,8 @@ export async function handleOffice(req: Request, deps: OfficeDeps): Promise<Resp
     if (STAFF_ACTIONS.has(action)) return await handleStaffAction(action, db, auth, body)
     // 서랍 '노션' 탭 = 회사 판(board-server.ts — 현황·타임라인·이사별 할 일 · AI 이어 읽기, 261208)
     if (BOARD_ACTIONS.has(action)) return await handleBoardAction(action, db, auth, body, deps.gemini ?? readGeminiEnv(deps.env ?? process.env))
+    // 워크스페이스 = 이사진별 구글 시트(workspace-server.ts — 드라이브 다리 · 캘린더 저절로, 261221)
+    if (WS_ACTIONS.has(action)) return await handleWorkspaceAction(action, db, auth, body)
     if (action === 'profile_get') return await actProfileGet(db, auth, lookupId)
     if (action === 'link_preview') return await actLinkPreview(auth, body)
     switch (action) {
@@ -406,15 +410,15 @@ export async function handleOffice(req: Request, deps: OfficeDeps): Promise<Resp
         await q(db, `update office.office_chat_messages set updated_at = now() where id = (select message_id from office.office_chat_issues where id = $1)`, [id])
         return json(200, { ok: true })
       }
-      case 'events': return await actEvents(db, body)
+      case 'events': return await actEvents(db, auth, body)
       case 'event_save': return await actEventSave(db, auth, body)
       case 'todo_done': return await actTodoDone(db, body)
-      case 'event_search': return await actEventSearch(db, body)
+      case 'event_search': return await actEventSearch(db, auth, body)
       case 'event_staff': return await actEventStaff(db)
       case 'event_delete': {
         const id = uuidOf(body.id)
         if (!id) return json(400, { ok: false, code: 'BAD_ID', error: 'id 가 필요해요' })
-        await q(db, `update office.office_calendar_events set deleted_at = now(), updated_at = now() where id = $1`, [id])
+        await q(db, `update office.office_calendar_events set deleted_at = now(), updated_at = now() where id = $1 and source <> 'sheet'`, [id])
         return json(200, { ok: true })
       }
       default: {
@@ -875,18 +879,20 @@ async function calQ(db: DiDb, v2: [string, unknown[]], v1: [string, unknown[]] |
   return v1 ? await q(db, v1[0], v1[1]) : null
 }
 
-async function actEvents(db: DiDb, body: Record<string, unknown>): Promise<Response> {
+async function actEvents(db: DiDb, auth: Extract<Auth, { ok: true }>, body: Record<string, unknown>): Promise<Response> {
   const from = isYmd(body.from) ? body.from : null
   const to = isYmd(body.to) ? body.to : null
   if (!from || !to) return json(400, { ok: false, code: 'BAD_RANGE', error: 'from·to(YYYY-MM-DD) 가 필요해요' })
   // 반복 일정은 시작이 범위 앞이어도 · 열린 할 일(open_todos)은 180일 안 밀린 것까지
   const openTodos = body.open_todos === true ? ` or (item_type = 'todo' and done = false and start_date >= $1::date - 180)` : ''
+  // 시트에서 온 일정은 그 시트를 볼 수 있는 이사에게만(workspace-server.ts)
+  const ws = await wsEventFilter(db, auth, 3)
   const r = await calQ(db,
-    [`select ${EVENT_COLS} from office.office_calendar_events
-        where deleted_at is null and ((start_date <= $2::date and end_date >= $1::date) or (repeat <> 'none' and start_date <= $2::date)${openTodos})
-        order by start_date asc, start_time asc nulls first, created_at asc limit 800`, [from, to]],
+    [`select ${EVENT_COLS}${ws.cols} from office.office_calendar_events
+        where deleted_at is null and ((start_date <= $2::date and end_date >= $1::date) or (repeat <> 'none' and start_date <= $2::date)${openTodos})${ws.sql}
+        order by start_date asc, start_time asc nulls first, created_at asc limit 800`, [from, to, ...ws.params]],
     [`select ${EVENT_COLS_V1} from office.office_calendar_events
-        where deleted_at is null and start_date <= $2::date and end_date >= $1::date order by start_date asc, start_time asc nulls first, created_at asc limit 500`, [from, to]])
+        where deleted_at is null and start_date <= $2::date and end_date >= $1::date and source <> 'sheet' order by start_date asc, start_time asc nulls first, created_at asc limit 500`, [from, to]])
   return json(200, { ok: true, events: (r?.rows ?? []).map(eventOf), v2: Date.now() - calV2MissingAt > CAL_V2_RETRY_MS })
 }
 
@@ -948,9 +954,9 @@ export function planEventSave(e: Record<string, unknown>, who: { accountId: stri
     return {
       bad: null, id,
       v2: [`update office.office_calendar_events set title = $2, note = $3, kind = $4, start_date = $5, end_date = $6, start_time = $7, approximate = $8,
-            ${sets.join(', ')}, source = 'manual', updated_at = now() where id = $1 and deleted_at is null returning ${EVENT_COLS}`, [...base, ...v2.map((x) => x.val)]],
+            ${sets.join(', ')}, source = 'manual', updated_at = now() where id = $1 and deleted_at is null and source <> 'sheet' returning ${EVENT_COLS}`, [...base, ...v2.map((x) => x.val)]],
       v1: needsV2 ? null : [`update office.office_calendar_events set title = $2, note = $3, kind = $4, start_date = $5, end_date = $6, start_time = $7, approximate = $8,
-            source = 'manual', updated_at = now() where id = $1 and deleted_at is null returning ${EVENT_COLS_V1}`, base],
+            source = 'manual', updated_at = now() where id = $1 and deleted_at is null and source <> 'sheet' returning ${EVENT_COLS_V1}`, base],
     }
   }
   return {
@@ -980,7 +986,7 @@ export const TODO_DONE_DATE_SQL = `update office.office_calendar_events set
                               select distinct x from jsonb_array_elements_text(done_dates || to_jsonb($2::text)) as t(x) order by x desc limit 400) s)
                             else (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements_text(done_dates) x where x <> $2) end,
           updated_at = now()
-        where id = $1 and deleted_at is null and item_type = 'todo' returning ${EVENT_COLS}`
+        where id = $1 and deleted_at is null and item_type = 'todo' and source <> 'sheet' returning ${EVENT_COLS}`
 
 /** 할 일 완료 — 반복 할 일은 그 날(date)만, 아니면 done */
 async function actTodoDone(db: DiDb, body: Record<string, unknown>): Promise<Response> {
@@ -990,21 +996,22 @@ async function actTodoDone(db: DiDb, body: Record<string, unknown>): Promise<Res
   const date = isYmd(body.date) ? body.date : null
   const r = await calQ(db, date
     ? [TODO_DONE_DATE_SQL, [id, date, done]]
-    : [`update office.office_calendar_events set done = $2, updated_at = now() where id = $1 and deleted_at is null and item_type = 'todo' returning ${EVENT_COLS}`, [id, done]],
+    : [`update office.office_calendar_events set done = $2, updated_at = now() where id = $1 and deleted_at is null and item_type = 'todo' and source <> 'sheet' returning ${EVENT_COLS}`, [id, done]],
   null)
   if (!r) return NOT_READY_370()
   if (!r.rows[0]) return json(404, { ok: false, code: 'NOT_FOUND', error: '없는 할 일이에요' })
   return json(200, { ok: true, event: eventOf(r.rows[0]) })
 }
 
-async function actEventSearch(db: DiDb, body: Record<string, unknown>): Promise<Response> {
+async function actEventSearch(db: DiDb, auth: Extract<Auth, { ok: true }>, body: Record<string, unknown>): Promise<Response> {
   const raw = noNul(String(body.q ?? '')).trim().slice(0, 60)
   if (!raw) return json(200, { ok: true, events: [] })
   const like = `%${raw.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+  const ws = await wsEventFilter(db, auth, 2)
   const r = await calQ(db,
-    [`select ${EVENT_COLS} from office.office_calendar_events where deleted_at is null and (title ilike $1 or note ilike $1 or location ilike $1)
-        order by start_date desc, start_time asc nulls first limit 60`, [like]],
-    [`select ${EVENT_COLS_V1} from office.office_calendar_events where deleted_at is null and (title ilike $1 or note ilike $1)
+    [`select ${EVENT_COLS}${ws.cols} from office.office_calendar_events where deleted_at is null and (title ilike $1 or note ilike $1 or location ilike $1)${ws.sql}
+        order by start_date desc, start_time asc nulls first limit 60`, [like, ...ws.params]],
+    [`select ${EVENT_COLS_V1} from office.office_calendar_events where deleted_at is null and (title ilike $1 or note ilike $1) and source <> 'sheet'
         order by start_date desc, start_time asc nulls first limit 60`, [like]])
   return json(200, { ok: true, events: (r?.rows ?? []).map(eventOf) })
 }

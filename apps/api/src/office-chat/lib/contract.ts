@@ -197,11 +197,14 @@ export type OfficeEvent = {
   /** KST HH:MM · null = 종일 */
   start_time: string | null
   approximate: boolean
-  source: 'ai' | 'rule' | 'manual'
+  /** sheet = 워크스페이스 구글 시트에서 저절로(261221 — 캘린더에서 못 고친다 · ws 로 그 줄을 연다) */
+  source: 'ai' | 'rule' | 'manual' | 'sheet'
   source_message_id: string | null
   created_by_login: string | null
   created_at: string
   updated_at: string
+  /** 시트에서 온 일정의 자리 */
+  ws?: { file_id: string; sheet: string; r: number; role: string } | null
   // ── 00370 (미적용이면 기본값) ──
   item_type: OfficeItemType
   /** 할 일 완료(반복 없는 것) */

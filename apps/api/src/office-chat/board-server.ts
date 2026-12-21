@@ -18,7 +18,7 @@ import { redactSecrets } from './lib/rules'
 
 export const BOARD_ACTIONS = new Set(['board_get', 'todo_save', 'todo_set', 'todo_delete', 'board_analyze'])
 
-export const EXEC_ROLES = ['CEO', 'COO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장'] as const
+export const EXEC_ROLES = ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장'] as const
 const STATUSES = ['requested', 'in_progress', 'done', 'dropped'] as const
 type Status = (typeof STATUSES)[number]
 
