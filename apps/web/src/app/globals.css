@@ -1512,6 +1512,8 @@ body::after {
 /* 앱(iOS·안드 웹뷰)에선 글자가 꾹 눌러 선택되지 않게(261219 사장 "앱에 모든 텍스트가 선택이 되는데 이거 없애주고").
    글칸(input·textarea·contenteditable)과 일부러 고르게 둔 칸(user-select:text 를 직접 준 곳 · [data-selectable])은 그대로 고를 수 있다. 사파리·PC 웹은 그대로. */
 html[data-ios-app] body, html[data-android-app] body { -webkit-user-select: none; user-select: none; }
+/* 앱 안에선 PC 홈 우하단 '앱 받기·네이버 검색' 홍보를 숨긴다 — 아이폰 듀오 펼친 가로는 앱이 PC 화면으로 그려서(261221 사장 "펼쳐졌을 때 pc화면으로") 앱 안에 앱 받기 단추가 떴다 */
+html[data-ios-app] .home-pc-floating-app-promo, html[data-android-app] .home-pc-floating-app-promo { display: none !important; }
 html[data-ios-app] :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-selectable]),
 html[data-android-app] :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-selectable]) { -webkit-user-select: text; user-select: text; }
 html[data-ios-app],

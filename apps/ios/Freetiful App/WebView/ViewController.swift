@@ -236,8 +236,12 @@ class ViewController: UIViewController,
         // 위아래는 화면 가장자리까지(261014 가장자리 처리) — 상태바·홈 인디케이터 띠는 웹이 env()(--ft-sat/--ft-sab)로 칠한다.
         //  · 좌우는 안전영역 안쪽 그대로 — 가로모드에서 노치 쪽 env(left/right) 가 웹 전체에 퍼지지 않게.
         //  · scrollView.contentInsetAdjustmentBehavior 는 두지 않는다 — WebKit 이 우리 페이지(cover)는 .never, 바깥 페이지는 .always 로 알아서 바꾼다.
+        //  · 듀오 펼친 가로(PC 화면)일 땐 위를 안전영역(상태바 아래)으로 — PC 머리줄은 env() 를 모른다(layoutDesktopMode)
+        let topEdge = webView.topAnchor.constraint(equalTo: view.topAnchor)
+        webTopEdgeConstraint = topEdge
+        webTopSafeConstraint = webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: view.topAnchor),
+            topEdge,
             webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             webView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
@@ -467,7 +471,93 @@ class ViewController: UIViewController,
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        layoutDesktopMode()
         layoutNavRail()
+    }
+
+    // MARK: - 듀오 펼친 가로 = PC 화면(261221 사장 "펼쳐졌을 때 화면 pc화면으로 되게끔 해줘라")
+    //  · 펼친 가로 웹 칸은 PC 기준(웹 lg = 1024)보다 좁아 태블릿 모양이었다 → 웹을 PC 폭으로 그리고 칸에 맞게 줄인다(viewport meta 를 바꿈).
+    //  · PC 화면은 웹 머리줄이 메뉴를 가지므로 네이티브 탭바는 내리고, 웹은 상태바 아래부터(PC 머리줄은 env() 를 모른다).
+    //  · 접은 화면 · 펼친 세로 · 보통 아이폰(짧은 변 < 560)은 그대로 모바일.
+    //  · 새 문서는 문서 시작 스크립트(desktopUserScript)가 첫 그림 전에 바꾼다 — 모바일로 한 번 그렸다 바뀌는 깜빡임 없이.
+    private static let desktopLayoutWidth: CGFloat = 1024
+    private var desktopLayout: (width: Int, scale: CGFloat)?
+    private var desktopUserScript: WKUserScript?
+    private var webTopEdgeConstraint: NSLayoutConstraint?
+    private var webTopSafeConstraint: NSLayoutConstraint?
+    private var isDesktopLayout: Bool { desktopLayout != nil }
+
+    private func wantedDesktopLayout() -> (width: Int, scale: CGFloat)? {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return nil }
+        let b = view.bounds
+        guard min(b.width, b.height) >= 560, b.width > b.height else { return nil }
+        let w = (b.width - view.safeAreaInsets.left - view.safeAreaInsets.right).rounded(.down)
+        guard w >= 700 else { return nil }
+        let layoutWidth = max(Self.desktopLayoutWidth, w)
+        return (Int(layoutWidth), w / layoutWidth)
+    }
+
+    private func layoutDesktopMode() {
+        guard webView != nil else { return }
+        let next = wantedDesktopLayout()
+        if next?.width == desktopLayout?.width, abs((next?.scale ?? 0) - (desktopLayout?.scale ?? 0)) < 0.001 { return }
+        let modeChanged = (next != nil) != isDesktopLayout
+        desktopLayout = next
+        print("🖥️ [duo] PC 화면 \(next.map { "켬 \($0.width)px ×\(String(format: "%.3f", $0.scale))" } ?? "끔")")
+        if modeChanged {
+            if next != nil {
+                webTopEdgeConstraint?.isActive = false
+                webTopSafeConstraint?.isActive = true
+            } else {
+                webTopSafeConstraint?.isActive = false
+                webTopEdgeConstraint?.isActive = true
+            }
+        }
+        // 문서 시작 스크립트를 지금 값으로 갈아 끼우고(다른 스크립트는 그대로), 지금 문서에도 바로
+        let source = Self.desktopViewportJS(next)
+        let controller = webView.configuration.userContentController
+        let keep = controller.userScripts.filter { $0 !== desktopUserScript }
+        controller.removeAllUserScripts()
+        keep.forEach { controller.addUserScript($0) }
+        let script = WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        controller.addUserScript(script)
+        desktopUserScript = script
+        webView.evaluateJavaScript(source, completionHandler: nil)
+        if modeChanged { renderNavigation(animated: true) }
+    }
+
+    /// viewport meta 를 PC 폭(또는 원래 모바일 값)으로 — Next 가 meta 를 다시 그려도 지켜보다 다시 바꾼다
+    private static func desktopViewportJS(_ d: (width: Int, scale: CGFloat)?) -> String {
+        let want = d.map { d -> String in
+            let s = String(format: "%.4f", d.scale)
+            return "'width=\(d.width), initial-scale=\(s), minimum-scale=\(s), maximum-scale=\(s), user-scalable=no, viewport-fit=cover'"
+        } ?? "null"
+        return """
+        (function(){
+          window.__freetifulDesktopViewport = \(want);
+          var apply = window.__freetifulApplyDesktopViewport = function(){
+            var want = window.__freetifulDesktopViewport, r = document.documentElement;
+            if (r) { if (want) { if (r.getAttribute('data-ios-desktop') !== '1') r.setAttribute('data-ios-desktop', '1'); } else if (r.hasAttribute('data-ios-desktop')) r.removeAttribute('data-ios-desktop'); }
+            // meta 가 둘일 수 있다(Next 가 하나 더 그림 — WebKit 은 마지막 것을 쓴다) → 전부
+            var list = document.querySelectorAll('meta[name="viewport"]');
+            for (var i = 0; i < list.length; i++) {
+              var m = list[i];
+              if (want) {
+                if (!m.hasAttribute('data-ft-mobile')) m.setAttribute('data-ft-mobile', m.getAttribute('content') || '');
+                if (m.getAttribute('content') !== want) m.setAttribute('content', want);
+              } else if (m.hasAttribute('data-ft-mobile')) {
+                m.setAttribute('content', m.getAttribute('data-ft-mobile'));
+                m.removeAttribute('data-ft-mobile');
+              }
+            }
+          };
+          apply();
+          if (!window.__freetifulDesktopObserver && window.MutationObserver) {
+            window.__freetifulDesktopObserver = new MutationObserver(function(){ if (window.__freetifulApplyDesktopViewport) window.__freetifulApplyDesktopViewport(); });
+            window.__freetifulDesktopObserver.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['content'] });
+          }
+        })();
+        """
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -586,7 +676,8 @@ class ViewController: UIViewController,
     }
 
     private func renderNavigation(animated: Bool) {
-        let shouldShow = didShowFirstPage && (hasWebNav || isBizScreen) && !hasBlockingOverlay
+        // 듀오 펼친 가로(PC 화면)엔 웹 PC 머리줄이 메뉴라 네이티브 탭바를 내린다
+        let shouldShow = didShowFirstPage && (hasWebNav || isBizScreen) && !hasBlockingOverlay && !isDesktopLayout
         // 비즈 화면이면 비즈 탭 4개(고름 = 웹 탭바의 data-active-tab), 아니면 웹과 동일: role === 'pro' 이면 사회자 탭, 아니면 고객 탭.
         // 숨는 중엔 묶음을 그대로 둔다 — 비즈 → 상담 채팅(/biz/inquiry, 탭 없음)처럼 탭이 없어지는 순간 바가 내려가며
         // 앱 탭(홈 · 웨딩숲 …)으로 바뀌어 비치지 않게. 묶음은 다시 보일 때 그 화면 것으로 바꾼다
