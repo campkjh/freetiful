@@ -87,7 +87,8 @@ struct NativeLoginView: View {
             .padding(.horizontal, 22)
             .padding(.top, 26)
             .padding(.bottom, 26)
-            .frame(maxWidth: .infinity)
+            // 넓은 화면(아이폰 듀오 펼침 · 261221)에선 520 까지만 — 가운데에 뜬다. 보통 아이폰은 화면보다 넓어 그대로 꽉 참
+            .frame(maxWidth: 520)
             // 비회원 로그인(입력 폼)일 땐 글래스 대신 불투명 흰색 —
             // 뒤 배경이 비쳐 입력 필드 가독성이 떨어지는 걸 막는다.
             .background(

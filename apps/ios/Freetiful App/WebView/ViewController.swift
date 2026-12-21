@@ -253,7 +253,8 @@ class ViewController: UIViewController,
         let compactWidth = nativeNavBar.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -12)
         compactWidth.priority = .defaultHigh
 
-        NSLayoutConstraint.activate([
+        // 아래 막대 자리 — 아이폰 듀오 옆 기둥이면 이 묶음을 끄고 기둥 자리로(layoutNavRail)
+        bottomBarConstraints = [
             nativeNavBar.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             nativeNavBar.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 6),
             nativeNavBar.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -6),
@@ -262,7 +263,8 @@ class ViewController: UIViewController,
             nativeNavBar.heightAnchor.constraint(equalToConstant: 80),
             // 하단 safe area 무시하고 화면 맨 아래에 붙임
             nativeNavBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
+        ]
+        NSLayoutConstraint.activate(bottomBarConstraints)
         renderNavigation(animated: false)
     }
 
@@ -336,6 +338,31 @@ class ViewController: UIViewController,
         return false;
       }
 
+      // 아이폰 듀오 옆 기둥 바탕(261221) — 앱이 기둥 쪽(window.__freetifulRailSide)을 알려 주면 그쪽 끝 세 군데(30·55·80%) 바탕색을 재
+      // 가장 많이 나온 색을 보낸다(투명한 건 부모로 올라가며 · 없으면 흰색). 기둥이 없으면 재지 않는다
+      function railTint() {
+        var side = window.__freetifulRailSide;
+        if (!side) return '';
+        var W = window.innerWidth, H = window.innerHeight;
+        if (!W || !H) return '';
+        var x = side === 'left' ? 1 : W - 2, ys = [0.3, 0.55, 0.8], seen = {}, best = '', bestN = 0;
+        for (var i = 0; i < ys.length; i++) {
+          var c = '', el = document.elementFromPoint(x, Math.round(H * ys[i]));
+          while (el && el.nodeType === 1) {
+            var m = (getComputedStyle(el).backgroundColor || '').match(/rgba?\\(([^)]+)\\)/);
+            if (m) {
+              var p = m[1].split(',');
+              if (p.length >= 3 && (p.length < 4 || parseFloat(p[3]) > 0.9)) { c = 'rgb(' + p[0].trim() + ',' + p[1].trim() + ',' + p[2].trim() + ')'; break; }
+            }
+            el = el.parentElement;
+          }
+          if (!c) c = 'rgb(255,255,255)';
+          seen[c] = (seen[c] || 0) + 1;
+          if (seen[c] > bestN) { bestN = seen[c]; best = c; }
+        }
+        return best;
+      }
+
       function readState() {
         var auth = {};
         try { auth = JSON.parse(localStorage.getItem('prettyful-auth') || '{}'); } catch (e) {}
@@ -355,7 +382,9 @@ class ViewController: UIViewController,
           hasBlockingOverlay: overlayOpen(),
           badges: badges,
           // 상태바 글자색 — 웹(useNativeStatusBar)이 html[data-status-bar="light"] 를 달면 흰 글자, 아니면 검정(261014)
-          statusBar: document.documentElement.getAttribute('data-status-bar') === 'light' ? 'light' : 'dark'
+          statusBar: document.documentElement.getAttribute('data-status-bar') === 'light' ? 'light' : 'dark',
+          rail: window.__freetifulRailSide || '',
+          railTint: railTint()
         };
       }
 
@@ -413,6 +442,108 @@ class ViewController: UIViewController,
     })();
     """
 
+    // MARK: - 아이폰 듀오 옆 기둥(261221 사장 "듀오용 앱도 업데이트해줘 프리티풀")
+    //  · 듀오는 시계 · 카메라가 서는 기둥(너비 84)을 화면 한쪽에만 비워 둔다(접은 세로 = 오른쪽 · 접은 가로 = 왼쪽 · 펼친 가로 = 오른쪽).
+    //    웹뷰는 원래 안전영역 좌우 안쪽이라 기둥 옆 칸을 다 쓴다 — 탭바만 그 기둥 아래 끝에 세로로 세운다(원라인 듀오와 같은 자리).
+    //  · 기둥 바탕 = 웹 오른쪽(왼쪽) 끝 바탕색(웹이 readState 의 railTint 로 재서 알려 줌) — 회색 화면 옆에 흰 기둥이 끊겨 보이지 않게.
+    //  · 기둥이 없으면(보통 아이폰 · 듀오 펼친 세로) 원래대로 아래 떠 있는 막대.
+    private enum RailSide: String { case left, right }
+    private var railSide: RailSide?
+    private var railTint: UIColor?
+    private var bottomBarConstraints: [NSLayoutConstraint] = []
+    private lazy var railWidthConstraint = nativeNavBar.widthAnchor.constraint(equalToConstant: 64)
+    private lazy var railHeightConstraint = nativeNavBar.heightAnchor.constraint(equalToConstant: 300)
+    private lazy var railBottomConstraint = nativeNavBar.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -24)
+    private var railCenterConstraint: NSLayoutConstraint?
+
+    /// 시스템이 한쪽에만 비워 둔 옆 기둥 — 안전영역 한쪽 ≥ 60 · 다른 쪽 < 20 인 아이폰(듀오). 보통 아이폰 가로(양쪽 같음) · 세로(옆 0)는 nil
+    private static func systemRail(in v: UIView) -> (side: RailSide, width: CGFloat)? {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return nil }
+        let s = v.safeAreaInsets
+        if s.right >= 60, s.left < 20 { return (.right, s.right) }
+        if s.left >= 60, s.right < 20 { return (.left, s.left) }
+        return nil
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutNavRail()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        view.setNeedsLayout()
+    }
+
+    private func layoutNavRail() {
+        let rail = Self.systemRail(in: view)
+        if rail?.side != railSide {
+            railSide = rail?.side
+            NSLayoutConstraint.deactivate(bottomBarConstraints)
+            railCenterConstraint?.isActive = false
+            railCenterConstraint = nil
+            NSLayoutConstraint.deactivate([railWidthConstraint, railHeightConstraint, railBottomConstraint])
+            if let rail {
+                let center = rail.side == .right
+                    ? nativeNavBar.centerXAnchor.constraint(equalTo: view.trailingAnchor, constant: -rail.width / 2)
+                    : nativeNavBar.centerXAnchor.constraint(equalTo: view.leadingAnchor, constant: rail.width / 2)
+                railCenterConstraint = center
+                NSLayoutConstraint.activate([center, railWidthConstraint, railHeightConstraint, railBottomConstraint])
+            } else {
+                NSLayoutConstraint.activate(bottomBarConstraints)
+            }
+            print("📱 [duo] 탭바 \(rail.map { "옆 기둥 \($0.side.rawValue) \(Int($0.width))" } ?? "아래")")
+            nativeNavBar.setRail(rail != nil)
+            applyRailTint()
+            syncRailToWeb()
+        }
+        guard let rail else { return }
+        // 기둥 가운데 · 홈 막대 위 4 · 위 끝은 시계 · 카메라(가림 영역) 아래 — 다 안 들어가면 칸을 줄인다
+        let b = view.bounds
+        let strip = rail.side == .right
+            ? CGRect(x: b.width - rail.width, y: 0, width: rail.width, height: b.height)
+            : CGRect(x: 0, y: 0, width: rail.width, height: b.height)
+        var top = max(8, view.safeAreaInsets.top + 8)
+        if #available(iOS 27.1, *) {
+            for g in view.reservedRegions(kind: .occlusion) where g.isActive && g.frame.intersects(strip) {
+                top = max(top, g.frame.maxY + 10)
+            }
+        }
+        let gap = max(view.safeAreaInsets.bottom, 8) + 4
+        let avail = max(0, b.height - gap - top)
+        let length = max(min(nativeNavBar.railLength, avail), min(nativeNavBar.minRailLength, b.height - gap - 8))
+        let centerX = rail.side == .right ? -rail.width / 2 : rail.width / 2
+        if railCenterConstraint?.constant != centerX { railCenterConstraint?.constant = centerX }
+        if railBottomConstraint.constant != -gap { railBottomConstraint.constant = -gap }
+        if abs(railHeightConstraint.constant - length) > 0.5 { railHeightConstraint.constant = length }
+    }
+
+    /// 기둥 바탕 — 기둥일 때만 웹 끝 바탕색, 아니면 원래 흰색(보통 아이폰 가로의 노치 옆 띠도 흰색 그대로)
+    private func applyRailTint() {
+        let next = railSide != nil ? (railTint ?? .white) : .white
+        guard view.backgroundColor != next else { return }
+        UIView.animate(withDuration: 0.2) { self.view.backgroundColor = next }
+    }
+
+    /// 웹에 기둥 쪽을 알린다 — readState 가 그쪽 끝 바탕색(railTint)을 재 보내고, html[data-ios-nav-rail] 로 웹 CSS 도 알 수 있다.
+    /// 문서가 새로 열리면 값이 사라지니 handleNavState 가 웹이 보낸 rail 값과 다르면 다시 부른다
+    private func syncRailToWeb() {
+        guard let webView else { return }
+        let side = railSide?.rawValue ?? ""
+        webView.evaluateJavaScript("""
+        (function(){window.__freetifulRailSide='\(side)';var r=document.documentElement;if(r){if('\(side)')r.setAttribute('data-ios-nav-rail','\(side)');else r.removeAttribute('data-ios-nav-rail');}
+        if(window.__freetifulNativeNavPostState)window.__freetifulNativeNavPostState(true);})();
+        """, completionHandler: nil)
+    }
+
+    /// 웹이 보낸 "rgb(r, g, b)" → UIColor
+    private static func cssColor(_ s: String) -> UIColor? {
+        guard let open = s.firstIndex(of: "("), let close = s.lastIndex(of: ")") else { return nil }
+        let parts = s[s.index(after: open)..<close].split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard parts.count >= 3 else { return nil }
+        return UIColor(red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255, alpha: 1)
+    }
+
     // MARK: - 탭바
     private func handleNavState(_ body: Any) {
         guard let state = body as? [String: Any] else { return }
@@ -440,6 +571,12 @@ class ViewController: UIViewController,
         if nextStatusBar != statusBarStyle {
             statusBarStyle = nextStatusBar
             UIView.animate(withDuration: 0.2) { self.setNeedsStatusBarAppearanceUpdate() }
+        }
+        // 아이폰 듀오 옆 기둥 — 새 문서는 기둥 쪽을 모른다(값이 사라짐) → 다시 알림. 기둥 바탕은 웹이 잰 끝 색
+        if ((state["rail"] as? String) ?? "") != (railSide?.rawValue ?? "") {
+            syncRailToWeb()
+        } else if railSide != nil, let tint = Self.cssColor((state["railTint"] as? String) ?? "") {
+            if railTint != tint { railTint = tint; applyRailTint() }
         }
         renderNavigation(animated: true)
     }
@@ -483,6 +620,7 @@ class ViewController: UIViewController,
         nativeNavBar.setBadges(displayBadges)
 
         nativeNavBar.setVisible(shouldShow, animated: animated)
+        if railSide != nil { view.setNeedsLayout() }   // 묶음이 바뀌면(비즈 ← 단추 · 칸 수) 기둥 막대 길이도 다시
         // 탭 화면에선 WKWebView 스와이프 뒤로가기를 끈다 — 탭 전환은 기록을 안 쌓아서(replace)
         // 스와이프하면 엉뚱한 옛 화면으로 가던 것. 상세 화면에선 켠다.
         // 웨딩런(가로 게임)은 왼쪽 가장자리 스와이프 뒤로가기를 끈다(261018) — 슬라이드 단추를 누른 채 밀리면 게임 중 홈으로 튕겼다. 나가기는 게임 안 홈 단추로
@@ -495,7 +633,7 @@ class ViewController: UIViewController,
     ///    기록이 /main → /biz → /main … 으로 쌓였다.
     ///  · 비즈 탭 이동은 웹 탭바 · 네이티브 탭 모두 push(기록에 쌓임)라 되감으면 바로 앞 비즈 화면으로 간다 — 앱 탭(replace)과 달리 엉뚱하게 튀지 않는다.
     private func isTopLevelTab(_ path: String) -> Bool {
-        ["/", "/main", "/community", "/inquiries", "/pro-dashboard/inquiries", "/chat", "/my"].contains(path)
+        ["/", "/main", "/community", "/inquiries", "/pro-dashboard/inquiries", "/planner", "/chat", "/my"].contains(path)
     }
 
     func liquidGlassNavigationBar(_ navBar: LiquidGlassNavigationBar, didSelect item: LiquidNavItem) {

@@ -578,6 +578,15 @@ private final class BizGlassTabButton: UIControl {
     private let item: BizGlassTabBar.Item
     private let iconView = UIImageView()
     private let titleLabel = UILabel()
+    /// 안 읽음 빨간 점(옆 기둥 세로 막대 · 261221) — 웹 하단 탭과 같은 6pt #F04452, 아이콘 오른쪽 위. 비즈 바는 안 씀
+    private let dotView = UIView()
+    var showsDot = false {
+        didSet {
+            guard oldValue != showsDot else { return }
+            dotView.isHidden = !showsDot
+            accessibilityValue = showsDot ? "새 알림" : nil
+        }
+    }
 
     init(item: BizGlassTabBar.Item) {
         self.item = item
@@ -599,6 +608,12 @@ private final class BizGlassTabButton: UIControl {
         titleLabel.minimumScaleFactor = 0.8
         titleLabel.isUserInteractionEnabled = false
         addSubview(titleLabel)
+
+        dotView.backgroundColor = UIColor(red: 0xF0 / 255, green: 0x44 / 255, blue: 0x52 / 255, alpha: 1)
+        dotView.layer.cornerRadius = 3
+        dotView.isUserInteractionEnabled = false
+        dotView.isHidden = true
+        addSubview(dotView)
 
         addTarget(self, action: #selector(pressDown), for: .touchDown)
         applyState()
@@ -626,13 +641,17 @@ private final class BizGlassTabButton: UIControl {
     override func layoutSubviews() {
         super.layoutSubviews()
         let size = Self.iconSize
+        // 칸 높이가 56 이 아니면(옆 기둥 세로 막대에서 낮은 화면일 때 줄어든 칸) 아이콘+글자 묶음을 칸 가운데로 — 56 이면 그대로(비즈 바)
+        let dy = (bounds.height - 56) / 2
         // 출렁임(transform) 중에도 자리가 틀어지지 않게 bounds · center 로.
         // 출렁임 기준점 = 웹 transform-origin 50% 60%(아래쪽을 조금 더 붙잡고 늘어난다) — center 는 그 기준점 자리
         iconView.layer.anchorPoint = CGPoint(x: 0.5, y: 0.6)
         iconView.bounds = CGRect(x: 0, y: 0, width: size, height: size)
-        iconView.center = CGPoint(x: bounds.midX, y: Self.iconTop + size * 0.6)
+        iconView.center = CGPoint(x: bounds.midX, y: dy + Self.iconTop + size * 0.6)
         let labelHeight = ceil(titleLabel.font.lineHeight)
-        titleLabel.frame = CGRect(x: 2, y: Self.labelCenterY - labelHeight / 2, width: max(0, bounds.width - 4), height: labelHeight)
+        titleLabel.frame = CGRect(x: 2, y: dy + Self.labelCenterY - labelHeight / 2, width: max(0, bounds.width - 4), height: labelHeight)
+        // 점 = 아이콘 칸 위쪽 끝, 오른쪽으로 4 삐져나오게(FreetifulNativeTabBar 와 같은 자리)
+        dotView.frame = CGRect(x: bounds.midX + size / 2 - 2, y: dy + Self.iconTop, width: 6, height: 6)
     }
 
     @objc private func pressDown() {
@@ -645,6 +664,222 @@ private final class BizGlassTabButton: UIControl {
         jelly.calculationMode = .linear
         iconView.layer.removeAnimation(forKey: "jelly")
         iconView.layer.add(jelly, forKey: "jelly")
+    }
+}
+
+/// 아이폰 듀오 옆 기둥 세로 막대(261221 사장 "듀오용 앱도 업데이트해줘 프리티풀" — 원라인 듀오 옆 기둥 7121632 와 같은 자리).
+///  · 듀오는 시계 · 카메라가 서는 기둥(너비 84)을 화면 한쪽에만 비워 둔다(접은 세로 = 오른쪽 · 접은 가로 = 왼쪽 · 펼친 가로 = 오른쪽).
+///    그 기둥 아래 끝(홈 막대 위)에 위아래로 선 유리 알약 하나 — 웹은 기둥 옆 칸을 다 쓴다(아래 탭바가 웹을 덮지 않음).
+///  · 칸 = 비즈 바 단추 그대로(아이콘 26 위 · 글자 11 아래 · 고르면 채운 아이콘 · 진한 글자) · 고른 칸 뒤 옅은 회색 캡슐이 위아래로 미끄러진다.
+///  · 비즈 묶음이면 알약 위에 동그란 ← 단추(비즈 바와 같은 뜻 — 비즈 밖 화면으로 한 번에).
+///  · 바깥(LiquidGlassNavigationBar)은 ViewController.layoutNavRail 이 기둥 가운데 · 홈 막대 위에 이 막대 길이(length)로 세운다.
+///    기둥이 낮아(접은 가로 466) 다 안 들어가면 칸을 46까지 줄인다.
+private final class RailGlassTabBar: UIView {
+    var onSelect: ((Int) -> Void)?
+    var onBack: (() -> Void)?
+
+    static let width: CGFloat = 64
+    static let slot: CGFloat = 56
+    static let minSlot: CGFloat = 46
+    private static let backSize: CGFloat = 56
+    private let padY: CGFloat = 6           // 알약 위아래 안쪽 — 칸은 이 안을 등분
+    private let backGap: CGFloat = 10       // ← 단추 ↔ 알약
+    private let capsuleInset: CGFloat = 4   // 캡슐은 알약 좌우 가장자리에서 4 안쪽 · 칸 위아래 1 안쪽
+
+    private let usesNativeGlass = LiquidGlassEffectFactory.supportsNativeLiquidGlass
+    private let backSurface = UIVisualEffectView(effect: LiquidGlassEffectFactory.bizSurfaceEffect(interactive: true))
+    private let pillSurface = UIVisualEffectView(effect: LiquidGlassEffectFactory.bizSurfaceEffect(interactive: false))
+    private let backTint = UIView()
+    private let pillTint = UIView()
+    private let backButton = UIButton(type: .custom)
+    private let backArrowView = UIImageView()
+    private let selectionCapsule = UIView()
+    private let tabsContainer = UIView()
+    private var buttons: [BizGlassTabButton] = []
+    private var items: [BizGlassTabBar.Item] = []
+    private var selectedIndex: Int?
+    private var dotIndices: Set<Int> = []
+    private var slotHeight: CGFloat = RailGlassTabBar.slot
+    private var backFrame: CGRect = .zero
+    private var pillFrame: CGRect = .zero
+    private let touchSlop: CGFloat = 6
+
+    /// 알약 위 동그란 ← (비즈 묶음일 때)
+    var showsBack = false {
+        didSet { if oldValue != showsBack { setNeedsLayout() } }
+    }
+
+    /// 이 칸 높이로 그릴 때 막대 전체 길이(← 단추 포함)
+    func length(slot: CGFloat = RailGlassTabBar.slot) -> CGFloat {
+        let pill = CGFloat(max(1, items.count)) * slot + padY * 2
+        return showsBack ? pill + Self.backSize + backGap : pill
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setup()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setup()
+    }
+
+    private func setup() {
+        backgroundColor = .clear
+        overrideUserInterfaceStyle = .light   // 흰 웹 옆에 뜨는 밝은 유리 · 진한 글자(비즈 바와 같게)
+        [backSurface, pillSurface].forEach { surface in
+            surface.clipsToBounds = !usesNativeGlass
+            surface.layer.cornerCurve = .continuous
+            surface.layer.borderWidth = 0.5
+            surface.layer.borderColor = UIColor(white: 0, alpha: 0.07).cgColor
+            addSubview(surface)
+        }
+        [(backTint, backSurface), (pillTint, pillSurface)].forEach { tint, surface in
+            tint.isUserInteractionEnabled = false
+            tint.backgroundColor = UIColor.white.withAlphaComponent(usesNativeGlass ? 0 : 0.62)
+            tint.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            surface.contentView.addSubview(tint)
+        }
+        tabsContainer.backgroundColor = .clear
+        tabsContainer.isAccessibilityElement = false
+        tabsContainer.accessibilityTraits = .tabBar
+        pillSurface.contentView.addSubview(tabsContainer)
+
+        selectionCapsule.isUserInteractionEnabled = false
+        selectionCapsule.backgroundColor = UIColor(white: 0, alpha: 0.06)
+        selectionCapsule.layer.cornerCurve = .continuous
+        selectionCapsule.alpha = 0
+        tabsContainer.addSubview(selectionCapsule)
+
+        backArrowView.image = UIImage(systemName: "arrow.left",
+                                      withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium))
+        backArrowView.tintColor = UIColor(red: 0x19 / 255, green: 0x1F / 255, blue: 0x28 / 255, alpha: 1)
+        backArrowView.contentMode = .center
+        backArrowView.isUserInteractionEnabled = false
+        backButton.addSubview(backArrowView)
+        backButton.accessibilityLabel = "뒤로"
+        backButton.addTarget(self, action: #selector(didTapBack), for: .touchUpInside)
+        backSurface.contentView.addSubview(backButton)
+        backSurface.isHidden = true
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let W = bounds.width, H = bounds.height
+        guard W > 0, H > 0 else { return }
+        let n = CGFloat(max(1, buttons.count))
+        let backSpace = showsBack ? Self.backSize + backGap : 0
+        slotHeight = max(Self.minSlot, min(Self.slot, (H - backSpace - padY * 2) / n))
+        let pillH = n * slotHeight + padY * 2
+        // 알약은 아래 끝에 붙인다(홈 막대 쪽 — 엄지가 닿는 곳) · ← 는 그 위
+        pillFrame = CGRect(x: 0, y: H - pillH, width: W, height: pillH)
+        backFrame = showsBack
+            ? CGRect(x: (W - Self.backSize) / 2, y: pillFrame.minY - backGap - Self.backSize, width: Self.backSize, height: Self.backSize)
+            : .zero
+        backSurface.isHidden = !showsBack
+        backSurface.bounds = CGRect(origin: .zero, size: backFrame.size)
+        backSurface.center = CGPoint(x: backFrame.midX, y: backFrame.midY)
+        pillSurface.frame = pillFrame
+        [backSurface, pillSurface].forEach { applyCapsuleShape($0) }
+        backTint.frame = backSurface.contentView.bounds
+        pillTint.frame = pillSurface.contentView.bounds
+        tabsContainer.frame = pillSurface.contentView.bounds
+        backButton.frame = backSurface.contentView.bounds
+        backArrowView.frame = backButton.bounds
+        for (index, button) in buttons.enumerated() {
+            button.frame = CGRect(x: 0, y: padY + CGFloat(index) * slotHeight, width: W, height: slotHeight)
+        }
+        updateCapsuleFrame()
+    }
+
+    private func applyCapsuleShape(_ view: UIView) {
+        view.layer.cornerRadius = min(view.bounds.width, view.bounds.height) / 2
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            view.cornerConfiguration = .capsule()
+        }
+        #endif
+    }
+
+    private func capsuleFrame(for index: Int) -> CGRect {
+        CGRect(x: capsuleInset, y: padY + CGFloat(index) * slotHeight + 1,
+               width: max(0, bounds.width - capsuleInset * 2), height: max(0, slotHeight - 2))
+    }
+
+    private func updateCapsuleFrame() {
+        guard let selectedIndex, selectedIndex < buttons.count else {
+            selectionCapsule.alpha = 0
+            return
+        }
+        let frame = capsuleFrame(for: selectedIndex)
+        selectionCapsule.frame = frame
+        selectionCapsule.layer.cornerRadius = min(frame.width, frame.height) / 2
+        selectionCapsule.alpha = 1
+    }
+
+    func setItems(_ next: [BizGlassTabBar.Item]) {
+        guard next != items else { return }
+        items = next
+        buttons.forEach { $0.removeFromSuperview() }
+        buttons = next.enumerated().map { index, item in
+            let button = BizGlassTabButton(item: item)
+            button.tag = index
+            button.addTarget(self, action: #selector(didTapTab(_:)), for: .touchUpInside)
+            tabsContainer.addSubview(button)
+            return button
+        }
+        tabsContainer.accessibilityElements = buttons
+        if let selectedIndex, selectedIndex >= next.count { self.selectedIndex = nil }
+        applyState()
+        setNeedsLayout()
+    }
+
+    func setDots(_ next: Set<Int>) {
+        dotIndices = next
+        applyState()
+    }
+
+    func setSelectedIndex(_ index: Int?, animated: Bool) {
+        let next = index.flatMap { $0 >= 0 && $0 < buttons.count ? $0 : nil }
+        guard next != selectedIndex else { return }
+        let previous = selectedIndex
+        selectedIndex = next
+        applyState()
+        guard let next else {
+            UIView.animate(withDuration: animated ? 0.18 : 0) { self.selectionCapsule.alpha = 0 }
+            return
+        }
+        let target = capsuleFrame(for: next)
+        guard animated, previous != nil, window != nil, selectionCapsule.alpha > 0.01 else {
+            UIView.performWithoutAnimation { updateCapsuleFrame() }
+            return
+        }
+        UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0.2,
+                       options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.selectionCapsule.frame = target
+            self.selectionCapsule.layer.cornerRadius = min(target.width, target.height) / 2
+        }
+    }
+
+    private func applyState() {
+        for (index, button) in buttons.enumerated() {
+            button.isSelected = index == selectedIndex
+            button.showsDot = dotIndices.contains(index)
+        }
+    }
+
+    @objc private func didTapTab(_ sender: BizGlassTabButton) { onSelect?(sender.tag) }
+    @objc private func didTapBack() { onBack?() }
+
+    /// 알약 · ← 둘레 6 까지는 막대가 받아 가장 가까운 칸으로 — 그 밖(막대 위 빈 기둥)은 아래로 넘긴다
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard !isHidden, alpha > 0.01, isUserInteractionEnabled else { return nil }
+        if let hit = super.hitTest(point, with: event), hit !== self, hit !== tabsContainer { return hit }
+        if showsBack, backFrame.insetBy(dx: -touchSlop, dy: -touchSlop).contains(point) { return backButton }
+        guard pillFrame.insetBy(dx: -touchSlop, dy: -touchSlop).contains(point) else { return nil }
+        let y = point.y - pillFrame.minY
+        return buttons.min { abs($0.frame.midY - y) < abs($1.frame.midY - y) }
     }
 }
 
@@ -662,6 +897,9 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
     /// 비즈 화면 바(261009 사장 '비즈 푸터는 이렇게 디자인해줘 ios만') — 비즈 모드에서만 보이고 그동안 위 시스템 탭바(contentStack)는 숨는다
     private let bizBar = BizGlassTabBar()
     private var isBizStyle = false
+    /// 아이폰 듀오 옆 기둥 세로 막대(261221) — 켜져 있으면 위 둘(시스템 탭바 · 비즈 바) 대신 이것만 보인다. 묶음(일반 · 사회자 · 플래너 · 비즈)은 그대로
+    private let railBar = RailGlassTabBar()
+    private(set) var isRail = false
     private let toggleContainerView = UIView()
     private let toggleSurfaceView = UIVisualEffectView(effect: LiquidGlassEffectFactory.controlEffect())
     private let toggleTintView = UIView()
@@ -726,14 +964,30 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         }
         addSubview(bizBar)
 
+        railBar.translatesAutoresizingMaskIntoConstraints = false
+        railBar.isHidden = true
+        railBar.onSelect = { [weak self] index in self?.selectItem(at: index) }
+        railBar.onBack = { [weak self] in
+            guard let self = self else { return }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            self.delegate?.liquidGlassNavigationBarDidTapBack(self)
+        }
+        addSubview(railBar)
+
         NSLayoutConstraint.activate([
+            railBar.topAnchor.constraint(equalTo: topAnchor),
+            railBar.leadingAnchor.constraint(equalTo: leadingAnchor),
+            railBar.trailingAnchor.constraint(equalTo: trailingAnchor),
+            railBar.bottomAnchor.constraint(equalTo: bottomAnchor),
+
             contentStack.topAnchor.constraint(equalTo: topAnchor),
             contentStack.leadingAnchor.constraint(equalTo: leadingAnchor),
             contentStack.trailingAnchor.constraint(equalTo: trailingAnchor),
             contentStack.bottomAnchor.constraint(equalTo: bottomAnchor),
 
             toggleContainerView.widthAnchor.constraint(equalToConstant: 80),
-            toggleContainerView.heightAnchor.constraint(equalToConstant: 80),
+            // 옆 기둥 세로 막대(바 높이 ≠ 80)일 때 숨은 토글이 맞서지 않게 999 — 아래 막대에선 그대로 80
+            { let c = toggleContainerView.heightAnchor.constraint(equalToConstant: 80); c.priority = UILayoutPriority(999); return c }(),
 
             tabBar.heightAnchor.constraint(equalTo: heightAnchor),
 
@@ -748,9 +1002,11 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
     /// 그림자도 견본에 맞춘다 — 토스 바는 흰 화면 위에서 그림자가 거의 안 보이고 가는 테두리만 보인다(실측: 바 바로 밑도 흰색).
     /// iOS 26 은 유리가 스스로 띄워 보이니 그림자 없음, 그 전 버전은 아주 옅게. 일반 탭바는 원래 값 그대로
     private func applyBarStyle() {
-        contentStack.isHidden = isBizStyle
-        bizBar.isHidden = !isBizStyle
-        if isBizStyle {
+        contentStack.isHidden = isBizStyle || isRail
+        bizBar.isHidden = !isBizStyle || isRail
+        railBar.isHidden = !isRail
+        railBar.showsBack = isBizStyle
+        if isBizStyle || isRail {
             layer.shadowOpacity = usesNativeLiquidGlass ? 0 : 0.05
             layer.shadowRadius = 10
             layer.shadowOffset = CGSize(width: 0, height: 3)
@@ -764,7 +1020,7 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
     // 비즈 모드: 비즈 바(BizGlassTabBar.hitTest)가 안 받은 곳(바 위쪽 띠 · 아래 띄운 자리 대부분)은 아래 웹으로 넘긴다(일반 탭바는 예전 그대로)
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)
-        if isBizStyle, hit === self { return nil }
+        if isBizStyle || isRail, hit === self { return nil }
         return hit
     }
 
@@ -873,6 +1129,14 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
                     selectedIcon: navIcon(named: "\(item.iconAssetName)-active")
                 )
             } : [])
+            // 옆 기둥 막대는 묶음과 상관없이 늘 같은 칸(숨어 있어도 채워 둔다 — 듀오를 접고 펼 때 바로 보이게)
+            railBar.setItems(items.map { item in
+                BizGlassTabBar.Item(
+                    title: item.title,
+                    icon: navIcon(named: item.iconAssetName),
+                    selectedIcon: navIcon(named: "\(item.iconAssetName)-active")
+                )
+            })
             applyBarStyle()
         }
         updateModeToggle()
@@ -908,7 +1172,7 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         }
         let changes = {
             self.alpha = visible ? 1 : 0
-            self.transform = visible ? .identity : CGAffineTransform(translationX: 0, y: 22).scaledBy(x: 0.94, y: 0.94)
+            self.transform = visible ? .identity : self.hiddenTransform
         }
         guard animated else {
             changes()
@@ -924,6 +1188,25 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
             animations: changes
         )
     }
+
+    /// 숨었을 때 모양 — 아래 막대는 22 내려가며 살짝 작아지고, 옆 기둥 막대는 제자리에서 작아진다
+    var hiddenTransform: CGAffineTransform {
+        isRail ? CGAffineTransform(scaleX: 0.9, y: 0.9) : CGAffineTransform(translationX: 0, y: 22).scaledBy(x: 0.94, y: 0.94)
+    }
+
+    /// 옆 기둥 막대로 바꾸기 · 되돌리기(아이폰 듀오 — ViewController.layoutNavRail 이 부른다). 자리 · 크기는 바깥 제약이 정한다
+    func setRail(_ on: Bool) {
+        guard on != isRail else { return }
+        isRail = on
+        applyBarStyle()
+        updateSelection(animated: false)
+        if !isShown { transform = hiddenTransform }
+        onVisibilityChange?()   // 유리 크롬(떠 있는 단추 · 입력창)이 아래 막대를 비켜 서던 걸 다시 잰다
+    }
+
+    /// 옆 기둥 막대 길이 — 칸 56 이면(다 들어가면) 이만큼, 낮은 기둥이면 칸을 줄여 minRailLength 까지
+    var railLength: CGFloat { railBar.length() }
+    var minRailLength: CGFloat { railBar.length(slot: RailGlassTabBar.minSlot) }
 
     private func rebuildTabBarItems() {
         tabBar.items = items.enumerated().map { index, item in
@@ -960,6 +1243,7 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
             if count > 0 { dots.insert(index) }
         }
         tabBar.unreadDotIndices = dots
+        railBar.setDots(dots)
     }
 
     private func updateModeToggle() {
@@ -981,6 +1265,7 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         let selectedIndex = items.firstIndex(where: isSelected)
         // 비즈 바: 고른 칸 뒤 캡슐이 미끄러져 옮겨 간다(묶음이 막 바뀐 때 · 숨은 동안은 그 자리에 바로)
         bizBar.setSelectedIndex(isBizStyle ? selectedIndex : nil, animated: animated && isBizStyle && alpha > 0.01)
+        railBar.setSelectedIndex(selectedIndex, animated: animated && isRail && alpha > 0.01)
         guard
             let selectedIndex,
             let tabItems = tabBar.items,

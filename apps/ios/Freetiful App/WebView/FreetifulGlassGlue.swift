@@ -12,11 +12,15 @@ import WebKit
 protocol GlassTabBarHost: UIView {
     /// 지금 보이는 중인가(숨는 애니메이션 시작 순간부터 false)
     var isShown: Bool { get }
+    /// 아이폰 듀오 옆 기둥에 세로로 서 있나(261221) — 그땐 화면 아래를 안 덮으니 비켜 서지 않는다
+    var isSideRail: Bool { get }
     /// 보임이 바뀔 때 — 유리 크롬이 자리를 다시 잡는다
     var onVisibilityChange: (() -> Void)? { get set }
 }
 
-extension LiquidGlassNavigationBar: GlassTabBarHost {}
+extension LiquidGlassNavigationBar: GlassTabBarHost {
+    var isSideRail: Bool { isRail }
+}
 
 /// 유리 다리를 받아 줄 문서 — 프리티풀 본 화면(https://freetiful.com · www)만. DEBUG 빌드는 로컬 개발 서버도.
 enum FreetifulGlassTrust {

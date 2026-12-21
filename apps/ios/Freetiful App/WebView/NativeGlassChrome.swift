@@ -229,7 +229,7 @@ final class GlassChromeView: UIView {
     }
 
     private func tabBarTop() -> CGFloat? {
-        guard let bar = tabBar, bar.isShown, !bar.isHidden, let host = bar.superview else { return nil }
+        guard let bar = tabBar, bar.isShown, !bar.isHidden, !bar.isSideRail, let host = bar.superview else { return nil }
         let y = bar.center.y - bar.bounds.height / 2
         return convert(CGPoint(x: 0, y: y), from: host).y
     }
