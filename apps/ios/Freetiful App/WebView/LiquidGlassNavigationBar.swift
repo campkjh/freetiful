@@ -704,10 +704,48 @@ private final class RailGlassTabBar: UIView {
     private var pillFrame: CGRect = .zero
     private let touchSlop: CGFloat = 6
 
-    /// 알약 위 동그란 ← (비즈 묶음일 때)
+    /// 알약 위 동그란 ← (비즈 묶음일 때 · 듀오 기둥 상세 화면)
     var showsBack = false {
         didSet { if oldValue != showsBack { setNeedsLayout() } }
     }
+
+    /// 키보드가 떠 탭 알약을 덮을 때 알약만 숨긴다(← 는 그대로, 261222 듀오)
+    var pillHidden = false {
+        didSet {
+            guard oldValue != pillHidden else { return }
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.pillSurface.alpha = self.pillHidden ? 0 : 1
+            }
+        }
+    }
+
+    /// ← 그림 — 비즈는 견본 화살표(arrow.left), 앱(고객 · 사회자) 상세는 웹 머리줄 뒤로 단추와 같은 꺾쇠(lucide ChevronLeft)(261222 듀오)
+    var backChevron = false {
+        didSet {
+            guard oldValue != backChevron else { return }
+            backArrowView.image = backChevron ? Self.chevronImage : Self.arrowImage
+            backButton.largeContentImage = backArrowView.image
+        }
+    }
+
+    private static let arrowImage = UIImage(systemName: "arrow.left", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium))
+    /// lucide chevron-left(24 칸 · 선 2 · 둥근 끝) — 웹 머리줄 ChevronLeft 를 그대로, 기둥 단추에 맞게 28pt
+    private static let chevronImage: UIImage = {
+        let size: CGFloat = 28, k = size / 24
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format).image { _ in
+            let p = UIBezierPath()
+            p.move(to: CGPoint(x: 15 * k, y: 18 * k))
+            p.addLine(to: CGPoint(x: 9 * k, y: 12 * k))
+            p.addLine(to: CGPoint(x: 15 * k, y: 6 * k))
+            p.lineWidth = 2.2
+            p.lineCapStyle = .round
+            p.lineJoinStyle = .round
+            UIColor(red: 0x19 / 255, green: 0x1F / 255, blue: 0x28 / 255, alpha: 1).setStroke()
+            p.stroke()
+        }.withRenderingMode(.alwaysOriginal)
+    }()
 
     /// 이 칸 높이로 그릴 때 막대 전체 길이(← 단추 포함)
     func length(slot: CGFloat = RailGlassTabBar.slot) -> CGFloat {
@@ -877,7 +915,7 @@ private final class RailGlassTabBar: UIView {
         guard !isHidden, alpha > 0.01, isUserInteractionEnabled else { return nil }
         if let hit = super.hitTest(point, with: event), hit !== self, hit !== tabsContainer { return hit }
         if showsBack, backFrame.insetBy(dx: -touchSlop, dy: -touchSlop).contains(point) { return backButton }
-        guard pillFrame.insetBy(dx: -touchSlop, dy: -touchSlop).contains(point) else { return nil }
+        guard !pillHidden, pillFrame.insetBy(dx: -touchSlop, dy: -touchSlop).contains(point) else { return nil }
         let y = point.y - pillFrame.minY
         return buttons.min { abs($0.frame.midY - y) < abs($1.frame.midY - y) }
     }
@@ -886,7 +924,7 @@ private final class RailGlassTabBar: UIView {
 /// 아이폰 듀오 옆 기둥 위쪽 유리 알약 — 웹 머리줄의 알림 · 검색을 네이티브로(261221 사장 "검색버튼이랑 알림버튼은 우측으로 네이티브로 가야지").
 /// 시계 · 카메라(가림 영역) 바로 아래에 선다. 누르면 웹의 같은 단추([data-rail-action])를 대신 누른다(ViewController)
 final class RailActionCluster: UIView {
-    enum Action: String { case bell, search }
+    enum Action: String { case bell, search, share }
     var onTap: ((Action) -> Void)?
 
     static let width: CGFloat = 64
@@ -932,7 +970,7 @@ final class RailActionCluster: UIView {
         buttons = next.map { action in
             let button = UIButton(type: .system)
             button.setImage(Self.icon(action, dot: false), for: .normal)
-            button.accessibilityLabel = action == .bell ? "알림" : "검색"
+            button.accessibilityLabel = action == .bell ? "알림" : action == .search ? "검색" : "공유하기"
             button.addAction(UIAction { [weak self] _ in
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 self?.onTap?(action)
@@ -994,6 +1032,26 @@ final class RailActionCluster: UIView {
                 if dot {
                     UIColor(red: 0xEC / 255, green: 0x69 / 255, blue: 0x64 / 255, alpha: 1).setFill()
                     UIBezierPath(arcCenter: CGPoint(x: 148, y: 47.5), radius: 10.75, startAngle: 0, endAngle: .pi * 2, clockwise: true).fill()
+                }
+            case .share:
+                // 사회자 상세 공유(lucide Share2 — 웹 머리줄 그대로). 24 칸을 종 · 돋보기 몸통 크기(약 21pt)로 키워 가운데
+                cg.scaleBy(x: 1 / unit, y: 1 / unit)
+                let k: CGFloat = 22.5 / 24
+                cg.translateBy(x: (size - 24 * k) / 2, y: (size - 24 * k) / 2)
+                cg.scaleBy(x: k, y: k)
+                let lw: CGFloat = 2.1 / k
+                for c in [CGPoint(x: 18, y: 5), CGPoint(x: 6, y: 12), CGPoint(x: 18, y: 19)] {
+                    let ring = UIBezierPath(arcCenter: c, radius: 3, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+                    ring.lineWidth = lw
+                    ring.stroke()
+                }
+                for (a, b) in [(CGPoint(x: 8.59, y: 13.51), CGPoint(x: 15.42, y: 17.49)), (CGPoint(x: 15.41, y: 6.51), CGPoint(x: 8.59, y: 10.49))] {
+                    let line = UIBezierPath()
+                    line.move(to: a)
+                    line.addLine(to: b)
+                    line.lineWidth = lw
+                    line.lineCapStyle = .round
+                    line.stroke()
                 }
             case .search:
                 cg.translateBy(x: -176, y: -20)
@@ -1149,6 +1207,7 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         bizBar.isHidden = !isBizStyle || isRail
         railBar.isHidden = !isRail
         railBar.showsBack = isBizStyle || railBackRequested
+        railBar.backChevron = !isBizStyle
         if isBizStyle || isRail {
             layer.shadowOpacity = usesNativeLiquidGlass ? 0 : 0.05
             layer.shadowRadius = 10
@@ -1347,7 +1406,10 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         onVisibilityChange?()   // 유리 크롬(떠 있는 단추 · 입력창)이 아래 막대를 비켜 서던 걸 다시 잰다
     }
 
-    /// 옆 기둥에 ← 도 세울지 — 듀오 펼친 PC 화면의 상세 화면(ViewController 가 정한다, 261221). 비즈 묶음은 원래 늘 ←
+    /// 듀오 기둥 탭 알약을 키보드가 덮는 동안 숨김(← 는 그대로)
+    func setRailPillHidden(_ hidden: Bool) { railBar.pillHidden = hidden }
+
+    /// 옆 기둥에 ← 도 세울지 — 듀오 기둥 상세 화면(ViewController 가 정한다, 261221 · 261222 접은 화면도). 비즈 묶음은 원래 늘 ←
     var railBackRequested = false {
         didSet { if oldValue != railBackRequested { applyBarStyle() } }
     }

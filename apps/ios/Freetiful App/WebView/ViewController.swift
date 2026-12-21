@@ -147,6 +147,7 @@ class ViewController: UIViewController,
         observeGoHomeNotification()
         observePushIdNotification()
         observePushDeepLinkNotification()
+        observeRailKeyboard()
         loadInitialPage()
         OneSignalManager.shared.deliverCurrentPushId()
     }
@@ -370,7 +371,7 @@ class ViewController: UIViewController,
       // 듀오 기둥 위 알림 · 검색(261221) — 웹 머리줄의 [data-rail-action] 중 지금 보일 자리(부모가 화면에 있음)에 있는 것.
       // 단추 자신은 html[data-ios-rail-actions] 로 숨어 있으니 부모로 잰다. 알림 안 읽음 = data-rail-dot="1"
       function railActions() {
-        var out = { bell: false, search: false, dot: false };
+        var out = { bell: false, search: false, share: false, dot: false };
         if (!window.__freetifulRailSide) return out;
         var l = document.querySelectorAll('[data-rail-action]');
         for (var i = 0; i < l.length; i++) {
@@ -379,6 +380,7 @@ class ViewController: UIViewController,
           var k = l[i].getAttribute('data-rail-action');
           if (k === 'bell') { out.bell = true; if (l[i].getAttribute('data-rail-dot') === '1') out.dot = true; }
           else if (k === 'search') out.search = true;
+          else if (k === 'share') out.share = true;
         }
         return out;
       }
@@ -747,7 +749,8 @@ class ViewController: UIViewController,
             if rail == nil { railActionsOn = false }
             applyRailTint()
             syncRailToWeb()
-            updateRailActions(animated: false)
+            renderNavigation(animated: false)   // 기둥이면 상세 화면에도 탭바 · ← (renderNavigation 이 updateRailActions 까지)
+            applyRailKeyboard()
         }
         guard let rail else { return }
         // 기둥 가운데 · 홈 막대 위 4 · 위 끝은 시계 · 카메라(가림 영역) 아래 — 다 안 들어가면 칸을 줄인다
@@ -763,23 +766,46 @@ class ViewController: UIViewController,
         }
         let gap = max(view.safeAreaInsets.bottom, 8) + 4
         let avail = max(0, b.height - gap - top)
-        let length = max(min(nativeNavBar.railLength, avail), min(nativeNavBar.minRailLength, b.height - gap - 8))
+        // 기둥 위 알림 · 검색 · 공유 알약 — 상세엔 ← 가 서니 ← 가 없을 때도 ← 몫(66)까지 비워 두고 잰다(상세 ↔ 탭 오갈 때 단추가 웹 ↔ 기둥으로 들락거리지 않게).
+        // 자리가 모자라면(접은 화면 — 시계 · 카메라 아래가 짧다) 탭 칸을 줄여(56 → 최소 46) 알약이 들어가게 한다(261222)
+        let backReserve: CGFloat = nativeNavBar.isRailBackShown ? 0 : 66
+        let clusterNeed = RailActionCluster.fullLength + 8
+        let least = nativeNavBar.minRailLength
+        let fits = avail - least - backReserve >= clusterNeed
+        var length = max(min(nativeNavBar.railLength, avail), min(least, b.height - gap - 8))
+        if fits { length = max(least, min(length, avail - backReserve - clusterNeed)) }
         let centerX = rail.side == .right ? -rail.width / 2 : rail.width / 2
         if railCenterConstraint?.constant != centerX { railCenterConstraint?.constant = centerX }
         if railBottomConstraint.constant != -gap { railBottomConstraint.constant = -gap }
         if abs(railHeightConstraint.constant - length) > 0.5 { railHeightConstraint.constant = length }
-        // 기둥 위 알림 · 검색 — PC 화면(상세에 ← 가 섬)은 ← 가 없을 때도 ← 몫(66)까지 비워 두고 잰다(상세 ↔ 탭 오갈 때 단추가 웹 ↔ 기둥으로 들락거리지 않게).
-        // 모바일(접은 화면)의 ← 는 비즈 화면뿐인데 비즈에선 단추를 안 세우니 몫을 안 둔다
         layoutRailActions(side: rail.side, width: rail.width, top: top)
-        let barMax = length + (isDesktopLayout && !nativeNavBar.isRailBackShown ? 66 : 0)
-        let room = b.height - gap - barMax - top
-        let fits = room >= RailActionCluster.fullLength + 8
         if fits != railActionsOn {
-            print("📱 [duo] 기둥 위 알림·검색 \(fits ? "세움" : "자리 없음") (남는 \(Int(room)) · 필요 \(Int(RailActionCluster.fullLength + 8)))")
+            print("📱 [duo] 기둥 위 알림·검색 \(fits ? "세움" : "자리 없음") (남는 \(Int(avail - length - backReserve)) · 필요 \(Int(clusterNeed)) · 탭 막대 \(Int(length)))")
             railActionsOn = fits
             updateLayoutScript()
             updateRailActions(animated: true)
         }
+    }
+
+    /// 듀오 기둥 + 키보드(261222) — 키보드가 기둥 탭 알약을 덮으면 알약 윗부분만 삐죽 보이던 것 → 키보드가 떠 있는 동안 알약은 숨긴다(← 는 그대로).
+    /// 보통 아이폰 아래 탭바는 원래처럼 키보드 뒤에 두고 건드리지 않는다
+    private func observeRailKeyboard() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main) { [weak self] note in
+            guard let self, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let frame = self.view.convert(end, from: nil)
+            self.railKeyboardUp = frame.height > 40 && frame.minY < self.view.bounds.height - 40
+            self.applyRailKeyboard()
+        }
+        center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.railKeyboardUp = false
+            self?.applyRailKeyboard()
+        }
+    }
+    private var railKeyboardUp = false
+
+    private func applyRailKeyboard() {
+        nativeNavBar.setRailPillHidden(railSide != nil && railKeyboardUp)
     }
 
     /// 기둥 바탕 — 기둥일 때만 웹 끝 바탕색, 아니면 원래 흰색(보통 아이폰 가로의 노치 옆 띠도 흰색 그대로)
@@ -844,6 +870,7 @@ class ViewController: UIViewController,
             var items: [RailActionCluster.Action] = []
             if (actions["bell"] as? Bool) == true { items.append(.bell) }
             if (actions["search"] as? Bool) == true { items.append(.search) }
+            if (actions["share"] as? Bool) == true { items.append(.share) }
             railActionItems = items
             railActionDot = (actions["dot"] as? Bool) == true
         } else {
@@ -860,8 +887,10 @@ class ViewController: UIViewController,
     }
 
     private func renderNavigation(animated: Bool) {
-        // 듀오 펼친 가로(PC 화면)는 상세 화면에도 옆 기둥 탭바를 세운다(261221 사장 "pc지만 네이티브 네비게이션바 곁들인 버전으로") — 웹 PC 머리줄 탭 알약은 웹이 숨긴다
-        let shouldShow = didShowFirstPage && (hasWebNav || isBizScreen || isDesktopLayout) && !hasBlockingOverlay
+        // 아이폰 듀오 옆 기둥(접음 · 펼침 모두)은 상세 화면에도 기둥 탭바를 세운다 — 옆 띠가 비어 있던 것(261222 사장 "듀오용 앱에 맞게 · 네이티브 작업 · 뒤로가기 버튼").
+        // 펼친 가로(PC 화면)는 261221 부터("pc지만 네이티브 네비게이션바 곁들인 버전으로") — 웹 PC 머리줄 탭 알약은 웹이 숨긴다. 웨딩런(가로 게임)만 빼고
+        let railEverywhere = railSide != nil && !currentPath.hasPrefix("/wedding-run")
+        let shouldShow = didShowFirstPage && (hasWebNav || isBizScreen || railEverywhere) && !hasBlockingOverlay
         // 비즈 화면이면 비즈 탭 4개(고름 = 웹 탭바의 data-active-tab), 아니면 웹과 동일: role === 'pro' 이면 사회자 탭, 아니면 고객 탭.
         // 숨는 중엔 묶음을 그대로 둔다 — 비즈 → 상담 채팅(/biz/inquiry, 탭 없음)처럼 탭이 없어지는 순간 바가 내려가며
         // 앱 탭(홈 · 웨딩숲 …)으로 바뀌어 비치지 않게. 묶음은 다시 보일 때 그 화면 것으로 바꾼다
@@ -894,8 +923,8 @@ class ViewController: UIViewController,
         if currentPath == "/chat" || currentPath.hasPrefix("/chat/") { displayBadges["chat"] = 0 }
         nativeNavBar.setBadges(displayBadges)
 
-        // PC 화면의 상세 화면(탭 맨 위가 아님)엔 기둥 알약 위에 ← — PC 웹엔 뒤로 단추가 없다
-        nativeNavBar.railBackRequested = isDesktopLayout && !bizMode && !isTopLevelTab(currentPath)
+        // 기둥의 상세 화면(탭 맨 위가 아님)엔 기둥 알약 위에 ← — 웹 머리줄 뒤로 단추는 html[data-ios-nav-rail] 일 때 웹 CSS 가 숨기고, ← 가 그 단추를 대신 누른다
+        nativeNavBar.railBackRequested = railEverywhere && !bizMode && !isTopLevelTab(currentPath)
         nativeNavBar.setVisible(shouldShow, animated: animated)
         updateRailActions(animated: animated)
         if railSide != nil { view.setNeedsLayout() }   // 묶음이 바뀌면(비즈 ← 단추 · 칸 수) 기둥 막대 길이도 다시
@@ -961,9 +990,13 @@ class ViewController: UIViewController,
     ///  · 비즈 밖 기록이 없거나(푸시 · 링크로 비즈가 바로 열림) 바깥 사이트면 프리티풀 홈(/main)으로 replace —
     ///    지금 비즈 화면 자리를 홈으로 바꿔 끼워 기록에 비즈가 남지 않게(앱 탭 전환과 같은 방식)
     func liquidGlassNavigationBarDidTapBack(_ navBar: LiquidGlassNavigationBar) {
-        // 듀오 PC 화면 상세의 ← (비즈 밖) — 바로 앞 화면으로, 기록이 없으면 홈
+        // 듀오 기둥 상세의 ← (비즈 밖) — 웹 머리줄 뒤로 단추(기둥일 땐 숨어 있음)가 있으면 그걸 누른다(화면마다 다른 뒤로: 단계 되돌리기 · /my 로 바꿔 끼우기 …).
+        // 창(dialog) 안 것 · 지금 안 보이는 칸(PC 화면의 모바일 머리줄 등) 것은 빼고. 없으면 바로 앞 화면, 기록도 없으면 홈
         if !isBizScreen {
-            if webView.canGoBack { webView.goBack() } else { navigateWeb(to: "/main", replace: true) }
+            webView.evaluateJavaScript(Self.railBackJS) { [weak self] result, _ in
+                guard let self, (result as? Bool) != true else { return }
+                if self.webView.canGoBack { self.webView.goBack() } else { self.navigateWeb(to: "/main", replace: true) }
+            }
             return
         }
         let exitItem = webView.backForwardList.backList.reversed().first { !isBizURL($0.url) }
@@ -973,6 +1006,21 @@ class ViewController: UIViewController,
         }
         navigateWeb(to: "/main", replace: true)
     }
+
+    private static let railBackJS = """
+    (function(){
+      var l = document.querySelectorAll('[aria-label="뒤로가기"], [aria-label="뒤로"], [data-rail-action="back"]');
+      for (var i = 0; i < l.length; i++) {
+        var e = l[i];
+        if (e.closest('[role="dialog"], [aria-modal="true"], [inert], [aria-hidden="true"]')) continue;
+        var p = e.parentElement;
+        if (!p || !p.getClientRects().length || e.disabled) continue;
+        e.click();
+        return true;
+      }
+      return false;
+    })();
+    """
 
     /// 프리티풀 웹의 비즈 화면 주소인지(/biz · /biz/…)
     private func isBizURL(_ url: URL) -> Bool {
