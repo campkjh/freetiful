@@ -21,33 +21,42 @@ export type ParsedSheet = {
 
 const MAX_ROWS = 1500
 
-const norm = (s: string) => String(s ?? '').toLowerCase().replace(/[\s_\-·.:()[\]/]/g, '')
+const norm = (s: string) => String(s ?? '').toLowerCase().replace(/[\s_\-·.:()[\]/&,+]/g, '')
 
 /** 머리글 이름 → 칸 뜻 · 목록 안 순서 = 우선순위(같은 뜻 칸이 여럿이면 앞 별칭이 이긴다) */
 const ALIASES: Array<[WsColKind, string[]]> = [
   ['end_date', ['종료일', '종료일자', '끝나는날', '종료날짜', 'enddate', 'end', '완료일']],
-  ['date', ['마감일', '마감', '기한', '마감기한', '마감일자', '날짜', '일자', '일정일', '목표일', '예정일', '완료예정일', '시작일', '시작일자', '일시', '진행일', '행사일', '행사일자', '행사날짜', '예식일', '예식일자', '예식날짜', '미팅일', '회의일', 'due', 'duedate', 'deadline', 'date', 'startdate']],
-  ['time', ['시간', '시각', '시작시간', '예식시간', '행사시간', '미팅시간', '진행시간', 'time', 'starttime']],
+  ['date', ['마감일', '마감', '기한', '마감기한', '마감일자', '날짜', '일자', '일정일', '목표일', '예정일', '완료예정일', '시작일', '시작일자', '일시', '진행일', '행사일', '행사일자', '행사날짜', '예식일', '예식일자', '예식날짜', '예식일정', '행사일정', '촬영일', '촬영일정', '미팅일', '미팅일정', '회의일', '상담일', '상담일정', '방문일', '방문일정', 'due', 'duedate', 'deadline', 'date', 'startdate']],
+  ['time', ['시간', '시각', '시작시간', '예식시간', '예식시각', '행사시간', '미팅시간', '진행시간', 'time', 'starttime']],
   ['status', ['상태', '진행상태', '진행현황', '현황', '진행', '처리상태', '배정상태', '완료여부', '완료', 'status', 'state']],
-  ['owner', ['담당자', '담당', '담당자명', '담당이사', '담당임원', '책임자', '실무자', 'owner', 'assignee', 'pic']],
+  ['owner', ['담당자', '담당', '담당자명', '담당이사', '담당임원', '책임자', '실무자', '소통담당자', 'owner', 'assignee', 'pic']],
   ['priority', ['우선순위', '중요도', '긴급도', 'priority']],
-  ['title', ['업무명', '업무', '할일', '과제', '항목', '제목', '일정명', '행사명', '안건', '건명', '일정', '프로젝트', '프로젝트명', '내용', '업체명', '고객명', '이름', 'task', 'title', 'name', 'subject', 'item']],
-  ['location', ['장소', '위치', '웨딩홀', '예식장', '홀', '베뉴', 'venue', 'location', 'place']],
+  ['title', ['업무명', '업무', '할일', '과제', '항목', '제목', '일정명', '행사명', '안건', '건명', '일정', '프로젝트', '프로젝트명', '내용', '업체명', '고객명', '신랑신부', '예식자', '고객', '상호', '상호명', '거래처', '이름', 'task', 'title', 'name', 'subject', 'item', 'company']],
+  ['location', ['장소', '위치', '웨딩홀', '예식장', '예식홀', '예식홀이름', '홀이름', '홀명', '웨딩홀명', '홀', '베뉴', 'venue', 'location', 'place']],
   ['amount', ['금액', '비용', '예산', '단가', '매출', '가격', 'amount', 'price', 'cost']],
   ['notes', ['비고', '메모', '특이사항', '참고', '상세', '상세내용', '설명', '요청사항', '다음액션', '진행내용', 'notes', 'memo', 'note', 'remark', 'detail']],
 ]
+/** 일정이 아닌 날짜(신청·접수·작성 시각) — 날짜 칸으로 안 본다 */
+const NOT_SCHEDULE = /타임스탬프|timestamp|신청일|신청날짜|등록일|접수일|작성일|생성일|가입일|입력일|수정일|응답일|제출일|문의일|통화일|조회일|연락일|콜일|createdat|updatedat/
+/** '돌잔치 일정'·'촬영 장소' 처럼 끝말로 뜻을 아는 머리글(두 글자 별칭은 부분 일치를 안 하니 따로) */
+const SUFFIX: Array<[WsColKind, RegExp]> = [['date', /(일정|일자|날짜)$/], ['location', /장소$/]]
+/** 캘린더에 넣을 날짜 칸인가 — 별칭으로 아는 날짜 머리글이거나 '일정·날짜·일시' 가 든 머리글(값만 날짜인 칸은 안 넣는다) */
+const scheduleHeader = (h: string) => { const n = norm(h); if (!n || NOT_SCHEDULE.test(n)) return false; const k = headerHit(h)?.kind; return k === 'date' || k === 'end_date' || /일정|스케줄|schedule|날짜|일시|date/.test(n) }
+/** 출퇴근·근태 탭은 캘린더에 안 넣는다 */
+const NOT_CAL_TAB = /출퇴근|근태|출근|퇴근/
 /** 부분 일치를 막는 말('담당자연락처'·'소요시간'·'진행자' 는 그 뜻이 아니다) */
 const NOT_PARTIAL = /연락처|번호|전화|메일|소요|횟수|인원|수량|사람|자$/
 
 export type HeaderHit = { kind: WsColKind; exact: boolean; rank: number }
 export function headerHit(h: string): HeaderHit | null {
   const n = norm(h)
-  if (!n) return null
+  if (!n || NOT_SCHEDULE.test(n)) return null
   for (const [kind, words] of ALIASES) {
     const i = words.findIndex((w) => n === norm(w))
     if (i >= 0) return { kind, exact: true, rank: i }
   }
   if (NOT_PARTIAL.test(n)) return null
+  for (const [kind, re] of SUFFIX) if (re.test(n)) return { kind, exact: false, rank: 50 }
   for (const [kind, words] of ALIASES) {
     if (kind === 'owner') continue // 담당자 칸은 권한에 쓰니 정확히 같을 때만
     const i = words.findIndex((w) => /^[가-힣]{3,}$/.test(norm(w)) && n.includes(norm(w)))
@@ -105,26 +114,46 @@ export function looseTime(s: string): string | null {
   const ap = (m[1] || m[4] || '').toLowerCase()
   if ((ap === '오후' || ap === 'pm') && h < 12) h += 12
   if ((ap === '오전' || ap === 'am') && h === 12) h = 0
+  if (!ap && /^\d시/.test(t.slice(t.indexOf(m[2]))) && h >= 1 && h <= 6) h += 12
   if (!(h >= 0 && h <= 23 && min >= 0 && min <= 59)) return null
   // 숫자만('3') 은 시각 아님 — ':' 나 '시' 가 있어야
   if (!/[:시]/.test(t)) return null
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
 }
 
+/** 날짜 칸 글 뒤에 붙은 시각 — '26.12.5(토) 11시' → '11:00' · 날짜만이면 null */
+export function timeAfterDate(s: string): string | null {
+  const t = String(s ?? '').trim()
+  const m = t.match(/^(\d{2,4}\s*[.\-/년]\s*)?\d{1,2}\s*[.\-/월]\s*\d{1,2}\s*일?\s*(\([^)]*\))?/)
+  if (!m || !m[0]) return null
+  const rest = t.slice(m[0].length).trim()
+  return rest ? looseTime(rest) : null
+}
+
 const isNumLike = (s: string) => /^[\s\d,.\-+%₩원$]+$/.test(s) && /\d/.test(s)
 
-/** 머리글 줄 — 위 15줄 중 '짧은 글 칸이 2개 이상 · 비어 있지 않은 칸 대부분이 글'인 첫 줄 */
+/**
+ * 머리글 줄 — 위 40줄 중 '짧은 글 칸이 2개 이상 · 비어 있지 않은 칸 대부분이 글'인 줄.
+ * 아는 머리글이 2개 이상인 줄이 있으면 그중 가장 많은 줄(같으면 위) — 배정표처럼 위에 연락처 표가 있어도.
+ * 없으면 그런 첫 줄(예전과 같게 위 15줄 안).
+ */
 export function findHeaderRow(display: string[][], dates: Record<string, string>): number {
-  const lim = Math.min(display.length, 15)
+  const lim = Math.min(display.length, 40)
+  let first = 0
+  let best = 0
+  let bestScore = 1
   for (let r = 0; r < lim; r++) {
     const row = display[r] || []
     const filled = row.map((v, c) => ({ v: String(v ?? '').trim(), c })).filter((x) => x.v)
     if (filled.length < 2) continue
     const texty = filled.filter((x) => x.v.length <= 24 && !isNumLike(x.v) && !dates[`${r},${x.c}`] && !looseDate(x.v, '2026-06-30'))
-    const known = filled.filter((x) => kindOfHeader(x.v))
-    if (texty.length >= 2 && texty.length >= filled.length * 0.6 && (known.length >= 1 || r + 1 < display.length)) return r + 1
+    if (!(texty.length >= 2 && texty.length >= filled.length * 0.6)) continue
+    const known = filled.filter((x) => x.v.length <= 24 && kindOfHeader(x.v)).length
+    if (!first && r < 15 && (known >= 1 || r + 1 < display.length)) first = r + 1
+    const below = display.slice(r + 1, r + 6).some((x) => (x || []).filter((v) => String(v ?? '').trim()).length >= 2)
+    if (below && known > bestScore) { best = r + 1; bestScore = known }
   }
-  return 0
+  return best || first
 }
 
 const colName = (c: number) => {
@@ -190,7 +219,7 @@ export function parseSheet(raw: RawSheet, todayIso: string): ParsedSheet {
   // 날짜 머리글 칸이 둘 이상이고 종료일이 없으면 = 날짜 오른쪽 다음 날짜 칸을 끝나는 날로
   if (pick.has('date') && !pick.has('end_date')) {
     const dc = pick.get('date') as number
-    for (let c = dc + 1; c < width; c++) if (kinds[c] === 'text' && hits[c]?.kind === 'date' && shape[c].dateish) { kinds[c] = 'end_date'; break }
+    for (let c = dc + 1; c < width; c++) if (kinds[c] === 'text' && hits[c]?.kind === 'date' && (hits[c] as HeaderHit).rank < 50 && shape[c].dateish) { kinds[c] = 'end_date'; break }
   }
   // 종료일만 있고 날짜가 없으면 그게 날짜
   if (!pick.has('date') && pick.has('end_date')) { const ec = pick.get('end_date') as number; kinds[ec] = 'date'; pick.set('date', ec); pick.delete('end_date') }
@@ -198,6 +227,7 @@ export function parseSheet(raw: RawSheet, todayIso: string): ParsedSheet {
   const has = (k: WsColKind) => Object.values(kinds).includes(k)
   for (let c = 0; c < width && !has('date'); c++) {
     if (kinds[c] !== 'text' && kinds[c] !== 'title') continue
+    if (hr && NOT_SCHEDULE.test(norm(headers[c]))) continue
     if (kinds[c] === 'title' && hits[c]?.exact && hits[c]?.rank === 0) continue
     if (hits[c] ? shape[c].dateish : shape[c].strictDateish) kinds[c] = 'date'
   }
@@ -206,8 +236,9 @@ export function parseSheet(raw: RawSheet, todayIso: string): ParsedSheet {
   if (!has('title')) {
     for (let c = 0; c < width; c++) {
       if (kinds[c] !== 'text' || hits[c]) continue
+      if (hr && NOT_SCHEDULE.test(norm(headers[c]))) continue
       const vals = body.map((x) => x.cells[c].trim()).filter(Boolean)
-      if (vals.length && vals.filter((v) => !isNumLike(v)).length >= vals.length * 0.6) { kinds[c] = 'title'; break }
+      if (vals.length && vals.filter((v) => !isNumLike(v) && !looseDate(v, todayIso)).length >= vals.length * 0.6) { kinds[c] = 'title'; break }
     }
   }
   // 날짜 값(행마다)
@@ -304,6 +335,26 @@ export type CalRow = {
   location: string | null
 }
 
+const MARK = /^(o|○|◯|●|◎|v|✓|✔|✔️|☑|☑️|✅|y|yes|true|확정)$/i
+const MC_HEAD = /(사회자|진행자|쇼호스트|mc)$/i
+/** 그 줄의 사회자 — '김현우 사회자' 칸들에 O 표시(→ '김현우') · 또는 '사회자' 칸의 이름 · 모두 '미정'이면 '미정' */
+export function mcOf(s: ParsedSheet, row: WsRow): string {
+  const marked: string[] = []
+  let undecided = false
+  for (let c = 0; c < s.headers.length; c++) {
+    if (s.kinds[c] !== 'text') continue
+    const h = String(s.headers[c] ?? '').trim()
+    if (!MC_HEAD.test(norm(h))) continue
+    const v = String(row.cells[c] ?? '').trim()
+    if (!v) continue
+    const who = h.replace(/\s*(사회자|진행자|쇼호스트|mc)\s*$/i, '').trim()
+    if (!who) { if (v !== '미정') marked.push(v); else undecided = true; continue } // '사회자' 칸 = 이름이 값
+    if (MARK.test(v) || (/확정|배정/.test(v) && !/미정|취소|불가/.test(v))) marked.push(who)
+    else if (v === '미정') undecided = true
+  }
+  return marked.length ? [...new Set(marked)].join(', ') : undecided ? '미정' : ''
+}
+
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
@@ -316,9 +367,13 @@ export function calendarRows(fileId: string, fileTitle: string, role: string, sh
   const lo = addDays(todayIso, -120)
   const hi = addDays(todayIso, 400)
   const seen = new Map<string, number>()
+  const same = new Set<string>()
   for (const s of sheets) {
     const dc = colOf(s, 'date')
     if (dc == null) continue
+    if (NOT_CAL_TAB.test(s.name) || (s.header_row && !scheduleHeader(s.headers[dc] ?? ''))) continue
+    const tcol = colOf(s, 'time')
+    if (tcol != null && NOT_CAL_TAB.test(s.headers[tcol] ?? '')) continue
     const ec = colOf(s, 'end_date')
     const tc = colOf(s, 'time')
     const sc = colOf(s, 'status')
@@ -338,11 +393,17 @@ export function calendarRows(fileId: string, fileTitle: string, role: string, sh
       if (end < start || end > addDays(start, 366) || todoish) end = start
       let time: string | null = dv.length > 10 && dv.slice(11, 16) !== '00:00' ? dv.slice(11, 16) : null
       if (tc != null) time = looseTime(row.cells[tc]) ?? time
+      else if (time == null) time = timeAfterDate(row.cells[dc])
       const status = sc != null ? row.cells[sc].trim() : ''
+      const mcs = mcOf(s, row)
       const bits = [`${fileTitle} › ${s.name}`]
+      if (mcs) bits.push(`사회자: ${mcs}`)
       if (status) bits.push(`상태: ${status}`)
       if (oc != null && row.cells[oc].trim()) bits.push(`담당: ${row.cells[oc].trim()}`)
       if (nc != null && row.cells[nc].trim()) bits.push(row.cells[nc].trim())
+      const twin = `${start}|${time ?? ''}|${title}`
+      if (same.has(twin)) continue // 사본 탭의 같은 줄
+      same.add(twin)
       const base = `${fileId}|${s.name}|${start}|${title}`
       const n = (seen.get(base) ?? 0) + 1
       seen.set(base, n)
@@ -350,7 +411,7 @@ export function calendarRows(fileId: string, fileTitle: string, role: string, sh
         ws_key: createHash('sha1').update(`${base}|${n}`).digest('hex'),
         ws_sheet: s.name,
         ws_row: row.r,
-        title: clipCp(`[${role}] ${title}`, 120),
+        title: clipCp(`[${role}] ${title}${mcs && mcs !== '미정' ? ` · ${mcs}` : ''}`, 120),
         note: clipCp(bits.join('\n'), 2000) || null,
         start_date: start,
         end_date: end,
