@@ -19,7 +19,7 @@ import { announceUploads } from './workspace-notify'
 import { mentionPushPortFromEnv, messagePushPortFromEnv } from './lib/mention-server'
 import { parseSheet, calendarRows, colOf, rowTitle, isDone, personTokens, ownerMatches, wellFormed, type ParsedSheet, type RawSheet, type WsRow } from './workspace-parse'
 
-export const WS_ACTIONS = new Set(['ws_home', 'ws_role', 'ws_file', 'ws_row_save', 'ws_row_add', 'ws_row_delete', 'ws_setup', 'ws_connect', 'ws_browse', 'ws_source_add', 'ws_source_remove', 'ws_sync', 'ws_media', 'ws_media_list'])
+export const WS_ACTIONS = new Set(['ws_home', 'ws_role', 'ws_file', 'ws_row_save', 'ws_row_add', 'ws_row_delete', 'ws_setup', 'ws_connect', 'ws_browse', 'ws_source_add', 'ws_source_remove', 'ws_sync', 'ws_media', 'ws_media_list', 'ws_cal_targets'])
 export const WS_ROLES = ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장']
 
 const ROLE_COLORS: Record<string, string> = {
@@ -471,6 +471,7 @@ export async function handleWorkspaceAction(action: string, db: DiDb, auth: Auth
       case 'ws_source_remove': return v.canSetup ? await actSourceRemove(db, body) : NEED_SETUP()
       case 'ws_media': return await actMedia(db, v, body)
       case 'ws_media_list': return await actMediaList(db, v, body)
+      case 'ws_cal_targets': return await actCalTargets(db, v)
       case 'ws_sync': {
         if (!v.canSetup) return NEED_SETUP()
         const p = runWorkspaceSync(db, true)
@@ -752,6 +753,41 @@ async function actRowAdd(db: DiDb, v: Viewer, body: Record<string, unknown>): Pr
   const c = await patchCacheRow(db, t.fileId, t.sheet, res.row)
   laterSync(db, t.fileId)
   return json(200, { ok: true, row: c ? rowOut(c, t.sheet, res.row.r) : { r: res.row.r, cells: res.row.cells } })
+}
+
+/**
+ * 캘린더 [+] › 구글 시트 일정(261221 사장 "+버튼으로 그 구글 시트에 일정 추가") — 내가 줄을 넣을 수 있는(full = 내 직함 시트 · CEO·CTO·루트 전부)
+ * 시트 중 날짜 칸이 있는 탭만. 보관본으로만 답한다(구글 안 부름) · 최근에 고친 시트가 위.
+ */
+async function actCalTargets(db: DiDb, v: Viewer): Promise<Response> {
+  const roles = v.canAll ? null : v.role ? [v.role] : []
+  if (roles && !roles.length) return json(200, { ok: true, targets: [] })
+  const r = await q(db, `select f.exec_role, f.file_id, coalesce(nullif(c.title, ''), f.title) as title, coalesce(nullif(c.url, ''), f.url) as url, f.folder,
+                             coalesce(c.drive_updated_at, f.drive_updated_at) as updated_at
+                        from office.office_ws_files f left join office.office_ws_cache c on c.file_id = f.file_id
+                       where ($1::text[] is null or f.exec_role = any($1::text[]))`, [roles])
+  const files = new Map<string, { title: string; url: string; folder: string | null; updated_at: string | null; roles: string[] }>()
+  for (const x of r.rows) {
+    const id = String(x.file_id)
+    const f = files.get(id) ?? { title: String(x.title ?? ''), url: String(x.url ?? ''), folder: x.folder ? String(x.folder) : null, updated_at: iso(x.updated_at), roles: [] }
+    if (!f.roles.includes(String(x.exec_role))) f.roles.push(String(x.exec_role))
+    files.set(id, f)
+  }
+  const parsed = await parsedMany(db, [...files.keys()])
+  const targets: Array<{ file_id: string; title: string; url: string; folder: string | null; roles: string[]; updated_at: string | null; sheets: Array<{ name: string; rows: number; date_head: string }> }> = []
+  for (const [id, f] of files) {
+    const p = parsed.get(id)
+    if (!p) continue
+    const sheets = p.sheets.flatMap((s) => {
+      const dc = colOf(s, 'date')
+      return dc == null ? [] : [{ name: s.name, rows: s.rows.length, date_head: String(s.headers[dc] ?? '').slice(0, 40) }]
+    })
+    if (!sheets.length) continue
+    f.roles.sort((a, b) => roleRank(a) - roleRank(b))
+    targets.push({ file_id: id, title: f.title || '이름 없는 시트', url: f.url || `https://docs.google.com/spreadsheets/d/${id}/edit`, folder: f.folder, roles: f.roles, updated_at: f.updated_at, sheets })
+  }
+  targets.sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')) || a.title.localeCompare(b.title, 'ko'))
+  return json(200, { ok: true, targets: targets.slice(0, 400) })
 }
 
 async function actRowDelete(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {

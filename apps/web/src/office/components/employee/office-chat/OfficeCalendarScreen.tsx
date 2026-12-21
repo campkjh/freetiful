@@ -7,7 +7,8 @@
  *  · 머리(유리) = [X(채팅에서 왔을 때만)] · '11월 ⌄'(다른 해면 '2025년 11월 ⌄' → 연·월·일 바퀴 + 노랑 확인) · [보기 전환 · 종 · 햄버거] 알약
  *  · 달 전체 = 줄 높이를 화면에 꽉 채움 · 날마다 막대(아이콘 + 제목, 기간은 이어진 막대 · 넘치면 +N) · 일요일·공휴일 빨강 · 오늘 흰 동그라미 · 고른 날 테두리
  *  · 날짜를 누르면 달이 접히며(스프링) 아래에서 날 시트(‘11월 26일 목요일 음 10.18’ + 일정 줄)가 올라온다 — 시트를 끌어 내리면 다시 펼쳐짐
- *  · 좌우로 밀면 달 넘김 · 오늘 · + = 스피드다이얼(할 일 · 일정) → 아래에서 올라오는 전체 폼
+ *  · 좌우로 밀면 달 넘김 · 오늘 · + = 스피드다이얼(할 일 · 일정 · 구글 시트 일정) → 아래에서 올라오는 전체 폼
+ *    구글 시트 일정(261221) = 워크스페이스 시트(날짜 칸 있는 내 직함 탭)를 골라 새 줄 폼 — 날짜는 고른 날 · 넣으면 시트 → 캘린더로 돌아온다(workspace/CalSheetAdd)
  *  · 햄버거 = 오른쪽 서랍(보기 월·일·시간표·목록·할 일 · 색 체크박스 거르기 · 검색 · 설정)
  *  · 앱(원라인 iOS)이면 머리줄·오늘·+ 를 네이티브 리퀴드 글라스로(useNativeGlass) — 웹은 같은 자리를 비우고, 덮개가 뜨면 dim/hidden
  *    프리티풀은 이 화면이 칩 줄 아래 끼워져 있어(OFFICE_EMBEDDED_UNDER_CHIPS) 머리 유리를 안 보내고 웹 머리·오늘·+ 를 그대로 그린다 —
@@ -18,6 +19,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
+import { wsApi, type WsCalTarget } from '@/office/lib/office-chat/workspace'
 import type { OfficeEvent } from '@/office/lib/office-chat/contract'
 import { kstYmd, officeCall } from '@/office/lib/office-chat/client'
 import { addDays, addMonths, DOW_KO, lunarLabel, monthWeeks } from '@/office/lib/office-chat/calendar'
@@ -37,6 +40,8 @@ import { EventForm, TodoForm, type FormInit } from '../office-calendar/Forms'
 import { BellSheet, DEFAULT_PREFS, isPrefs, SearchSheet, SettingsSheet, SpeedDial } from '../office-calendar/Panels'
 import { DatePickerSheet } from '../office-calendar/Sheets'
 import { DayView, ListView, TodoView, WeekView } from '../office-calendar/Views'
+
+const CalSheetAdd = dynamic(() => import('../workspace/CalSheetAdd'), { ssr: false })
 
 type Overlay = null | 'drawer' | 'dial' | 'picker' | 'bell' | 'search' | 'settings'
 const HEAD_H = 60
@@ -67,6 +72,9 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [form, setForm] = useState<FormInit | null>(null)
   const [fromChat, setFromChat] = useState(false)
+  // 구글 시트 일정 — 줄을 넣을 수 있는 시트(없으면 다이얼에 안 보임) · 고른 날
+  const [wsTargets, setWsTargets] = useState<WsCalTarget[] | null>(null)
+  const [sheetAdd, setSheetAdd] = useState<string | null>(null)
   const [box, setBox] = useState({ h: 0, top: 0, bottomGap: 0, sab: 0 })
   const rootRef = useRef<HTMLDivElement | null>(null)
   const sabRef = useRef<HTMLDivElement | null>(null)
@@ -80,6 +88,12 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
       setFromChat(new URLSearchParams(window.location.search).get('from') === 'chat')
     } catch { /* 주소 못 읽음 */ }
     return () => window.clearInterval(t)
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    void wsApi.calTargets().then((r) => { if (alive && r.data?.ok) setWsTargets(r.data.targets) })
+    return () => { alive = false }
   }, [])
 
   // ── 읽기 ──
@@ -384,7 +398,17 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
 
       {overlay === 'dial' && (
         <SpeedDial anchor={dialAt} showX={!glass.active} onClose={() => setOverlay(null)}
-          onTodo={() => setForm({ type: 'todo', date: newDate })} onEvent={() => setForm({ type: 'event', date: newDate })} />
+          onTodo={() => setForm({ type: 'todo', date: newDate })} onEvent={() => setForm({ type: 'event', date: newDate })}
+          onSheet={wsTargets?.length ? () => setSheetAdd(newDate) : undefined} />
+      )}
+      {sheetAdd && (
+        <CalSheetAdd date={sheetAdd} targets={wsTargets} onClose={() => setSheetAdd(null)}
+          onAdded={() => {
+            // 서버가 1.5초 뒤 캘린더에 맞춘다 — 조금 뒤 두 번 다시 읽기
+            cache.current.clear()
+            window.setTimeout(() => { cache.current.clear(); void load() }, 2500)
+            window.setTimeout(() => { cache.current.clear(); void load() }, 7000)
+          }} />
       )}
       {overlay === 'drawer' && (
         <CalDrawer view={view} filters={filters} onFilters={setFilters} onClose={() => setOverlay(null)}

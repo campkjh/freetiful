@@ -140,6 +140,12 @@ export type WsFileView = {
   checking?: boolean
 }
 
+/** 캘린더 [+] › 구글 시트 일정 — 내가 줄을 넣을 수 있고 날짜 칸이 있는 시트(탭) */
+export type WsCalTarget = {
+  file_id: string; title: string; url: string; folder: string | null; roles: string[]; updated_at: string | null
+  sheets: Array<{ name: string; rows: number; date_head: string }>
+}
+
 export type WsBrowseItem = { id: string; title: string; kind: 'folder' | 'sheet' | 'excel' | 'other'; url: string; updated_at: string | null }
 export type WsBrowse = { folder: { id: string; title: string; url: string } | null; items: WsBrowseItem[] }
 
@@ -198,6 +204,7 @@ export const wsApi = {
   connect: (url: string) => call<{ bridge: WsBridge }>('ws_connect', { url }, 45_000),
   browse: (folder_id?: string) => call<WsBrowse>('ws_browse', folder_id ? { folder_id } : {}, 45_000),
   sourceAdd: (role: string, id_or_url: string, kind?: 'media') => call<{ source: WsSource }>('ws_source_add', kind ? { role, id_or_url, kind } : { role, id_or_url }, 45_000),
+  calTargets: () => call<{ targets: WsCalTarget[] }>('ws_cal_targets', {}, 30_000),
   media: (role: string) => call<{ role: string; albums: WsMediaAlbum[] }>('ws_media', { role }, 45_000),
   mediaList: (source_id: string, folder?: { id: string; ft: string } | null, cursor?: string | null) =>
     call<WsMediaPage>('ws_media_list', { source_id, ...(folder ? { folder_id: folder.id, ft: folder.ft } : {}), ...(cursor ? { cursor } : {}) }, 45_000),

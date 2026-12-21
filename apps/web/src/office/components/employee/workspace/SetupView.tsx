@@ -96,8 +96,8 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
     const r = await wsApi.sync()
     setSyncing(false)
     if (!r.data?.ok) { toast.error(r.data?.error ?? '동기화하지 못했어요'); return }
-    if (r.data.running) { toast.success('동기화를 시작했어요 — 시트가 많아 조금 걸려요(끝나면 스케줄에 저절로 들어가요)'); return }
-    toast.success(`시트 ${r.data.files ?? 0}개를 읽고 스케줄에 ${r.data.events ?? 0}개 반영했어요`)
+    if (r.data.running) { toast.success('동기화를 시작했어요 — 시트가 많아 조금 걸려요(끝나면 캘린더에 저절로 들어가요)'); return }
+    toast.success(`시트 ${r.data.files ?? 0}개를 읽고 캘린더에 ${r.data.events ?? 0}개 반영했어요`)
   }
 
   if (typeof document === 'undefined') return null
@@ -230,7 +230,7 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
               <div className="ws-sec-h"><span>동기화</span><small>10분마다 저절로</small></div>
               <div className="ws-card" style={{ padding: 16 }}>
                 <div style={{ fontSize: 14, color: 'var(--oc-t2)', lineHeight: 1.55 }}>
-                  시트를 다시 읽고, 날짜가 있는 줄을 사내 스케줄에 넣어요. 그 시트를 볼 수 있는 이사에게만 보여요.
+                  시트를 다시 읽고, 날짜가 있는 줄을 사내 캘린더에 넣어요. 그 시트를 볼 수 있는 이사에게만 보여요.
                 </div>
                 <button type="button" className="oc-btn secondary sm oc-press" style={{ marginTop: 12, width: '100%' }} disabled={!connected || syncing} onClick={() => void sync()}>
                   <span className={syncing ? 'ws-spin' : undefined} style={{ display: 'flex' }}><TossIcon name="refresh" size={18} /></span>

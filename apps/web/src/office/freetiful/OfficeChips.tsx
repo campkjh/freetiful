@@ -82,7 +82,7 @@ export function ChatSectionChips({ me, value, onChange, className = '' }: {
 
   const items: Array<{ key: ChatSection; label: string; badge?: number }> = [{ key: 'chat', label: '채팅', badge: chatUnread }]
   if (canChat) items.push({ key: 'office', label: '사내 채팅', badge: officeN })
-  if (me.is_root || me.perms.calendar) items.push({ key: 'schedule', label: '스케줄' })
+  if (me.is_root || me.perms.calendar) items.push({ key: 'schedule', label: '캘린더' })
   // 워크스페이스(261221) = 이사 직함(exec_role)이 있거나 루트 — 구글 드라이브 업무 시트를 직함별로 보고 고친다
   if (me.is_root || me.exec_role) items.push({ key: 'workspace', label: '워크스페이스' })
   if (items.length < 2) return null

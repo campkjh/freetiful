@@ -20,20 +20,27 @@ export type Prefs = { weekStart: 0 | 1; lunar: boolean }
 export const DEFAULT_PREFS: Prefs = { weekStart: 0, lunar: true }
 export const isPrefs = (v: unknown): v is Prefs => !!v && typeof v === 'object' && ((v as Prefs).weekStart === 0 || (v as Prefs).weekStart === 1) && typeof (v as Prefs).lunar === 'boolean'
 
-export function SpeedDial({ anchor, showX, onTodo, onEvent, onClose }: {
-  anchor: { right: number; bottom: number }; showX: boolean; onTodo: () => void; onEvent: () => void; onClose: () => void
+/** + 다이얼 — onSheet 가 있으면 맨 아래(+ 바로 위)에 '구글 시트 일정'(워크스페이스 시트에 줄 넣기 · 261221) */
+export function SpeedDial({ anchor, showX, onTodo, onEvent, onSheet, onClose }: {
+  anchor: { right: number; bottom: number }; showX: boolean; onTodo: () => void; onEvent: () => void; onSheet?: () => void; onClose: () => void
 }) {
   const [on, close] = useEnterExit(onClose, 260)
   const pick = (fn: () => void) => { fn(); close() }
-  const evBottom = anchor.bottom + 52 + 20
+  const firstBottom = anchor.bottom + 52 + 20
+  const evBottom = onSheet ? firstBottom + 52 + 16 : firstBottom
   const todoBottom = evBottom + 52 + 16
   return (
     <Layer z={142}>
       <div className={`cal-scrim${on ? ' on' : ''}`} onClick={close} />
-      <button type="button" className={`cal-dial-item${on ? ' on' : ''}`} style={{ bottom: todoBottom, right: anchor.right, transitionDelay: on ? '45ms' : '0ms' }} onClick={() => pick(onTodo)}>
+      {onSheet && (
+        <button type="button" className={`cal-dial-item${on ? ' on' : ''}`} style={{ bottom: firstBottom, right: anchor.right, transitionDelay: on ? '0ms' : '60ms' }} onClick={() => pick(onSheet)}>
+          <span>구글 시트 일정</span><i style={{ background: '#0F9D58' }}><TossIcon name="excel" size={24} /></i>
+        </button>
+      )}
+      <button type="button" className={`cal-dial-item${on ? ' on' : ''}`} style={{ bottom: todoBottom, right: anchor.right, transitionDelay: on ? (onSheet ? '70ms' : '45ms') : '0ms' }} onClick={() => pick(onTodo)}>
         <span>할 일</span><i style={{ background: 'var(--c-teal)' }}><TossIcon name="checkCircleLine" size={26} /></i>
       </button>
-      <button type="button" className={`cal-dial-item${on ? ' on' : ''}`} style={{ bottom: evBottom, right: anchor.right, transitionDelay: on ? '0ms' : '30ms' }} onClick={() => pick(onEvent)}>
+      <button type="button" className={`cal-dial-item${on ? ' on' : ''}`} style={{ bottom: evBottom, right: anchor.right, transitionDelay: on ? (onSheet ? '35ms' : '0ms') : '30ms' }} onClick={() => pick(onEvent)}>
         <span>일정</span><i style={{ background: 'var(--c-blue)' }}><TossIcon name="calendarCheck" size={24} /></i>
       </button>
       {showX && (

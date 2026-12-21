@@ -5,6 +5,7 @@
  *  · 수식 칸은 못 고친다(보기만) · 날짜 칸 = 날짜 고르기(값은 'YYYY-MM-DD') · 상태 칸 = 쓰인 값 칩 + 직접 쓰기
  *  · 내 직함 시트가 아니면(can_edit=false) 담당자 칸에 내 이름·직함이 있는 줄만 고친다(서버가 다시 막는다)
  *  · 새 줄 추가(261221 사장 "필수 선택 넣어줘") = 칸마다 필수(제목 · 날짜)/선택/자동(순번·id 는 다음 값을 미리 채움) · 필수가 비면 안 넣는다
+ *    시트 끝에 순번만 매겨 둔 빈 줄(배정표처럼)이 있으면 그 첫 줄을 채운다(순번은 그 줄 것) · 없거나 그새 누가 채웠으면 맨 아래에 붙인다
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -320,8 +321,13 @@ function addRules(sheet: WsSheet, ncol: number): { need: Need[]; auto: string[] 
 }
 
 /* ── 고치기 시트 ─────────────────────────────────────────────────────────── */
-function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, onConflict, onDeleted, onClose }: {
+/** 줄 고치기·새 줄 시트 — 캘린더 [+] › 구글 시트 일정(CalSheetAdd)도 새 줄로 쓴다(preset = 미리 채울 칸 · 날짜) */
+export function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, preset, addedText, kicker, addTitle, onSaved, onConflict, onDeleted, onClose }: {
   fileId: string
+  preset?: Record<number, string>
+  addedText?: string
+  kicker?: string
+  addTitle?: string
   sheet: WsSheet
   row: WsRow | null
   editable: boolean
@@ -344,8 +350,17 @@ function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, 
     return r.cells[c] ?? ''
   }, [sheet.kinds])
   const rules = useMemo(() => (row ? null : addRules(sheet, ncol)), [row, sheet, ncol])
+  // 새 줄 = 시트 끝의 빈 줄(자동 칸만 차 있는 줄 — 순번만 매겨 둔 배정표 줄) 중 첫 줄 · 없으면 null(맨 아래에 붙임)
+  const blank = useMemo(() => {
+    if (row || !rules) return null
+    const empty = (r: WsRow) => cols.every((c) => rules.need[c] === 'auto' || !String(r.cells[c] ?? '').trim())
+    let last = -1
+    sheet.rows.forEach((r, i) => { if (!empty(r)) last = i })
+    return sheet.rows.slice(last + 1).find(empty) ?? null
+  }, [row, rules, cols, sheet.rows])
   const [base, setBase] = useState<WsRow | null>(row)
-  const [draft, setDraft] = useState<string[]>(() => cols.map((c) => (row ? initial(c, row) : rules?.auto[c] ?? '')))
+  const [draft, setDraft] = useState<string[]>(() => cols.map((c) => (row ? initial(c, row)
+    : preset?.[c] ?? (rules?.need[c] === 'auto' && blank && String(blank.cells[c] ?? '').trim() ? String(blank.cells[c]).trim() : rules?.auto[c] ?? ''))))
   const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
@@ -363,11 +378,23 @@ function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, 
       const cells = cols.filter((c) => (draft[c] ?? '').trim()).map((c) => ({ c, v: draft[c].trim() }))
       if (!cells.length) { toast('한 칸 이상 적어 주세요'); return }
       setSaving(true)
-      const r = await wsApi.rowAdd(fileId, sheet.name, cells)
+      // 빈 줄 채우기 — 바뀐 칸만(지금 값 = 빈 줄 값이어야 쓴다 · 그새 누가 채웠으면 CONFLICT → 맨 아래에 붙임)
+      if (blank) {
+        const edits = cells.filter((x) => x.v !== String(blank.cells[x.c] ?? '').trim()).map((x) => ({ ...x, expect: String(blank.cells[x.c] ?? '') }))
+        const f = edits.length ? await wsApi.rowSave(fileId, sheet.name, blank.r, edits) : null
+        if (f?.data?.ok && f.data.row) {
+          setSaving(false)
+          onSaved(f.data.row)
+          toast.success(addedText ?? `구글 시트 ${blank.r}행에 넣었어요`)
+          close()
+          return
+        }
+      }
+      const r = await wsApi.rowAdd(fileId, sheet.name, blank ? cells.filter((x) => rules?.need[x.c] !== 'auto') .concat(cols.filter((c) => rules?.need[c] === 'auto' && rules.auto[c]).map((c) => ({ c, v: rules!.auto[c] }))) : cells)
       setSaving(false)
       if (!r.data?.ok || !r.data.row) { toast.error(r.data?.error ?? '추가하지 못했어요'); return }
       onSaved(r.data.row)
-      toast.success('구글 시트에 줄을 추가했어요')
+      toast.success(addedText ?? '구글 시트에 줄을 추가했어요')
       close()
       return
     }
@@ -417,8 +444,8 @@ function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, 
         <div>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--oc-t3)' }}>{sheet.name}{row ? ` · ${row.r}행` : ''}</div>
-              <div style={{ marginTop: 3, fontSize: 20, fontWeight: 700, lineHeight: 1.35, letterSpacing: '-0.4px', wordBreak: 'break-word' }}>{row ? heading : '새 줄 추가'}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--oc-t3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{kicker ?? sheet.name}{row ? ` · ${row.r}행` : ''}</div>
+              <div style={{ marginTop: 3, fontSize: 20, fontWeight: 700, lineHeight: 1.35, letterSpacing: '-0.4px', wordBreak: 'break-word' }}>{row ? heading : addTitle ?? '새 줄 추가'}</div>
             </div>
             <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="ws-chip soft" style={{ textDecoration: 'none', marginTop: 2 }}>
               <TossIcon name="excel" size={14} />시트
