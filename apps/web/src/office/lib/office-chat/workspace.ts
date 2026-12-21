@@ -166,14 +166,17 @@ export const wsApi = {
   browse: (folder_id?: string) => call<WsBrowse>('ws_browse', folder_id ? { folder_id } : {}, 45_000),
   sourceAdd: (role: string, id_or_url: string) => call<{ source: WsSource }>('ws_source_add', { role, id_or_url }, 45_000),
   sourceRemove: (id: string) => call<Record<string, never>>('ws_source_remove', { id }, 15_000),
-  sync: () => call<{ files: number; events: number }>('ws_sync', {}, 120_000),
+  /** 20초 안에 끝나면 숫자 · 아니면 running(뒤에서 계속) */
+  sync: () => call<{ files: number; events: number; running?: boolean }>('ws_sync', {}, 60_000),
 }
 
 /** 끝난 상태로 치는 말(달력 할 일 완료 · 지난 일 빼기) */
-/** 서버 workspace-parse.ts DONE_WORDS 와 같게('배정 확정'·'운영 중' 은 안 끝남 · '완료 예정' 도) */
-export const WS_DONE_WORDS = ['완료', '끝', '종료', '취소', '보류', '중단', '완료됨', 'done', 'closed', 'cancel', 'canceled', 'cancelled', '계약 완료', '진행 완료']
+/** 서버 workspace-parse.ts isDone 과 같게 — '결제완료'·체크박스 TRUE·✅·O 도 끝 · '배정 확정'·'운영 중'·'완료 예정'·'미완료' 는 아님 */
+export const WS_DONE_WORDS = ['완료', '종료', '취소', '보류', '중단', 'done', 'closed', 'cancel', 'complete', 'finished']
 export const wsIsDone = (s: string | null | undefined) => {
   const t = String(s ?? '').trim().toLowerCase()
-  if (!t || /예정|전$|필요|대기/.test(t)) return false
-  return WS_DONE_WORDS.some((w) => t === w.toLowerCase() || t.startsWith(w.toLowerCase()))
+  if (!t) return false
+  if (/^(true|y|yes|o|v|끝|완|✓|✔|✔️|✅|☑|☑️)$/.test(t)) return true
+  if (/미완|예정|전$|필요|대기|false|불가|못/.test(t)) return false
+  return WS_DONE_WORDS.some((w) => t.includes(w))
 }

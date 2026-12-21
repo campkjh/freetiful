@@ -75,9 +75,9 @@ function list_(folderId) {
   var folder = folderId ? DriveApp.getFolderById(folderId) : DriveApp.getRootFolder();
   var items = [];
   var fs = folder.getFolders();
-  while (fs.hasNext() && items.length < 300) items.push(folderInfo_(fs.next()));
+  while (fs.hasNext() && items.length < 300) { var fo = fs.next(); if (!fo.isTrashed()) items.push(folderInfo_(fo)); }
   var files = folder.getFiles();
-  while (files.hasNext() && items.length < 600) items.push(info_(files.next(), null));
+  while (files.hasNext() && items.length < 600) { var fi = files.next(); if (!fi.isTrashed()) items.push(info_(fi, null)); }
   return { ok: true, folder: { id: folder.getId(), title: folder.getName(), url: folder.getUrl() }, items: items };
 }
 
@@ -85,10 +85,10 @@ function sheetsIn_(folderId, depth) {
   var out = [];
   var walk = function (folder, path, d) {
     var files = folder.getFilesByType(MimeType.GOOGLE_SHEETS);
-    while (files.hasNext() && out.length < 200) out.push(info_(files.next(), path || null));
+    while (files.hasNext() && out.length < 200) { var fi = files.next(); if (!fi.isTrashed()) out.push(info_(fi, path || null)); }
     if (d <= 1) return;
     var subs = folder.getFolders();
-    while (subs.hasNext() && out.length < 200) { var s = subs.next(); walk(s, path ? path + ' › ' + s.getName() : s.getName(), d - 1); }
+    while (subs.hasNext() && out.length < 200) { var s = subs.next(); if (!s.isTrashed()) walk(s, path ? path + ' › ' + s.getName() : s.getName(), d - 1); }
   };
   var root = DriveApp.getFolderById(folderId);
   walk(root, '', depth);
@@ -104,7 +104,9 @@ function meta_(ids) {
   return { ok: true, files: files };
 }
 
+var ARR_RE = /^=\\s*(\\{|ARRAYFORMULA|QUERY|FILTER|SORT|SORTN|UNIQUE|IMPORTRANGE|FLATTEN|MAP|BYROW|BYCOL|MAKEARRAY|SEQUENCE|TRANSPOSE|SPLIT)/i;
 function read_(id) {
+  var updated = DriveApp.getFileById(id).getLastUpdated().toISOString();
   var ss = SpreadsheetApp.openById(id);
   var tz = ss.getSpreadsheetTimeZone();
   var sheets = [];
@@ -119,15 +121,17 @@ function read_(id) {
       var rng = sh.getRange(1, 1, rows, cols);
       one.display = rng.getDisplayValues();
       var values = rng.getValues(), fx = rng.getFormulas();
+      var spill = {};
       for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
         var v = values[r][c];
         if (v instanceof Date) one.dates[r + ',' + c] = Utilities.formatDate(v, tz, "yyyy-MM-dd'T'HH:mm");
-        if (fx[r][c]) one.formulas.push((r + 1) + ',' + c);
+        if (fx[r][c]) { one.formulas.push((r + 1) + ',' + c); if (ARR_RE.test(fx[r][c]) && spill[c] == null) spill[c] = r; }
+        else if (spill[c] != null && r > spill[c]) one.formulas.push((r + 1) + ',' + c);
       }
     }
     sheets.push(one);
   }
-  return { ok: true, id: id, title: ss.getName(), url: ss.getUrl(), updated: DriveApp.getFileById(id).getLastUpdated().toISOString(), tz: tz, sheets: sheets };
+  return { ok: true, id: id, title: ss.getName(), url: ss.getUrl(), updated: updated, tz: tz, sheets: sheets };
 }
 
 function sheet_(req) {
@@ -145,18 +149,29 @@ function rowOut_(sh, r) {
 }
 function put_(cell, v) {
   var s = String(v == null ? '' : v);
-  if (/^[=+\\-@]/.test(s) && !/^-?\\d+(\\.\\d+)?$/.test(s)) s = "'" + s;
+  var num = /^[-+]?[₩$]?\\s?(\\d{1,3}(,\\d{3})+|\\d*)(\\.\\d+)?%?$/.test(s) && /\\d/.test(s);
+  if (/^[=+\\-@]/.test(s) && !num) s = "'" + s;
   cell.setValue(s);
+}
+function spilled_(sh, r, c) {
+  if (r <= 1) return false;
+  var fx = sh.getRange(1, c, r - 1, 1).getFormulas();
+  for (var i = 0; i < fx.length; i++) if (ARR_RE.test(fx[i][0])) return true;
+  return false;
 }
 function write_(req) {
   var lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     var sh = sheet_(req), r = Number(req.row);
     if (!(r >= 1)) throw new Error('BAD_ROW');
-    var cells = req.cells || [];
+    var cells = req.cells || [], guard = req.guard || [];
+    if (r > sh.getLastRow()) return { ok: false, error: 'CONFLICT', row: { r: r, cells: [], dates: {} } };
+    for (var g = 0; g < guard.length; g++) {
+      if (sh.getRange(r, Number(guard[g].c) + 1).getDisplayValue() !== String(guard[g].expect == null ? '' : guard[g].expect)) return { ok: false, error: 'CONFLICT', row: rowOut_(sh, r) };
+    }
     for (var i = 0; i < cells.length; i++) {
       var cell = sh.getRange(r, Number(cells[i].c) + 1);
-      if (cell.getFormula()) return { ok: false, error: 'FORMULA', row: rowOut_(sh, r) };
+      if (cell.getFormula() || spilled_(sh, r, Number(cells[i].c) + 1)) return { ok: false, error: 'FORMULA', row: rowOut_(sh, r) };
       if (cell.getDisplayValue() !== String(cells[i].expect == null ? '' : cells[i].expect)) return { ok: false, error: 'CONFLICT', row: rowOut_(sh, r) };
     }
     for (var j = 0; j < cells.length; j++) put_(sh.getRange(r, Number(cells[j].c) + 1), cells[j].v);
@@ -168,6 +183,7 @@ function append_(req) {
   var lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     var sh = sheet_(req), r = sh.getLastRow() + 1, cells = req.cells || [];
+    if (r > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 1);
     for (var i = 0; i < cells.length; i++) put_(sh.getRange(r, Number(cells[i].c) + 1), cells[i].v);
     SpreadsheetApp.flush();
     return { ok: true, row: rowOut_(sh, r) };

@@ -23,33 +23,50 @@ const MAX_ROWS = 1500
 
 const norm = (s: string) => String(s ?? '').toLowerCase().replace(/[\s_\-·.:()[\]/]/g, '')
 
-/** 머리글 이름 → 칸 뜻(앞에 있는 것이 먼저) */
+/** 머리글 이름 → 칸 뜻 · 목록 안 순서 = 우선순위(같은 뜻 칸이 여럿이면 앞 별칭이 이긴다) */
 const ALIASES: Array<[WsColKind, string[]]> = [
-  ['end_date', ['종료일', '종료일자', '끝나는날', '마감일자종료', 'enddate', 'end', '완료일']],
-  ['date', ['날짜', '일자', '일정일', '마감일', '마감', '기한', '마감기한', '마감일자', '목표일', '예정일', '완료예정일', '시작일', '시작일자', '일시', '진행일', '행사일', '행사일자', '예식일', '예식일자', '예식날짜', '미팅일', '회의일', 'due', 'duedate', 'deadline', 'date', 'startdate']],
+  ['end_date', ['종료일', '종료일자', '끝나는날', '종료날짜', 'enddate', 'end', '완료일']],
+  ['date', ['마감일', '마감', '기한', '마감기한', '마감일자', '날짜', '일자', '일정일', '목표일', '예정일', '완료예정일', '시작일', '시작일자', '일시', '진행일', '행사일', '행사일자', '행사날짜', '예식일', '예식일자', '예식날짜', '미팅일', '회의일', 'due', 'duedate', 'deadline', 'date', 'startdate']],
   ['time', ['시간', '시각', '시작시간', '예식시간', '행사시간', '미팅시간', '진행시간', 'time', 'starttime']],
-  ['status', ['상태', '진행상태', '진행현황', '진행', '현황', '완료여부', '배정상태', '처리상태', 'status', 'state']],
-  ['owner', ['담당자', '담당', '담당이사', '담당자명', '책임자', '실무자', '요청자', 'owner', 'assignee', 'pic', 'manager']],
+  ['status', ['상태', '진행상태', '진행현황', '현황', '진행', '처리상태', '배정상태', '완료여부', '완료', 'status', 'state']],
+  ['owner', ['담당자', '담당', '담당자명', '담당이사', '담당임원', '책임자', '실무자', 'owner', 'assignee', 'pic']],
   ['priority', ['우선순위', '중요도', '긴급도', 'priority']],
-  ['title', ['업무명', '업무', '할일', '과제', '항목', '제목', '일정명', '일정', '행사명', '안건', '건명', '프로젝트', '프로젝트명', '내용', '업체명', '고객명', '이름', 'task', 'title', 'name', 'subject', 'item']],
+  ['title', ['업무명', '업무', '할일', '과제', '항목', '제목', '일정명', '행사명', '안건', '건명', '일정', '프로젝트', '프로젝트명', '내용', '업체명', '고객명', '이름', 'task', 'title', 'name', 'subject', 'item']],
   ['location', ['장소', '위치', '웨딩홀', '예식장', '홀', '베뉴', 'venue', 'location', 'place']],
   ['amount', ['금액', '비용', '예산', '단가', '매출', '가격', 'amount', 'price', 'cost']],
   ['notes', ['비고', '메모', '특이사항', '참고', '상세', '상세내용', '설명', '요청사항', '다음액션', '진행내용', 'notes', 'memo', 'note', 'remark', 'detail']],
 ]
+/** 부분 일치를 막는 말('담당자연락처'·'소요시간'·'진행자' 는 그 뜻이 아니다) */
+const NOT_PARTIAL = /연락처|번호|전화|메일|소요|횟수|인원|수량|사람|자$/
 
-export function kindOfHeader(h: string): WsColKind | null {
+export type HeaderHit = { kind: WsColKind; exact: boolean; rank: number }
+export function headerHit(h: string): HeaderHit | null {
   const n = norm(h)
   if (!n) return null
-  for (const [kind, words] of ALIASES) if (words.some((w) => n === norm(w))) return kind
-  for (const [kind, words] of ALIASES) if (words.some((w) => norm(w).length >= 2 && n.includes(norm(w)))) return kind
+  for (const [kind, words] of ALIASES) {
+    const i = words.findIndex((w) => n === norm(w))
+    if (i >= 0) return { kind, exact: true, rank: i }
+  }
+  if (NOT_PARTIAL.test(n)) return null
+  for (const [kind, words] of ALIASES) {
+    if (kind === 'owner') continue // 담당자 칸은 권한에 쓰니 정확히 같을 때만
+    const i = words.findIndex((w) => /^[가-힣]{3,}$/.test(norm(w)) && n.includes(norm(w)))
+    if (i >= 0) return { kind, exact: false, rank: i }
+  }
   return null
 }
+export const kindOfHeader = (h: string): WsColKind | null => headerHit(h)?.kind ?? null
+
+/** 짝 잃은 서로게이트 고치기(Postgres jsonb·text 가 거부) */
+export const wellFormed = (s: string) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD')
+/** 글자(코드 포인트) 단위로 자르기 — char_length 제약과 같은 셈 */
+export const clipCp = (s: string, n: number) => { const a = Array.from(wellFormed(s)); return a.length > n ? a.slice(0, n).join('') : a.join('') }
 
 /**
- * 'YYYY-MM-DD' — 표시 글을 느슨하게(다리 날짜 값이 없을 때).
+ * 'YYYY-MM-DD' — 표시 글을 느슨하게(다리 날짜 값이 없을 때). 연도가 없으면 오늘(todayIso)에서 가장 가까운 해(12월에 '1/5' = 내년).
  * strict = 머리글로 날짜인지 모를 때(값 모양만으로 짐작) — '1.5' 같은 소수는 날짜로 안 본다('M/D'·'M월 D일'만).
  */
-export function looseDate(s: string, baseYear: number, strict = false): string | null {
+export function looseDate(s: string, todayIso: string, strict = false): string | null {
   const t = String(s ?? '').trim()
   if (!t) return null
   let m = t.match(/^(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?/)
@@ -57,7 +74,16 @@ export function looseDate(s: string, baseYear: number, strict = false): string |
   m = t.match(/^(\d{2})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})(?!\d)/)
   if (m) return ymd(2000 + +m[1], +m[2], +m[3])
   m = strict ? t.match(/^(\d{1,2})\s*(?:\/|월)\s*(\d{1,2})\s*일?(?![\d.])/) : t.match(/^(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?(?![\d.])/)
-  if (m) return ymd(baseYear, +m[1], +m[2])
+  if (m) {
+    const y0 = Number(todayIso.slice(0, 4))
+    const t0 = Date.parse(`${todayIso}T00:00:00Z`)
+    let best: string | null = null
+    for (const y of [y0 - 1, y0, y0 + 1]) {
+      const v = ymd(y, +m[1], +m[2])
+      if (v && (!best || Math.abs(Date.parse(`${v}T00:00:00Z`) - t0) < Math.abs(Date.parse(`${best}T00:00:00Z`) - t0))) best = v
+    }
+    return best
+  }
   return null
 }
 function ymd(y: number, mo: number, d: number): string | null {
@@ -71,10 +97,11 @@ function ymd(y: number, mo: number, d: number): string | null {
 export function looseTime(s: string): string | null {
   const t = String(s ?? '').trim()
   if (!t) return null
-  let m = t.match(/(오전|오후|am|pm)?\s*(\d{1,2})\s*[:시]\s*(\d{1,2})?\s*분?\s*(am|pm)?/i)
+  if (/시간|분간|소요/.test(t)) return null
+  let m = t.match(/(오전|오후|am|pm)?\s*(\d{1,2})\s*(?::|시(?!간))\s*(\d{1,2}|반)?\s*분?\s*(am|pm)?/i)
   if (!m) return null
   let h = +m[2]
-  const min = m[3] ? +m[3] : 0
+  const min = m[3] === '반' ? 30 : m[3] ? +m[3] : 0
   const ap = (m[1] || m[4] || '').toLowerCase()
   if ((ap === '오후' || ap === 'pm') && h < 12) h += 12
   if ((ap === '오전' || ap === 'am') && h === 12) h = 0
@@ -93,7 +120,7 @@ export function findHeaderRow(display: string[][], dates: Record<string, string>
     const row = display[r] || []
     const filled = row.map((v, c) => ({ v: String(v ?? '').trim(), c })).filter((x) => x.v)
     if (filled.length < 2) continue
-    const texty = filled.filter((x) => x.v.length <= 24 && !isNumLike(x.v) && !dates[`${r},${x.c}`] && !looseDate(x.v, 2026))
+    const texty = filled.filter((x) => x.v.length <= 24 && !isNumLike(x.v) && !dates[`${r},${x.c}`] && !looseDate(x.v, '2026-06-30'))
     const known = filled.filter((x) => kindOfHeader(x.v))
     if (texty.length >= 2 && texty.length >= filled.length * 0.6 && (known.length >= 1 || r + 1 < display.length)) return r + 1
   }
@@ -107,10 +134,10 @@ const colName = (c: number) => {
   return s
 }
 
-export function parseSheet(raw: RawSheet, baseYear: number): ParsedSheet {
+export function parseSheet(raw: RawSheet, todayIso: string): ParsedSheet {
   const display = Array.isArray(raw.display) ? raw.display : []
   const dates = raw.dates && typeof raw.dates === 'object' ? raw.dates : {}
-  const width = display.reduce((w, row) => Math.max(w, Array.isArray(row) ? row.length : 0), 0)
+  const width = Math.min(60, display.reduce((w, row) => Math.max(w, Array.isArray(row) ? row.length : 0), 0))
   const hr = findHeaderRow(display, dates)
   const headers = Array.from({ length: width }, (_, c) => {
     const h = hr ? String(display[hr - 1]?.[c] ?? '').trim() : ''
@@ -126,29 +153,59 @@ export function parseSheet(raw: RawSheet, baseYear: number): ParsedSheet {
     if (body.length >= MAX_ROWS) { truncated = true; break }
     body.push({ r: i + 1, cells })
   }
-  // 칸 뜻 — 머리글 이름 먼저, 날짜는 값 모양으로도(60% 이상이 날짜)
+  // 칸마다 값 모양(날짜·시각 비율) — 시각만 든 칸(1899-12-30)은 날짜로 안 센다
+  const shape = Array.from({ length: width }, (_, c) => {
+    let filled = 0
+    let dateHits = 0
+    let strictHits = 0
+    let timeHits = 0
+    for (const x of body) {
+      const v = x.cells[c].trim()
+      if (!v) continue
+      filled++
+      const iso = dates[`${x.r - 1},${c}`]
+      if (iso && iso.startsWith('1899-12-30')) { timeHits++; continue }
+      if (iso || looseDate(v, todayIso)) dateHits++
+      if (iso || looseDate(v, todayIso, true)) strictHits++
+    }
+    const need = Math.max(1, Math.ceil(filled * 0.6))
+    return { filled, dateish: filled > 0 && dateHits >= need, strictDateish: filled > 0 && strictHits >= need, timeish: filled > 0 && timeHits >= need }
+  })
+  // 1) 머리글 — 뜻마다 가장 알맞은 칸 하나(정확히 같은 머리글 > 별칭 순위 > 왼쪽)
   const kinds: Record<number, WsColKind> = {}
-  const used = new Set<WsColKind>()
+  for (let c = 0; c < width; c++) kinds[c] = 'text'
+  const hits = hr ? headers.map((h) => headerHit(h)) : headers.map(() => null)
+  const better = (a: HeaderHit, ca: number, b: HeaderHit, cb: number) => (a.exact !== b.exact ? a.exact : a.rank !== b.rank ? a.rank < b.rank : ca < cb)
+  const pick = new Map<WsColKind, number>()
   for (let c = 0; c < width; c++) {
-    const k = hr ? kindOfHeader(headers[c]) : null
-    const vals = body.map((x) => x.cells[c].trim()).filter(Boolean)
-    const hinted = k === 'date' || k === 'end_date'
-    const dateHits = body.filter((x) => dates[`${x.r - 1},${c}`] || looseDate(x.cells[c], baseYear, !hinted)).length
-    const dateish = vals.length >= 1 && dateHits >= Math.max(1, Math.ceil(vals.length * 0.6))
-    let kind: WsColKind | null = k
-    if (hinted && vals.length && !dateish) kind = 'text'
-    // 값 대부분이 날짜면 머리글이 '일정'·'항목' 이어도 날짜 칸(시간 칸은 그대로)
-    if (!hinted && k !== 'time' && dateish) kind = used.has('date') ? 'end_date' : 'date'
-    if (kind === 'end_date' && !used.has('date') && !k) kind = 'date'
-    // 같은 뜻 두 번째는 평범한 글(제목·상태·담당자는 첫 칸만)
-    if (kind && kind !== 'text' && kind !== 'notes' && used.has(kind)) kind = kind === 'date' ? 'end_date' : 'text'
-    if (kind === 'end_date' && used.has('end_date')) kind = 'text'
-    if (kind) { kinds[c] = kind; used.add(kind) } else kinds[c] = 'text'
+    const h = hits[c]
+    if (!h) continue
+    // 날짜라는 머리글인데 값이 날짜가 아니면 글
+    if ((h.kind === 'date' || h.kind === 'end_date') && shape[c].filled && !shape[c].dateish) continue
+    if (h.kind === 'time' && shape[c].dateish && !shape[c].timeish) continue
+    const cur = pick.get(h.kind)
+    if (cur == null || better(h, c, hits[cur] as HeaderHit, cur)) pick.set(h.kind, c)
   }
-  // 제목이 없으면 = 날짜·상태·담당·숫자가 아닌 첫 글 칸
-  if (!used.has('title')) {
+  for (const [kind, c] of pick) kinds[c] = kind
+  // 날짜 머리글 칸이 둘 이상이고 종료일이 없으면 = 날짜 오른쪽 다음 날짜 칸을 끝나는 날로
+  if (pick.has('date') && !pick.has('end_date')) {
+    const dc = pick.get('date') as number
+    for (let c = dc + 1; c < width; c++) if (kinds[c] === 'text' && hits[c]?.kind === 'date' && shape[c].dateish) { kinds[c] = 'end_date'; break }
+  }
+  // 종료일만 있고 날짜가 없으면 그게 날짜
+  if (!pick.has('date') && pick.has('end_date')) { const ec = pick.get('end_date') as number; kinds[ec] = 'date'; pick.set('date', ec); pick.delete('end_date') }
+  // 2) 값 모양 — 날짜 칸이 없으면 값 대부분이 날짜인 첫 칸(머리글이 '일정'·'항목' 이어도) · 시각도
+  const has = (k: WsColKind) => Object.values(kinds).includes(k)
+  for (let c = 0; c < width && !has('date'); c++) {
+    if (kinds[c] !== 'text' && kinds[c] !== 'title') continue
+    if (kinds[c] === 'title' && hits[c]?.exact && hits[c]?.rank === 0) continue
+    if (hits[c] ? shape[c].dateish : shape[c].strictDateish) kinds[c] = 'date'
+  }
+  for (let c = 0; c < width && !has('time'); c++) if (kinds[c] === 'text' && shape[c].timeish) kinds[c] = 'time'
+  // 제목이 없으면 = 날짜·숫자가 아닌 첫 글 칸
+  if (!has('title')) {
     for (let c = 0; c < width; c++) {
-      if (kinds[c] !== 'text') continue
+      if (kinds[c] !== 'text' || hits[c]) continue
       const vals = body.map((x) => x.cells[c].trim()).filter(Boolean)
       if (vals.length && vals.filter((v) => !isNumLike(v)).length >= vals.length * 0.6) { kinds[c] = 'title'; break }
     }
@@ -159,7 +216,7 @@ export function parseSheet(raw: RawSheet, baseYear: number): ParsedSheet {
     for (let c = 0; c < width; c++) {
       if (kinds[c] !== 'date' && kinds[c] !== 'end_date') continue
       const iso = dates[`${row.r - 1},${c}`]
-      const v = iso && !iso.startsWith('1899-12-30') ? iso : looseDate(row.cells[c], baseYear)
+      const v = iso && !iso.startsWith('1899-12-30') ? iso : looseDate(row.cells[c], todayIso)
       if (v) d[c] = v
     }
     if (Object.keys(d).length) row.d = d
@@ -198,31 +255,39 @@ export function rowTitle(s: ParsedSheet, row: WsRow): string {
   return ''
 }
 
-/** 끝난 상태(할 일 체크 · 지난 일 빼기) — '배정 확정'·'운영 중'은 앞으로 할 일이라 넣지 않는다 · '완료 예정'은 안 끝남 */
-export const DONE_WORDS = ['완료', '끝', '종료', '취소', '보류', '중단', '완료됨', 'done', 'closed', 'cancel', 'canceled', 'cancelled', '계약 완료', '진행 완료']
+/**
+ * 끝난 상태(할 일 체크 · 지난 일 빼기) — '결제완료'·'계약 완료'·체크박스 TRUE·✅·O 도 끝.
+ * '배정 확정'·'운영 중'은 앞으로 할 일이라 아님 · '완료 예정'·'미완료'·'완료 전' 도 아님. (web workspace.ts wsIsDone 과 같게)
+ */
+export const DONE_WORDS = ['완료', '종료', '취소', '보류', '중단', 'done', 'closed', 'cancel', 'complete', 'finished']
 export const isDone = (s: string | null | undefined) => {
   const t = String(s ?? '').trim().toLowerCase()
-  if (!t || /예정|전$|필요|대기/.test(t)) return false
-  return DONE_WORDS.some((w) => t === w.toLowerCase() || t.startsWith(w.toLowerCase()))
+  if (!t) return false
+  if (/^(true|y|yes|o|v|끝|완|✓|✔|✔️|✅|☑|☑️)$/.test(t)) return true
+  if (/미완|예정|전$|필요|대기|false|불가|못/.test(t)) return false
+  return DONE_WORDS.some((w) => t.includes(w))
 }
 
-/** 닉네임 → 담당자 칸에서 찾을 이름('김정훈이사' → '김정훈') */
+const TITLE_TAIL = /(부대표님|부대표|대표이사|대표님|대표|이사님|이사|본부장님|본부장|팀장님|팀장|실장님|실장|사장님|사장|과장|부장|매니저|님)$/
+const bareName = (s: string) => s.replace(/\s+/g, '').replace(TITLE_TAIL, '')
+
+/** 닉네임 → 담당자 칸에서 찾을 이름('김정훈이사' → '김정훈') — 2~5자 한글 또는 영문 이름만 */
 export function personTokens(nickname: string | null | undefined): string[] {
-  const n = String(nickname ?? '').trim().replace(/\s+/g, '')
-  if (!n) return []
-  const base = n.replace(/(부대표|대표이사|대표|이사님|이사|본부장님|본부장|님|팀장|실장|사장|과장|부장|매니저)$/, '')
-  return base.length >= 2 ? [base] : []
+  const base = bareName(String(nickname ?? '').trim())
+  return /^([가-힣]{2,5}|[A-Za-z][A-Za-z.]{1,30})$/.test(base) ? [base] : []
 }
 
-/** 담당자 칸 글이 이 직함 · 이 이름들을 가리키나 */
+/** 담당자 칸 글이 이 직함 · 이 이름들을 가리키나 — 칸을 쉼표·빗금·공백으로 나눈 조각이 직함이거나 이름과 똑같을 때만('민수' ≠ '김민수') */
 export function ownerMatches(owner: string, role: string, names: string[]): boolean {
   const o = String(owner ?? '').trim()
   if (!o) return false
-  if (/^[A-Za-z]+$/.test(role)) {
+  if (role && /^[A-Za-z]+$/.test(role)) {
     if (new RegExp(`(^|[^A-Za-z])${role}([^A-Za-z]|$)`, 'i').test(o)) return true
-  } else if (role && o.replace(/\s+/g, '').includes(role)) return true
-  const flat = o.replace(/\s+/g, '')
-  return names.some((n) => n.length >= 2 && flat.includes(n))
+  }
+  const parts = o.split(/[,/·&+;|\n]|\s+및\s+|\s+/).map((p) => p.trim()).filter(Boolean)
+  const whole = bareName(o)
+  if (role && !/^[A-Za-z]+$/.test(role) && (parts.some((p) => bareName(p) === role || p === role) || whole === role)) return true
+  return names.some((n) => n.length >= 2 && (whole === n || parts.some((p) => bareName(p) === n)))
 }
 
 export type CalRow = {
@@ -272,7 +337,7 @@ export function calendarRows(fileId: string, fileTitle: string, role: string, sh
       let end = ec != null && row.d?.[ec] ? row.d[ec].slice(0, 10) : start
       if (end < start || end > addDays(start, 366) || todoish) end = start
       let time: string | null = dv.length > 10 && dv.slice(11, 16) !== '00:00' ? dv.slice(11, 16) : null
-      if (tc != null) time = looseTime(row.cells[tc]) ?? (row.d?.[tc] && row.d[tc].length > 10 ? row.d[tc].slice(11, 16) : time)
+      if (tc != null) time = looseTime(row.cells[tc]) ?? time
       const status = sc != null ? row.cells[sc].trim() : ''
       const bits = [`${fileTitle} › ${s.name}`]
       if (status) bits.push(`상태: ${status}`)
@@ -285,14 +350,14 @@ export function calendarRows(fileId: string, fileTitle: string, role: string, sh
         ws_key: createHash('sha1').update(`${base}|${n}`).digest('hex'),
         ws_sheet: s.name,
         ws_row: row.r,
-        title: `[${role}] ${title}`.slice(0, 120),
-        note: bits.join('\n').slice(0, 2000) || null,
+        title: clipCp(`[${role}] ${title}`, 120),
+        note: clipCp(bits.join('\n'), 2000) || null,
         start_date: start,
         end_date: end,
         start_time: time,
         item_type: todoish ? 'todo' : 'event',
         done: todoish ? isDone(status) : false,
-        location: lc != null ? row.cells[lc].trim().slice(0, 200) || null : null,
+        location: lc != null ? clipCp(row.cells[lc].trim(), 200) || null : null,
       })
       if (out.length >= 600) return out
     }

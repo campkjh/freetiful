@@ -348,6 +348,13 @@ function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, onSaved, 
     const edits = changed.map((c) => ({ c, v: draft[c], expect: base?.cells[c] ?? '' }))
     const r = await wsApi.rowSave(fileId, sheet.name, row.r, edits)
     setSaving(false)
+    // 줄이 밀렸거나(지움·끼움) 내 담당 줄이 아니게 됐으면 current 가 빈 배열 — 통째로 다시 불러온다
+    if (r.data?.code === 'CONFLICT' && (!Array.isArray(r.data.current) || !r.data.current.length)) {
+      toast.error('시트 줄이 바뀌었어요 — 새로 불러올게요')
+      onDeleted()
+      close()
+      return
+    }
     if (r.data?.code === 'CONFLICT' && Array.isArray(r.data.current)) {
       const cur: WsRow = rowWithDates(sheet, row.r, r.data.current)
       setBase(cur)

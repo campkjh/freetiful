@@ -96,6 +96,7 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
     const r = await wsApi.sync()
     setSyncing(false)
     if (!r.data?.ok) { toast.error(r.data?.error ?? '동기화하지 못했어요'); return }
+    if (r.data.running) { toast.success('동기화를 시작했어요 — 시트가 많아 조금 걸려요(끝나면 스케줄에 저절로 들어가요)'); return }
     toast.success(`시트 ${r.data.files ?? 0}개를 읽고 스케줄에 ${r.data.events ?? 0}개 반영했어요`)
   }
 

@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto'
 import { q, iso, withTx, isTableMissing, pgCode, type DiDb, type DiQueryable } from './shims/db'
 import { json, noNul, uuidOf, type OfficeAuthed } from './lib/server-util'
 import { bridgeScript, callBridge, BridgeError, type BridgeSettings } from './workspace-bridge'
-import { parseSheet, calendarRows, colOf, rowTitle, isDone, personTokens, ownerMatches, type ParsedSheet, type RawSheet, type WsRow } from './workspace-parse'
+import { parseSheet, calendarRows, colOf, rowTitle, isDone, personTokens, ownerMatches, wellFormed, type ParsedSheet, type RawSheet, type WsRow } from './workspace-parse'
 
 export const WS_ACTIONS = new Set(['ws_home', 'ws_role', 'ws_file', 'ws_row_save', 'ws_row_add', 'ws_row_delete', 'ws_setup', 'ws_connect', 'ws_browse', 'ws_source_add', 'ws_source_remove', 'ws_sync'])
 export const WS_ROLES = ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장']
@@ -29,7 +29,6 @@ type Auth = OfficeAuthed & { isRoot?: boolean }
 type Viewer = { id: string; name: string; role: string | null; canAll: boolean }
 
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
-const kstYear = () => Number(kstToday().slice(0, 4))
 const str = (v: unknown, max: number) => (typeof v === 'string' ? noNul(v).trim().slice(0, max) : '')
 const addDays = (isoDate: string, n: number) => { const d = new Date(`${isoDate}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 
@@ -88,6 +87,10 @@ async function settingsOf(db: DiQueryable, create = false): Promise<Settings | n
 const bridgeOf = (st: Settings | null): BridgeSettings | null => (st?.url ? { url: st.url, secret: st.secret } : null)
 const bridgeView = (st: Settings | null) => ({ connected: !!st?.url, email: st?.email ?? null, checked_at: st?.checked_at ?? null, error: st?.url ? st.last_error : null })
 
+/** 다리가 다시 잘 되면 화면의 오류 표시를 지운다 */
+async function clearBridgeError(db: DiQueryable) {
+  await q(db, `update office.office_ws_settings set last_error = null where id = 1 and last_error is not null`).catch(() => {})
+}
 async function noteBridgeError(db: DiQueryable, e: unknown) {
   if (!(e instanceof BridgeError)) return
   if (!['BRIDGE_HTML', 'BRIDGE_SECRET', 'BRIDGE_DOWN', 'BRIDGE_UNCLAIMED'].includes(e.code)) return
@@ -123,12 +126,26 @@ const RESOLVE_MS = 10 * 60_000
 type BridgeFile = { id: string; title: string; kind?: string; url: string; updated?: string; folder?: string | null }
 
 async function resolveSources(db: DiQueryable, br: BridgeSettings, sources: SourceRow[], force: boolean): Promise<void> {
-  for (const s of sources) {
-    if (s.kind === 'sheet') {
+  // 시트를 바로 넣은 소스 — 휴지통·지움이면 빼고, 살아 있으면 넣는다
+  const sheetSrc = sources.filter((s) => s.kind === 'sheet' && (force || Date.now() - (lastResolved.get(s.id) ?? 0) >= RESOLVE_MS))
+  if (sheetSrc.length) {
+    let alive: Set<string> | null = null
+    try {
+      const m = await callBridge<{ files?: Array<{ id: string; error?: string; trashed?: boolean }> }>(br, 'meta', { ids: sheetSrc.map((s) => s.drive_id) }, 30_000)
+      alive = new Set((m.files ?? []).filter((x) => !x.error && x.trashed !== true).map((x) => x.id))
+    } catch (e) {
+      if (!(e instanceof BridgeError)) throw e
+      await noteBridgeError(db, e)
+    }
+    for (const s of sheetSrc) {
+      if (alive && !alive.has(s.drive_id)) { await q(db, `delete from office.office_ws_files where source_id = $1`, [s.id]); lastResolved.set(s.id, Date.now()); continue }
       await q(db, `insert into office.office_ws_files (exec_role, file_id, source_id, title, url, seen_at) values ($1, $2, $3, $4, $5, now())
                    on conflict (exec_role, file_id) do update set source_id = excluded.source_id, seen_at = now()`, [s.role, s.drive_id, s.id, s.title, s.url])
-      continue
+      if (alive) lastResolved.set(s.id, Date.now())
     }
+  }
+  for (const s of sources) {
+    if (s.kind === 'sheet') continue
     if (!force && Date.now() - (lastResolved.get(s.id) ?? 0) < RESOLVE_MS) continue
     try {
       const res = await callBridge<{ files?: BridgeFile[] }>(br, 'sheets_in', { folderId: s.drive_id, depth: 3 }, 40_000)
@@ -158,29 +175,80 @@ async function cacheRow(db: DiQueryable, fileId: string): Promise<CacheRow | nul
   return r.rows[0] ? cacheOf(r.rows[0]) : null
 }
 
-/** 파싱 결과 기억(같은 fetched_at 이면 다시 안 푼다) */
+/** 보관본 메타만(큰 data 칸은 안 읽는다) */
+async function cacheMeta(db: DiQueryable, fileId: string): Promise<(CacheRow & { has_data: boolean }) | null> {
+  const r = await q(db, `select file_id, title, url, drive_updated_at, fetched_at, synced_at, error, data is not null as has_data from office.office_ws_cache where file_id = $1`, [fileId])
+  return r.rows[0] ? { ...cacheOf({ ...r.rows[0], data: null }), has_data: r.rows[0].has_data === true } : null
+}
+
+/** 파싱 결과 기억 — 열쇠 = 읽은 때 · 드라이브 수정 시각 · 오늘(연도 없는 날짜가 새해에 바뀐다) */
 const parsedMemo = new Map<string, { key: string; sheets: ParsedSheet[] }>()
+const memoKey = (c: { fetched_at: string | null; drive_updated_at: string | null }) => `${c.fetched_at}|${c.drive_updated_at}|${kstToday()}`
 function parsedOf(c: CacheRow): ParsedSheet[] {
-  const key = `${c.fetched_at}|${c.drive_updated_at}`
+  const key = memoKey(c)
   const hit = parsedMemo.get(c.file_id)
   if (hit && hit.key === key) return hit.sheets
-  const year = kstYear()
-  const sheets = (c.data?.sheets ?? []).map((s) => parseSheet(s, year))
+  const today = kstToday()
+  const sheets = (c.data?.sheets ?? []).map((s) => parseSheet(s, today))
   parsedMemo.set(c.file_id, { key, sheets })
   if (parsedMemo.size > 300) parsedMemo.delete(parsedMemo.keys().next().value as string)
   return sheets
 }
+/** 파싱된 시트 — 기억이 맞으면 data 를 안 읽는다 */
+async function parsedFor(db: DiQueryable, fileId: string): Promise<{ meta: CacheRow; sheets: ParsedSheet[] } | null> {
+  const m = await cacheMeta(db, fileId)
+  if (!m?.has_data) return null
+  const hit = parsedMemo.get(fileId)
+  if (hit && hit.key === memoKey(m)) return { meta: m, sheets: hit.sheets }
+  const c = await cacheRow(db, fileId)
+  return c?.data ? { meta: c, sheets: parsedOf(c) } : null
+}
+
+/** 다리에서 온 시트 — 글은 짝 잃은 서로게이트·NUL 고치기(Postgres jsonb 가 거부) */
+function cleanSheets(v: unknown): RawSheet[] {
+  if (!Array.isArray(v)) return []
+  const t = (x: unknown) => wellFormed(noNul(String(x ?? '')))
+  return v.filter((x) => x && typeof x === 'object').map((x) => {
+    const o = x as Record<string, unknown>
+    return {
+      name: t(o.name),
+      rows: Number(o.rows) || 0,
+      cols: Number(o.cols) || 0,
+      display: Array.isArray(o.display) ? o.display.map((row) => (Array.isArray(row) ? row.map(t) : [])) : [],
+      dates: o.dates && typeof o.dates === 'object' ? (o.dates as Record<string, string>) : {},
+      formulas: Array.isArray(o.formulas) ? o.formulas.filter((k): k is string => typeof k === 'string') : [],
+    }
+  })
+}
+const cleanRow = (row: { r: number; cells: string[]; dates?: Record<string, string> }) => ({ ...row, cells: (row.cells ?? []).map((x) => wellFormed(noNul(String(x ?? '')))) })
 
 const FRESH_MS = 60_000
+const lastChecked = new Map<string, number>()
 
-/** 시트 내용 — 보관본이 1분 안이면 그대로, 아니면 다리에서 읽는다(바뀌었으면 캘린더도) */
+/** 시트 내용 — 보관본이 1분 안이면 그대로 · 지났으면 드라이브 수정 시각만 보고 바뀌었을 때만 다리에서 읽는다(바뀌었으면 캘린더도) */
 async function loadFile(db: DiDb, br: BridgeSettings | null, fileId: string, force: boolean): Promise<CacheRow | null> {
   const c = await cacheRow(db, fileId)
   if (!br) return c
-  if (!force && c?.data && c.fetched_at && Date.now() - new Date(c.fetched_at).getTime() < FRESH_MS) return c
+  if (!force && c?.data && c.fetched_at) {
+    if (Date.now() - Math.max(new Date(c.fetched_at).getTime(), lastChecked.get(fileId) ?? 0) < FRESH_MS) return c
+    try {
+      const m = await callBridge<{ files?: Array<{ id: string; updated?: string; error?: string }> }>(br, 'meta', { ids: [fileId] }, 20_000)
+      const up = m.files?.[0]
+      if (up && !up.error && up.updated && c.drive_updated_at && new Date(up.updated).getTime() === new Date(c.drive_updated_at).getTime()) {
+        lastChecked.set(fileId, Date.now())
+        return c
+      }
+    } catch (e) {
+      if (!(e instanceof BridgeError)) throw e
+      await noteBridgeError(db, e)
+      return { ...c, error: e.message }
+    }
+  }
   try {
     const raw = await callBridge<{ title?: string; url?: string; updated?: string; tz?: string; sheets?: RawSheet[] }>(br, 'read', { id: fileId }, 45_000)
-    const sheets = Array.isArray(raw.sheets) ? raw.sheets : []
+    const sheets = cleanSheets(raw.sheets)
+    lastChecked.set(fileId, Date.now())
+    await clearBridgeError(db)
     const r = await q(db, `insert into office.office_ws_cache (file_id, title, url, drive_updated_at, fetched_at, data, error) values ($1, $2, $3, $4, clock_timestamp(), $5::jsonb, null)
                  on conflict (file_id) do update set title = excluded.title, url = excluded.url, drive_updated_at = excluded.drive_updated_at, fetched_at = clock_timestamp(), data = excluded.data, error = null
                  returning file_id, title, url, drive_updated_at, fetched_at, synced_at, data, error`,
@@ -231,10 +299,19 @@ async function sweepOrphans(db: DiQueryable): Promise<void> {
   await q(db, `update office.office_calendar_events e set deleted_at = now(), updated_at = now()
                 where e.source = 'sheet' and e.deleted_at is null and not exists (select 1 from office.office_ws_files f where f.file_id = e.ws_file_id)`, [], 20_000)
   await q(db, `delete from office.office_ws_cache c where not exists (select 1 from office.office_ws_files f where f.file_id = c.file_id)`, [], 20_000)
+  await q(db, `delete from office.office_calendar_events where source = 'sheet' and deleted_at is not null and deleted_at < now() - interval '30 days'`, [], 20_000)
 }
 
-/** 크론 · '다시 동기화' — 폴더 다시 풀기 → 드라이브 수정 시각 비교 → 바뀐 시트만 다시 읽기 → 캘린더 */
-export async function runWorkspaceSync(db: DiDb, force = false): Promise<{ files: number; events: number }> {
+/** 크론 · '다시 동기화' — 한 프로세스에 하나만(도는 중이면 그 결과를 같이 기다린다) */
+let syncing: Promise<{ files: number; events: number }> | null = null
+export function runWorkspaceSync(db: DiDb, force = false): Promise<{ files: number; events: number }> {
+  if (syncing) return syncing
+  syncing = doSync(db, force).finally(() => { syncing = null })
+  return syncing
+}
+
+/** 폴더 다시 풀기 → 드라이브 수정 시각 비교 → 바뀐 시트만 다시 읽기 → 캘린더 */
+async function doSync(db: DiDb, force: boolean): Promise<{ files: number; events: number }> {
   let st: Settings | null
   try { st = await settingsOf(db) } catch (e) { if (isTableMissing(e) || pgCode(e) === '3F000') return { files: 0, events: 0 }; throw e }
   const br = bridgeOf(st)
@@ -243,19 +320,37 @@ export async function runWorkspaceSync(db: DiDb, force = false): Promise<{ files
   const fr = await q(db, `select distinct file_id from office.office_ws_files`)
   const ids = fr.rows.map((x) => String(x.file_id))
   const updated = new Map<string, string | null>()
+  const gone: string[] = []
   for (let i = 0; i < ids.length; i += 150) {
-    const res = await callBridge<{ files?: Array<{ id: string; updated?: string; error?: string }> }>(br, 'meta', { ids: ids.slice(i, i + 150) }, 45_000)
-    for (const f of res.files ?? []) updated.set(f.id, f.error ? null : f.updated ?? null)
+    try {
+      const res = await callBridge<{ files?: Array<{ id: string; updated?: string; error?: string; trashed?: boolean }> }>(br, 'meta', { ids: ids.slice(i, i + 150) }, 45_000)
+      for (const f of res.files ?? []) {
+        if (f.error === 'NOT_FOUND' || f.trashed === true) gone.push(f.id)
+        else updated.set(f.id, f.updated ?? null)
+      }
+    } catch (e) {
+      if (!(e instanceof BridgeError)) throw e
+      await noteBridgeError(db, e)
+      return { files: 0, events: 0 } // 다리가 안 되면 이번 회차는 끝(다음 10분에 다시)
+    }
   }
+  // 휴지통·지운 시트 = 워크스페이스에서 빼기(캘린더는 아래 sweepOrphans 가)
+  if (gone.length) await q(db, `delete from office.office_ws_files where file_id = any($1::text[])`, [gone])
   let n = 0
   for (const id of ids) {
-    const c = await cacheRow(db, id)
-    const up = updated.get(id) ?? null
-    const changed = force || !c?.data || !c.synced_at || (up != null && c.drive_updated_at != null && new Date(up).getTime() !== new Date(c.drive_updated_at).getTime()) || (up != null && c.drive_updated_at == null)
-    if (!changed) continue
-    const next = await loadFile(db, br, id, true)
-    if (next?.data && force) await syncCalendar(db, next)
-    n += 1
+    if (gone.includes(id)) continue
+    try {
+      const c = await cacheMeta(db, id)
+      const up = updated.get(id) ?? null
+      const changed = force || !c?.has_data || !c.synced_at || (up != null && c.drive_updated_at != null && new Date(up).getTime() !== new Date(c.drive_updated_at).getTime()) || (up != null && c.drive_updated_at == null)
+      if (!changed) continue
+      const next = await loadFile(db, br, id, true)
+      if (next?.data && force) await syncCalendar(db, next)
+      n += 1
+    } catch (e) {
+      if (e instanceof BridgeError && (e.code === 'BRIDGE_SECRET' || e.code === 'BRIDGE_HTML' || e.code === 'BRIDGE_UNCLAIMED')) break
+      console.warn('[office-ws] 시트 하나 건너뜀', e instanceof BridgeError ? e.code : pgCode(e) || (e as Error)?.name)
+    }
   }
   await sweepOrphans(db)
   const ev = await q(db, `select count(*)::int as n from office.office_calendar_events where source = 'sheet' and deleted_at is null`)
@@ -287,11 +382,17 @@ function refOf(fileId: string, fileTitle: string, role: string, s: ParsedSheet, 
   }
 }
 
-const sheetOut = (s: ParsedSheet, canEdit: boolean, onlyRows?: Set<number>) => ({
-  name: s.name, header_row: s.header_row, headers: s.headers, kinds: s.kinds,
-  rows: onlyRows ? s.rows.filter((r) => onlyRows.has(r.r)) : s.rows,
-  formulas: s.formulas, statuses: s.statuses, truncated: s.truncated, can_edit: canEdit,
-})
+function sheetOut(s: ParsedSheet, canEdit: boolean, onlyRows?: Set<number>) {
+  const base = { name: s.name, header_row: s.header_row, headers: s.headers, kinds: s.kinds, truncated: s.truncated, can_edit: canEdit }
+  if (!onlyRows) return { ...base, rows: s.rows, formulas: s.formulas, statuses: s.statuses }
+  const rows = s.rows.filter((r) => onlyRows.has(r.r))
+  const sc = colOf(s, 'status')
+  return {
+    ...base, rows,
+    formulas: s.formulas.filter((k) => onlyRows.has(Number(k.split(',')[0]))),
+    statuses: sc == null ? [] : [...new Set(rows.map((r) => r.cells[sc].trim()).filter(Boolean))],
+  }
+}
 
 /** 이 사람(직함 + 이름)이 담당인 줄 */
 function assignedRows(s: ParsedSheet, role: string | null, tokens: string[]): WsRow[] {
@@ -319,8 +420,10 @@ export async function handleWorkspaceAction(action: string, db: DiDb, auth: Auth
       case 'ws_source_remove': return v.canAll ? await actSourceRemove(db, body) : NEED_SETUP()
       case 'ws_sync': {
         if (!v.canAll) return NEED_SETUP()
-        const r = await runWorkspaceSync(db, true)
-        return json(200, { ok: true, ...r })
+        const p = runWorkspaceSync(db, true)
+        p.catch((e) => console.warn('[office-ws] 동기화 실패', e instanceof BridgeError ? e.code : pgCode(e) || (e as Error)?.name))
+        const r = await Promise.race([p, new Promise<null>((res) => setTimeout(() => res(null), 20_000))])
+        return json(200, r ? { ok: true, ...r } : { ok: true, running: true, files: 0, events: 0 })
       }
     }
     return json(400, { ok: false, code: 'BAD_ACTION', error: '모르는 요청이에요' })
@@ -378,9 +481,9 @@ async function actRole(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
   const upcoming: RowRef[] = []
   const overdue: RowRef[] = []
   for (const f of files) {
-    const c = await cacheRow(db, f.file_id)
-    if (!c?.data) continue
-    for (const s of parsedOf(c)) {
+    const p = await parsedFor(db, f.file_id)
+    if (!p) continue
+    for (const s of p.sheets) {
       const dc = colOf(s, 'date')
       if (dc == null) continue
       const sc = colOf(s, 'status')
@@ -402,13 +505,13 @@ async function actRole(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
                                where f.exec_role <> $1 and not exists (select 1 from office.office_ws_files g where g.file_id = f.file_id and g.exec_role = $1)`, [role])
   for (const o of others.rows) {
     if (assigned.length >= 40) break
-    const c = await cacheRow(db, String(o.file_id))
-    if (!c?.data) continue
-    for (const s of parsedOf(c)) {
+    const p = await parsedFor(db, String(o.file_id))
+    if (!p) continue
+    for (const s of p.sheets) {
       const sc = colOf(s, 'status')
       for (const row of assignedRows(s, role, tokens)) {
         if (sc != null && isDone(row.cells[sc])) continue
-        assigned.push(refOf(c.file_id, c.title, String(o.exec_role), s, row))
+        assigned.push(refOf(p.meta.file_id, p.meta.title, String(o.exec_role), s, row))
         if (assigned.length >= 40) break
       }
     }
@@ -421,21 +524,24 @@ async function actRole(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
   })
 }
 
-type Access = { full: boolean; rows: Map<string, Set<number>> | null; role: string }
-/** 이 파일을 어디까지 — full(직함이 맞거나 CTO) · 아니면 담당 줄만 */
-async function accessOf(db: DiQueryable, v: Viewer, fileId: string, c: CacheRow | null): Promise<Access | null> {
+type Access = { full: boolean; rows: Map<string, Set<number>> | null; role: string; tokens: string[] }
+/**
+ * 이 파일을 어디까지 — full(직함이 맞거나 CTO·루트) · 아니면 담당 줄만(이사 직함이 있을 때만 — 담당자 칸이 내 직함이거나
+ * 같은 직함 사람 이름과 똑같은 줄 · ws_role '나에게 온 업무' 와 같은 셈).
+ */
+async function accessOf(db: DiQueryable, v: Viewer, fileId: string, sheets: ParsedSheet[] | null): Promise<Access | null> {
   const rr = await q(db, `select exec_role from office.office_ws_files where file_id = $1`, [fileId])
   const roles = rr.rows.map((x) => String(x.exec_role)).sort((a, b) => roleRank(a) - roleRank(b))
   if (!roles.length) return null
-  if (v.canAll || (v.role && roles.includes(v.role))) return { full: true, rows: null, role: v.role && roles.includes(v.role) ? v.role : roles[0] }
-  if (!c?.data) return null
-  const tokens = personTokens(v.name)
+  if (v.canAll || (v.role && roles.includes(v.role))) return { full: true, rows: null, role: v.role && roles.includes(v.role) ? v.role : roles[0], tokens: [] }
+  if (!v.role || !sheets) return null
+  const tokens = tokensOf([...((await roleMembers(db)).get(v.role) ?? []), v.name])
   const rows = new Map<string, Set<number>>()
-  for (const s of parsedOf(c)) {
+  for (const s of sheets) {
     const hit = assignedRows(s, v.role, tokens)
     if (hit.length) rows.set(s.name, new Set(hit.map((x) => x.r)))
   }
-  return rows.size ? { full: false, rows, role: roles[0] } : null
+  return rows.size ? { full: false, rows, role: roles[0], tokens } : null
 }
 
 async function actFile(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {
@@ -444,19 +550,23 @@ async function actFile(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
   const known = await q(db, `select 1 from office.office_ws_files where file_id = $1 limit 1`, [fileId])
   if (!known.rows.length) return json(404, { ok: false, code: 'NOT_FOUND', error: '워크스페이스에 없는 시트예요' })
   const br = bridgeOf(await settingsOf(db))
-  const c = await loadFile(db, br, fileId, body.refresh === true)
-  const acc = await accessOf(db, v, fileId, c)
+  const pre = await parsedFor(db, fileId)
+  let acc = await accessOf(db, v, fileId, pre?.sheets ?? null)
   if (!acc) return FORBID()
+  const c = await loadFile(db, br, fileId, acc.full && body.refresh === true)
   if (!c?.data) return json(c?.error ? 502 : 409, { ok: false, code: c?.error ? 'BRIDGE_ERROR' : 'NOT_CONNECTED', error: c?.error ?? '구글 드라이브가 아직 연결되지 않았어요' })
+  if (!acc.full) acc = await accessOf(db, v, fileId, parsedOf(c)) // 새로 읽었으면 담당 줄도 다시
+  if (!acc) return FORBID()
+  const a = acc
   const sheets = parsedOf(c)
-    .map((s) => (acc.full ? sheetOut(s, true) : acc.rows?.has(s.name) ? sheetOut(s, true, acc.rows.get(s.name)) : null))
+    .map((s) => (a.full ? sheetOut(s, true) : a.rows?.has(s.name) ? sheetOut(s, true, a.rows.get(s.name)) : null))
     .filter((x): x is NonNullable<typeof x> => !!x)
-  const fr = await q(db, `select folder from office.office_ws_files where file_id = $1 and exec_role = $2`, [fileId, acc.role])
+  const fr = await q(db, `select folder from office.office_ws_files where file_id = $1 and exec_role = $2`, [fileId, a.role])
   return json(200, {
     ok: true,
-    file: fileView({ role: acc.role, file_id: fileId, title: c.title, url: c.url, folder: fr.rows[0]?.folder ? String(fr.rows[0].folder) : null, drive_updated_at: c.drive_updated_at, fetched_at: c.fetched_at, error: c.error }),
+    file: fileView({ role: a.role, file_id: fileId, title: c.title, url: c.url, folder: a.full && fr.rows[0]?.folder ? String(fr.rows[0].folder) : null, drive_updated_at: c.drive_updated_at, fetched_at: c.fetched_at, error: c.error }),
     sheets,
-    limited: !acc.full,
+    limited: !a.full,
   })
 }
 
@@ -469,14 +579,20 @@ function editsOf(raw: unknown, withExpect: boolean): CellEdit[] | null {
     const o = x as Record<string, unknown>
     const c = Number(o.c)
     if (!Number.isInteger(c) || c < 0 || c >= 30) return null
-    out.push({ c, v: typeof o.v === 'string' ? noNul(o.v).slice(0, 5000) : String(o.v ?? ''), expect: withExpect ? (typeof o.expect === 'string' ? o.expect : String(o.expect ?? '')) : '' })
+    out.push({ c, v: wellFormed(noNul(typeof o.v === 'string' ? o.v : String(o.v ?? ''))).slice(0, 5000), expect: withExpect ? (typeof o.expect === 'string' ? o.expect : String(o.expect ?? '')) : '' })
   }
   return out
 }
 
-/** 다리가 준 한 줄을 보관본에 덮는다(다시 읽지 않고 바로 보이게) */
-async function patchCacheRow(db: DiQueryable, c: CacheRow, sheet: string, row: { r: number; cells: string[]; dates?: Record<string, string> }): Promise<CacheRow> {
-  const data = { ...(c.data ?? {}), sheets: (c.data?.sheets ?? []).map((s) => {
+/** 다리가 준 한 줄을 보관본에 덮는다(다시 읽지 않고 바로 보이게) — 그 보관본 줄을 잠그고 읽고 쓴다 */
+async function patchCacheRow(db: DiDb, fileId: string, sheet: string, row0: { r: number; cells: string[]; dates?: Record<string, string> }): Promise<CacheRow | null> {
+  const row = cleanRow(row0)
+  parsedMemo.delete(fileId)
+  return withTx(db, async (t) => {
+    const r0 = await q(t, `select file_id, title, url, drive_updated_at, fetched_at, synced_at, data, error from office.office_ws_cache where file_id = $1 for update`, [fileId], 10_000)
+    if (!r0.rows[0]) return null
+    const c = cacheOf(r0.rows[0])
+    const data = { ...(c.data ?? {}), sheets: (c.data?.sheets ?? []).map((s) => {
     if (s.name !== sheet) return s
     const display = (s.display ?? []).map((x) => [...x])
     while (display.length < row.r) display.push([])
@@ -486,17 +602,25 @@ async function patchCacheRow(db: DiQueryable, c: CacheRow, sheet: string, row: {
     for (const [col, val] of Object.entries(row.dates ?? {})) dates[`${row.r - 1},${col}`] = val
     return { ...s, display, dates, rows: Math.max(Number(s.rows ?? 0), row.r) }
   }) }
-  parsedMemo.delete(c.file_id)
-  const r = await q(db, `update office.office_ws_cache set data = $2::jsonb, fetched_at = clock_timestamp() where file_id = $1 returning file_id, title, url, drive_updated_at, fetched_at, synced_at, data, error`, [c.file_id, JSON.stringify(data)], 15_000)
-  return r.rows[0] ? cacheOf(r.rows[0]) : c
+    const r = await q(t, `update office.office_ws_cache set data = $2::jsonb, fetched_at = clock_timestamp() where file_id = $1 returning file_id, title, url, drive_updated_at, fetched_at, synced_at, data, error`, [fileId, JSON.stringify(data)], 15_000)
+    return r.rows[0] ? cacheOf(r.rows[0]) : c
+  }, '20s')
 }
 function rowOut(c: CacheRow, sheet: string, r: number) {
   const s = parsedOf(c).find((x) => x.name === sheet)
   const row = s?.rows.find((x) => x.r === r)
   return row ?? { r, cells: [] }
 }
-function laterSync(db: DiDb, c: CacheRow) {
-  setImmediate(() => { syncCalendar(db, c).catch((e) => console.warn('[office-ws] 캘린더 맞추기 실패', pgCode(e) || (e as Error)?.name)) })
+const syncTimers = new Map<string, ReturnType<typeof setTimeout>>()
+function laterSync(db: DiDb, fileId: string) {
+  const old = syncTimers.get(fileId)
+  if (old) clearTimeout(old)
+  syncTimers.set(fileId, setTimeout(() => {
+    syncTimers.delete(fileId)
+    cacheRow(db, fileId)
+      .then((c) => (c?.data ? syncCalendar(db, c) : 0))
+      .catch((e) => console.warn('[office-ws] 캘린더 맞추기 실패', pgCode(e) || (e as Error)?.name))
+  }, 1500))
 }
 
 async function editTarget(db: DiDb, v: Viewer, body: Record<string, unknown>, needFull: boolean) {
@@ -505,11 +629,15 @@ async function editTarget(db: DiDb, v: Viewer, body: Record<string, unknown>, ne
   if (!fileId || !sheet) return { res: json(400, { ok: false, code: 'BAD_TARGET', error: '시트·탭이 필요해요' }) }
   const br = bridgeOf(await settingsOf(db))
   if (!br) return { res: NOT_CONNECTED() }
-  const c = await cacheRow(db, fileId)
-  const acc = await accessOf(db, v, fileId, c)
-  if (!acc || !c) return { res: FORBID() }
+  const p = await parsedFor(db, fileId)
+  const acc = await accessOf(db, v, fileId, p?.sheets ?? null)
+  if (!acc || !p) return { res: FORBID() }
   if (needFull && !acc.full) return { res: json(403, { ok: false, code: 'FORBIDDEN', error: '내 담당 줄만 고칠 수 있어요(줄 추가·지우기는 시트 주인만)' }) }
-  return { fileId, sheet, br, c, acc }
+  return { fileId, sheet, br, sheets: p.sheets, acc }
+}
+/** 줄이 밀린 것 같으면 뒤에서 통째로 다시 읽기 */
+function laterReload(db: DiDb, br: BridgeSettings, fileId: string) {
+  setImmediate(() => { loadFile(db, br, fileId, true).catch((e) => console.warn('[office-ws] 다시 읽기 실패', e instanceof BridgeError ? e.code : pgCode(e) || (e as Error)?.name)) })
 }
 
 async function actRowSave(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {
@@ -519,12 +647,29 @@ async function actRowSave(db: DiDb, v: Viewer, body: Record<string, unknown>): P
   const cells = editsOf(body.cells, true)
   if (!Number.isInteger(r) || r < 1 || !cells) return json(400, { ok: false, code: 'BAD_ROW', error: '고칠 줄·칸이 이상해요' })
   if (!t.acc.full && !t.acc.rows?.get(t.sheet)?.has(r)) return json(403, { ok: false, code: 'FORBIDDEN', error: '내 담당 줄만 고칠 수 있어요' })
-  const res = await callBridge<{ error?: string; row?: { r: number; cells: string[]; dates?: Record<string, string> } }>(t.br, 'write', { id: t.fileId, sheet: t.sheet, row: r, cells }, 45_000)
-  if (res.row) t.c = await patchCacheRow(db, t.c, t.sheet, res.row)
-  if (res.error === 'CONFLICT') return json(409, { ok: false, code: 'CONFLICT', error: '다른 사람이 먼저 고쳤어요', current: res.row?.cells ?? [] })
+  const sh = t.sheets.find((x) => x.name === t.sheet)
+  const cur = sh?.rows.find((x) => x.r === r)
+  if (!sh || !cur) return json(409, { ok: false, code: 'CONFLICT', error: '시트 줄이 바뀌었어요', current: [] })
+  // 줄 지문 — 고치지 않는 제목·담당자 칸이 그대로여야(줄이 밀렸으면 남의 줄에 쓰지 않게)
+  const editing = new Set(cells.map((x) => x.c))
+  let guardCols = [colOf(sh, 'title'), colOf(sh, 'owner')].filter((c): c is number => c != null && !editing.has(c))
+  if (!guardCols.length) guardCols = cur.cells.map((v0, c) => (v0.trim() && !editing.has(c) ? c : -1)).filter((c) => c >= 0).slice(0, 2)
+  const guard = guardCols.map((c) => ({ c, expect: cur.cells[c] ?? '' }))
+  const res = await callBridge<{ error?: string; row?: { r: number; cells: string[]; dates?: Record<string, string> } }>(t.br, 'write', { id: t.fileId, sheet: t.sheet, row: r, cells, guard }, 45_000)
+  if (res.error === 'CONFLICT') {
+    laterReload(db, t.br, t.fileId)
+    let current = (res.row?.cells ?? []).map((x) => wellFormed(String(x ?? '')))
+    // 담당 줄만 보는 사람 = 그 자리 줄이 아직 내 담당일 때만 보여 준다
+    const oc = colOf(sh, 'owner')
+    if (!t.acc.full && (oc == null || !ownerMatches(current[oc] ?? '', v.role ?? '', t.acc.tokens))) current = []
+    // 제목·담당자가 바뀌었으면(줄 밀림) 통째로 다시
+    if (guardCols.some((c) => (res.row?.cells?.[c] ?? '') !== (cur.cells[c] ?? ''))) current = []
+    return json(409, { ok: false, code: 'CONFLICT', error: '다른 사람이 먼저 고쳤어요', current })
+  }
   if (res.error === 'FORMULA') return json(409, { ok: false, code: 'FORMULA', error: '수식 칸은 구글 시트에서 고쳐 주세요' })
-  laterSync(db, t.c)
-  return json(200, { ok: true, row: rowOut(t.c, t.sheet, r) })
+  const c = res.row ? await patchCacheRow(db, t.fileId, t.sheet, res.row) : null
+  laterSync(db, t.fileId)
+  return json(200, { ok: true, row: c ? rowOut(c, t.sheet, r) : { r, cells: res.row?.cells ?? [] } })
 }
 
 async function actRowAdd(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {
@@ -534,9 +679,9 @@ async function actRowAdd(db: DiDb, v: Viewer, body: Record<string, unknown>): Pr
   if (!cells || !cells.some((x) => x.v.trim())) return json(400, { ok: false, code: 'EMPTY', error: '내용을 하나 이상 적어 주세요' })
   const res = await callBridge<{ row?: { r: number; cells: string[]; dates?: Record<string, string> } }>(t.br, 'append', { id: t.fileId, sheet: t.sheet, cells: cells.map(({ c, v: val }) => ({ c, v: val })) }, 45_000)
   if (!res.row) return json(502, { ok: false, code: 'BRIDGE_ERROR', error: '줄을 넣지 못했어요' })
-  t.c = await patchCacheRow(db, t.c, t.sheet, res.row)
-  laterSync(db, t.c)
-  return json(200, { ok: true, row: rowOut(t.c, t.sheet, res.row.r) })
+  const c = await patchCacheRow(db, t.fileId, t.sheet, res.row)
+  laterSync(db, t.fileId)
+  return json(200, { ok: true, row: c ? rowOut(c, t.sheet, res.row.r) : { r: res.row.r, cells: res.row.cells } })
 }
 
 async function actRowDelete(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {
@@ -665,9 +810,12 @@ export function wsRefOf(r: Record<string, unknown>): { file_id: string; sheet: s
 async function actSourceRemove(db: DiDb, body: Record<string, unknown>): Promise<Response> {
   const id = uuidOf(body.id)
   if (!id) return json(400, { ok: false, code: 'BAD_ID', error: 'id 가 필요해요' })
-  await q(db, `update office.office_ws_sources set deleted_at = now() where id = $1 and deleted_at is null`, [id])
+  const gone = await q(db, `update office.office_ws_sources set deleted_at = now() where id = $1 and deleted_at is null returning exec_role`, [id])
   await q(db, `delete from office.office_ws_files where source_id = $1`, [id])
   lastResolved.delete(id)
+  const role = gone.rows[0]?.exec_role ? String(gone.rows[0].exec_role) : null
+  const br = bridgeOf(await settingsOf(db))
+  if (br && role) await resolveSources(db, br, await sourcesOf(db, role), true).catch((e) => { if (!(e instanceof BridgeError)) throw e })
   await sweepOrphans(db)
   return json(200, { ok: true })
 }

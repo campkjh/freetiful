@@ -884,7 +884,8 @@ async function actEvents(db: DiDb, auth: Extract<Auth, { ok: true }>, body: Reco
   const to = isYmd(body.to) ? body.to : null
   if (!from || !to) return json(400, { ok: false, code: 'BAD_RANGE', error: 'from·to(YYYY-MM-DD) 가 필요해요' })
   // 반복 일정은 시작이 범위 앞이어도 · 열린 할 일(open_todos)은 180일 안 밀린 것까지
-  const openTodos = body.open_todos === true ? ` or (item_type = 'todo' and done = false and start_date >= $1::date - 180)` : ''
+  // 시트에서 온 할 일은 빼기 — 지난 시트 할 일은 워크스페이스 '놓친 업무'에 있다(800개 한도를 옛 시트 줄이 채우지 않게)
+  const openTodos = body.open_todos === true ? ` or (item_type = 'todo' and done = false and start_date >= $1::date - 180 and source <> 'sheet')` : ''
   // 시트에서 온 일정은 그 시트를 볼 수 있는 이사에게만(workspace-server.ts)
   const ws = await wsEventFilter(db, auth, 3)
   const r = await calQ(db,
