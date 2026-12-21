@@ -694,6 +694,7 @@ function ProsListContent() {
             <button
               onClick={() => setShowSearch(true)}
               aria-label="검색"
+              data-rail-action="search"
               data-native-glass="icon"
               className="-mr-1.5 flex h-11 w-11 shrink-0 items-center justify-center transition-transform active:scale-90"
             >

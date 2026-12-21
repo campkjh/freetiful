@@ -1520,6 +1520,9 @@ html[data-ios-desktop] [data-pc-tabs] { visibility: hidden; pointer-events: none
 /* 아이폰 듀오 옆 기둥 위에 앱이 네이티브 알림 · 검색 단추를 세웠을 때(html[data-ios-rail-actions], 261221 사장 "검색버튼이랑 알림버튼은 우측으로 네이티브로") — 웹 머리줄 것은 숨긴다.
    앱은 부모가 보이는 [data-rail-action] 을 찾아 대신 누른다(그래서 단추 자신만 숨김) */
 html[data-ios-rail-actions="1"] [data-rail-action] { display: none !important; }
+/* 아이폰 듀오 기둥(접음 · 펼침, 261222 사장 "듀오용 앱에 맞게 · 뒤로가기 버튼 네이티브로") — 상세 화면엔 기둥에 네이티브 ← 가 선다.
+   웹 머리줄 뒤로 단추는 숨기고, ← 를 누르면 앱이 이 단추를 대신 누른다(화면마다 다른 뒤로 그대로). 창(dialog) 안 뒤로는 그대로 둔다 */
+html[data-ios-nav-rail] :is([aria-label="뒤로가기"], [aria-label="뒤로"], [data-rail-action="back"]):not([role="dialog"] *):not([aria-modal="true"] *) { display: none !important; }
 html[data-ios-desktop] [data-pc-header] { background: rgba(255, 255, 255, 0.78); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom-color: rgba(0, 0, 0, 0.06); }
 html[data-ios-app] :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-selectable]),
 html[data-android-app] :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-selectable]) { -webkit-user-select: text; user-select: text; }

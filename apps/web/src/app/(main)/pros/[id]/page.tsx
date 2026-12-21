@@ -2318,6 +2318,7 @@ export default function ProDetailPage() {
           <button
             onClick={handleShare}
             aria-label="공유하기"
+            data-rail-action="share"
             data-native-glass="icon"
             className={`flex items-center justify-center active:scale-90 transition-all ${
               headerSolid
