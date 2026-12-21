@@ -27,8 +27,8 @@ function SheetButtons({ children }: { children: React.ReactNode }) {
   return <div style={{ display: 'flex', gap: 8, padding: '14px 20px 16px' }}>{children}</div>
 }
 const btn = (primary: boolean): React.CSSProperties => ({
-  flex: 1, height: 50, borderRadius: 14, border: 0, fontSize: 15.5, fontWeight: 700, cursor: 'pointer',
-  background: primary ? 'var(--k-mine)' : 'var(--k-card2)', color: primary ? 'var(--k-on-mine)' : 'var(--k-t1)',
+  flex: 1, height: 56, borderRadius: 17, border: 0, fontSize: 17, fontWeight: 600, cursor: 'pointer',
+  background: primary ? 'var(--k-mine)' : 'var(--k-btn2)', color: primary ? 'var(--k-on-mine)' : 'var(--k-on-btn2)',
 })
 
 export function AiAnswerSheet({ employeeId, m, onClose, toast }: { employeeId: string; m: Msg; onClose: () => void; toast: (t: string) => void }) {

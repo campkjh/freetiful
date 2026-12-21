@@ -283,7 +283,7 @@ export function RoomDrawer({ employeeId, detail, meId, canInvite, onClose, onPre
                     {confirm === 'leave' ? (isDm ? `목록에서 사라져요.\n${roomTitle}님이 새 메시지를 보내면 다시 보여요.` : '목록에서 사라져요.\n새 글이 오면 다시 보여요.') : detail.is_memo ? '나와의 채팅 글이 모두 사라져요.' : '모든 대화상대에게서 이 방이 사라져요.\n되돌릴 수 없어요.'}
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-                    <button type="button" className="k-press" onClick={closeSheet} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', fontSize: 15.5, fontWeight: 700 }}>취소</button>
+                    <button type="button" className="k-press" onClick={closeSheet} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: 'var(--k-btn2)', color: 'var(--k-on-btn2)', fontSize: 17, fontWeight: 600 }}>취소</button>
                     <button type="button" className="k-press" onClick={async () => {
                       const which = confirm
                       const ok = which === 'leave' ? await onPrefs({ left: 'leave' }) : await onDelete()
@@ -291,7 +291,7 @@ export function RoomDrawer({ employeeId, detail, meId, canInvite, onClose, onPre
                       closeSheet()
                       close()
                       window.setTimeout(() => onGo('left'), 150)
-                    }} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-red)', color: '#FFFFFF', fontSize: 15.5, fontWeight: 700 }}>{confirm === 'leave' ? '나가기' : '지우기'}</button>
+                    }} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: '#F04452', color: '#FFFFFF', fontSize: 17, fontWeight: 600 }}>{confirm === 'leave' ? '나가기' : '지우기'}</button>
                   </div>
                 </div>
               )}
@@ -460,13 +460,13 @@ function RoomSettings({ detail, employeeId, onClose, onPrefs, onRename, onMedia,
                     {confirm === 'leave' ? (isDm ? `목록에서 사라져요.\n${view.title}님이 새 메시지를 보내면 다시 보여요.` : '목록에서 사라져요.\n새 글이 오면 다시 보여요.') : '이 방은 다시 보이지 않아요.\n새 글이 와도 알려 주지 않아요.'}
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-                    <button type="button" className="k-press" onClick={closeSheet} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', fontSize: 15.5, fontWeight: 700 }}>취소</button>
+                    <button type="button" className="k-press" onClick={closeSheet} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: 'var(--k-btn2)', color: 'var(--k-on-btn2)', fontSize: 17, fontWeight: 600 }}>취소</button>
                     <button type="button" className="k-press" onClick={async () => {
                       const ok = await onPrefs({ left: confirm })
                       if (!ok) return
                       closeSheet()
                       window.setTimeout(onLeft, 200)
-                    }} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-red)', color: '#FFFFFF', fontSize: 15.5, fontWeight: 700 }}>나가기</button>
+                    }} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: '#F04452', color: '#FFFFFF', fontSize: 17, fontWeight: 600 }}>나가기</button>
                   </div>
                 </div>
               )}
@@ -519,7 +519,7 @@ function RenameSheet({ name, onSave, onClose }: { name: string; onSave: (n: stri
             <span style={{ fontSize: 12, color: 'var(--k-t4)', letterSpacing: 0 }}>{v.length}/{OFFICE_ROOM_NAME_MAX}</span>
           </div>
           <button type="button" className="k-press" disabled={!v.trim() || busy} onClick={async () => { setBusy(true); const ok = await onSave(v.trim()); setBusy(false); if (ok) close() }}
-            style={{ width: '100%', height: 50, marginTop: 12, borderRadius: 14, border: 0, background: 'var(--k-mine)', color: 'var(--k-on-mine)', fontSize: 15.5, fontWeight: 700, opacity: !v.trim() || busy ? 0.45 : 1 }}>저장</button>
+            style={{ width: '100%', height: 56, marginTop: 12, borderRadius: 17, border: 0, background: 'var(--k-mine)', color: 'var(--k-on-mine)', fontSize: 17, fontWeight: 600, opacity: !v.trim() || busy ? 0.45 : 1 }}>저장</button>
         </div>
       )}
     </KSheet>

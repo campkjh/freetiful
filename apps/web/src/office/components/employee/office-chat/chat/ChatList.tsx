@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { OFFICE_ROOM_NAME_MAX, type OfficeMember, type OfficeRoomSummary } from '@/office/lib/office-chat/contract'
 import { dmCandidates, dmPeerIds, listTime, roomView } from '@/office/lib/office-chat/room-logic'
-import { ChatStyles, GlassCircle, KAvatar, KSheet, RoomCollage, SheetRow, Spinner, TossIcon, useChatTheme } from './chatKit'
+import { ChatStyles, KAvatar, KSheet, RoomCollage, SheetRow, Spinner, TossIcon, useChatTheme } from './chatKit'
 import { ChatSearchField, glassField } from './ChatSearchField'
 import { MentionBadge } from './MentionChip'
 import { BusyLabel } from '../../BusyLabel'
@@ -73,7 +73,7 @@ export default function ChatList({ rooms, members, meId, meName, notReady, onOpe
       <ChatStyles />
       {/* 앱이면 제목·검색·새 채팅 = 네이티브 유리(웹 머리 자리는 높이만).
           프리티풀은 이 목록이 칩 줄 아래 끼워져 있어(OFFICE_EMBEDDED_UNDER_CHIPS) 앱 머리 유리를 끄고 웹 머리 그대로 —
-          검색·새 채팅 GlassCircle 제자리에 InlineGlass 가 네이티브 유리를 얹는다(261208) */}
+          검색·새 채팅 = 바탕 없는 아이콘(261221 사장 "동그라미들 풀어줘" — 유리 동그라미·InlineGlass 안 씀) */}
       <MasterGlassHeader
         enabled={!OFFICE_EMBEDDED_UNDER_CHIPS}
         title={title}
@@ -90,15 +90,19 @@ export default function ChatList({ rooms, members, meId, meName, notReady, onOpe
           boxShadow: scrolled ? '0 1px 0 var(--k-line2)' : 'none', transition: 'box-shadow .2s ease' }}
       >
         <div style={{ flex: 1, fontSize: 22, fontWeight: 700, letterSpacing: '-0.5px' }}>{title}</div>
-        <GlassCircle icon="search" label="채팅방 검색" size={40} iconSize={20} on={searching} onClick={() => { setSearching((v) => !v); setQ('') }} />
-        <GlassCircle label={dmOn ? '새 채팅' : '새 채팅방'} size={40} onClick={() => setCreating(dmOn ? 'dm' : 'room')}>
-          <span style={{ position: 'relative', display: 'flex' }}>
-            <TossIcon name="chat" size={20} />
-            <span style={{ position: 'absolute', right: -5, top: -5, width: 13, height: 13, borderRadius: 7, background: 'var(--k-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <TossIcon name="plus" size={10} />
+        <div style={{ display: 'flex', gap: 2, marginRight: -6 }}>
+          <button type="button" className={`k-ibtn${searching ? ' on' : ''}`} aria-label="채팅방 검색" aria-pressed={searching} onClick={() => { setSearching((v) => !v); setQ('') }}>
+            <TossIcon name="search" size={24} />
+          </button>
+          <button type="button" className="k-ibtn" aria-label={dmOn ? '새 채팅' : '새 채팅방'} onClick={() => setCreating(dmOn ? 'dm' : 'room')}>
+            <span style={{ position: 'relative', display: 'flex' }}>
+              <TossIcon name="chat" size={24} />
+              <span style={{ position: 'absolute', right: -5, top: -5, width: 14, height: 14, borderRadius: 7, background: 'var(--k-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <TossIcon name="plus" size={11} />
+              </span>
             </span>
-          </span>
-        </GlassCircle>
+          </button>
+        </div>
       </MasterGlassHeader>
       {searching && (
         // 검색칸 = iOS 앱이면 네이티브 유리 글칸(ChatSearchField · 261219 사장 "인풋이나 버튼 전부 네이티브 리퀴드 글래스로")
@@ -239,7 +243,7 @@ function CreateRoom({ onCreate, v2, count }: { onCreate: (name: string) => Promi
         <TossIcon name="userTwo" size={16} />사내 채팅을 쓰는 {count}명 모두 대화상대예요
       </div>
       <button type="button" className="k-press" disabled={!name.trim() || busy} onClick={() => { setBusy(true); void onCreate(name.trim()).finally(() => setBusy(false)) }}
-        style={{ marginTop: 18, width: '100%', height: 52, borderRadius: 14, border: 0, background: 'var(--k-mine)', color: 'var(--k-on-mine)', fontSize: 16, fontWeight: 700, opacity: !name.trim() || busy ? 0.4 : 1 }}>
+        style={{ marginTop: 18, width: '100%', height: 56, borderRadius: 17, border: 0, background: 'var(--k-mine)', color: 'var(--k-on-mine)', fontSize: 17, fontWeight: 600, opacity: !name.trim() || busy ? 0.4 : 1 }}>
         {busy ? <BusyLabel text="만드는 중" /> : '만들기'}
       </button>
     </div>

@@ -1164,8 +1164,8 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
                 {sheet.m.sender_name} · {kstTime(sheet.m.created_at)} · {quoteOf(sheet.m)}
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-                <button type="button" className="k-press" onClick={close} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', fontSize: 15.5, fontWeight: 700 }}>취소</button>
-                <button type="button" className="k-press" onClick={() => { const m = sheet.m; close(); void removeMsg(m) }} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-red)', color: '#FFFFFF', fontSize: 15.5, fontWeight: 700 }}>삭제</button>
+                <button type="button" className="k-press" onClick={close} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: 'var(--k-btn2)', color: 'var(--k-on-btn2)', fontSize: 17, fontWeight: 600 }}>취소</button>
+                <button type="button" className="k-press" onClick={() => { const m = sheet.m; close(); void removeMsg(m) }} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: '#F04452', color: '#FFFFFF', fontSize: 17, fontWeight: 600 }}>삭제</button>
               </div>
             </div>
           )}
@@ -1195,7 +1195,7 @@ function NewRoomSheet({ onCreate, onClose }: { onCreate: (name: string) => Promi
             <span style={{ fontSize: 12.5, color: 'var(--k-t4)', letterSpacing: 0 }}>{name.length}/{OFFICE_ROOM_NAME_MAX}</span>
           </div>
           <button type="button" className="k-press" disabled={!name.trim() || busy} onClick={async () => { setBusy(true); const ok = await onCreate(name.trim()); setBusy(false); if (ok) close() }}
-            style={{ marginTop: 16, width: '100%', height: 52, borderRadius: 14, border: 0, background: 'var(--k-mine)', color: 'var(--k-on-mine)', fontSize: 16, fontWeight: 700, opacity: !name.trim() || busy ? 0.4 : 1 }}>
+            style={{ marginTop: 16, width: '100%', height: 56, borderRadius: 17, border: 0, background: 'var(--k-mine)', color: 'var(--k-on-mine)', fontSize: 17, fontWeight: 600, opacity: !name.trim() || busy ? 0.4 : 1 }}>
             {busy ? <BusyLabel text="만드는 중" /> : '만들기'}
           </button>
         </div>

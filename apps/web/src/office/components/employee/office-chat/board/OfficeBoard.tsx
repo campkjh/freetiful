@@ -439,7 +439,7 @@ function EditSheet({ employeeId, roomId, roles, todo, defaultRole, onClose, onSa
           </div>
           {err && <div role="alert" style={{ marginTop: 12, fontSize: 13, color: 'var(--k-red2-ink)' }}>{err}</div>}
           <button type="button" className="k-press" disabled={!title.trim() || busy} onClick={() => void save()}
-            style={{ width: '100%', height: 52, marginTop: 16, borderRadius: 14, border: 0, background: 'var(--k-mine)', color: '#FFFFFF', fontSize: 16, fontWeight: 700, opacity: !title.trim() || busy ? 0.45 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            style={{ width: '100%', height: 56, marginTop: 16, borderRadius: 17, border: 0, background: 'var(--k-mine)', color: '#FFFFFF', fontSize: 17, fontWeight: 600, opacity: !title.trim() || busy ? 0.45 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
             {busy && <Spinner size={14} color="#FFFFFF" />}{todo ? '저장' : '넣기'}
           </button>
         </div>

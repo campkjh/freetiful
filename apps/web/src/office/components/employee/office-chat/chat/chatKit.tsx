@@ -31,6 +31,8 @@ export const CHAT_CSS = `
   --k-glass-press: rgba(0,0,0,.06); --k-composer: rgba(246,246,247,.92);
   --k-card: #FFFFFF; --k-card2: #F4F4F5; --k-sheet: #FFFFFF; --k-menu: #FFFFFF; --k-menu-line: #EFEFF0; --k-bar: #FFFFFF; --k-pill: #F1F2F4;
   --k-bubble: #F1F2F4; --k-on-bubble: #191919; --k-mine: #3182F6; --k-on-mine: #FFFFFF;
+  /* 모달 보조 버튼 = 연한 파랑 + 파란 글씨(261221 사장 견본 '0원 뽑기 | 구매하기') */
+  --k-btn2: #E8F3FF; --k-on-btn2: #1B64DA;
   --k-t1: #191919; --k-t2: #555A62; --k-t3: #8B9098; --k-t4: #A8ADB4; --k-name: #6B7079; --k-time: #9AA0A8;
   --k-line: #ECEDEF; --k-line2: #F3F4F6; --k-yellow: #3182F6; --k-blue: #2F7BEA; --k-hit: rgba(49,130,246,.18); --k-hit-on: #BFDBFF; --k-hit-ring: #191919;
   --k-red: #FF3D27; --k-red2-bg: #FFEDE8; --k-red2-ink: #E8461E; --k-scrim: rgba(0,0,0,.35); --k-tile: #C9CCD1;
@@ -51,6 +53,7 @@ export const CHAT_CSS = `
   --k-glass-press: rgba(255,255,255,.08); --k-composer: rgba(31,38,49,.88);
   --k-card: #1B212B; --k-card2: #222934; --k-sheet: #1B212B; --k-menu: #262D38; --k-menu-line: #303845; --k-bar: #222934; --k-pill: #1F2631;
   --k-bubble: #1F2631; --k-on-bubble: #E7EAF1; --k-mine: #3182F6; --k-on-mine: #FFFFFF;
+  --k-btn2: #1A2C47; --k-on-btn2: #8AB8FF;
   --k-t1: #E7EAF1; --k-t2: #AEB5C2; --k-t3: #7F8898; --k-t4: #646D7E; --k-name: #9AA2B1; --k-time: #7F8898;
   --k-line: #303845; --k-line2: #262D38; --k-yellow: #4A9DFF; --k-blue: #4A9DFF; --k-hit: rgba(74,157,255,.26); --k-hit-on: #9CC8FF; --k-hit-ring: #E7EAF1;
   --k-red: #FF3D27; --k-red2-bg: #3A1E24; --k-red2-ink: #FF6A2C; --k-scrim: rgba(0,0,0,.5); --k-tile: #6B7486;
@@ -95,6 +98,11 @@ export const CHAT_CSS = `
   color: var(--k-t1); transition: transform .18s cubic-bezier(.2,.9,.3,1.4), background-color .2s ease; padding: 0; }
 .k-circle:active { transform: scale(.88); }
 .k-circle.on { background: var(--k-glass-press); }
+/* 바탕 없는 아이콘 단추(프리티풀 사내 목록 머리 — 261221 사장 "동그라미들 풀어줘") */
+.k-ibtn { width: 40px; height: 40px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; color: var(--k-t1); cursor: pointer; flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent; transition: transform .18s cubic-bezier(.2,.9,.3,1.4), opacity .15s ease, color .15s ease; }
+.k-ibtn:active { transform: scale(.86); opacity: .6; }
+.k-ibtn.on { color: #3182F6; }
 .k-capsule { height: 44px; border-radius: 22px; display: flex; align-items: center; flex-shrink: 0; }
 .k-capsule > button { height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--k-t1); padding: 0; transition: transform .15s ease, opacity .15s ease; }
 .k-capsule > button:active { transform: scale(.86); opacity: .7; }
@@ -428,7 +436,7 @@ export function KSheet({ onClose, onLeave, children, height = 'auto', expandable
           <div style={{ width: 36, height: 5, borderRadius: 3, background: 'var(--k-grab)', margin: '0 auto' }} />
           {title && <div style={{ textAlign: 'center', fontSize: 15, fontWeight: 700, padding: '14px 16px 6px' }}>{title}</div>}
         </div>
-        <div data-k-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
+        <div data-k-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
           {children(leave, expanded)}
         </div>
       </div>

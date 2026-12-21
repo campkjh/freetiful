@@ -71,7 +71,9 @@ export const WS_CSS = `
 .ws-search input { width: 100%; height: 46px; border-radius: 14px; border: 0; background: var(--oc-fill); color: var(--oc-t1); font-size: 16px; padding: 0 14px 0 40px; outline: none; caret-color: var(--ws-blue); }
 .ws-search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--oc-t3); }
 .ws-note { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--oc-fill); color: var(--oc-t2); font-size: 13.5px; line-height: 1.5; }
-.ws-fab { position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); height: 52px; padding: 0 20px; border-radius: 26px; border: 0; background: var(--ws-blue); color: #fff; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; box-shadow: 0 6px 18px rgba(49,128,247,.32); cursor: pointer; transition: transform .12s ease; z-index: 3; }
+/* 줄 추가 = 동그란 + 단추(261221 사장 "+ 줄 추가 말고 + 동그라미") */
+.ws-fab { position: absolute; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; padding: 0; border-radius: 28px; border: 0; background: var(--ws-blue); color: #fff;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(49,128,247,.32); z-index: 5; cursor: pointer; transition: transform .14s ease; -webkit-tap-highlight-color: transparent; }
 .ws-fab:active { transform: scale(.95); }
 .ws-lbl { display: block; margin: 16px 2px 7px; font-size: 13.5px; font-weight: 600; color: var(--oc-t3); }
 .ws-lbl em { font-style: normal; color: var(--oc-t4); margin-left: 4px; font-weight: 500; }

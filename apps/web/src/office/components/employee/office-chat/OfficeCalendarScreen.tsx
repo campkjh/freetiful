@@ -23,7 +23,6 @@ import { kstYmd, officeCall } from '@/office/lib/office-chat/client'
 import { addDays, addMonths, DOW_KO, lunarLabel, monthWeeks } from '@/office/lib/office-chat/calendar'
 import { useNativeGlass, type GlassSpecInput } from '@/office/lib/native-glass/useNativeGlass'
 import type { GlassEvent } from '@/office/lib/native-glass/contract'
-import { useInlineGlassBridge } from '@/office/lib/native-glass/inline'
 import { OFFICE_EMBEDDED_UNDER_CHIPS } from '@/office/freetiful/embed'
 import type { EmployeeSession } from '@/office/lib/employee/session'
 import { NotReady, OFFICE_CSS, useOcClass } from './officeKit'
@@ -140,8 +139,6 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
   }
   const onGlassRef = useRef<(e: GlassEvent) => void>(() => {})
   const glass = useNativeGlass(OFFICE_EMBEDDED_UNDER_CHIPS ? null : spec, (e) => onGlassRef.current(e))
-  /** iOS 앱 제자리 유리(InlineGlass) — 머리 오른쪽 알약 묶음을 유리 동그라미 셋으로 나눠 그린다(앱이 단추 하나씩 유리를 얹는다) */
-  const inlineGlass = useInlineGlassBridge()
 
   // 앱 유리가 덮는 몫 → 이 화면 안에서 비울 위·아래
   useLayoutEffect(() => {
@@ -338,23 +335,14 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
               <span key={titleText} style={{ animation: 'calFade .3s ease both' }}>{titleText}</span>
               <TossIcon name="arrowDown" size={18} />
             </button>
-            {inlineGlass ? (
-              <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-                <button type="button" className="cal-gbtn cal-glass" data-native-glass="icon" aria-label={spec.top?.trailing?.[0]?.label} onClick={toggle}>
-                  <span key={toggleIcon} style={{ display: 'flex', animation: 'calPop .28s cubic-bezier(.2,.9,.3,1.2) both' }}><TossIcon name={toggleIcon} size={22} /></span>
-                </button>
-                <button type="button" className="cal-gbtn cal-glass" data-native-glass="icon" aria-label="알림" onClick={() => setOverlay('bell')}><TossIcon name="bell" size={22} /></button>
-                <button type="button" className="cal-gbtn cal-glass" data-native-glass="icon" aria-label="메뉴" onClick={() => setOverlay('drawer')}><TossIcon name="menu" size={22} /></button>
-              </div>
-            ) : (
-              <div className="cal-cap cal-glass" style={{ marginLeft: 'auto' }}>
-                <button type="button" className="cal-cap-btn" aria-label={spec.top?.trailing?.[0]?.label} onClick={toggle}>
-                  <span key={toggleIcon} style={{ display: 'flex', animation: 'calPop .28s cubic-bezier(.2,.9,.3,1.2) both' }}><TossIcon name={toggleIcon} size={22} /></span>
-                </button>
-                <button type="button" className="cal-cap-btn" aria-label="알림" onClick={() => setOverlay('bell')}><TossIcon name="bell" size={22} /></button>
-                <button type="button" className="cal-cap-btn" aria-label="메뉴" onClick={() => setOverlay('drawer')}><TossIcon name="menu" size={22} /></button>
-              </div>
-            )}
+            {/* 달력·알림·메뉴 = 바탕 없는 아이콘 셋(유리·알약 묶음 없음 — 261221 사장) */}
+            <div style={{ marginLeft: 'auto', display: 'flex', gap: 2, marginRight: -8 }}>
+              <button type="button" className="cal-ibtn" aria-label={spec.top?.trailing?.[0]?.label} onClick={toggle}>
+                <span key={toggleIcon} style={{ display: 'flex', animation: 'calPop .28s cubic-bezier(.2,.9,.3,1.2) both' }}><TossIcon name={toggleIcon} size={24} /></span>
+              </button>
+              <button type="button" className="cal-ibtn" aria-label="알림" onClick={() => setOverlay('bell')}><TossIcon name="bell" size={24} /></button>
+              <button type="button" className="cal-ibtn" aria-label="메뉴" onClick={() => setOverlay('drawer')}><TossIcon name="menu" size={24} /></button>
+            </div>
           </>
         )}
       </div>

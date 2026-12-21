@@ -219,8 +219,8 @@ export default function FileView({ fileId, titleHint, focus, me, onClose }: {
       </div>
 
       {sheet?.can_edit && (
-        <button type="button" className="ws-fab" style={{ bottom: 'calc(16px + var(--ft-sab, env(safe-area-inset-bottom, 0px)))' }} onClick={() => setEdit({ mode: 'add' })}>
-          <TossIcon name="plus" size={20} />줄 추가
+        <button type="button" className="ws-fab" aria-label="줄 추가" style={{ bottom: 'calc(18px + var(--ft-sab, env(safe-area-inset-bottom, 0px)))' }} onClick={() => setEdit({ mode: 'add' })}>
+          <TossIcon name="plus" size={26} />
         </button>
       )}
 

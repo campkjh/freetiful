@@ -49,7 +49,8 @@ function Wheel({ items, index, onChange, width }: { items: string[]; index: numb
         const i = Math.max(0, Math.min(items.length - 1, cur + (e.key === 'ArrowDown' ? 1 : -1)))
         ref.current?.scrollTo({ top: i * ITEM, behavior: 'smooth' })
       }}
-      style={{ width, height: ITEM * 5, overflowY: 'auto', scrollSnapType: 'y mandatory', WebkitOverflowScrolling: 'touch', position: 'relative', zIndex: 1, outline: 'none',
+      // 가로 밀림 막기(261221 사장 "시간 피커 모달에 좌우 횡스크롤") — overflow-y:auto 면 x 도 auto 가 되어 긴 날짜 글자에 칸이 옆으로 밀렸다
+      style={{ width, height: ITEM * 5, overflowY: 'auto', overflowX: 'hidden', overscrollBehaviorX: 'none', touchAction: 'pan-y', scrollSnapType: 'y mandatory', WebkitOverflowScrolling: 'touch', position: 'relative', zIndex: 1, outline: 'none',
         maskImage: 'linear-gradient(transparent, #000 32%, #000 68%, transparent)', WebkitMaskImage: 'linear-gradient(transparent, #000 32%, #000 68%, transparent)' }}>
       <div style={{ height: ITEM * 2 }} />
       {items.map((t, i) => (
@@ -82,7 +83,7 @@ export function TimeWheelSheet({ at, onPick, onClose }: { at: number; onPick: (t
     <KSheet onClose={onClose} title="예약 시간" z={170}>
       {(close) => (
         <div style={{ padding: '4px 16px 16px' }}>
-          <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', gap: 2 }}>
+          <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', gap: 2, overflow: 'hidden' }}>
             <div aria-hidden style={{ position: 'absolute', left: 4, right: 4, top: ITEM * 2, height: ITEM, borderRadius: 10, background: 'var(--k-card2)' }} />
             <Wheel items={days} index={day} onChange={setDay} width="40%" />
             <Wheel items={['오전', '오후']} index={ap} onChange={setAp} width="18%" />
@@ -93,7 +94,7 @@ export function TimeWheelSheet({ at, onPick, onClose }: { at: number; onPick: (t
             {tooSoon ? '지금부터 1분 뒤부터 예약할 수 있어요' : scheduleLabel(t)}
           </div>
           <button type="button" className="k-press" disabled={tooSoon} onClick={() => { onPick(pickedAt()); close() }}
-            style={{ width: '100%', height: 50, marginTop: 12, borderRadius: 14, border: 0, background: 'var(--k-mine)', color: 'var(--k-on-mine)', fontSize: 15.5, fontWeight: 700, opacity: tooSoon ? 0.45 : 1 }}>확인</button>
+            style={{ width: '100%', height: 56, marginTop: 12, borderRadius: 17, border: 0, background: 'var(--k-mine)', color: 'var(--k-on-mine)', fontSize: 17, fontWeight: 600, opacity: tooSoon ? 0.45 : 1 }}>확인</button>
         </div>
       )}
     </KSheet>
@@ -310,8 +311,8 @@ export function ScheduledList({ employeeId, roomId, onEdit, onClose, reloadKey, 
                   <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>예약을 취소할까요?</div>
                   <div style={{ fontSize: 14, color: 'var(--k-t3)', marginTop: 6 }}>취소하면 이 메시지는 보내지 않아요.</div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-                    <button type="button" className="k-press" onClick={close} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', fontSize: 15.5, fontWeight: 700 }}>그대로 두기</button>
-                    <button type="button" className="k-press" onClick={() => { const m = confirm; close(); void cancel(m) }} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-red)', color: '#FFFFFF', fontSize: 15.5, fontWeight: 700 }}>예약 취소</button>
+                    <button type="button" className="k-press" onClick={close} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: 'var(--k-btn2)', color: 'var(--k-on-btn2)', fontSize: 17, fontWeight: 600 }}>그대로 두기</button>
+                    <button type="button" className="k-press" onClick={() => { const m = confirm; close(); void cancel(m) }} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: '#F04452', color: '#FFFFFF', fontSize: 17, fontWeight: 600 }}>예약 취소</button>
                   </div>
                 </div>
               )}

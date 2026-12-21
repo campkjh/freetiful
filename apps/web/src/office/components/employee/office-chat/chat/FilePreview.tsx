@@ -153,7 +153,7 @@ export function FilePreview({ employeeId, m, onClose, z = 160 }: { employeeId: s
   )
 }
 
-const btn: CSSProperties = { height: 56, borderRadius: 17, border: 0, fontSize: 17, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, letterSpacing: -0.3, cursor: 'pointer' }
+const btn: CSSProperties = { height: 56, borderRadius: 17, border: 0, fontSize: 17, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, letterSpacing: -0.3, cursor: 'pointer' }
 
 /** 그림 바이트 → blob 주소 · 바뀌거나 닫히면 revoke. 종류는 앞머리로 다시 확인한 래스터 종류만(아니면 그 그림은 빈칸) */
 function useBlobUrls(list: PreviewImage[] | null): string[] {

@@ -468,7 +468,7 @@ function NewSheet({ employeeId, status, dark, onClose, onMade }: { employeeId: s
           </div>
           {err && <div role="alert" style={{ marginTop: 12, fontSize: 13, color: 'var(--k-red2-ink)' }}>{err}</div>}
           <button type="button" className="k-press" disabled={!title.trim() || busy} onClick={() => void make()}
-            style={{ width: '100%', height: 52, marginTop: 16, borderRadius: 14, border: 0, background: 'var(--k-mine)', color: '#FFFFFF', fontSize: 16, fontWeight: 700, opacity: !title.trim() || busy ? 0.45 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            style={{ width: '100%', height: 56, marginTop: 16, borderRadius: 17, border: 0, background: 'var(--k-mine)', color: '#FFFFFF', fontSize: 17, fontWeight: 600, opacity: !title.trim() || busy ? 0.45 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
             {busy && <Spinner size={14} color="#FFFFFF" />}만들기
           </button>
         </div>
@@ -519,8 +519,8 @@ function FilterSheet({ filter, onChange, onClose }: { filter: Filter; onChange: 
           {label('어디서 왔나')}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{SOURCES.map((s) => <button key={s} type="button" className={`qa-chip${filter.sources.includes(s) ? ' on' : ''}`} aria-pressed={filter.sources.includes(s)} onClick={() => toggle('sources', s)}>{QA_SOURCE_LABEL[s]}</button>)}</div>
           <div style={{ display: 'flex', gap: 8, marginTop: 20 }}>
-            <button type="button" className="k-press" onClick={() => onChange(NO_FILTER)} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', fontSize: 15.5, fontWeight: 700 }}>초기화</button>
-            <button type="button" className="k-press" onClick={close} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-mine)', color: '#FFFFFF', fontSize: 15.5, fontWeight: 700 }}>보기</button>
+            <button type="button" className="k-press" onClick={() => onChange(NO_FILTER)} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: 'var(--k-btn2)', color: 'var(--k-on-btn2)', fontSize: 17, fontWeight: 600 }}>초기화</button>
+            <button type="button" className="k-press" onClick={close} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: 'var(--k-mine)', color: '#FFFFFF', fontSize: 17, fontWeight: 600 }}>보기</button>
           </div>
         </div>
       )}

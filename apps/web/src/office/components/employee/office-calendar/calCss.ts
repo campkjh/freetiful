@@ -43,8 +43,13 @@ export const CAL_CSS = `
 .cal-root .cal-cap { height: 44px; border-radius: 22px; display: flex; align-items: center; padding: 0 2px; }
 .cal-root .cal-cap-btn { width: 40px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--c-t1); transition: transform .18s cubic-bezier(.2,.9,.3,1.4); }
 .cal-root .cal-head { position: relative; height: 60px; display: flex; align-items: center; padding: 0 20px; background: var(--c-head); flex-shrink: 0; z-index: 3; }
-.cal-root .cal-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 3px; height: 44px; padding: 0 8px;
-  font-size: 18px; font-weight: 700; color: var(--c-t1); white-space: nowrap; letter-spacing: -0.5px; transition: opacity .15s ease; }
+/* 달 제목 = 왼쪽(261221 사장 "10월 이게 가운데 — 좌측에") */
+.cal-root .cal-title { display: flex; align-items: center; gap: 3px; height: 44px; padding: 0; margin-left: -1px; border: 0; background: none;
+  font-size: 21px; font-weight: 700; color: var(--c-t1); white-space: nowrap; letter-spacing: -0.6px; transition: opacity .15s ease; }
+/* 머리 오른쪽 달력·알림·메뉴 = 바탕 없는 아이콘(261221 사장 "fill 알약으로 묶여 있는데 풀어줘") */
+.cal-root .cal-ibtn { width: 40px; height: 44px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; color: var(--c-t1); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: transform .18s cubic-bezier(.2,.9,.3,1.4), opacity .15s ease; }
+.cal-root .cal-ibtn:active { transform: scale(.86); opacity: .6; }
 .cal-root .cal-title:active { opacity: .55; }
 .cal-root .cal-dow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: 24px; align-items: center; background: var(--c-head); flex-shrink: 0;
   box-shadow: 0 1px 0 var(--c-line); position: relative; z-index: 2; }
@@ -110,7 +115,7 @@ export const CAL_CSS = `
   background: color-mix(in srgb, var(--c-blue) 14%, transparent); vertical-align: 1px; margin-left: 5px; }
 
 /* ── 덮개(서랍·스피드다이얼·시트·폼) ── */
-.cal-layer { position: fixed; inset: 0; z-index: 140; }
+.cal-layer { position: fixed; inset: 0; z-index: 140; overflow: clip; overscroll-behavior: none; }
 .cal-root .cal-scrim { position: absolute; inset: 0; background: var(--c-scrim); opacity: 0; transition: opacity .28s ease; }
 .cal-root .cal-scrim.on { opacity: 1; }
 .cal-root .cal-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: calc(100% - 60px); max-width: 420px; background: var(--c-panel); display: flex; flex-direction: column;
@@ -151,14 +156,16 @@ export const CAL_CSS = `
 .cal-root .cal-dial-item:active i { transform: scale(.9); }
 
 .cal-root .cal-bsheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--c-panel); border-radius: 20px 20px 0 0; transform: translateY(100%);
-  transition: transform .38s cubic-bezier(.2,.9,.25,1); padding-bottom: var(--cal-sab, env(safe-area-inset-bottom, 0px)); max-height: calc(100% - 48px); display: flex; flex-direction: column; will-change: transform; }
+  transition: transform .38s cubic-bezier(.2,.9,.25,1); padding-bottom: var(--cal-sab, env(safe-area-inset-bottom, 0px)); max-height: calc(100% - 48px); display: flex; flex-direction: column; will-change: transform; overflow-x: clip; touch-action: pan-y; }
 .cal-root .cal-bsheet.on { transform: none; }
 .cal-root .cal-bsheet.drag { transition: none; }
-.cal-root .cal-confirm { display: flex; align-items: center; justify-content: center; height: 46px; margin: 0 16px 16px; border-radius: 6px; background: var(--c-confirm); color: var(--c-on-confirm);
-  font-size: 15px; font-weight: 600; transition: transform .12s ease, filter .12s ease; width: calc(100% - 32px); }
+/* 모달 버튼 = 프리티풀 공통(56 · r17 · 17/600 · 보조 = 연한 파랑 — 261221 사장 견본) */
+.cal-root .cal-confirm { display: flex; align-items: center; justify-content: center; height: 56px; margin: 0 16px 16px; border-radius: 17px; background: var(--c-confirm); color: var(--c-on-confirm);
+  font-size: 17px; font-weight: 600; letter-spacing: -0.2px; transition: transform .12s ease, filter .12s ease; width: calc(100% - 32px); }
 .cal-root .cal-confirm:active { transform: scale(.98); filter: brightness(.94); }
 .cal-root .cal-confirm:disabled { opacity: .5; }
-.cal-root .cal-sub-btn { display: flex; align-items: center; justify-content: center; height: 46px; margin: 0 16px 10px; width: calc(100% - 32px); border-radius: 6px; font-size: 15px; font-weight: 600; color: var(--c-t2); background: var(--c-band); }
+.cal-root .cal-sub-btn { display: flex; align-items: center; justify-content: center; height: 56px; margin: 0 16px 10px; width: calc(100% - 32px); border-radius: 17px; font-size: 17px; font-weight: 600; letter-spacing: -0.2px; color: #1B64DA; background: #E8F3FF; }
+.cal-root.oc-night .cal-sub-btn { color: #8AB8FF; background: #1A2C47; }
 
 /* 바퀴 */
 .cal-root .cal-wheel { position: relative; height: 212px; display: flex; justify-content: center; gap: 4px; margin: 0 0 17px; touch-action: none; overflow: hidden; }

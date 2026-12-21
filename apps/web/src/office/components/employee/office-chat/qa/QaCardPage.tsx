@@ -377,7 +377,7 @@ export function QaCardPage({ employeeId, id, seed, canHandoff, onClose, onChange
                         )
                       })}
                     </div>
-                    <button type="button" className="k-press" onClick={c} style={{ width: '100%', height: 50, marginTop: 18, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', fontSize: 15.5, fontWeight: 700 }}>닫기</button>
+                    <button type="button" className="k-press" onClick={c} style={{ width: '100%', height: 56, marginTop: 18, borderRadius: 17, border: 0, background: 'var(--k-btn2)', color: 'var(--k-on-btn2)', fontSize: 17, fontWeight: 600 }}>닫기</button>
                   </div>
                 )}
               </KSheet>
@@ -401,12 +401,12 @@ export function QaCardPage({ employeeId, id, seed, canHandoff, onClose, onChange
                     <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>이 항목을 지울까요?</div>
                     <div style={{ fontSize: 14, color: 'var(--k-t3)', marginTop: 6, lineHeight: 1.55, whiteSpace: 'pre-line' }}>{card.source === 'manual' ? '보드에서 사라져요.' : '보드에서 사라지고 다시 올라오지 않아요.\n원래 이슈·작업은 그대로예요.'}</div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-                      <button type="button" className="k-press" onClick={c} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', fontSize: 15.5, fontWeight: 700 }}>취소</button>
+                      <button type="button" className="k-press" onClick={c} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: 'var(--k-btn2)', color: 'var(--k-on-btn2)', fontSize: 17, fontWeight: 600 }}>취소</button>
                       <button type="button" className="k-press" onClick={async () => {
                         const r = await officeCall(employeeId, 'qa_delete', { id: card.id })
                         if (!r.data?.ok) { toast(r.data?.error ?? '지우지 못했어요'); return }
                         c(); onDeleted(card.id); window.setTimeout(close, 160)
-                      }} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-red)', color: '#FFFFFF', fontSize: 15.5, fontWeight: 700 }}>지우기</button>
+                      }} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: '#F04452', color: '#FFFFFF', fontSize: 17, fontWeight: 600 }}>지우기</button>
                     </div>
                   </div>
                 )}
@@ -624,14 +624,14 @@ function HandoffSheet({ employeeId, card, onClose, onDone, toast }: { employeeId
             <textarea className="qa-in" value={text} onChange={(e) => setText(e.target.value)} maxLength={QA_LIMITS.edited} rows={12} aria-label="작업 지시 내용" style={{ fontSize: 16, lineHeight: 1.55 }} />
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-            <button type="button" className="k-press" onClick={close} style={{ flex: 1, height: 52, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', fontSize: 16, fontWeight: 700 }}>취소</button>
+            <button type="button" className="k-press" onClick={close} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: 'var(--k-btn2)', color: 'var(--k-on-btn2)', fontSize: 17, fontWeight: 600 }}>취소</button>
             <button type="button" className="k-press" disabled={busy || !text.trim()} onClick={async () => {
               setBusy(true)
               const edited = text.trim() !== base.trim() ? text.trim() : undefined
               const r = await officeCall<{ card: QaCard | null }>(employeeId, 'qa_handoff', { id: card.id, ...(edited ? { edited } : {}) }, 30_000)
               setBusy(false)
               if (r.data?.ok && r.data.card) { onDone(r.data.card); close() } else toast(r.data?.error ?? '넘기지 못했어요')
-            }} style={{ flex: 2, height: 52, borderRadius: 14, border: 0, background: 'var(--k-mine)', color: '#FFFFFF', fontSize: 16, fontWeight: 700, opacity: busy || !text.trim() ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            }} style={{ flex: 2, height: 56, borderRadius: 17, border: 0, background: 'var(--k-mine)', color: '#FFFFFF', fontSize: 17, fontWeight: 600, opacity: busy || !text.trim() ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
               {busy && <Spinner size={14} color="#FFFFFF" />}맡기기
             </button>
           </div>
@@ -687,8 +687,8 @@ function PhotoViewer({ photo, maxN, onClose, onNumber, onNote, onDelete }: {
             <div style={{ padding: '6px 22px 16px', textAlign: 'center' }}>
               <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>이 사진을 뺄까요?</div>
               <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-                <button type="button" className="k-press" onClick={c} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', fontSize: 15.5, fontWeight: 700 }}>취소</button>
-                <button type="button" className="k-press" onClick={() => { c(); window.setTimeout(onDelete, 120) }} style={{ flex: 1, height: 50, borderRadius: 14, border: 0, background: 'var(--k-red)', color: '#FFFFFF', fontSize: 15.5, fontWeight: 700 }}>빼기</button>
+                <button type="button" className="k-press" onClick={c} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: 'var(--k-btn2)', color: 'var(--k-on-btn2)', fontSize: 17, fontWeight: 600 }}>취소</button>
+                <button type="button" className="k-press" onClick={() => { c(); window.setTimeout(onDelete, 120) }} style={{ flex: 1, height: 56, borderRadius: 17, border: 0, background: '#F04452', color: '#FFFFFF', fontSize: 17, fontWeight: 600 }}>빼기</button>
               </div>
             </div>
           )}
