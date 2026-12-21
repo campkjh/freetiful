@@ -752,7 +752,7 @@ async function actSourceAdd(db: DiDb, v: Viewer, body: Record<string, unknown>):
   const r = await q(db, `insert into office.office_ws_sources (exec_role, kind, drive_id, title, url, added_by) values ($1, $2, $3, $4, $5, $6)
                          on conflict (exec_role, drive_id) where deleted_at is null do update set title = excluded.title, url = excluded.url
                          returning id, exec_role, kind, drive_id, title, url, created_at`,
-    [role, f.kind, id, String(f.title ?? '').slice(0, 300), String(f.url ?? ''), v.id])
+    [role, f.kind, f.id ? String(f.id) : id, String(f.title ?? '').slice(0, 300), String(f.url ?? ''), v.id])
   const src = sourceOf(r.rows[0])
   lastResolved.delete(src.id)
   await resolveSources(db, br, [src], true)

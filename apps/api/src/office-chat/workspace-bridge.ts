@@ -46,7 +46,7 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 function handle_(req) {
   switch (req.op) {
     case 'ping': return { ok: true, email: Session.getEffectiveUser().getEmail(), tz: Session.getScriptTimeZone() };
-    case 'file': return { ok: true, file: info_(DriveApp.getFileById(req.id), null) };
+    case 'file': return file_(req.id);
     case 'list': return list_(req.folderId);
     case 'sheets_in': return sheetsIn_(req.folderId, Math.min(Number(req.depth) || 3, 4));
     case 'meta': return meta_(req.ids || []);
@@ -64,6 +64,25 @@ function kindOf_(mime) {
   if (mime === MimeType.MICROSOFT_EXCEL || mime === MimeType.MICROSOFT_EXCEL_LEGACY || String(mime).indexOf('spreadsheetml') >= 0) return 'excel';
   return 'other';
 }
+var SHORTCUT = 'application/vnd.google-apps.shortcut';
+/** 바로가기면 원본으로 — { f } 파일 · { folder } 폴더 · null = 휴지통·못 엶 */
+function target_(f) {
+  if (f.isTrashed()) return null;
+  if (f.getMimeType() !== SHORTCUT) return { f: f };
+  try {
+    var id = f.getTargetId();
+    if (f.getTargetMimeType() === MimeType.FOLDER) { var fo = DriveApp.getFolderById(id); return fo.isTrashed() ? null : { folder: fo }; }
+    var t = DriveApp.getFileById(id);
+    return t.isTrashed() ? null : { f: t };
+  } catch (x) { return null; }
+}
+function file_(id) {
+  var t;
+  try { t = target_(DriveApp.getFileById(id)); } catch (x) { t = null; }
+  if (!t) { try { var fo = DriveApp.getFolderById(id); if (!fo.isTrashed()) t = { folder: fo }; } catch (y) { t = null; } }
+  if (!t) throw new Error('NOT_FOUND');
+  return { ok: true, file: t.folder ? folderInfo_(t.folder) : info_(t.f, null) };
+}
 function info_(f, folder) {
   return { id: f.getId(), title: f.getName(), kind: kindOf_(f.getMimeType()), url: f.getUrl(), updated: f.getLastUpdated().toISOString(), folder: folder };
 }
@@ -76,19 +95,38 @@ function list_(folderId) {
   var items = [];
   var fs = folder.getFolders();
   while (fs.hasNext() && items.length < 300) { var fo = fs.next(); if (!fo.isTrashed()) items.push(folderInfo_(fo)); }
-  var files = folder.getFiles();
-  while (files.hasNext() && items.length < 600) { var fi = files.next(); if (!fi.isTrashed()) items.push(info_(fi, null)); }
+  var files = folder.getFiles(), seen = {};
+  while (files.hasNext() && items.length < 600) {
+    var t = target_(files.next());
+    if (!t) continue;
+    var it = t.folder ? folderInfo_(t.folder) : info_(t.f, null);
+    if (seen[it.id]) continue;
+    seen[it.id] = 1; items.push(it);
+  }
   return { ok: true, folder: { id: folder.getId(), title: folder.getName(), url: folder.getUrl() }, items: items };
 }
 
 function sheetsIn_(folderId, depth) {
-  var out = [];
+  var out = [], seen = {}, walked = {};
+  var add = function (f, path) { if (!seen[f.getId()]) { seen[f.getId()] = 1; out.push(info_(f, path || null)); } };
   var walk = function (folder, path, d) {
+    if (walked[folder.getId()]) return;
+    walked[folder.getId()] = 1;
     var files = folder.getFilesByType(MimeType.GOOGLE_SHEETS);
-    while (files.hasNext() && out.length < 200) { var fi = files.next(); if (!fi.isTrashed()) out.push(info_(fi, path || null)); }
+    while (files.hasNext() && out.length < 200) { var fi = files.next(); if (!fi.isTrashed()) add(fi, path); }
+    // 바로가기 — 원본이 시트면 넣고, 폴더면 안으로(한 번씩만)
+    var subFolders = [];
+    var links = folder.getFilesByType(SHORTCUT);
+    while (links.hasNext() && out.length < 200) {
+      var t = target_(links.next());
+      if (!t) continue;
+      if (t.folder) subFolders.push(t.folder);
+      else if (t.f.getMimeType() === MimeType.GOOGLE_SHEETS) add(t.f, path);
+    }
     if (d <= 1) return;
     var subs = folder.getFolders();
-    while (subs.hasNext() && out.length < 200) { var s = subs.next(); if (!s.isTrashed()) walk(s, path ? path + ' › ' + s.getName() : s.getName(), d - 1); }
+    while (subs.hasNext()) { var s = subs.next(); if (!s.isTrashed()) subFolders.push(s); }
+    for (var i = 0; i < subFolders.length && out.length < 200; i++) walk(subFolders[i], path ? path + ' › ' + subFolders[i].getName() : subFolders[i].getName(), d - 1);
   };
   var root = DriveApp.getFolderById(folderId);
   walk(root, '', depth);
