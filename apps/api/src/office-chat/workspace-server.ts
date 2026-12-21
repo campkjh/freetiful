@@ -90,7 +90,7 @@ const bridgeView = (st: Settings | null) => ({ connected: !!st?.url, email: st?.
 
 async function noteBridgeError(db: DiQueryable, e: unknown) {
   if (!(e instanceof BridgeError)) return
-  if (!['BRIDGE_HTML', 'BRIDGE_SECRET', 'BRIDGE_DOWN'].includes(e.code)) return
+  if (!['BRIDGE_HTML', 'BRIDGE_SECRET', 'BRIDGE_DOWN', 'BRIDGE_UNCLAIMED'].includes(e.code)) return
   await q(db, `update office.office_ws_settings set last_error = $1, checked_at = now() where id = 1`, [e.message]).catch(() => {})
 }
 
@@ -556,7 +556,7 @@ async function actRowDelete(db: DiDb, v: Viewer, body: Record<string, unknown>):
 async function actSetup(db: DiDb): Promise<Response> {
   const st = await settingsOf(db, true)
   if (!st) return NOT_READY()
-  return json(200, { ok: true, bridge: bridgeView(st), script: bridgeScript(st.secret), sources: (await sourcesOf(db)).map((s) => ({ ...s, added_at: s.added_at ?? '' })) })
+  return json(200, { ok: true, bridge: bridgeView(st), script: bridgeScript(), sources: (await sourcesOf(db)).map((s) => ({ ...s, added_at: s.added_at ?? '' })) })
 }
 
 async function actConnect(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {
@@ -564,9 +564,21 @@ async function actConnect(db: DiDb, v: Viewer, body: Record<string, unknown>): P
   if (!BRIDGE_URL_RE.test(url)) return json(400, { ok: false, code: 'BAD_URL', error: '웹 앱 주소(https://script.google.com/macros/s/…/exec)를 붙여 주세요' })
   const st = await settingsOf(db, true)
   if (!st) return NOT_READY()
-  const ping = await callBridge<{ email?: string }>({ url, secret: st.secret }, 'ping', {}, 30_000)
-  const email = ping.email ? String(ping.email).slice(0, 200) : null
-  await q(db, `update office.office_ws_settings set bridge_url = $1, bridge_email = $2, checked_at = now(), last_error = null, updated_by = $3, updated_at = now() where id = 1`, [url, email, v.id])
+  // 같은 다리를 다시 넣는 경우 = 지금 비밀값으로 통하면 그대로 · 아니면 처음 연결(claim — 다리가 만든 비밀값을 한 번 받아 온다)
+  let secret = st.secret
+  let ping: { email?: string } | null = null
+  try {
+    ping = await callBridge<{ email?: string }>({ url, secret }, 'ping', {}, 30_000)
+  } catch (e) {
+    if (!(e instanceof BridgeError) || (e.code !== 'BRIDGE_UNCLAIMED' && e.code !== 'BRIDGE_SECRET')) throw e
+    if (e.code === 'BRIDGE_SECRET') throw new BridgeError('BRIDGE_CLAIMED', '이 다리는 이미 다른 곳과 연결됐어요 — 스크립트 편집기에서 resetLink_ 를 한 번 실행한 뒤 다시 연결해 주세요')
+    const got = await callBridge<{ secret?: string; email?: string }>({ url, secret: '' }, 'claim', {}, 30_000)
+    if (typeof got.secret !== 'string' || !/^[0-9a-f]{32,128}$/.test(got.secret)) throw new BridgeError('BRIDGE_ERROR', '구글 다리가 비밀값을 주지 않았어요')
+    secret = got.secret
+    ping = await callBridge<{ email?: string }>({ url, secret }, 'ping', {}, 30_000)
+  }
+  const email = ping?.email ? String(ping.email).slice(0, 200) : null
+  await q(db, `update office.office_ws_settings set bridge_url = $1, bridge_secret = $4, bridge_email = $2, checked_at = now(), last_error = null, updated_by = $3, updated_at = now() where id = 1`, [url, email, v.id, secret])
   return json(200, { ok: true, bridge: bridgeView(await settingsOf(db)) })
 }
 

@@ -4,7 +4,7 @@
  *  1) 다리(Apps Script 웹 앱) 연결: 업무용 구글 계정으로 코드 붙여 넣기 → 웹 앱 배포 → 주소 붙여 넣기 → 연결(서버가 ping 으로 확인)
  *  2) 직함마다 폴더·시트 등록: 드라이브에서 고르기(폴더 들어가기) 또는 주소 붙여 넣기 — 폴더면 그 안 시트를 전부 찾아 둔다
  *  3) 지금 동기화(시트 다시 읽기 + 캘린더 반영)
- * 비밀값(다리 코드)은 화면에 펼쳐 보이지 않고 복사만 한다.
+ * 다리 코드엔 비밀값이 없다(처음 [연결] 때 서버가 다리에서 한 번 받아 간다) — 화면엔 펼치지 않고 복사만.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -158,7 +158,7 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
                       <button type="button" className="ws-chip soft on" style={{ marginTop: 8 }} onClick={() => void copyScript()}>
                         <TossIcon name="copy" size={14} />다리 코드 복사 · {data.script.split('\n').length}줄
                       </button>
-                      <div style={{ marginTop: 6, fontSize: 12, color: 'var(--oc-t4)' }}>코드 안에 연결 비밀값이 있어요. 다른 곳에 올리지 마세요.</div>
+                      <div style={{ marginTop: 6, fontSize: 12, color: 'var(--oc-t4)' }}>비밀값은 처음 [연결]할 때 서버가 받아 가요. 다시 연결하려면 스크립트 편집기에서 resetLink_ 를 한 번 실행하세요.</div>
                     </div>
                   </div>
                   <div className="ws-step">

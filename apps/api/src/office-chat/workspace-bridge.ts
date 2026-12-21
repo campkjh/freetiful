@@ -1,27 +1,45 @@
 /**
  * 사내 워크스페이스 구글 '다리'(261221) — 업무용 구글 계정에 붙이는 Apps Script 웹 앱 코드 + 서버에서 부르는 법.
  *  · 사람이 script.google.com 에 붙여 넣고 '웹 앱(실행: 나 · 액세스: 모든 사용자)'으로 배포 → 그 주소를 앱 설정에 넣는다.
- *  · 다리는 그 계정 권한으로 드라이브 구글 시트를 읽고(표시 값 · 날짜 · 수식 칸) 고친다. 모든 요청은 비밀값(SECRET)이 맞아야.
+ *  · 다리는 그 계정 권한으로 드라이브 구글 시트를 읽고(표시 값 · 날짜 · 수식 칸) 고친다. 모든 요청은 비밀값이 맞아야.
+ *  · 비밀값은 코드에 없다(사람·AI 가 비밀을 옮겨 붙이지 않게) — 배포 뒤 서버가 처음 연결할 때 'claim' 으로 다리가 만든 값을 한 번 받아 간다.
+ *    그 뒤 claim 은 막힌다(CLAIMED). 다시 연결하려면 스크립트 편집기에서 resetLink_ 를 한 번 실행.
  *  · 고치기는 '고치기 전 값(expect)'이 지금 시트와 같을 때만 — 누가 먼저 고쳤으면 CONFLICT 로 지금 줄을 돌려준다.
  *  · 수식 칸은 고치지 않는다(FORMULA) · '=' 로 시작하는 글은 글자로 넣는다(수식 끼워 넣기 막기).
  */
 
-/** Apps Script 코드(비밀값을 박아 넣은 것) */
-export function bridgeScript(secret: string): string {
+/** Apps Script 코드(비밀값 없음 — 누구에게 보여도 된다) */
+export function bridgeScript(): string {
   return `/**
  * 프리티풀 사내 워크스페이스 다리 — 이 구글 계정 드라이브의 구글 시트를 프리티풀 사내 앱이 보고 고칠 수 있게 합니다.
  * 배포: 오른쪽 위 [배포] › [새 배포] › 유형 '웹 앱' › 실행: 나 · 액세스 권한: 모든 사용자 › [배포] → 권한 승인 → 웹 앱 주소 복사.
- * 아래 SECRET 은 프리티풀 서버와 맞춘 값이라 바꾸면 연결이 끊어집니다.
+ * 비밀값은 프리티풀 서버가 처음 연결할 때 한 번 받아 갑니다(코드에 없음). 다시 연결하려면 resetLink_ 를 한 번 실행하세요.
  */
-const SECRET = '${secret}';
 const MAX_ROWS = 1500, MAX_COLS = 30, MAX_SHEETS = 12;
 
 function doPost(e) {
   var req;
   try { req = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, error: 'BAD_JSON' }); }
-  if (!req || req.secret !== SECRET) return out_({ ok: false, error: 'FORBIDDEN' });
+  if (!req) return out_({ ok: false, error: 'BAD_JSON' });
+  var props = PropertiesService.getScriptProperties();
+  if (req.op === 'claim') return out_(claim_(props));
+  var secret = props.getProperty('FT_SECRET');
+  if (!secret) return out_({ ok: false, error: 'NOT_CLAIMED' });
+  if (req.secret !== secret) return out_({ ok: false, error: 'FORBIDDEN' });
   try { return out_(handle_(req)); } catch (x) { return out_({ ok: false, error: String((x && x.message) || x).slice(0, 300) }); }
 }
+/** 처음 한 번만 — 비밀값을 만들어 서버에 준다 */
+function claim_(props) {
+  var lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    if (props.getProperty('FT_SECRET')) return { ok: false, error: 'CLAIMED' };
+    var secret = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    props.setProperty('FT_SECRET', secret);
+    return { ok: true, secret: secret, email: Session.getEffectiveUser().getEmail() };
+  } finally { lock.releaseLock(); }
+}
+/** 다시 연결할 때 편집기에서 한 번 실행(서버가 받아 간 비밀값을 지움) */
+function resetLink_() { PropertiesService.getScriptProperties().deleteProperty('FT_SECRET'); }
 function doGet() { return out_({ ok: true, app: 'freetiful-workspace' }); }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
@@ -203,7 +221,9 @@ export async function callBridge<T extends Record<string, unknown>>(st: BridgeSe
   }
   if (j.ok !== true) {
     const err = String(j.error ?? 'ERROR')
-    if (err === 'FORBIDDEN') throw new BridgeError('BRIDGE_SECRET', '구글 다리의 비밀값이 달라요 — 설정에서 스크립트를 다시 복사해 붙여 주세요')
+    if (err === 'FORBIDDEN') throw new BridgeError('BRIDGE_SECRET', '구글 다리와 비밀값이 맞지 않아요 — 설정에서 다시 연결해 주세요')
+    if (err === 'NOT_CLAIMED') throw new BridgeError('BRIDGE_UNCLAIMED', '구글 다리가 아직 연결 전이에요 — 설정에서 [연결]을 눌러 주세요')
+    if (err === 'CLAIMED') throw new BridgeError('BRIDGE_CLAIMED', '이 다리는 이미 다른 곳과 연결됐어요 — 스크립트 편집기에서 resetLink_ 를 한 번 실행한 뒤 다시 연결해 주세요')
     if (err === 'CONFLICT' || err === 'FORMULA') return j as T
     if (/NO_SHEET/.test(err)) throw new BridgeError('NO_SHEET', '시트 탭을 찾지 못했어요 — 이름이 바뀌었을 수 있어요')
     if (/not found|찾을 수 없|No item with the given ID|Requested entity was not found/i.test(err)) throw new BridgeError('NOT_FOUND', '드라이브에서 찾지 못했어요(지웠거나 권한 없음)')
