@@ -70,6 +70,11 @@ export const WS_CSS = `
 .ws-search { position: relative; }
 .ws-search input { width: 100%; height: 46px; border-radius: 14px; border: 0; background: var(--oc-fill); color: var(--oc-t1); font-size: 16px; padding: 0 14px 0 40px; outline: none; caret-color: var(--ws-blue); }
 .ws-search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--oc-t3); }
+/* 모달 아래 줄 휴지통(261222 사장 견본 — 회색 아이콘만 · 한 번 누르면 빨강 = 확인 중 · 색은 인라인: .oc-root button 의 color:inherit 가 이김) · 지우기 확정 = 빨강 채움 */
+.ws-del-ibtn { flex: none; width: 48px; height: 56px; margin-right: 2px; border: 0; border-radius: 17px; background: transparent; color: var(--oc-t3); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .12s ease, color .15s ease, background-color .15s ease; }
+.ws-del-ibtn:active:not(:disabled) { background: var(--oc-fill); }
+.ws-del-ibtn:disabled { opacity: .45; cursor: default; }
+.oc-btn.ws-del-fill { background: var(--oc-red); color: #FFFFFF; }
 .ws-note { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--oc-fill); color: var(--oc-t2); font-size: 13.5px; line-height: 1.5; }
 /* 줄 추가 = 동그란 + 단추(261221 사장 "+ 줄 추가 말고 + 동그라미") */
 /* 사진첩 표지(직함 홈 줄 · MediaView AlbumCover) */

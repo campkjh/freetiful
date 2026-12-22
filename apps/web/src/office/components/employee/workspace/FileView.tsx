@@ -469,20 +469,29 @@ export function RowEditor({ fileId, sheet, row, editable, canDelete, fileUrl, pr
             ))}
           </div>
 
-          {/* 저장 줄 = 시트 아래에 붙어 있다(칸이 많아도 스크롤 없이 저장) */}
-          <div style={{ display: 'flex', gap: 8, position: 'sticky', bottom: 'calc(-20px - env(safe-area-inset-bottom, 0px))', zIndex: 2, marginTop: 14, marginBottom: 'calc(-20px - env(safe-area-inset-bottom, 0px))', paddingTop: 12, paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', background: 'linear-gradient(to bottom, transparent, var(--oc-card) 12px)' }}>
-            {canDelete && editable && (
-              <button type="button" className="oc-btn danger oc-press" style={{ flex: confirmDel ? 1.4 : 'none', width: confirmDel ? undefined : 64, padding: confirmDel ? '0 12px' : 0 }}
-                disabled={saving} onClick={() => void del(close)} aria-label="줄 지우기">
-                {confirmDel ? '한 번 더 누르면 지워요' : <TossIcon name="bin" size={22} />}
+          {/* 저장 줄 = 시트 아래에 붙어 있다(칸이 많아도 스크롤 없이 저장)
+              261222 사장 견본: [휴지통 아이콘] [닫기 · 연한 파랑] [저장 · 파랑] — 휴지통 한 번 = [취소] [지우기 · 빨강] 으로 바뀌어 한 번 더 확인 */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'sticky', bottom: 'calc(-20px - env(safe-area-inset-bottom, 0px))', zIndex: 2, marginTop: 14, marginBottom: 'calc(-20px - env(safe-area-inset-bottom, 0px))', paddingTop: 12, paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', background: 'linear-gradient(to bottom, transparent, var(--oc-card) 12px)' }}>
+            {!!row && canDelete && editable && (
+              <button type="button" className="ws-del-ibtn oc-press" data-on={confirmDel ? '1' : undefined}
+                style={{ color: confirmDel ? 'var(--oc-red)' : 'var(--oc-t3)' }} disabled={saving} onClick={() => void del(close)} aria-label={confirmDel ? '한 번 더 누르면 줄을 지워요' : '줄 지우기'}>
+                <TossIcon name="bin" size={24} />
               </button>
             )}
-            {editable ? (
-              <button type="button" className="oc-btn primary oc-press" disabled={saving || (!!row && changed.length === 0)} onClick={() => void save(close)}>
-                {saving ? '저장 중…' : row ? (changed.length ? `${changed.length}칸 저장` : '바뀐 게 없어요') : '추가하기'}
-              </button>
+            {confirmDel ? (
+              <>
+                <button type="button" className="oc-btn secondary oc-press" disabled={saving} onClick={() => setConfirmDel(false)}>취소</button>
+                <button type="button" className="oc-btn ws-del-fill oc-press" disabled={saving} onClick={() => void del(close)}>{saving ? '지우는 중…' : '지우기'}</button>
+              </>
             ) : (
-              <button type="button" className="oc-btn secondary oc-press" onClick={close}>닫기</button>
+              <>
+                <button type="button" className="oc-btn secondary oc-press" onClick={close}>닫기</button>
+                {editable && (
+                  <button type="button" className="oc-btn primary oc-press" disabled={saving || (!!row && changed.length === 0)} onClick={() => void save(close)}>
+                    {saving ? '저장 중…' : row ? '저장' : '추가하기'}
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
