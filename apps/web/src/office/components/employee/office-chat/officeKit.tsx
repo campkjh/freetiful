@@ -75,6 +75,9 @@ export const OFFICE_CSS = `
 .oc-night .oc-btn.secondary:active:not(:disabled) { background: #22385A; }
 .oc-btn.danger { background: var(--oc-red-soft); color: var(--oc-red); }
 .oc-btn.sm { height: 44px; border-radius: 13px; font-size: 15px; }
+/* .oc-root button 의 font:inherit(특정도 0,1,1)가 .oc-btn 크기·굵기를 덮어 16px·400 으로 나오던 것 바로잡기(261222 사장 "모달 버튼 글씨 너무 얇아 · 적어도 600") */
+.oc-root .oc-btn { font-size: 17px; font-weight: 600; }
+.oc-root .oc-btn.sm { font-size: 15px; }
 .oc-field { width: 100%; height: 52px; font-size: 16px; padding: 0 16px; border-radius: 14px; border: 1.5px solid transparent; background: var(--oc-input); color: var(--oc-t1); outline: none; transition: border-color .15s ease, background-color .15s ease; }
 .oc-field:focus { border-color: var(--oc-accent-fill); background: var(--oc-card); }
 .oc-rise { animation: ocRise .42s cubic-bezier(.16,1,.3,1) both; }

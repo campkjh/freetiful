@@ -54,6 +54,9 @@ function rangeOf(anchor: string): { from: string; to: string } {
   return { from: addDays(`${addMonths(anchor, -1)}-01`, -7), to: addDays(`${addMonths(anchor, 2)}-01`, 13) }
 }
 
+/** 시트 줄 상세로 갔다 돌아올 때 되살릴 캘린더 자리(세션 · 30분) */
+const CAL_BACK_KEY = 'oc-cal-back-v1'
+
 export default function OfficeCalendarScreen({ session }: { session: EmployeeSession }) {
   const cls = useOcClass()
   const night = cls.includes('oc-night')
@@ -201,6 +204,23 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
       { stiffness: 330, damping: 33 })
   }, [setP])
   useEffect(() => () => stopAnim.current?.(), [])
+  // 시트 줄 상세(워크스페이스)에서 돌아옴 = 보던 달·날·펼친 날 목록 그대로 + 저장이 캘린더에 맞춰지는 틈(서버 1.5초) 뒤 한 번 더 읽기
+  const loadLatest = useLatest(load)
+  useLayoutEffect(() => {
+    let saved: { month?: unknown; selected?: unknown; compact?: unknown; at?: unknown } | null = null
+    try {
+      saved = JSON.parse(window.sessionStorage.getItem(CAL_BACK_KEY) ?? 'null')
+      window.sessionStorage.removeItem(CAL_BACK_KEY)
+    } catch { saved = null }
+    if (!saved || typeof saved.at !== 'number' || Date.now() - saved.at > 30 * 60_000) return
+    /* eslint-disable react-hooks/set-state-in-effect -- 돌아올 때 한 번 되살리기(그리기 전에) */
+    if (typeof saved.month === 'string' && /^\d{4}-\d{2}$/.test(saved.month)) setMonth(saved.month)
+    if (typeof saved.selected === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved.selected)) setSelected(saved.selected)
+    if (saved.compact === true) { pRef.current = 1; setP(1); setCompact(true); setSheetOn(true) }
+    /* eslint-enable react-hooks/set-state-in-effect */
+    const t = window.setTimeout(() => { void loadLatest.current() }, 2500)
+    return () => window.clearTimeout(t)
+  }, [setP, loadLatest])
   // 날 시트가 올라와 있는 동안 = 프리티풀 iOS 앱 아래 탭바를 내린다(261221 사장 "해당 일을 클릭할 때 네비게이션바가 살짝 숨겨졌다가")
   //  · 앱(ViewController overlayOpen)은 보이는 [aria-modal=true] 가 있으면 탭바를 스프링으로 내리고, 없어지면 올린다 → 아래 표시 조각
   //  · html[data-ft-nav-tuck] = 사내 칸(OfficeTab)이 탭바 자리까지 늘어 시트가 화면 끝까지 닿는다(iOS 앱만 · 웹 탭은 그대로)
@@ -277,7 +297,9 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
   const openSheetRow = (e: OfficeEvent) => {
     const ws = e.ws
     if (!ws) { toast('워크스페이스 시트에서 온 일정이에요'); return }
-    const q = new URLSearchParams({ office: 'workspace', ws_file: ws.file_id, ws_sheet: ws.sheet, ws_r: String(ws.r) })
+    // 상세를 닫으면 캘린더로 돌아온다(ws_back · 261222 사장) — 보던 달·날·펼친 날 목록은 세션에 맡겨 두고 돌아와서 그대로
+    try { window.sessionStorage.setItem(CAL_BACK_KEY, JSON.stringify({ month, selected, compact, at: Date.now() })) } catch { /* 못 맡겨도 그만 */ }
+    const q = new URLSearchParams({ office: 'workspace', ws_file: ws.file_id, ws_sheet: ws.sheet, ws_r: String(ws.r), ws_back: '1' })
     router.push(`/chat?${q.toString()}`)
   }
   const openEvent = (e: OfficeEvent) => {

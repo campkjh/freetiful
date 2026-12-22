@@ -26,6 +26,8 @@ export const WS_CSS = `
 .ws-chip.on { background: var(--oc-t1); color: var(--oc-bg); font-weight: 700; }
 .ws-chip.soft { height: 30px; padding: 0 12px; font-size: 13.5px; border-radius: 15px; }
 .ws-chip.soft.on { background: var(--ws-blue-soft); color: var(--ws-blue); }
+/* 모달 안 칩(캘린더 [+] 시트 고르기 탭 등) — .oc-root button 의 font:inherit 에 굵기가 400 으로 눌리던 것(261222) */
+.oc-sheet .ws-chip:not(.on) { font-weight: 600; }
 .ws-ibtn { width: 38px; height: 38px; border-radius: 19px; border: 0; background: var(--oc-fill); color: var(--oc-t2); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; transition: transform .12s ease; }
 .ws-ibtn:active { transform: scale(.9); }
 .ws-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px calc(28px + env(safe-area-inset-bottom, 0px)); }

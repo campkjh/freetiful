@@ -8,7 +8,7 @@
  *  · 새로고침 단추 없음 — 서버가 보관본으로 바로 답하고 뒤에서 구글과 맞춰 본다(checking) → 몇 초 뒤 조용히 다시 묻는다
  *  · 사진·영상 = 직함에 '사진첩'(드라이브 폴더)을 넣으면 직함 홈 맨 아래 줄 → 누르면 사진첩 판(MediaView — 격자 · 크게 보기 · 영상 재생)
  *  · 시트를 누르면 화면 전체 판(FileView) — 줄 = 카드, 누르면 아래 시트에서 바로 고침(구글 시트에 그대로 저장)
- *  · 캘린더 딥링크 /chat?office=workspace&ws_file=…&ws_sheet=…&ws_r=… → 그 줄을 바로 연다
+ *  · 캘린더 딥링크 /chat?office=workspace&ws_file=…&ws_sheet=…&ws_r=…(&ws_back=1) → 그 줄을 바로 연다 · ws_back 이면 닫을 때 캘린더로 돌아간다
  *  · 채팅 업로드 알림 [바로가기] /chat?office=workspace&ws_m=사진첩(&ws_f=하위 폴더&ws_t=폴더 열쇠) → 그 사진첩(폴더)을 바로 연다
  * 데이터·권한 판정은 서버(ws_*) — 화면은 숨김만 한다.
  */
@@ -48,7 +48,7 @@ function readDeepLink(): { file_id: string; focus: FileFocus | null } | null {
   if (!file_id) return null
   const sheet = q.get('ws_sheet')
   const r = Number(q.get('ws_r'))
-  return { file_id, focus: sheet && Number.isFinite(r) && r > 0 ? { sheet, r } : null }
+  return { file_id, focus: sheet && Number.isFinite(r) && r > 0 ? { sheet, r, back: q.get('ws_back') === '1' } : null }
 }
 
 export default function WorkspaceScreen({ session }: { session: EmployeeSession }) {

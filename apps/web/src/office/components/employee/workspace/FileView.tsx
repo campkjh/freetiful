@@ -16,7 +16,8 @@ import { OFFICE_CSS, OcSheet, useClosing, useOcClass } from '../office-chat/offi
 import { TossIcon } from '../office-chat/TossIcon'
 import { WS_CSS, StatusPill, agoText, colName, dateParts, relDayText, roleColor, parseSheetDate, rowSummary, rowWithDates, statusTone, timeText } from './wsKit'
 
-export type FileFocus = { sheet: string; r: number }
+/** back = 캘린더에서 왔다 — 고치기 창을 닫으면(닫기 · 저장 · 지우기) 캘린더로 돌아간다(261222 사장) */
+export type FileFocus = { sheet: string; r: number; back?: boolean }
 
 const SHOW_DONE_KEY = 'ft-ws-show-done-v1'
 
@@ -25,6 +26,13 @@ export default function FileView({ fileId, titleHint, focus, me, onClose }: {
 }) {
   const cls = useOcClass()
   const [closing, close] = useClosing(onClose, 260)
+  // 캘린더에서 온 줄 — 그 줄 창을 닫으면 캘린더로(뒤로 가기 = 캘린더가 남긴 바로 앞 기록) · 줄을 못 찾았으면 판 ← 도 캘린더로
+  const backToCal = useRef(!!focus?.back)
+  const goCal = useCallback(() => {
+    backToCal.current = false
+    if (window.history.length > 1) window.history.back()
+    else window.location.href = '/chat?office=schedule'
+  }, [])
   const [data, setData] = useState<WsFileView | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [sheetName, setSheetName] = useState<string | null>(focus?.sheet ?? null)
@@ -133,7 +141,7 @@ export default function FileView({ fileId, titleHint, focus, me, onClose }: {
       {/* 머리 */}
       <div style={{ flex: 'none', background: 'var(--oc-bg)', paddingTop: 'var(--ft-sat, 0px)' }}>
         <div style={{ height: 56, display: 'flex', alignItems: 'center', gap: 4, padding: '0 8px' }}>
-          <button type="button" className="oc-ibtn" aria-label="뒤로" onClick={close}><TossIcon name="back" size={24} /></button>
+          <button type="button" className="oc-ibtn" aria-label="뒤로" onClick={() => (backToCal.current ? goCal() : close())}><TossIcon name="back" size={24} /></button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
             {data && (
@@ -237,7 +245,11 @@ export default function FileView({ fileId, titleHint, focus, me, onClose }: {
           onSaved={(row) => { patchRow(sheet.name, row); setFlash(row.r) }}
           onConflict={(r, current) => patchRow(sheet.name, rowWithDates(sheet, r, current))}
           onDeleted={() => void load()}
-          onClose={() => setEdit(null)}
+          onClose={() => {
+            const fromCal = backToCal.current && edit.mode === 'edit' && edit.r === focus?.r
+            setEdit(null)
+            if (fromCal) goCal()
+          }}
         />
       )}
     </div>,
