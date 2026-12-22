@@ -4,7 +4,7 @@
  * 노션 판 '기여도' 칸(261208 사장 — "기여 항목 이사진별 그래프 · 활동 성과지표 · 실제 투여한 인력금 요약").
  *  데이터 = office_board_briefs.overview.contrib(카톡 글·할 일 판·타임라인에서 계산한 숫자 + 대화 근거로 고른 성과지표·인력비).
  *  위에서부터: 요약 → 큰 숫자 4칸 → 이사진별 일 처리(완료·진행 중 막대) → 활동량(글 수/활동일) → 달마다 활동(열 지도)
- *            → 분야별 일(표 겸 열 지도) → 이사진별 성과지표(칩으로 사람 고르기) → 인력금 → 숫자 표(접기).
+ *            → 분야별 일(표 겸 열 지도) → 이사진별 성과지표(칩으로 사람 고르기) → 인력금 → 숫자 표(접기). ※ 261222 금액 숨김(SHOW_WON) — 인력금·돈 칸은 지금 안 보인다.
  *  인력금(261208 사장 '일당 말고 실제 인건비 — 개발사 인건비 같은 게 전혀 안 잡혀 있음'):
  *   이사별 = 본인 노동(일한 날 × KOSA 직무 단가) + 회사·전문 인력(이사 회사 직원이 한 일 · 이사가 직접 한 사회·콘텐츠 시장가).
  *   항목마다 측정/추정/금액 없음 표시 — 추정은 실제 숫자를 받으면 바꾼다(계산은 스크립트, 화면은 보여 주기만).
@@ -82,6 +82,20 @@ const CSS = `
 .ob-viz .v-li .s { margin-top: 2px; font-size: 12px; color: var(--k-t3); line-height: 1.45; word-break: keep-all; }
 `
 
+/**
+ * 금액 보이기 — 261222 사장 "기여도는 일단 금액은 숨겨줘" → 끔.
+ *  끄면: 돈 타일 2칸 · 사람별 '인건비' 칸 · 인력금 칸 통째 · 숫자 표의 금액 3칸 · 요약의 '인력금' 문단 · 성과지표 속 금액 조각을 안 보인다. 다시 켤 땐 true.
+ */
+const SHOW_WON = false
+/** 금액 낌새(…원 · 3천만 · 1억 · 110만) */
+const MONEY_RX = /\d[\d,.]*\s*(?:억|천만|만|천)\s*원?|\d[\d,.]*\s*원/
+/** ' · ' 로 나뉜 조각 중 금액 조각을 뺀다(다 금액이면 '') */
+const dropWon = (t: string | undefined) => (t ?? '').split(/\s*·\s*/).filter((x) => x && !MONEY_RX.test(x)).join(' · ')
+/** 요약 — '인력금' 문단부터 끝까지 빼고, 남은 글의 금액 괄호는 지우고 그 밖 금액은 가린다 */
+const summaryNoWon = (t: string) => t.split(/\n\s*인력금/)[0]
+  .replace(/\s*\([^()]*\)/g, (m) => (MONEY_RX.test(m) ? '' : m))
+  .replace(new RegExp(MONEY_RX.source, 'g'), '••')
+  .trim()
 const wonExact = (n: number) => `${n.toLocaleString()}원`
 const won = (n: number, approx = false) => {
   let man = Math.round(n / 10000)
@@ -139,7 +153,7 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
       {c.summary && (
         <div className="ob-card" style={{ padding: '16px 18px' }}>
           <div className="ob-h">기여도 요약 · {c.as_of.slice(2).replace(/-/g, '.')} 기준</div>
-          <div className="ob-p" style={{ marginTop: 8, fontSize: 14, whiteSpace: 'pre-line' }}>{c.summary}</div>
+          <div className="ob-p" style={{ marginTop: 8, fontSize: 14, whiteSpace: 'pre-line' }}>{SHOW_WON ? c.summary : summaryNoWon(c.summary)}</div>
           <div style={{ marginTop: 10, fontSize: 12, color: 'var(--k-t3)', lineHeight: 1.45 }}>근거 · {c.basis}</div>
         </div>
       )}
@@ -147,8 +161,10 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
       <div className="ob-card" style={{ padding: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <div className="v-tile"><div className="k">끝낸 일</div><div className="v">{totalDone.toLocaleString()}건</div><div className="n">할 일 판 완료 기준</div></div>
         <div className="v-tile"><div className="k">이사진 글</div><div className="v">{totalMsgs.toLocaleString()}개</div><div className="n">{c.msgs_total ? `단톡방 전체 ${c.msgs_total.toLocaleString()}개 중` : `이사진 ${people.length}명`}</div></div>
+        {SHOW_WON && <>
         <div className="v-tile"><div className="k">실제 인력비</div><div className="v">약 {won(c.labor.paid_total, true)}</div><div className="n">직원·알바·외주(추정 포함)</div></div>
         <div className="v-tile"><div className="k">이사진 투입 인건비</div><div className="v">약 {won(c.labor.exec_total, true)}</div><div className="n">본인 노동 + 회사·전문 인력(받은 돈 없음)</div></div>
+        </>}
       </div>
 
       {/* 이사진별 일 처리 — 가로 쌓은 막대(완료·진행 중) */}
@@ -265,13 +281,13 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
             <span className="ob-tag">{sel.role}</span>
             <span style={{ fontSize: 12.5, color: 'var(--k-t3)' }}>{sel.title} · {sel.period}</span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginTop: 10 }}>
-            {([['완료', `${sel.todo.done}건`], ['글', sel.msgs.toLocaleString()], ['일한 날', `${lab(sel).work_days}일`], ['인건비', won(lab(sel).total_won)]] as const).map(([k, v]) => (
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${SHOW_WON ? 4 : 3}, 1fr)`, gap: 6, marginTop: 10 }}>
+            {([['완료', `${sel.todo.done}건`], ['글', sel.msgs.toLocaleString()], ['일한 날', `${lab(sel).work_days}일`], ...(SHOW_WON ? [['인건비', won(lab(sel).total_won)]] : [])] as Array<[string, string]>).map(([k, v]) => (
               <div key={k} className="v-tile" style={{ padding: '8px 8px' }}><div className="k" style={{ fontSize: 11 }}>{k}</div><div className="v" style={{ fontSize: 14 }}>{v}</div></div>
             ))}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-            {sel.kpis.map((k, i) => (
+            {(SHOW_WON ? sel.kpis : sel.kpis.map((k) => ({ ...k, value: dropWon(k.value), note: dropWon(k.note) })).filter((k) => k.value)).map((k, i) => (
               <div key={i} className="v-tile">
                 <div className="k">{k.label}</div>
                 <div className="v" style={{ fontSize: 15.5 }}>{k.value}</div>
@@ -282,8 +298,8 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
         </div>
       </div>
 
-      {/* 인력금 — 이사별 실제 인건비(본인 노동 + 회사·전문 인력) */}
-      <div className="ob-card" style={{ padding: '14px 16px' }}>
+      {/* 인력금 — 이사별 실제 인건비(본인 노동 + 회사·전문 인력) · 금액 숨김이면 통째로 안 보인다 */}
+      {SHOW_WON && <div className="ob-card" style={{ padding: '14px 16px' }}>
         <div style={{ fontSize: 15, fontWeight: 700 }}>투여한 인력금</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
           <div className="v-tile"><div className="k">이사진 투입 인건비</div><div className="v">약 {won(c.labor.exec_total, true)}</div><div className="n">본인 {won(ownTotal, true)} · 회사·전문 {won(orgTotal, true)}</div></div>
@@ -385,17 +401,17 @@ export function ContribView({ c }: { c: Contrib | undefined }) {
         <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 5 }}>
           {c.labor.notes.map((n, i) => <div key={i} className="ob-li" style={{ fontSize: 13, color: 'var(--k-t2)' }}>{n}</div>)}
         </div>
-      </div>
+      </div>}
 
       {/* 숫자 표 — 그래프의 숫자를 한 번에 */}
       <details className="ob-card" style={{ padding: '12px 16px' }}>
         <summary style={{ fontSize: 14, fontWeight: 700, color: 'var(--k-t1)', cursor: 'pointer' }}>숫자 표로 보기</summary>
         <div style={{ overflowX: 'auto', marginTop: 8 }}>
           <table>
-            <thead><tr><th>이사</th><th>글</th><th>활동일</th><th>완료</th><th>진행</th><th>요청</th><th>보류</th><th>맡김</th><th>일한 날</th><th>본인 노동</th><th>회사·전문</th><th>인건비</th></tr></thead>
+            <thead><tr><th>이사</th><th>글</th><th>활동일</th><th>완료</th><th>진행</th><th>요청</th><th>보류</th><th>맡김</th><th>일한 날</th>{SHOW_WON && <><th>본인 노동</th><th>회사·전문</th><th>인건비</th></>}</tr></thead>
             <tbody>
               {people.map((p) => (
-                <tr key={p.person}><td>{p.person} <span style={{ color: 'var(--k-t3)' }}>{p.role}</span></td><td>{p.msgs.toLocaleString()}</td><td>{p.days}</td><td>{p.todo.done}</td><td>{p.todo.doing}</td><td>{p.todo.open}</td><td>{p.todo.dropped}</td><td>{p.asked}</td><td>{lab(p).work_days}</td><td>{won(lab(p).own_won)}</td><td>{won(lab(p).items_won)}</td><td>{won(lab(p).total_won)}</td></tr>
+                <tr key={p.person}><td>{p.person} <span style={{ color: 'var(--k-t3)' }}>{p.role}</span></td><td>{p.msgs.toLocaleString()}</td><td>{p.days}</td><td>{p.todo.done}</td><td>{p.todo.doing}</td><td>{p.todo.open}</td><td>{p.todo.dropped}</td><td>{p.asked}</td><td>{lab(p).work_days}</td>{SHOW_WON && <><td>{won(lab(p).own_won)}</td><td>{won(lab(p).items_won)}</td><td>{won(lab(p).total_won)}</td></>}</tr>
               ))}
             </tbody>
           </table>
