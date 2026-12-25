@@ -9,16 +9,18 @@ struct BizSpace: View {
     let kind: Kind
     /// 스크롤 진행률 — 지평선이 살짝 올라온다(시차)
     let play: BizCeoPlay
+    /// 본문 폭 ÷ 그리는 폭 — 기둥 밑까지 넓혀 그려도 달 · 빛줄기는 인물 옆 제자리에
+    var span: CGFloat = 1
     var active = true
 
     var body: some View {
         ZStack {
             LinearGradient(stops: kind == .stage ? Self.stageSky : Self.cardSky, startPoint: .top, endPoint: .bottom)
-            BizShaderView(shader: BizShader(code: Self.code, start: 6, scale: kind == .stage ? 1 : 1.5, values: { [kind, play] px, pt, time in
-                let w = Float(px.width), h = Float(px.height), a = w / h
+            BizShaderView(shader: BizShader(code: Self.code, start: 6, scale: kind == .stage ? 1 : 1.5, values: { [kind, play, span] px, pt, time in
+                let w = Float(px.width), h = Float(px.height), a = w / h, b = a * Float(span)
                 let hz: Float, apex: Float, sag: Float, moon: SIMD4<Float>, beam: SIMD4<Float>
                 if kind == .stage {
-                    (hz, apex, sag, moon, beam) = (0.17, 0.6 * a, 0.014, SIMD4(0.575 * a, 0.82, 0.0165, 0), SIMD4(0.715 * a, -0.1, 0, 1))
+                    (hz, apex, sag, moon, beam) = (0.17, 0.6 * b, 0.014, SIMD4(0.575 * b, 0.82, 0.0165, 0), SIMD4(0.715 * b, -0.1, 0, 1))
                 } else {
                     (hz, apex, sag, moon, beam) = (0.4, 0.55 * a, 0.02, SIMD4(0.19 * a, 0.83, 0.021, 0), SIMD4(0.63 * a, 0.1, -0.07, 0.85))
                 }

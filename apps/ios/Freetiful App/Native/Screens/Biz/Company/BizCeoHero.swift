@@ -171,7 +171,7 @@ private struct BizCeoHeroWide: View {
 
     private func window(_ g: BizCeoHeroGeo, _ top: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            BizSpace(kind: .stage, play: play, active: awake && seen)
+            BizSpace(kind: .stage, play: play, span: g.w / g.full, active: awake && seen)
             FTImage(BizCeoCopy.portrait, side: 620, fit: .fit, placeholder: .clear)
                 .frame(width: BizCeoHero.aspect * g.h, height: g.h)
                 .modifier(BizCeoPortraitMove(ie: intro, play: play, g: g))
