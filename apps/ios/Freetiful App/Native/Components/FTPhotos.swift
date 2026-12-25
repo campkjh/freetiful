@@ -81,17 +81,17 @@ enum FTPhotos {
     static func choose(limit: Int = 1, maxSide: CGFloat = 1600) async -> [FTPicked] {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { return await pick(limit: limit, maxSide: maxSide) }
         let way: Int = await withCheckedContinuation { done in
-            var answered = false
-            let finish = { (n: Int) in
+            // 고른 값은 먼저 적어 두고 창이 다 내려간 뒤 돌려준다(FTDialog.ask 와 같은 까닭)
+            var way = 0, answered = false
+            FTDialog.present(onDismiss: {
                 guard !answered else { return }
                 answered = true
-                done.resume(returning: n)
-            }
-            FTDialog.present(onDismiss: { finish(0) }) { close in
+                done.resume(returning: way)
+            }) { close in
                 FTSheet("사진을 어떻게 올릴까요?", inset: 0) {
                     VStack(spacing: 0) {
-                        FTSheetRow("보관함에서 고르기", icon: "tm-TossPicture") { close { finish(1) } }
-                        FTSheetRow("사진 찍기", icon: "tm-TossCamera") { close { finish(2) } }
+                        FTSheetRow("보관함에서 고르기", icon: "tm-TossPicture") { way = 1; close(nil) }
+                        FTSheetRow("사진 찍기", icon: "tm-TossCamera") { way = 2; close(nil) }
                     }
                 }
             }

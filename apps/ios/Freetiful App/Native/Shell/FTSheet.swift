@@ -145,24 +145,25 @@ enum FTDialog {
     /// 확인 창 — 누른 값(닫기 = false)
     static func ask(_ title: String, _ message: String? = nil, ok: String = "확인", cancel: String? = "취소") async -> Bool {
         await withCheckedContinuation { done in
-            var answered = false
-            let finish = { (value: Bool) in
+            // 누른 값은 먼저 적어 두고, 창이 다 내려간 뒤 한 번만 돌려준다 — 닫힘 알림(onDismiss)이 close 뒤에 할 일보다 먼저 와서 늘 '취소'가 되던 것
+            var value = false, answered = false
+            present(onDismiss: {
                 guard !answered else { return }
                 answered = true
                 done.resume(returning: value)
-            }
-            present(onDismiss: { finish(false) }) { close in
+            }) { close in
                 FTSheet(title, desc: message) {
                     HStack(spacing: FT.buttonGap) {
-                        if let cancel { FTButton(cancel, .secondary) { close { finish(false) } } }
-                        FTButton(ok) { close { finish(true) } }
+                        if let cancel { FTButton(cancel, .secondary) { close(nil) } }
+                        FTButton(ok) { value = true; close(nil) }
                     }
                 }
             }
         }
     }
 
-    /// SwiftUI 내용을 시트로 — close(뒤에 할 일) 로 닫는다
+    /// SwiftUI 내용을 시트로 — close(뒤에 할 일) 로 닫는다.
+    /// 부르는 차례: onDismiss 가 먼저, close 뒤에 할 일이 나중 — 누른 값을 돌려줄 때는 닫기 전에 적어 두고 onDismiss 에서 돌려줄 것(ask 처럼)
     static func present<Content: View>(large: Bool = false, onDismiss: (() -> Void)? = nil, @ViewBuilder _ content: (_ close: @escaping ((() -> Void)?) -> Void) -> Content) {
         guard let top = FTNav.shared.top else { onDismiss?(); return }
         weak var shown: UIViewController?
