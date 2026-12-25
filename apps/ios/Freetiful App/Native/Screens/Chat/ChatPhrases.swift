@@ -9,6 +9,7 @@ struct ChatPhraseSheet: View {
     @State private var editing: Phrase?
     @State private var draft = ""
     @State private var saving = false
+    @FocusState private var writing: Bool
     private enum Phase { case loading, ready, failed }
 
     var body: some View {
@@ -54,18 +55,21 @@ struct ChatPhraseSheet: View {
     private func editor(_ p: Phrase) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(p.id.isEmpty ? "문구 추가" : "문구 수정").ft(21, .bold, lh: 1.42).padding(.top, 30).padding(.bottom, 14)
-            FTTextArea(nil, "자주 보내는 말을 적어 주세요", text: $draft, minLines: 5, limit: 1000)
+            FTTextArea(nil, "자주 보내는 말을 적어 주세요", text: $draft, minLines: 5, limit: 1000).focused($writing)
             Spacer(minLength: 0)
             HStack(spacing: FT.buttonGap) {
-                FTButton("취소", .secondary) { withAnimation(.ftSlide()) { editing = nil } }
+                FTButton("취소", .secondary) { leave() }
                 FTButton("저장", loading: saving, enabled: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) { save(p) }
             }
             .padding(.vertical, 12)
         }
         .padding(.horizontal, 24)
+        // 밀려 들어온 뒤에 자판을 올린다(함께 움직이면 버벅인다)
+        .task { try? await Task.sleep(for: .milliseconds(380)); writing = true }
     }
 
     private func start(_ p: Phrase) { draft = p.text; withAnimation(.ftSlide()) { editing = p } }
+    private func leave() { writing = false; withAnimation(.ftSlide()) { editing = nil } }
 
     private func load() async {
         do {
@@ -88,7 +92,7 @@ struct ChatPhraseSheet: View {
                     if let i = list.firstIndex(where: { $0.id == p.id }) { list[i].text = text }
                 }
                 FTHaptic.success()
-                withAnimation(.ftSlide()) { editing = nil }
+                leave()
             } catch { if let text = error.ftMessage { FTToast.show(text, error: true) } }
         }
     }

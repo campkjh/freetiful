@@ -21,9 +21,14 @@ struct ChatRoomScreen: View {
             }
             .overlay { state(thread) }
             .background(Color.white.ignoresSafeArea())
-            .ftBar("", items: model.searching ? [FTBarItem("close", .text("닫기"), "검색 닫기") { model.endSearch() }] : [.more(model.menu)])
+            .ftBar("", items: [model.searching ? closeSearch : .more(model.menu)], hidesBack: model.searching)
             .onAppear { model.nav = nav; model.open() }
             .onChange(of: screen?.isVisible, initial: true) { _, on in model.visible(on == true) }
+    }
+
+    /// 검색 줄은 머리를 다 덮는다(← 없이 닫기만). 접은 듀오의 기둥에는 글자가 못 들어가 X 로 세운다
+    private var closeSearch: FTBarItem {
+        FTBarItem("close", FTLayout.shared.hasRail && !FTLayout.shared.isWide ? .symbol("xmark") : .text("닫기"), "검색 닫기") { model.endSearch() }
     }
 
     /// 아직 글이 없을 때 — 뼈대 · 실패 · 첫 인사

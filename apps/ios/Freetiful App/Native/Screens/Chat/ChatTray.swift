@@ -56,7 +56,7 @@ struct ChatTray: View {
     private var search: some View {
         HStack(spacing: 0) {
             if model.hits.isEmpty {
-                Text(model.searchBusy ? "찾는 중…" : "일치하는 대화가 없어요").ft(15, .medium, .ftSub).padding(.trailing, 14)
+                Text(model.searchBusy ? "찾는 중…" : "일치하는 대화가 없어요").ft(15, .medium, .ftSub).lineLimit(1).fixedSize().padding(.trailing, 14)
             } else {
                 (Text("\(model.hitIndex + 1)").font(.ft(15, .bold)) + Text(" / \(model.hits.count)").foregroundColor(.ftHint))
                     .ft(15, .medium).monospacedDigit().contentTransition(.numericText()).padding(.trailing, 6)

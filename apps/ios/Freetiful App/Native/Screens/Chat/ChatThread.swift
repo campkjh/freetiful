@@ -34,6 +34,8 @@ final class ChatThread {
 
     @ObservationIgnored private(set) var messages: [ChatMessage] = []
     @ObservationIgnored private(set) var loadingOlder = false
+    /// 이어 받기가 실패하면 잠깐 쉰다(스크롤할 때마다 다시 묻지 않게)
+    @ObservationIgnored private var olderPause = Date.distantPast
     /// 상대가 여기까지 읽었다(실시간으로 알게 된 것) — 다시 들어와도 남게 기억한다
     @ObservationIgnored private(set) var readUpTo: Date?
     @ObservationIgnored private var watchers: [ObjectIdentifier: (Change) -> Void] = [:]
@@ -151,10 +153,13 @@ final class ChatThread {
     /// 위로 이어 받기. 받은 것이 있으면 true
     @discardableResult
     func loadOlder() async -> Bool {
-        guard hasMore, !loadingOlder, let oldest = messages.first(where: { !$0.isPending }) else { return false }
+        guard hasMore, !loadingOlder, olderPause < Date(), let oldest = messages.first(where: { !$0.isPending }) else { return false }
         loadingOlder = true
         defer { loadingOlder = false }
-        guard let j = try? await FTAPI.get("/chat/rooms/\(roomId)/messages", ["limit": 80, "cursor": FTDate.isoString(oldest.at)], fresh: true) else { return false }
+        guard let j = try? await FTAPI.get("/chat/rooms/\(roomId)/messages", ["limit": 80, "cursor": FTDate.isoString(oldest.at)], fresh: true) else {
+            olderPause = Date().addingTimeInterval(2)
+            return false
+        }
         let known = Set(messages.map(\.id))
         let older = j.rows.compactMap(ChatMessage.init).filter { !known.contains($0.id) }
         hasMore = j.hasMore.bool && !older.isEmpty

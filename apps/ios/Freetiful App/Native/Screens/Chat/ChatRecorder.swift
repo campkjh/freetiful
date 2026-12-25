@@ -12,6 +12,8 @@ final class ChatRecordBar: UIView {
     private var recorder: AVAudioRecorder?
     private var ticker: Timer?
     private var file: URL?
+    private var resumeAt = Date.distantPast
+    private var opening = false
     /// 끝 — 파일이 nil 이면 버린 것
     var onDone: ((URL?, Int) -> Void)?
     var safe: UIEdgeInsets = .zero { didSet { if safe != oldValue { setNeedsLayout() } } }
@@ -42,20 +44,20 @@ final class ChatRecordBar: UIView {
     // MARK: 녹음
 
     func start() async -> Bool {
+        guard recorder == nil, !opening else { return false }
+        opening = true
+        defer { opening = false }
         guard await AVAudioApplication.requestRecordPermission() else {
             if await FTDialog.ask("마이크 권한이 거부되었습니다", "설정에서 마이크를 켜 주세요", ok: "설정 열기", cancel: "닫기"), let url = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(url) }
             return false
         }
-        let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
-            try session.setActive(true)
-            guard session.isInputAvailable else { FTToast.show("마이크를 찾을 수 없습니다", error: true); quiet(); return false }
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
-            let r = try AVAudioRecorder(url: url, settings: [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44100, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64000])
-            r.isMeteringEnabled = true
-            guard r.record() else { FTToast.show("마이크가 다른 앱에서 사용 중입니다", error: true); quiet(); return false }
-            recorder = r
+            switch try await withCheckedThrowingContinuation({ done in Self.line.async { done.resume(with: Result { try Self.open(url) }) } }) {
+            case .ready(let r): recorder = r
+            case .noMic: FTToast.show("마이크를 찾을 수 없습니다", error: true); quiet(); return false
+            case .busy: FTToast.show("마이크가 다른 앱에서 사용 중입니다", error: true); quiet(); return false
+            }
             file = url
         } catch {
             FTToast.show("녹음 시작 실패: \(error.localizedDescription)", error: true)
@@ -71,10 +73,27 @@ final class ChatRecordBar: UIView {
         return true
     }
 
+    private enum Opened { case ready(AVAudioRecorder), noMic, busy }
+    /// 마이크를 여닫는 데 오래 걸릴 때가 있어(블루투스 · 다른 앱) 화면이 굳지 않게 뒤에서 차례로 한다
+    private nonisolated static let line = DispatchQueue(label: "chat.recorder", qos: .userInitiated)
+    private nonisolated static func open(_ url: URL) throws -> Opened {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
+        try session.setActive(true)
+        guard session.isInputAvailable else { return .noMic }
+        let r = try AVAudioRecorder(url: url, settings: [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 44100, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64000])
+        r.isMeteringEnabled = true
+        return r.record() ? .ready(r) : .busy
+    }
+
     private func tick() {
         guard let recorder else { return }
         recorder.updateMeters()
-        if recorder.isRecording { wave.push(CGFloat(max(0, min(1, (recorder.averagePower(forChannel: 0) + 48) / 42)))) }
+        if recorder.isRecording { wave.push(CGFloat(max(0, min(1, (recorder.averagePower(forChannel: 0) + 48) / 42)))) } else if resumeAt < Date(), UIApplication.shared.applicationState == .active {
+            // 전화가 왔거나 다른 앱에 다녀와 멈췄다 — 이어서 녹음한다
+            resumeAt = Date().addingTimeInterval(1)
+            Self.line.async { try? AVAudioSession.sharedInstance().setActive(true); recorder.record() }
+        }
         clock.text = ChatText.clock(recorder.currentTime.rounded(.down))
         if recorder.currentTime >= Double(Self.limit) {
             FTToast.show("음성은 최대 5분까지 보낼 수 있어요. 지금까지 녹음한 걸 보낼게요.")
@@ -103,9 +122,11 @@ final class ChatRecordBar: UIView {
 
     /// 마이크를 놓고, 다른 앱 소리를 끊지 않는 재생으로 되돌린다
     private func quiet() {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
-        try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        Self.line.async {
+            let session = AVAudioSession.sharedInstance()
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        }
     }
 }
 

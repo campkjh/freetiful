@@ -128,6 +128,9 @@ final class ChatBubbleCell: UICollectionViewCell {
         marked = false
     }
 
+    /// 화면 읽기의 자리는 줄 전체가 아니라 말풍선(누르면 말풍선이 눌리게)
+    override var accessibilityFrame: CGRect { get { UIAccessibility.convertToScreenCoordinates(body.bounds, in: body) } set {} }
+
     /// 메뉴가 열린 말풍선
     var marked = false { didSet { ring.isHidden = !marked } }
 

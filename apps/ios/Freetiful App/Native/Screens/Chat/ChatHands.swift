@@ -68,7 +68,7 @@ final class ChatHands: NSObject, UIGestureRecognizerDelegate {
             guard !m.isPending else { return }
             switch m.kind {
             case .image, .video: openViewer(m, feed)
-            case .file: ChatFileOpener.open(m)
+            case .file: FTHaptic.tap(); ChatFileOpener.open(m, from: room)
             case .voice: FTHaptic.tap(); ChatVoicePlayer.shared.toggle(m)
             case .location: ChatPlaceCard.open(m)
             default: room.view.endEditing(true)

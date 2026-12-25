@@ -284,6 +284,8 @@ final class ChatRoomController: UIViewController {
         guard !thread.isPending else { FTToast.show("대화방이 아직 준비되지 않았어요. 잠시 후 다시 녹음해 주세요.", error: true); return }
         Task {
             guard await recorder.start() else { return }
+            // 마이크가 열리는 사이 방을 나갔다
+            guard view.window != nil else { recorder.finish(keep: false); return }
             ChatVoicePlayer.shared.stop()
             model.recording = true
             recorder.isHidden = false

@@ -327,13 +327,16 @@ final class ChatStore {
         s.onConnect = { [weak self, weak s] in
             guard let self else { return }
             if let id = self.visibleId { s?.emit("joinRoom", ["roomId": id]) }
-            guard again else { again = true; return }
+            // 처음 붙는 것이면 이미 열어 둔 방만 — 글을 받은 뒤 붙기까지의 틈에 온 글
+            let first = !again
+            again = true
+            if first, self.visibleId == nil { return }
             // 끊겨 있던 사이의 글 — 붙자마자 또 끊기는 때가 있어 잠깐 버틴 뒤에만 새로 받는다
             settle?.cancel()
             let work = DispatchWorkItem { [weak self, weak s] in
                 guard let self, s?.isConnected == true else { return }
                 if let id = self.visibleId { Task { await self.threads[id]?.refresh() } }
-                self.refreshSoon(0)
+                if !first { self.refreshSoon(0) }
             }
             settle = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)

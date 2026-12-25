@@ -85,7 +85,7 @@ final class ChatSearchField: UITextField {
         layer.cornerCurve = .continuous
         returnKeyType = .search
         autocorrectionType = .no
-        clearButtonMode = .whileEditing
+        clearButtonMode = .always
         attributedPlaceholder = NSAttributedString(string: "대화 내용 검색", attributes: [.font: UIFont.ft(16), .foregroundColor: UIColor.ftHint])
         let icon = UIImageView(image: ChatGlyph.image("ic-HeaderSearch", 18, .ftHint))
         icon.contentMode = .center

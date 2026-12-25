@@ -49,8 +49,10 @@ struct ChatPlaceSheet: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.immediately)
-            footer
+            // 자판이 떠 있고 고른 곳이 없으면 누를 수 없는 단추 대신 결과를 더 보여 준다
+            if !typing || picked != nil { footer.transition(.opacity) }
         }
+        .animation(.ftSnappy, value: typing)
     }
 
     @ViewBuilder

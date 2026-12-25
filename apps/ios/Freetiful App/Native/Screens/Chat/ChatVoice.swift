@@ -156,8 +156,6 @@ final class ChatVoicePlayer {
         tell()
     }
 
-    private func session() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
-    }
+    /// 켜는 것은 재생기가 알아서 한다(여기서 켜면 화면이 잠깐 굳는다)
+    private func session() { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers]) }
 }
