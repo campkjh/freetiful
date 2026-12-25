@@ -33,6 +33,7 @@ import { GameModule } from './game/game.module';
 import { ReceptionModule } from './reception/reception.module';
 import { WelcomeMissionModule } from './mission/welcome-mission.module';
 import { SalesModule } from './sales/sales.module';
+import { TmModule } from './tm/tm.module';
 import { OfficeChatModule } from './office-chat/office-chat.module';
 import { HealthController } from './health.controller';
 
@@ -72,6 +73,7 @@ import { HealthController } from './health.controller';
     ReceptionModule, // 송년회 /reception 이벤트·설문(261108)
     WelcomeMissionModule, // 신규가입 5,000원 미션 /mission(261110)
     SalesModule, // 플래너 판매 제휴 /planner · /pay · /partner · 어드민 /admin/planner-sales(261214 조앤힐컨설팅)
+    TmModule, // TM 상담 — 따로 떠 있는 TM 서비스를 어드민에서 /admin/tm(261226)
     OfficeChatModule, // 사내 채팅·캘린더 /office-chat(원라인 이식, 261208)
   ],
   controllers: [HealthController],
