@@ -214,7 +214,7 @@ final class FTScreenController: UIHostingController<AnyView> {
         item.backButtonTitle = bar.title.isEmpty ? nil : bar.title
         item.style = .browser          // ← 옆 왼쪽 제목
         item.backButtonDisplayMode = .minimal
-        barItem.hideBack(bar.hidesBack || inRail)
+        barItem.hideBack(bar.hidesBack || FTLayout.shared.hasRail)   // 기둥이 있으면 ← 는 늘 기둥에(오른쪽 칸 화면 · 단추가 안 들어가는 낮은 기둥도)
         // ← 를 눌렀을 때 화면이 먼저 물어볼 수 있게(쓰던 글 확인 등)
         // (backAction 이 있으면 hidesBackButton 이어도 시스템 ← 가 나타난다 — 기둥에 ← 가 있을 때는 두지 않는다)
         item.backAction = model.onBack == nil || item.hidesBackButton ? nil : UIAction { [weak self] _ in

@@ -81,12 +81,14 @@ final class FTTabPage: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         // 이 자리에서 바로 하면 아직 '나타나는 중'이라 또 건너뛴다
-        DispatchQueue.main.async { [weak self] in
-            guard let self, let detail, !detail.awake, view.window != nil else { return }
-            detail.view.removeFromSuperview()
-            view.insertSubview(detail.view, belowSubview: line)
-            view.setNeedsLayout()
-        }
+        DispatchQueue.main.async { [weak self] in self?.wakeDetail() }
+    }
+    /// 잠들어 있으면(기둥 쪽 안전영역을 못 받았으면) 다시 넣어 깨운다
+    private func wakeDetail() {
+        guard let detail, view.window != nil, !detail.awake || detail.view.safeAreaInsets.right < view.safeAreaInsets.right - 1 else { return }
+        detail.view.removeFromSuperview()
+        view.insertSubview(detail.view, belowSubview: line)
+        view.setNeedsLayout()
     }
 
     /// 두 칸으로 나누기 · 합치기. 합칠 때는 오른쪽에 열려 있던 화면들을 돌려준다(위로 올려 이어 보게)
@@ -122,6 +124,7 @@ final class FTTabPage: UIViewController {
     /// 목록에서 고른 것을 오른쪽 칸에(앞에 열려 있던 것과 바꾼다)
     func showDetail(_ vc: UIViewController) {
         guard let detail else { return }
+        wakeDetail()   // 켜질 때 깨우기를 놓쳤어도(드물다) 첫 화면을 여는 이때 바로잡는다
         UIView.transition(with: detail.view, duration: 0.18, options: [.transitionCrossDissolve, .allowUserInteraction]) {
             detail.setViewControllers([vc], animated: false)
         }
