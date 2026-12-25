@@ -246,7 +246,7 @@ struct PartnerListScreen: View {
             }
             HStack(spacing: 8) {
                 Menu {
-                    Picker("정렬", selection: $filter.sort) { ForEach(PartnerFilter.Sort.allCases) { Label($0.title, image: $0.icon).tag($0) } }
+                    Picker("정렬", selection: $filter.sort) { ForEach(PartnerFilter.Sort.allCases) { sort in Label { Text(sort.title) } icon: { if let image = FTGlyph.image(sort.icon, 22) { Image(uiImage: image) } }.tag(sort) } }
                 } label: { chip(filter.sort.title, "arrow.up.arrow.down") }
                     .accessibilityLabel("정렬 \(filter.sort.title)")
                 Rectangle().fill(Color.ftLine).frame(width: 1, height: 20).padding(.horizontal, 2)

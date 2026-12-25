@@ -28,6 +28,8 @@ final class CommunityThread {
     private(set) var flash: String?
     /// 화면이 그리로 스크롤할 줄
     var focus: String?
+    /// 입력칸 글을 대신 채울 때마다 바뀐다 — 커서를 글 끝에 세운다
+    private(set) var filled = 0
 
     @ObservationIgnored private var busy: Set<String> = []
     @ObservationIgnored private var tracked = false
@@ -109,7 +111,7 @@ final class CommunityThread {
         guard CommunityStore.signedIn("로그인하면 답글을 남길 수 있어요", then: {}) else { return }
         FTHaptic.tap()
         withAnimation(.ftSnappy) { target = c; editing = nil }
-        if mention { text = "@\(c.nickname) " }
+        if mention { text = "@\(c.nickname) "; filled += 1 }
         blink(c.id, for: 2.1)
         focus = c.id
     }
@@ -118,6 +120,7 @@ final class CommunityThread {
         FTHaptic.tap()
         withAnimation(.ftSnappy) { editing = c; target = nil }
         text = c.content
+        filled += 1
         focus = c.id
     }
     func cancelTarget() { withAnimation(.ftSnappy) { target = nil; editing = nil; text = "" } }
@@ -246,6 +249,19 @@ final class CommunityThread {
             list += c.userId.isEmpty ? Array(report.prefix(1)) : report
         }
         return list
+    }
+}
+
+/// 글을 대신 채운 뒤(@이름 · 고치기) 커서를 끝에 세운다 — 키보드가 뜨며 첫 글자 뒤로 가 버리는 것을 막는다
+@MainActor
+enum CommunityCaret {
+    static func toEnd(_ selection: Binding<TextSelection?>, _ thread: CommunityThread) {
+        Task {
+            for wait in [0.05, 0.35] {
+                try? await Task.sleep(for: .seconds(wait))
+                selection.wrappedValue = TextSelection(insertionPoint: thread.text.endIndex)
+            }
+        }
     }
 }
 

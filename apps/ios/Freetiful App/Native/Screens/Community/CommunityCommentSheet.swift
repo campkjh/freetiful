@@ -17,6 +17,7 @@ struct CommunityCommentSheet: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { CommunitySheetInput(thread: thread, typing: $typing) }
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.container, edges: detent == Self.half ? .horizontal : [])   // 듀오: 시계 아래에서 시작하는 동안은 기둥 폭까지
         .background(Color.white.ignoresSafeArea())
         .presentationDetents([Self.half, .large], selection: $detent)
         .presentationDragIndicator(.hidden)
@@ -273,6 +274,7 @@ private struct CommunitySheetInput: View {
         }
         .background(Color.white.ignoresSafeArea(edges: .bottom))
         .animation(.ftSnappy, value: thread.text.isEmpty)
+        .onChange(of: thread.filled) { CommunityCaret.toEnd($selection, thread) }
         .overlay {
             // 로그인 전이면 입력칸 어디를 눌러도 로그인 창
             if !FTSession.shared.isLoggedIn {

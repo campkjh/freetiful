@@ -168,6 +168,11 @@ struct CommunityFilterBar: View {
                 .scrollIndicators(.hidden)
                 .contentMargins(.horizontal, FT.gutter, for: .scrollContent)
                 .padding(.horizontal, -FT.gutter)
+                .mask {
+                    // 듀오: 칩이 기둥의 시계 밑으로 지나가지 않게
+                    if FTLayout.shared.hasRail { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 28) } }
+                    else { Rectangle().ignoresSafeArea() }
+                }
                 .onChange(of: feed.filter.group, initial: true) { _, next in withAnimation(.ftOut(0.4)) { proxy.scrollTo(next, anchor: .center) } }
         }
     }

@@ -369,6 +369,7 @@ struct CommunityCommentRow: View {
 private struct CommunityDetailInput: View {
     @Bindable var thread: CommunityThread
     var typing: FocusState<Bool>.Binding
+    @State private var selection: TextSelection?
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -385,7 +386,7 @@ private struct CommunityDetailInput: View {
             }
             HStack(alignment: .bottom, spacing: 8) {
                 CommunityMyFace(size: 32).padding(.bottom, 8)
-                TextField("", text: $thread.text, prompt: Text(prompt).font(.ft(16)).foregroundStyle(Color.ftHint), axis: .vertical)
+                TextField("", text: $thread.text, selection: $selection, prompt: Text(prompt).font(.ft(16)).foregroundStyle(Color.ftHint), axis: .vertical)
                     .ft(16, .regular, .ftInk, lh: 1.3)
                     .lineLimit(1...5)
                     .focused(typing)
@@ -400,6 +401,7 @@ private struct CommunityDetailInput: View {
             .padding(.leading, 10).padding(.trailing, 6)
         }
         .ftGlass(shape, tint: .white.opacity(0.72), interactive: false)
+        .onChange(of: thread.filled) { CommunityCaret.toEnd($selection, thread) }
         .overlay {
             if !FTSession.shared.isLoggedIn {
                 Color.clear.contentShape(shape).onTapGesture { _ = CommunityStore.signedIn("로그인하면 댓글을 남길 수 있어요") { typing.wrappedValue = true } }
