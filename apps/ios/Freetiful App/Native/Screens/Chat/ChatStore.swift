@@ -33,6 +33,10 @@ final class ChatStore {
     /// 방금 기기에서 바꾼 방(늦게 온 옛 목록이 덮지 않게)
     @ObservationIgnored private var touched: [String: Date] = [:]
     @ObservationIgnored private var typingUntil: [String: Date] = [:]
+    /// 방금 지운 방 — 지우기 전에 떠난 목록이 늦게 와서 되살리지 않게
+    @ObservationIgnored private var gone: [String: Date] = [:]
+    /// 방이 있던 사람에게 빈 목록이 오기 시작한 때
+    @ObservationIgnored private var emptySince: Date?
     @ObservationIgnored private var fetchedAt = Date.distantPast
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var refreshWork: DispatchWorkItem?
@@ -71,7 +75,7 @@ final class ChatStore {
         socket = nil
         refreshWork?.cancel(); readWork?.cancel(); saveWork?.cancel(); running?.cancel()
         running = nil
-        threads = [:]; recent = []; seen = [:]; touched = [:]; typingUntil = [:]
+        threads = [:]; recent = []; seen = [:]; touched = [:]; typingUntil = [:]; gone = [:]; emptySince = nil
         rooms = []; typing = []; openId = nil; visibleId = nil
         loaded = false; failed = false; hasMore = false; fetchedAt = .distantPast
         flags.reload()
@@ -125,16 +129,34 @@ final class ChatStore {
         guard hasMore, !paging else { return }
         paging = true
         defer { paging = false }
-        let page = rooms.count / 50 + 1
+        let page = rooms.count / 50 + 1, asked = Date()
         guard let j = try? await FTAPI.get("/chat/rooms", ["limit": 50, "page": page, "withTotal": "false"], fresh: true) else { return }
         let known = Set(rooms.map(\.id))
-        rooms = sorted(rooms + j.rows.compactMap(ChatRoom.init).filter { !known.contains($0.id) }.map(withReads))
+        rooms = sorted(rooms + j.rows.compactMap(ChatRoom.init).filter { !known.contains($0.id) && !isGone($0.id, asked) }.map(withReads))
         hasMore = j.hasMore.bool
     }
 
-    private func apply(_ fresh: [ChatRoom], more: Bool, asked: Date) {
-        // 빈 응답인데 방이 있던 사람이면 믿지 않는다(서버가 잠깐 비워 보낸 것 — 목록이 통째로 사라지던 문제)
-        if fresh.isEmpty, !rooms.isEmpty || FTStore.string("chat.had") == me { loaded = true; return }
+    private func isGone(_ id: String, _ asked: Date) -> Bool { gone[id].map { $0 >= asked } ?? false }
+
+    /// 남은 방이 없다 — 기기에 적어 둔 목록도 비운다(다음에 켤 때 지운 방이 되살아나지 않게)
+    private func forgetList() {
+        saveWork?.cancel()
+        FTCache.shared.remove("chat.rooms", user: true)
+        FTStore.set("chat.had", "")
+    }
+
+    private func apply(_ got: [ChatRoom], more: Bool, asked: Date) {
+        // 빈 응답인데 방이 있던 사람이면 믿지 않는다(서버가 잠깐 비워 보낸 것 — 목록이 통째로 사라지던 문제).
+        // 1분 반 넘게 계속 비어 있으면 다른 기기에서 모두 지운 것
+        if got.isEmpty, !rooms.isEmpty || FTStore.string("chat.had") == me {
+            loaded = true
+            let since = emptySince ?? asked
+            emptySince = since
+            guard Date().timeIntervalSince(since) > 90 else { return }
+            forgetList()
+        }
+        if !got.isEmpty { emptySince = nil }
+        let fresh = got.filter { !isGone($0.id, asked) }
         let old = Dictionary(rooms.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var next = fresh.map { room -> ChatRoom in
             guard let mine = old[room.id], let at = touched[room.id], at > asked.addingTimeInterval(-1.5), (mine.lastAt ?? .distantPast) > (room.lastAt ?? .distantPast) else { return withReads(room) }
@@ -210,7 +232,9 @@ final class ChatStore {
     /// 내 목록에서만 사라진다(상대 방은 그대로)
     func delete(_ id: String) async throws {
         _ = try await FTAPI.delete("/chat/rooms/\(id)")
+        gone[id] = Date()
         rooms.removeAll { $0.id == id }
+        if rooms.isEmpty { forgetList() }
         threads[id] = nil
         FTCache.shared.remove("chat.m.\(id)", user: true)
     }

@@ -52,11 +52,13 @@ final class ChatThread {
             messages = hit.j.arr.compactMap(ChatMessage.init)
             loading = messages.isEmpty
         }
-        let read = FTStore.double("chat.read.\(roomId)")
+        let read = FTStore.double(readKey)
         if read > 0 { readUpTo = Date(timeIntervalSince1970: read) }
     }
 
     var me: String { ChatStore.shared.me }
+    /// 한 기기에서 두 계정을 쓰면 같은 방이라도 '내 글' 이 다르다
+    private var readKey: String { "chat.read.\(me).\(roomId)" }
     var isPro: Bool { iAmPro == true }
     var isBusy: Bool { messages.contains { $0.isPending } }
     var isPending: Bool { roomId.hasPrefix("pending-") }
@@ -255,7 +257,7 @@ final class ChatThread {
     func partnerRead() {
         guard let last = messages.last(where: { $0.senderId == me && !$0.isPending }), (readUpTo ?? .distantPast) < last.at else { return }
         readUpTo = last.at
-        FTStore.set("chat.read.\(roomId)", last.at.timeIntervalSince1970)
+        FTStore.set(readKey, last.at.timeIntervalSince1970)
         tell(.updated)
     }
     func setPartnerTyping(_ on: Bool) {
