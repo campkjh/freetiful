@@ -5,7 +5,8 @@ enum OtFileKind: String {
     case image, video, audio, text, csv, pdf, xlsx, pptx, docx, hwpx, card
 
     static func ext(_ name: String) -> String {
-        let e = (name.trimmingCharacters(in: .whitespaces) as NSString).pathExtension.lowercased()
+        guard let dot = name.lastIndex(of: ".") else { return "" }
+        let e = name[name.index(after: dot)...].trimmingCharacters(in: .whitespaces).lowercased()
         return (1...8).contains(e.count) && e.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } ? e : ""
     }
     private static let texts: Set<String> = ["txt", "json", "md", "markdown", "log", "xml", "yml", "yaml", "ini", "conf", "cfg", "sql", "js", "mjs", "ts", "tsx", "jsx", "css",

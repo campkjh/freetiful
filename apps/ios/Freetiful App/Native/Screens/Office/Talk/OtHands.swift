@@ -187,8 +187,8 @@ final class OtTouch: UIGestureRecognizer {
         guard let p = touches.first?.location(in: nil), hypot(p.x - start.x, p.y - start.y) > 9 else { return }
         finish()
     }
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(after: 0.08) }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish() }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(after: 0.08); state = .failed }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(); state = .failed }
     private func finish(after: Double = 0) {
         guard let work = wait else { return }
         // 짧게 톡 누른 것도 눌린 티가 나게
