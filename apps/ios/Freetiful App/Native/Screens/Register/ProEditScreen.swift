@@ -64,7 +64,7 @@ struct ProEditScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.containerSize.height >= $0.contentSize.height + $0.contentInsets.bottom - 4 } action: { _, on in atEnd = on; follow() }
+            .onScrollGeometryChange(for: Bool.self) { $0.visibleRect.maxY >= $0.contentSize.height - 4 } action: { _, on in atEnd = on; follow() }
             .onChange(of: screen?.scrollToTop) { withAnimation(.ftOut(0.5)) { proxy.scrollTo("pe-top", anchor: .top) } }
         }
         .background(Color.white.ignoresSafeArea())

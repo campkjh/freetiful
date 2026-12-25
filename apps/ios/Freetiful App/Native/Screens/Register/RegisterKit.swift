@@ -173,6 +173,7 @@ struct RegisterInput<Key: Hashable>: View {
     @Binding var text: String
     let key: Key
     var focus: FocusState<Key?>.Binding
+    /// 주소 칸은 .asciiCapable — .URL 은 한글 자판을 쓰던 사람에게 한글로 뜬다
     var keyboard: UIKeyboardType = .default
     var content: UITextContentType?
     var limit: Int?
@@ -311,6 +312,9 @@ private struct RegisterBar<Bar: View>: ViewModifier {
                         .ignoresSafeArea(edges: [.bottom, .horizontal])
                     }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if typing {
+                // 쓰는 칸의 아랫변까지 자판 위로 올라오게(글줄만 보이고 칸이 잘리지 않게)
+                Color.clear.frame(height: 28).allowsHitTesting(false)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in

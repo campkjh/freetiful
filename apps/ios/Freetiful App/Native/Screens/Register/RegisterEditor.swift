@@ -203,7 +203,7 @@ struct RegisterToolButton: View {
     }
     private var sheet: some View {
         FTSheet("링크 URL") {
-            FTField(nil, "https://", text: $url, keyboard: .URL, content: .URL, submit: .done, onSubmit: put)
+            FTField(nil, "https://", text: $url, keyboard: .asciiCapable, content: .URL, submit: .done, onSubmit: put)
         } footer: {
             HStack(spacing: FT.buttonGap) {
                 FTButton("취소", .secondary) { link = false }

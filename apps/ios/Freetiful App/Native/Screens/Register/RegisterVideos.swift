@@ -57,13 +57,15 @@ struct RegisterVideoView: View {
 
 /// 5단계의 소개영상 칸 — 링크 직접 입력 · 유튜브 검색 · 동영상 파일 + 넣은 영상들
 struct RegisterVideoSection: View {
-    @Binding var videos: [String]
+    /// 값 묶음(Binding)으로 받으면 유튜브 화면에 넘긴 뒤 처음 값에 머물러, 고른 표시가 따라오지 않는다
+    let draft: RegisterDraft
     @State private var upload = RegisterVideoUpload()
     @State private var typing = false
     @State private var link = ""
     @State private var error = ""
     @FocusState private var focus: Bool?
     @Environment(\.ftNav) private var nav
+    private var videos: [String] { draft.r.videos }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -95,7 +97,7 @@ struct RegisterVideoSection: View {
             }
             .buttonStyle(FTPress(scale: 0.985))
             HStack(spacing: 8) {
-                weak("검색") { RegisterYouTubeMark(18) } action: { RegisterYouTube.open(.init(edit: false, urls: { videos }, add: add), from: nav) }
+                weak("검색") { RegisterYouTubeMark(18) } action: { RegisterYouTube.open(.init(edit: false, urls: { draft.r.videos }, add: add), from: nav) }
                     .accessibilityLabel("유튜브 검색")
                 weak(upload.progress == nil ? "동영상 파일" : "\(upload.percent)%") {
                     if upload.progress == nil { FTIcon("lu-Plus", 18, .ftBlue) } else { ProgressView().controlSize(.small).tint(.ftBlue) }
@@ -125,7 +127,7 @@ struct RegisterVideoSection: View {
             HStack(spacing: 2) {
                 TextField("", text: $link, prompt: Text("유튜브 링크를 입력해주세요").font(.ft(17)).foregroundStyle(Color.ftMute))
                     .font(.ft(17)).foregroundStyle(Color.ftInk)
-                    .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .keyboardType(.asciiCapable).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .submitLabel(.done).focused($focus, equals: true).onSubmit(addLink)
                     .onChange(of: link) { error = "" }
                 Button(action: addLink) { Text("추가").ft(15, .semibold, .ftBlue).padding(.horizontal, 12).frame(height: 44).contentShape(Rectangle()) }.buttonStyle(FTPress(scale: 0.95))
@@ -183,7 +185,7 @@ struct RegisterVideoSection: View {
             HStack(spacing: 8) {
                 Text(url.count > 35 ? url.prefix(35) + "..." : url).ft(13, .regular, .ftHint).lineLimit(1)
                 Spacer(minLength: 0)
-                Button { FTHaptic.tap(); withAnimation(.mySoft(0.28)) { videos.removeAll { $0 == url } } } label: {
+                Button { FTHaptic.tap(); withAnimation(.mySoft(0.28)) { draft.r.videos.removeAll { $0 == url } } } label: {
                     Text("삭제").ft(13, .semibold, .ftInk3).padding(.horizontal, 12).frame(height: 32).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .padding(.vertical, 6).contentShape(Rectangle())
                 }
@@ -199,7 +201,7 @@ struct RegisterVideoSection: View {
 
     private func add(_ url: String) {
         guard !videos.contains(url) else { return }
-        withAnimation(.mySoft(0.3)) { videos.append(url) }
+        withAnimation(.mySoft(0.3)) { draft.r.videos.append(url) }
     }
     private func addLink() {
         let url = link.trimmingCharacters(in: .whitespacesAndNewlines)

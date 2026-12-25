@@ -32,7 +32,7 @@ struct RegisterIntroScreen: View {
                 }
                 .mySlide(2)
                 RegisterField("상세설명", .optional) { RegisterEditor(model: editor, edit: false) }.mySlide(3)
-                RegisterField("사회자소개영상", .optional) { RegisterVideoSection(videos: $draft.r.videos) }.mySlide(4)
+                RegisterField("사회자소개영상", .optional) { RegisterVideoSection(draft: draft) }.mySlide(4)
             }
         } bar: {
             FTButton("제출", enabled: !draft.r.intro.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) { focus = nil; editor.done(); asking = true }

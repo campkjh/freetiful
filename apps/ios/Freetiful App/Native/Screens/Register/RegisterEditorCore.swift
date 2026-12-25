@@ -146,7 +146,7 @@ final class RegisterEditorModel: NSObject {
             focused = body["on"] as? Bool ?? false
         case "input":
             if !touched { touched = true }
-            guard onChange != nil else { return }
+            // 0.6초 쉬면 글을 읽어 둔다 — 메모리가 모자라 글 칸이 꺼져도 여기까지는 되살린다
             later?.cancel()
             later = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(600))

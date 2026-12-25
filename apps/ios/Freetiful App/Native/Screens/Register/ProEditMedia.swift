@@ -148,7 +148,7 @@ struct ProEditVideos: View {
                 }
                 .buttonStyle(FTPress(scale: 0.975))
                 .disabled(upload.progress != nil)
-                RegisterInput(placeholder: "또는 YouTube 링크 직접 입력", text: $link, key: true, focus: $focus, keyboard: .URL, content: .URL) {
+                RegisterInput(placeholder: "또는 YouTube 링크 직접 입력", text: $link, key: true, focus: $focus, keyboard: .asciiCapable, content: .URL) {
                     let url = link.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !url.isEmpty { FTHaptic.success(); add(url); link = "" }
                 }
@@ -210,7 +210,7 @@ struct ProEditPress: View {
                         .transition(.offset(y: 8).combined(with: .opacity))
                 }
                 HStack(spacing: 8) {
-                    RegisterInput(placeholder: "기사 링크 붙여넣기 (https://…)", text: $link, key: true, focus: $focus, keyboard: .URL, content: .URL, enabled: model.articlesReady, onSubmit: add)
+                    RegisterInput(placeholder: "기사 링크 붙여넣기 (https://…)", text: $link, key: true, focus: $focus, keyboard: .asciiCapable, content: .URL, enabled: model.articlesReady, onSubmit: add)
                     Button(action: add) {
                         ZStack {
                             Text("추가").ft(16, .semibold, .ftBlue).opacity(reading ? 0 : 1)
