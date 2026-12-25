@@ -186,6 +186,28 @@ enum FTAPI {
         return try finish(data, status)
     }
 
+    /// 웹(Next)의 양식 받는 길로 보내기 — 문의 접수(/api/inquiry)처럼 formData 를 읽는 곳. 로그인 토큰은 붙이지 않는다
+    @discardableResult
+    static func form(_ address: String, fields: [String: String], file: (data: Data, name: String, mime: String)? = nil, timeout: TimeInterval = 40) async throws -> J {
+        guard let url = url(address) else { throw Failure(status: 0, message: "주소가 올바르지 않아요", body: .null) }
+        let boundary = "ft-\(UUID().uuidString)"
+        var body = Data()
+        for (key, value) in fields { body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n\(value)\r\n".utf8)) }
+        if let file {
+            let safe = file.name.filter { $0 != "\"" && !$0.isNewline }
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safe)\"\r\nContent-Type: \(file.mime)\r\n\r\n".utf8))
+            body.append(file.data)
+            body.append(Data("\r\n".utf8))
+        }
+        body.append(Data("--\(boundary)--\r\n".utf8))
+        var req = URLRequest(url: url, timeoutInterval: timeout)
+        req.httpMethod = "POST"
+        req.setValue("ios", forHTTPHeaderField: "x-platform")
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        req.httpBody = body
+        return try await run(req, auth: false)
+    }
+
     /// 큰 파일(영상 · 음성 · 문서)을 메모리에 올리지 않고 파일에서 바로 올린다 — 본문을 임시 파일로 만들어 흘려보낸다
     static func upload(_ path: String, fileURL: URL, name: String, mime: String, field: String = "file", fields: [String: String] = [:],
                        direct: Bool = false, timeout: TimeInterval = 300, onProgress: (@Sendable (Double) -> Void)? = nil) async throws -> J {

@@ -28,6 +28,9 @@ struct FTReview: Identifiable, Equatable {
         replyDate = j.proRepliedAt.date ?? j.updatedAt.date
         authorId = j.reviewer.id.str
     }
+    /// 항목별 점수 — 이름 · 서버 칸(웹 SCORE_KEYS 차례)
+    static let parts = [("경력", "ratingExperience"), ("만족도", "ratingSatisfaction"), ("구성력", "ratingComposition"), ("위트", "ratingWit"), ("발성", "ratingVoice"), ("이미지", "ratingAppearance")]
+    var scores: [(name: String, value: Double)] { Self.parts.compactMap { part in (raw[part.1].d ?? 0) > 0 ? (part.0, raw[part.1].d ?? 0) : nil } }
     static func == (a: FTReview, b: FTReview) -> Bool { a.id == b.id && a.text == b.text && a.reply == b.reply && a.rating == b.rating }
 
     struct Page: Equatable {
@@ -72,6 +75,8 @@ struct FTReviewRow<Menu: View>: View {
     let proImage: String
     let proId: String
     var first = false
+    /// 항목별 점수도 보인다(리뷰 전체보기)
+    var scored = false
     @ViewBuilder var menu: () -> Menu
 
     var body: some View {
@@ -85,7 +90,20 @@ struct FTReviewRow<Menu: View>: View {
                     menu()
                 }
                 .frame(minHeight: 20)
-                if !review.text.isEmpty { Text(review.text).ft(16, .regular, .ftInk, lh: 1.6).textSelection(.disabled).padding(.top, 4) }
+                if scored, !review.scores.isEmpty {
+                    FTFlow(gap: 4, lineGap: 4) {
+                        ForEach(review.scores, id: \.name) { item in
+                            HStack(spacing: 4) {
+                                Text(item.name).ft(12, .medium, .ftSub)
+                                Text(item.value.formatted(.number.precision(.fractionLength(0...1)))).ft(12, .bold, .ftBlue)
+                            }
+                            .padding(.horizontal, 7).frame(height: 22)
+                            .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                    }
+                    .padding(.top, 6)
+                }
+                if !review.text.isEmpty { Text(review.text).ft(16, .regular, .ftInk, lh: 1.6).textSelection(.disabled).padding(.top, scored ? 8 : 4) }
                 if !review.photos.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {

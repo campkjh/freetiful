@@ -19,12 +19,12 @@ export function RollingNumber({ value, decimals = 0 }: { value: number; decimals
   const digitsTotal = chars.filter((c) => /\d/.test(c)).length;
   let seen = 0;
   return (
-    <span className="adm-roll">
+    <span className="ad3-roll">
       <span className="sr-only">{shown}</span>
       {chars.map((ch, i) => {
         // 자리 키는 오른쪽 기준 — 자릿수가 바뀌어도 같은 자리는 같은 칸
         const fromRight = chars.length - i;
-        if (!/\d/.test(ch)) return <span key={`s${fromRight}`} className="adm-roll-sep" aria-hidden="true">{ch}</span>;
+        if (!/\d/.test(ch)) return <span key={`s${fromRight}`} className="ad3-roll-sep" aria-hidden="true">{ch}</span>;
         const order = digitsTotal - (seen += 1); // 0 = 일의 자리
         return <RollColumn key={`d${fromRight}`} digit={Number(ch)} order={order} />;
       })}
@@ -41,8 +41,8 @@ function RollColumn({ digit, order }: { digit: number; order: number }) {
     return () => { cancelAnimationFrame(outer); cancelAnimationFrame(inner); };
   }, []);
   return (
-    <span className="adm-roll-col" aria-hidden="true">
-      <span className="adm-roll-strip" style={{ transform: `translateY(${ready ? -((10 + digit) / 20) * 100 : 0}%)`, transitionDelay: `${order * 55}ms` }}>
+    <span className="ad3-roll-col" aria-hidden="true">
+      <span className="ad3-roll-strip" style={{ transform: `translateY(${ready ? -((10 + digit) / 20) * 100 : 0}%)`, transitionDelay: `${order * 55}ms` }}>
         {ROLL_STRIP.map((n, k) => <span key={k}>{n}</span>)}
       </span>
     </span>

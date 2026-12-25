@@ -1,552 +1,439 @@
 'use client';
 
 /* 플래너 판매(261214 조앤힐컨설팅부터) — 제휴 웨딩플래너가 판 프리티풀 전문사회자.
- *  흐름(사장 261215): 플래너가 플래너 화면(/planner)에서 견적서(총액·상세)를 쓰고 [공유하기]로 결제 링크를 고객에게 → 고객이 토스로 결제
- *  · 판매 현황: 달마다 업체 → 플래너별 견적서 · 결제 · 판매 금액 · 환불 · 판매수수료(매월 말일 마감 · 익월 10일 지급)
- *  · 견적서·결제: 플래너가 쓴 견적서 전부 — 결제 링크 복사 · 토스 밖 결제 확인 · 환불(토스 결제는 토스 취소까지) · 사회자 배정 · 메모
- *  · 업체·소속 플래너는 /admin/planner-partners(플래너 업체), 플래너 배정은 회원관리에서 업체 고르기
+ *  흐름(사장 261215): 플래너가 플래너 화면(/planner)에서 견적서를 쓰고 [공유하기]로 결제 링크를 고객에게 → 고객이 토스로 결제
+ *  · 판매 현황 : 달마다 플래너별 견적서 · 결제 · 판매 금액 · 환불 · 업체 수수료. 줄을 누르면 그 플래너 견적서로
+ *  · 견적서    : 줄을 누르면 오른쪽에서 결제 링크 복사 · 토스 밖 결제 확인 · 환불 · 사회자 배정 · 메모
  *  · API: /api/v1/admin/planner-sales/*(apps/api/src/sales). 돈 계산 규칙 = sales.rules.ts 한 곳. */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RollingNumber } from '../_components/AdminNumber';
-import { AdminListCard, AdminTableScroll } from '../_components/AdminListCard';
-import { AdminSearchField } from '../_components/AdminSearchField';
-import { formatKstDateTime } from '../_components/adminEvent';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import toast from 'react-hot-toast';
+import { formatKstDateTime, formatYmd, kstYmd } from '../_components/adminEvent';
 import { adminFetch } from '../_components/adminFetch';
-import { useAdminRefresh } from '../_components/adminRefresh';
-import { adminAlert, adminConfirm } from '../_components/adminDialog';
+import { adminConfirm } from '../_components/adminDialog';
+import { Area, Cell, copyText, ErrorNote, failText, Field, Foot, Hb, Info, Input, Modal, num, PopMenu, Sec, Select, Sk, Stats, Switch, Tag, Tel, toastUndo, won, type Tone } from '../_components/ad3/bits';
+import { Ctl, CtlMonth, CtlRows, CtlSearch, CtlSeg, CtlSwitch, CtlWide, monthText, thisMonth } from '../_components/ad3/controls';
+import { useSaveKey } from '../_components/ad3/head';
+import { useAdList, useAdOne, useDebounced, useOpenRow, useUrlState } from '../_components/ad3/hooks';
+import { IcMore } from '../_components/ad3/icons';
+import { Detail, Split } from '../_components/ad3/split';
+import { Table, useCols, type Col } from '../_components/ad3/table';
 
 type Tally = { sent: number; paidCount: number; sales: number; refunds: number; net: number; commission: number; freetiful: number };
-type Product = { key: string; name: string; price: number };
-type PlannerUser = { id: string; name: string; email: string | null; phone: string | null; role: string };
-type Planner = { id: string; name: string; phone: string | null; accessToken: string; isActive: boolean; createdAt: string; tally: Tally; user: PlannerUser | null };
-type Partner = { id: string; name: string; commissionRate: number; products: Product[]; accessToken: string; isActive: boolean; memo: string | null; depositGuide: string | null; tally: Tally; planners: Planner[] };
+type Planner = { id: string; name: string; phone: string | null; isActive: boolean; tally: Tally };
+type Partner = { id: string; name: string; commissionRate: number; isActive: boolean; tally: Tally; planners: Planner[] };
 type Overview = { month: string; summary: Tally; partners: Partner[] };
+type Row = Planner & { partnerId: string; partnerName: string; rate: number };
 type Order = {
   id: string; code: string; partnerId: string; plannerId: string; partnerName: string; plannerName: string;
   productName: string; amount: number; customerName: string; customerPhone: string | null;
   weddingDate: string | null; weddingTime: string | null; venue: string | null; memo: string | null; detail: string | null; depositorName: string | null;
   status: string; payMethod: string | null; paidAt: string | null; refundAmount: number; refundedAt: string | null; refundReason: string | null;
   commissionRate: number; commission: number; tossPaid: boolean;
-  assignStatus: string; assignedProProfileId: string | null; assignedProName: string | null; assignedAt: string | null; adminNote: string | null; createdAt: string;
+  assignStatus: string; assignedProProfileId: string | null; assignedProName: string | null; adminNote: string | null; createdAt: string;
 };
 
-const TABS = [
-  { key: 'summary', label: '판매 현황' },
-  { key: 'orders', label: '견적서·결제' },
-] as const;
-const ORDER_FILTERS = [
-  { key: 'all', label: '전체' },
-  { key: 'sent', label: '결제 전' },
-  { key: 'waiting_for_deposit', label: '입금 대기' },
-  { key: 'paid_all', label: '결제 완료' },
-  { key: 'refunded', label: '전액 환불' },
-  { key: 'cancelled', label: '취소' },
-] as const;
-const ASSIGN = [
-  { key: 'waiting', label: '배정 전' },
-  { key: 'assigned', label: '배정·안내' },
-  { key: 'confirmed', label: '고객 확정' },
-  { key: 'done', label: '본식 완료' },
+const API = '/api/v1/admin/planner-sales';
+const STATUS = [
+  { value: 'all', label: '전체' }, { value: 'sent', label: '결제 전' }, { value: 'waiting_for_deposit', label: '입금 대기' },
+  { value: 'paid_all', label: '결제 완료' }, { value: 'refunded', label: '전액 환불' }, { value: 'cancelled', label: '취소' },
 ];
+const ASSIGN = [{ value: 'waiting', label: '배정 전' }, { value: 'assigned', label: '배정했어요' }, { value: 'confirmed', label: '고객이 확정했어요' }, { value: 'done', label: '본식을 마쳤어요' }];
+const ASSIGN_TAG: Record<string, [string, Tone]> = { waiting: ['배정 전', 'orange'], assigned: ['배정', 'blue'], confirmed: ['고객 확정', 'blue'], done: ['본식 완료', 'green'] };
+const DEFAULTS = { tab: 'summary', month: '', status: 'all', partner: '', planner: '', only: '', q: '', open: '' };
 
-const won = (n: number) => `${Math.round(n || 0).toLocaleString('ko-KR')}원`;
-const phoneView = (d: string | null) => (!d ? '' : d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d);
-const nowMonth = () => { const t = new Date(Date.now() + 9 * 3600 * 1000); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}`; };
-const shift = (m: string, d: number) => { const [y, mo] = m.split('-').map(Number); const t = new Date(Date.UTC(y, mo - 1 + d, 1)); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}`; };
-const monthLabel = (m: string) => { const [y, mo] = m.split('-'); return `${y}년 ${Number(mo)}월`; };
-const origin = () => (typeof window === 'undefined' ? 'https://freetiful.com' : window.location.origin);
-const msg = (e: any, f: string) => { const m = e?.response?.data?.message || e?.message; return (Array.isArray(m) ? m[0] : m) || f; };
-
-function statusBadge(o: Pick<Order, 'status' | 'refundAmount'>) {
-  if (o.status === 'paid' && o.refundAmount > 0) return <span className="adm-badge red">부분 환불</span>;
-  switch (o.status) {
-    case 'sent': return <span className="adm-badge orange">결제 전</span>;
-    case 'waiting_for_deposit': return <span className="adm-badge orange">입금 대기</span>;
-    case 'paid': return <span className="adm-badge green">결제 완료</span>;
-    case 'refunded': return <span className="adm-badge red">전액 환불</span>;
-    case 'cancelled': return <span className="adm-badge">취소</span>;
-    default: return <span className="adm-badge">{o.status}</span>;
-  }
-}
-
-async function copy(text: string, label = '링크') {
-  try {
-    await navigator.clipboard.writeText(text);
-    await adminAlert(`${label}를 복사했어요\n${text}`);
-  } catch {
-    await adminAlert(`복사하지 못했어요. 직접 골라 복사해 주세요.\n${text}`);
-  }
-}
+const statusOf = (o: Pick<Order, 'status' | 'refundAmount'>): [string, Tone] => {
+  if (o.status === 'paid') return o.refundAmount > 0 ? ['부분 환불', 'red'] : ['결제 완료', 'green'];
+  return ({ sent: ['결제 전', 'orange'], waiting_for_deposit: ['입금 대기', 'orange'], refunded: ['전액 환불', 'red'], cancelled: ['취소', 'gray'] } as Record<string, [string, Tone]>)[o.status] || [o.status, 'gray'];
+};
+const isPaid = (o: Order) => o.status === 'paid' || o.status === 'refunded';
+/** 결제 전이면 예정 수수료 */
+const cutOf = (o: Order) => o.commission || (isPaid(o) ? 0 : Math.round((o.amount * o.commissionRate) / 100));
+const digits = (s: string) => s.replace(/[^0-9]/g, '');
+const comma = (s: string) => (s ? Number(s).toLocaleString('ko-KR') : '');
+const getOrderId = (o: Order) => o.id;
+const getRowId = (r: Row) => r.id;
 
 export default function PlannerSalesAdminPage() {
-  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('summary');
-  const [month, setMonth] = useState(nowMonth());
-  const [ov, setOv] = useState<Overview | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [orders, setOrders] = useState<Order[] | null>(null);
-  const [oFilter, setOFilter] = useState<(typeof ORDER_FILTERS)[number]['key']>('all');
-  const [oPartner, setOPartner] = useState('');
-  const [oPlanner, setOPlanner] = useState('');
-  const [oMonthOnly, setOMonthOnly] = useState(false);
-  const [q, setQ] = useState('');
+  const link = useUrlState(DEFAULTS);
+  const [url, setUrl] = link;
+  const month = /^\d{4}-\d{2}$/.test(url.month) ? url.month : thisMonth();
+  const orders = url.tab === 'orders';
+  const ov = useAdOne<Overview>(month, () => adminFetch('GET', `${API}/overview?month=${month}`, undefined, { cache: false }), true);
+  const partners = ov.data?.partners || [];
+  const partner = partners.find((p) => p.id === url.partner) || null;
+  const planners: Row[] = useMemo(() => (ov.data?.partners || []).flatMap((p) => p.planners.map((x) => ({ ...x, partnerId: p.id, partnerName: p.name, rate: p.commissionRate }))), [ov.data]);
+  const planner = planners.find((p) => p.id === url.planner) || null;
+  const sum = planner?.tally || partner?.tally || ov.data?.summary;
+  const setMonth = (m: string) => setUrl({ month: m === thisMonth() ? '' : m });
 
-  const loadOverview = useCallback(async () => {
-    try {
-      setOv(await adminFetch('GET', `/api/v1/admin/planner-sales/overview?month=${month}`, undefined, { cache: false }));
-      setError(null);
-    } catch (e) {
-      setError(msg(e, '불러오지 못했어요'));
-    }
-  }, [month]);
-  const loadOrders = useCallback(async () => {
-    const p = new URLSearchParams();
-    if (oFilter !== 'all') p.set('status', oFilter);
-    if (oPartner) p.set('partnerId', oPartner);
-    if (oPlanner) p.set('plannerId', oPlanner);
-    if (oMonthOnly) p.set('month', month);
-    if (q.trim()) p.set('search', q.trim());
-    try {
-      const r = await adminFetch('GET', `/api/v1/admin/planner-sales/orders?${p.toString()}`, undefined, { cache: false });
-      setOrders(r.orders);
-    } catch (e) {
-      setOrders([]);
-      setError(msg(e, '견적서를 불러오지 못했어요'));
-    }
-  }, [oFilter, oPartner, oPlanner, oMonthOnly, month, q]);
-
-  useEffect(() => { loadOverview(); }, [loadOverview]);
-  useEffect(() => { if (tab === 'orders') loadOrders(); }, [tab, loadOrders]);
-  const reloadAll = useCallback(async () => { await Promise.all([loadOverview(), tab === 'orders' ? loadOrders() : Promise.resolve()]); }, [loadOverview, loadOrders, tab]);
-  useAdminRefresh(reloadAll);
-
-  const s = ov?.summary;
-  const plannersOf = useMemo(() => (ov?.partners ?? []).flatMap((p) => p.planners.map((pl) => ({ ...pl, partnerId: p.id, partnerName: p.name }))), [ov]);
-
-  const openPlannerOrders = (partnerId: string, plannerId: string) => {
-    setOPartner(partnerId);
-    setOPlanner(plannerId);
-    setOFilter('all');
-    setOMonthOnly(true);
-    setTab('orders');
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="adm-seg" role="tablist" aria-label="화면">
-          {TABS.map((t) => (
-            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>{t.label}</button>
-          ))}
-        </div>
-        <div className="flex items-center gap-1">
-          <a href="/admin/planner-partners" className="adm-btn weak sm" style={{ marginRight: 8 }}>플래너 업체 관리</a>
-          <button type="button" className="adm-btn ghost sm" aria-label="이전 달" onClick={() => setMonth(shift(month, -1))}>‹</button>
-          <b className="min-w-[96px] text-center text-[15px]">{monthLabel(month)}</b>
-          <button type="button" className="adm-btn ghost sm" aria-label="다음 달" disabled={month >= nowMonth()} onClick={() => setMonth(shift(month, 1))}>›</button>
-        </div>
-      </div>
-
-      <div className="adm-grid grid-cols-2 lg:grid-cols-4">
-        <div className="adm-stat">
-          <p className="adm-stat-label">결제 완료</p>
-          <p className="adm-stat-value"><RollingNumber value={s?.paidCount || 0} /><small>건</small></p>
-          <p className="adm-stat-sub">쓴 견적서 {s?.sent || 0}건</p>
-        </div>
-        <div className="adm-stat">
-          <p className="adm-stat-label">판매 금액(환불 뺌)</p>
-          <p className="adm-stat-value"><RollingNumber value={Math.round((s?.net || 0) / 10000)} /><small>만원</small></p>
-          <p className="adm-stat-sub">{won(s?.net || 0)}{s?.refunds ? ` · 환불 ${won(s.refunds)}` : ''}</p>
-        </div>
-        <div className="adm-stat">
-          <p className="adm-stat-label">업체 판매수수료</p>
-          <p className="adm-stat-value"><RollingNumber value={Math.round((s?.commission || 0) / 10000)} /><small>만원</small></p>
-          <p className="adm-stat-sub">{won(s?.commission || 0)} · 익월 10일 지급</p>
-        </div>
-        <div className="adm-stat">
-          <p className="adm-stat-label">프리티풀 귀속</p>
-          <p className="adm-stat-value"><RollingNumber value={Math.round((s?.freetiful || 0) / 10000)} /><small>만원</small></p>
-          <p className="adm-stat-sub">{won(s?.freetiful || 0)}</p>
-        </div>
-      </div>
-
-      {error && <p className="adm-empty">{error}</p>}
-
-      {tab === 'summary' && <SummaryTab ov={ov} onPlanner={openPlannerOrders} />}
-      {tab === 'orders' && (
-        <OrdersTab
-          orders={orders}
-          planners={plannersOf}
-          partners={ov?.partners ?? []}
-          filter={oFilter} setFilter={setOFilter}
-          partnerId={oPartner} setPartnerId={(v) => { setOPartner(v); setOPlanner(''); }}
-          plannerId={oPlanner} setPlannerId={setOPlanner}
-          monthOnly={oMonthOnly} setMonthOnly={setOMonthOnly} month={month}
-          q={q} setQ={setQ}
-          reload={reloadAll}
-        />
-      )}
-    </div>
+  const top = (
+    <>
+      <Ctl title="보기"><CtlSeg label="보기" value={orders ? 'orders' : 'summary'} options={[{ value: 'summary', label: '판매 현황' }, { value: 'orders', label: '견적서' }]} onChange={(v) => setUrl({ tab: v, open: '' })} /></Ctl>
+      <Ctl title="달" help="결제한 날 기준이에요. 지난달 결제를 이번 달에 환불하면 그만큼의 수수료가 이번 달에서 빠져요.">
+        <CtlMonth value={month} onChange={setMonth} />
+        {orders && <CtlSwitch label="이 달 것만 보기"><Switch on={url.only === '1'} label="이 달 것만 보기" onChange={(v) => setUrl({ only: v ? '1' : '' })} /></CtlSwitch>}
+      </Ctl>
+    </>
   );
-}
-
-// ── 판매 현황 ──────────────────────────────────────────────────────────────
-
-function SummaryTab({ ov, onPlanner }: { ov: Overview | null; onPlanner: (partnerId: string, plannerId: string) => void }) {
-  if (!ov) return <p className="adm-empty">불러오는 중…</p>;
-  if (!ov.partners.length) {
-    return (
-      <div className="adm-card">
-        <p className="adm-empty">아직 제휴 업체가 없어요.</p>
-        <div className="flex justify-center pb-4"><a href="/admin/planner-partners" className="adm-btn primary">플래너 업체 등록하기</a></div>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-5">
-      {ov.partners.map((p) => {
-        const rows = [...p.planners].sort((a, b) => b.tally.net - a.tally.net || b.tally.sent - a.tally.sent);
-        return (
-          <AdminListCard
-            key={p.id}
-            filter={
-              <div className="adm-toolbar">
-                <b className="text-[16px]">{p.name}</b>
-                <span className="adm-badge blue">수수료 {p.commissionRate}%</span>
-                {!p.isActive && <span className="adm-badge">중지</span>}
-                <span className="adm-count grow text-right">플래너 <b>{p.planners.length}</b>명 · 결제 <b>{p.tally.paidCount}</b>건 · 수수료 <b>{won(p.tally.commission)}</b></span>
-              </div>
-            }
-          >
-            {rows.length === 0 ? (
-              <p className="adm-empty">배정된 플래너가 없어요 — 회원관리에서 권한을 플래너로 고르고 업체를 골라 주세요</p>
-            ) : (
-              <AdminTableScroll>
-                <table className="adm-table">
-                  <thead>
-                    <tr>
-                      <th>플래너</th>
-                      <th className="r">견적서</th>
-                      <th className="r">결제</th>
-                      <th className="r">판매 금액</th>
-                      <th className="r">환불</th>
-                      <th className="r">판매수수료</th>
-                      <th className="r">프리티풀 귀속</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((pl) => (
-                      <tr key={pl.id} style={pl.isActive ? undefined : { opacity: 0.5 }}>
-                        <td><b>{pl.name}</b>{pl.phone && <div className="text-[12px] text-[var(--admin-muted)]">{phoneView(pl.phone)}</div>}</td>
-                        <td className="r">{pl.tally.sent}</td>
-                        <td className="r">{pl.tally.paidCount ? <b>{pl.tally.paidCount}</b> : 0}</td>
-                        <td className="r adm-money">{won(pl.tally.net)}</td>
-                        <td className="r adm-money">{pl.tally.refunds ? <span style={{ color: 'var(--admin-red)' }}>{won(pl.tally.refunds)}</span> : '-'}</td>
-                        <td className="r adm-money">{won(pl.tally.commission)}</td>
-                        <td className="r adm-money">{won(pl.tally.freetiful)}</td>
-                        <td className="r"><button type="button" className="adm-btn ghost sm" onClick={() => onPlanner(p.id, pl.id)}>견적서 보기</button></td>
-                      </tr>
-                    ))}
-                    <tr>
-                      <td><b>합계</b></td>
-                      <td className="r"><b>{p.tally.sent}</b></td>
-                      <td className="r"><b>{p.tally.paidCount}</b></td>
-                      <td className="r adm-money"><b>{won(p.tally.net)}</b></td>
-                      <td className="r adm-money">{p.tally.refunds ? won(p.tally.refunds) : '-'}</td>
-                      <td className="r adm-money"><b>{won(p.tally.commission)}</b></td>
-                      <td className="r adm-money"><b>{won(p.tally.freetiful)}</b></td>
-                      <td />
-                    </tr>
-                  </tbody>
-                </table>
-              </AdminTableScroll>
-            )}
-          </AdminListCard>
-        );
-      })}
-      <p className="text-[13px] leading-relaxed text-[var(--admin-muted)]">
-        달 기준 = 결제일(KST). 지난달 결제를 이번 달에 환불하면 환불 금액만큼의 수수료가 이번 달 정산에서 빠져요(같은 달 결제·환불은 서로 지워짐). 견적서 = 그 달에 쓴 견적서 수.
-      </p>
-    </div>
+  const stats = (
+    <>
+      <ErrorNote error={ov.error} what="판매 현황을" onRetry={ov.reload} />
+      <Stats
+        loading={!sum}
+        items={[
+          { label: '결제', value: sum?.paidCount || 0, unit: '건', sub: `쓴 견적서 ${num(sum?.sent)}건` },
+          { label: '판매 금액', value: sum?.net || 0, unit: '원', sub: sum?.refunds ? `환불 ${won(sum.refunds)} 뺐어요` : undefined, help: '결제 금액에서 환불을 뺀 값이에요.' },
+          { label: '업체 수수료', value: sum?.commission || 0, unit: '원', tone: 'blue', help: '매월 말일에 마감하고 다음 달 10일에 줘요.' },
+          { label: '프리티풀 몫', value: sum?.freetiful || 0, unit: '원' },
+        ]}
+      />
+    </>
   );
-}
 
-// ── 견적서·결제 ──────────────────────────────────────────────────────────────
+  if (orders) return <Orders link={link} top={top} stats={stats} month={month} partners={partners} planners={planners} onChanged={ov.reload} />;
 
-type Editing = { id: string; mode: 'assign' | 'refund' | 'paid' | 'note' } | null;
-
-function OrdersTab(props: {
-  orders: Order[] | null;
-  planners: Array<Planner & { partnerId: string; partnerName: string }>;
-  partners: Partner[];
-  filter: string; setFilter: (v: any) => void;
-  partnerId: string; setPartnerId: (v: string) => void;
-  plannerId: string; setPlannerId: (v: string) => void;
-  monthOnly: boolean; setMonthOnly: (v: boolean) => void; month: string;
-  q: string; setQ: (v: string) => void;
-  reload: () => Promise<void>;
-}) {
-  const { orders } = props;
-  const [draft, setDraft] = useState(props.q);
-  const [editing, setEditing] = useState<Editing>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  const run = async (id: string, fn: () => Promise<any>, done?: string) => {
-    setBusy(id);
-    try {
-      await fn();
-      setEditing(null);
-      await props.reload();
-      if (done) await adminAlert(done);
-    } catch (e) {
-      await adminAlert(`처리하지 못했어요\n${msg(e, '')}`);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const plannerOptions = props.planners.filter((p) => !props.partnerId || p.partnerId === props.partnerId);
-
+  const rows = planners.filter((p) => !partner || p.partnerId === partner.id).sort((a, b) => b.tally.net - a.tally.net || b.tally.sent - a.tally.sent);
+  const cols: Col<Row>[] = [
+    { key: 'name', head: '플래너', sk: 'two', cell: (r) => <Cell main={r.name} sub={`${r.partnerName}${r.isActive ? '' : ' · 꺼 둠'}`} bold /> },
+    { key: 'sent', head: '견적서', w: 76, p: 3, align: 'r', cell: (r) => <span className="ad3-num">{num(r.tally.sent)}</span> },
+    { key: 'paid', head: '결제', w: 70, p: 2, align: 'r', cell: (r) => <span className={`ad3-num ${r.tally.paidCount ? 'ad3-c1 b' : ''}`}>{num(r.tally.paidCount)}</span> },
+    { key: 'net', head: '판매 금액', w: 122, align: 'r', cell: (r) => <span className="ad3-c1 b ad3-num">{won(r.tally.net)}</span> },
+    { key: 'refund', head: '환불', w: 104, p: 4, align: 'r', cell: (r) => (r.tally.refunds ? <span className="ad3-num" style={{ color: 'var(--a-red)' }}>{won(r.tally.refunds)}</span> : '—') },
+    { key: 'cut', head: '업체 수수료', w: 112, p: 2, align: 'r', cell: (r) => <span className="ad3-num">{won(r.tally.commission)}</span> },
+    { key: 'free', head: '프리티풀 몫', w: 112, p: 4, align: 'r', cell: (r) => <span className="ad3-num">{won(r.tally.freetiful)}</span> },
+  ];
   return (
-    <AdminListCard
-      filter={
+    <Split
+      viewKey={`${month}|${url.partner}`}
+      controlsTitle="보기 · 달"
+      count={rows.length}
+      unit="명"
+      chips={[
+        { key: 'month', label: monthText(month) },
+        partner && { key: 'partner', label: partner.name, onClear: () => setUrl({ partner: '' }) },
+      ]}
+      controls={
         <>
-          <div className="adm-toolbar">
-            <div className="adm-seg" role="tablist" aria-label="결제 상태">
-              {ORDER_FILTERS.map((f) => (
-                <button key={f.key} type="button" role="tab" aria-selected={props.filter === f.key} className={props.filter === f.key ? 'on' : ''} onClick={() => props.setFilter(f.key)}>{f.label}</button>
-              ))}
-            </div>
-          </div>
-          <div className="adm-toolbar">
-            <select className="adm-input sm adm-select-sm" value={props.partnerId} onChange={(e) => props.setPartnerId(e.target.value)} aria-label="업체">
-              <option value="">업체 전체</option>
-              {props.partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-            <select className="adm-input sm adm-select-sm" value={props.plannerId} onChange={(e) => props.setPlannerId(e.target.value)} aria-label="플래너">
-              <option value="">플래너 전체</option>
-              {plannerOptions.map((p) => <option key={p.id} value={p.id}>{p.name}{props.partnerId ? '' : ` · ${p.partnerName}`}</option>)}
-            </select>
-            <button type="button" className={`adm-chip${props.monthOnly ? ' on' : ''}`} onClick={() => props.setMonthOnly(!props.monthOnly)}>{monthLabel(props.month)}만</button>
-            <AdminSearchField className="grow" value={draft} onChange={setDraft} onSubmit={props.setQ} placeholder="고객 · 예식장 · 플래너 · 연락처" />
-            <span className="adm-count">총 <b><RollingNumber value={orders?.length || 0} /></b>건</span>
-          </div>
+          {top}
+          <Ctl title="업체">
+            <CtlRows label="업체" value={partner?.id || ''} options={[{ value: '', label: '전체', n: `${num(ov.data?.summary.paidCount)}건` }, ...partners.map((p) => ({ value: p.id, label: p.isActive ? p.name : `${p.name} (쉬는 중)`, n: `${num(p.tally.paidCount)}건` }))]} onChange={(v) => setUrl({ partner: v })} />
+          </Ctl>
+          <Ctl title="업체 관리"><Link className="ad3-wide" href={partner ? `/admin/planner-partners?p=${partner.id}` : '/admin/planner-partners'}>이름 · 수수료 · 플래너 고치기</Link></Ctl>
         </>
       }
     >
-      {!orders ? (
-        <p className="adm-empty">불러오는 중…</p>
-      ) : orders.length === 0 ? (
-        <p className="adm-empty">조건에 맞는 견적서가 없어요</p>
-      ) : (
-        <AdminTableScroll>
-          <table className="adm-table">
-            <thead>
-              <tr>
-                <th>견적서</th>
-                <th>플래너</th>
-                <th>고객</th>
-                <th>예식</th>
-                <th className="r">금액</th>
-                <th>결제</th>
-                <th>사회자</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => {
-                const isEditing = editing?.id === o.id;
-                const paid = o.status === 'paid' || o.status === 'refunded';
-                return [
-                  <tr key={o.id}>
-                    <td className="whitespace-nowrap">
-                      {formatKstDateTime(o.createdAt)}
-                      <div className="text-[12px] text-[var(--admin-muted)]">
-                        <button type="button" className="font-mono underline decoration-dotted" title="결제 링크 복사" onClick={() => copy(`${origin()}/pay/${o.code}`, '결제 링크')}>{o.code}</button>
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap"><b>{o.plannerName}</b><div className="text-[12px] text-[var(--admin-muted)]">{o.partnerName}</div></td>
-                    <td className="whitespace-nowrap">
-                      <b>{o.customerName}</b>
-                      <div className="text-[12px] text-[var(--admin-muted)]">{o.customerPhone ? <a href={`tel:${o.customerPhone}`}>{phoneView(o.customerPhone)}</a> : '연락처 없음'}</div>
-                      {o.depositorName && <div className="text-[12px]">입금자 <b>{o.depositorName}</b></div>}
-                    </td>
-                    <td>
-                      <div className="whitespace-nowrap">{o.weddingDate}{o.weddingTime ? ` ${o.weddingTime}` : ''}</div>
-                      <div className="max-w-[220px] text-[12px] text-[var(--admin-muted)]">{o.venue}</div>
-                      <div className="max-w-[220px] text-[12px]">{o.productName}</div>
-                      {(o.detail || o.memo) && <div className="max-w-[260px] whitespace-pre-line text-[12px]" title="플래너가 쓴 상세 내용">💬 {o.detail || o.memo}</div>}
-                    </td>
-                    <td className="r whitespace-nowrap adm-money">
-                      {won(o.amount)}
-                      <div className="text-[12px] text-[var(--admin-muted)]">수수료 {won(o.commission || (paid ? 0 : Math.round(o.amount * o.commissionRate / 100)))}{paid ? '' : ' 예정'}</div>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      {statusBadge(o)}
-                      {o.paidAt && <div className="text-[12px] text-[var(--admin-muted)]">{o.payMethod} · {formatKstDateTime(o.paidAt)}</div>}
-                      {o.refundAmount > 0 && <div className="text-[12px]" style={{ color: 'var(--admin-red)' }}>환불 {won(o.refundAmount)}{o.refundReason ? ` · ${o.refundReason}` : ''}</div>}
-                    </td>
-                    <td className="whitespace-nowrap">
-                      {paid ? (
-                        <>
-                          <span className={`adm-badge ${o.assignStatus === 'waiting' ? 'orange' : o.assignStatus === 'done' ? 'green' : 'blue'}`}>{ASSIGN.find((a) => a.key === o.assignStatus)?.label ?? o.assignStatus}</span>
-                          {o.assignedProName && <div className="text-[13px]"><b>{o.assignedProName}</b></div>}
-                        </>
-                      ) : <span className="text-[12px] text-[var(--admin-muted)]">결제 뒤 배정</span>}
-                      {o.adminNote && <div className="max-w-[200px] text-[12px] text-[var(--admin-muted)]" title="운영 메모">📝 {o.adminNote}</div>}
-                    </td>
-                    <td className="whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {o.status === 'sent' && <button type="button" className="adm-btn adm-btn-ok sm" disabled={busy === o.id} onClick={() => setEditing({ id: o.id, mode: 'paid' })} title="현장·계좌 등 토스 밖에서 받은 경우">수동 결제 확인</button>}
-                        {paid && <button type="button" className="adm-btn primary sm" disabled={busy === o.id} onClick={() => setEditing({ id: o.id, mode: 'assign' })}>사회자</button>}
-                        {o.status === 'paid' && <button type="button" className="adm-btn danger sm" disabled={busy === o.id} onClick={() => setEditing({ id: o.id, mode: 'refund' })}>환불</button>}
-                        <button type="button" className="adm-btn ghost sm" disabled={busy === o.id} onClick={() => setEditing({ id: o.id, mode: 'note' })}>메모</button>
-                        {o.status === 'sent' && (
-                          <button type="button" className="adm-btn ghost sm" disabled={busy === o.id} onClick={async () => {
-                            if (await adminConfirm({ title: `${o.customerName}님 견적서를 취소할까요?`, description: '고객이 결제 링크를 열면 취소된 견적으로 보이고, 판매 집계에서 빠져요.', confirmText: '견적서 취소' })) {
-                              run(o.id, () => adminFetch('PATCH', `/api/v1/admin/planner-sales/orders/${o.id}`, { status: 'cancelled' }));
-                            }
-                          }}>취소</button>
-                        )}
-                        {o.status === 'cancelled' && <button type="button" className="adm-btn ghost sm" disabled={busy === o.id} onClick={() => run(o.id, () => adminFetch('PATCH', `/api/v1/admin/planner-sales/orders/${o.id}`, { status: 'sent' }))}>되살리기</button>}
-                        {o.status === 'paid' && !o.tossPaid && o.refundAmount === 0 && (
-                          <button type="button" className="adm-btn ghost sm" disabled={busy === o.id} onClick={async () => {
-                            if (await adminConfirm({ title: '결제 확인을 되돌릴까요?', description: '결제 전으로 돌아가고 판매 집계에서 빠져요.', confirmText: '되돌리기' })) run(o.id, () => adminFetch('POST', `/api/v1/admin/planner-sales/orders/${o.id}/unpaid`, {}));
-                          }}>확인 되돌리기</button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>,
-                  isEditing ? (
-                    <tr key={`${o.id}-edit`}>
-                      <td colSpan={8} style={{ background: 'var(--admin-bg, #F7F8FA)' }}>
-                        {editing!.mode === 'paid' && <PaidForm o={o} busy={busy === o.id} onCancel={() => setEditing(null)} onSubmit={(b) => run(o.id, () => adminFetch('POST', `/api/v1/admin/planner-sales/orders/${o.id}/paid`, b), '입금 확인했어요 — 판매 집계에 들어갔어요')} />}
-                        {editing!.mode === 'refund' && <RefundForm o={o} busy={busy === o.id} onCancel={() => setEditing(null)} onSubmit={(b) => run(o.id, () => adminFetch('POST', `/api/v1/admin/planner-sales/orders/${o.id}/refund`, b), o.tossPaid ? '토스 결제를 취소(환불)했어요' : '환불을 기록했어요 — 고객에게 돈은 직접 보내 주세요')} />}
-                        {editing!.mode === 'assign' && <AssignForm o={o} busy={busy === o.id} onCancel={() => setEditing(null)} onSubmit={(b) => run(o.id, () => adminFetch('PATCH', `/api/v1/admin/planner-sales/orders/${o.id}`, b))} />}
-                        {editing!.mode === 'note' && <NoteForm o={o} busy={busy === o.id} onCancel={() => setEditing(null)} onSubmit={(b) => run(o.id, () => adminFetch('PATCH', `/api/v1/admin/planner-sales/orders/${o.id}`, b))} />}
-                      </td>
-                    </tr>
-                  ) : null,
-                ];
-              })}
-            </tbody>
-          </table>
-        </AdminTableScroll>
-      )}
-    </AdminListCard>
+      {stats}
+      <div className="ad3-listtop">
+        <h2 className="ad3-block-t" style={{ margin: 0 }}>플래너별 판매</h2>
+        <p className="n"><b>{num(rows.length)}</b>명</p>
+      </div>
+      <Table
+        list={{ rows, loading: !ov.data && !ov.error, stale: ov.loading, round: partners.indexOf(partner as Partner) + Number(digits(month)) }}
+        cols={cols}
+        getId={getRowId}
+        onOpen={(r) => setUrl({ tab: 'orders', partner: r.partnerId, planner: r.id, only: '1', status: 'all', open: '' }, 'push')}
+        isOff={(r) => !r.isActive}
+        rowLabel={(r) => `${r.name} 견적서 보기`}
+        skeleton={6}
+        empty={partners.length ? { title: '배정된 플래너가 없어요', desc: '회원 관리에서 권한을 플래너로 바꾸면 배정돼요' } : { title: '아직 제휴 업체가 없어요', desc: '플래너 업체 화면에서 먼저 만들어 주세요' }}
+      />
+    </Split>
   );
 }
 
-function FormRow({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2 py-1">{children}</div>;
-}
+/* ── 견적서 ───────────────────────────────────────────────── */
 
-/** 토스 밖 결제(현장·계좌 입금 등) 확인 — 받은 금액이 견적서 총액과 다르면 받은 금액으로 고쳐진다(수수료도 그 금액 기준) */
-function PaidForm({ o, busy, onCancel, onSubmit }: { o: Order; busy: boolean; onCancel: () => void; onSubmit: (b: any) => void }) {
-  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-  const [date, setDate] = useState(today);
-  const [method, setMethod] = useState('법인계좌 입금');
-  const [amount, setAmount] = useState(String(o.amount));
-  const [depositor, setDepositor] = useState(o.depositorName || '');
-  const n = Number(amount || 0);
+function Orders({ link, top, stats, month, partners, planners, onChanged }: {
+  link: ReturnType<typeof useUrlState<typeof DEFAULTS>>;
+  top: React.ReactNode;
+  stats: React.ReactNode;
+  month: string;
+  partners: Partner[];
+  planners: Row[];
+  onChanged: () => Promise<unknown> | void;
+}) {
+  const [url, setUrl] = link;
+  const { status, partner, planner, q } = url;
+  const only = url.only === '1';
+  const key = [status, partner, planner, q, only ? month : ''].join('|');
+  const list = useAdList<Order>({
+    key,
+    getId: getOrderId,
+    load: async () => {
+      const sp = new URLSearchParams();
+      if (status !== 'all') sp.set('status', status);
+      if (partner) sp.set('partnerId', partner);
+      if (planner) sp.set('plannerId', planner);
+      if (only) sp.set('month', month);
+      if (q) sp.set('search', q);
+      const r = await adminFetch('GET', `${API}/orders?${sp}`, undefined, { cache: false });
+      const rows: Order[] = r.orders || [];
+      return { rows, total: rows.length, hasMore: false };
+    },
+  });
+  const view = useOpenRow(list, getOrderId, link);
+  const o = view.row;
+  const [form, setForm] = useState<'paid' | 'refund' | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const act = async (fn: () => Promise<unknown>, done?: string, fail = '처리하지 못했어요') => {
+    setBusy(true);
+    try {
+      await fn();
+      setForm(null);
+      await Promise.all([list.refresh(), onChanged()]);
+      if (done) toast.success(done);
+      return true;
+    } catch (e) {
+      toast.error(failText(e, fail), { duration: 6000 });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const patch = (x: Order, body: Record<string, unknown>) => adminFetch('PATCH', `${API}/orders/${x.id}`, body);
+  const cancel = async (x: Order) => {
+    if (!(await adminConfirm({ title: `${x.customerName}님 견적서를 취소할까요?`, description: '고객이 결제 링크를 열면 취소된 견적서로 보이고, 판매에서도 빠져요.', confirmText: '견적서 취소', cancelText: '닫기' }))) return;
+    if (await act(() => patch(x, { status: 'cancelled' }))) toastUndo(`${x.customerName}님 견적서를 취소했어요`, () => { void act(() => patch(x, { status: 'sent' }), '되살렸어요'); });
+  };
+  const unpaid = async (x: Order) => {
+    if (await adminConfirm({ title: '결제 확인을 되돌릴까요?', description: '결제 전으로 돌아가고 판매에서 빠져요.', confirmText: '되돌리기' })) void act(() => adminFetch('POST', `${API}/orders/${x.id}/unpaid`, {}), '결제 전으로 되돌렸어요');
+  };
+  /** 사회자 배정 — 알림이 나가지 않으니 묻지 않고 바꾸고 되돌리기를 준다 */
+  const assign = async (x: Order, body: Record<string, unknown>, done: string) => {
+    if (await act(() => patch(x, body))) toastUndo(done, () => { void act(() => patch(x, x.assignedProProfileId ? { assignedProProfileId: x.assignedProProfileId, assignStatus: x.assignStatus } : { assignedProProfileId: '', assignStatus: 'waiting' }), '되돌렸어요'); });
+  };
+
+  const { cols, control: colControl } = useCols<Order>('planner-orders', [
+    { key: 'who', head: '고객', sk: 'two', cell: (x) => <Cell main={x.customerName} sub={x.depositorName ? `입금자 ${x.depositorName}` : x.customerPhone ? <Tel phone={x.customerPhone} /> : '연락처 없음'} bold sm={<><Tag sm tone={statusOf(x)[1]}>{statusOf(x)[0]}</Tag> {x.plannerName} · {x.weddingDate ? formatYmd(x.weddingDate) : '예식일 미정'}</>} /> },
+    { key: 'planner', head: '플래너', w: 100, p: 3, sk: 'two', cell: (x) => <Cell main={x.plannerName} sub={x.partnerName} /> },
+    { key: 'event', head: '예식', w: 132, p: 2, sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{x.weddingDate ? formatYmd(x.weddingDate) : '날짜 미정'}</span>} sub={[x.weddingTime, x.venue].filter(Boolean).join(' · ')} /> },
+    { key: 'amount', head: '금액', w: 138, align: 'r', sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{won(x.amount)}</span>} sub={<span className="ad3-num">수수료 {won(cutOf(x))}{isPaid(x) ? '' : ' 예정'}</span>} bold /> },
+    { key: 'pay', head: '결제', w: 118, p: 2, sk: 'two', cell: (x) => { const [label, tone] = statusOf(x); return <><Tag sm tone={tone}>{label}</Tag><span className="ad3-c2">{x.refundAmount > 0 ? `환불 ${won(x.refundAmount)}` : x.paidAt ? [x.payMethod, formatYmd(kstYmd(x.paidAt))].filter(Boolean).join(' ') : ''}</span></>; } },
+    { key: 'pro', head: '사회자', w: 88, p: 3, sk: 'two', cell: (x) => (isPaid(x) ? <><Tag sm tone={(ASSIGN_TAG[x.assignStatus] || ['', 'gray'])[1]}>{(ASSIGN_TAG[x.assignStatus] || [x.assignStatus])[0]}</Tag>{x.assignedProName && <span className="ad3-c2">{x.assignedProName}</span>}</> : <span className="ad3-c2" style={{ margin: 0 }}>결제 뒤 배정</span>) },
+    { key: 'made', head: '쓴 날', w: 104, p: 4, sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{formatYmd(kstYmd(x.createdAt))}</span>} sub={[formatKstDateTime(x.createdAt).split(' ').pop(), x.adminNote && '메모 있음'].filter(Boolean).join(' · ')} /> },
+  ] satisfies Col<Order>[]);
+
+  const shownPlanners = planners.filter((p) => !partner || p.partnerId === partner);
+  const pName = planners.find((p) => p.id === planner)?.name;
   return (
-    <div className="space-y-1 py-1">
-      <FormRow>
-        <b>{o.customerName}님 견적서 {won(o.amount)} — 토스 밖 결제 확인</b>
-        <input type="date" className="adm-input sm" value={date} max={today} onChange={(e) => setDate(e.target.value)} aria-label="입금일" />
-        <select className="adm-input sm adm-select-sm" value={method} onChange={(e) => setMethod(e.target.value)} aria-label="결제 수단">
-          <option>법인계좌 입금</option>
-          <option>현장 결제</option>
-          <option>기타</option>
-        </select>
-      </FormRow>
-      <FormRow>
-        <span className="text-[13px]">받은 금액</span>
-        <input className="adm-input sm" style={{ width: 130 }} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ''))} aria-label="받은 금액" />
-        <span className="text-[13px]">원</span>
-        <span className="text-[13px]">입금자명(선택)</span>
-        <input className="adm-input sm" style={{ width: 140 }} value={depositor} maxLength={30} onChange={(e) => setDepositor(e.target.value)} aria-label="입금자명" />
-        <button type="button" className="adm-btn adm-btn-ok sm" disabled={busy || n < 10000} onClick={async () => {
-          if (n !== o.amount && !(await adminConfirm({ title: `받은 금액이 견적서와 달라요`, description: `견적서 ${won(o.amount)} → 받은 금액 ${won(n)}. 받은 금액으로 고쳐 확인할까요? 수수료도 그 금액 기준이에요.`, confirmText: '받은 금액으로 확인' }))) return;
-          onSubmit({ paidAt: date, payMethod: method, amount: n, depositorName: depositor.trim() });
-        }}>결제 확인</button>
-        <button type="button" className="adm-btn ghost sm" onClick={onCancel}>닫기</button>
-      </FormRow>
-      <p className="text-[12px] text-[var(--admin-muted)]">고객이 결제 링크(토스) 말고 현장·계좌로 낸 경우에만 눌러 주세요. 이 견적서의 플래너 판매로 잡혀요.</p>
-    </div>
+    <>
+      <Split
+        viewKey={key}
+        controlsTitle="거르기"
+        count={list.total}
+        onReset={() => setUrl({ status: 'all', partner: '', planner: '', only: '', q: '' })}
+        chips={[
+          only && { key: 'month', label: monthText(month), onClear: () => setUrl({ only: '' }) },
+          status !== 'all' && { key: 'status', label: STATUS.find((s) => s.value === status)?.label, onClear: () => setUrl({ status: 'all' }) },
+          partner && { key: 'partner', label: partners.find((p) => p.id === partner)?.name || '업체', onClear: () => setUrl({ partner: '', planner: '' }) },
+          planner && { key: 'planner', label: pName || '플래너', onClear: () => setUrl({ planner: '' }) },
+          q && { key: 'q', label: `‘${q}’`, onClear: () => setUrl({ q: '' }) },
+        ]}
+        controls={
+          <>
+            {top}
+            <Ctl title="찾기"><CtlSearch value={q} onSearch={(v) => setUrl({ q: v })} placeholder="고객 · 예식장 · 플래너 · 연락처" /></Ctl>
+            <Ctl title="결제" help="결제 완료에는 환불한 견적서도 함께 나와요."><CtlRows label="결제 상태" value={status} options={STATUS} onChange={(v) => setUrl({ status: v })} /></Ctl>
+            <Ctl title="업체와 플래너">
+              <div style={{ display: 'grid', gap: 6 }}>
+                <Select value={partner} ariaLabel="업체" options={[{ value: '', label: '모든 업체' }, ...partners.map((p) => ({ value: p.id, label: p.name }))]} onChange={(v) => setUrl({ partner: v, planner: '' })} />
+                <Select value={planner} ariaLabel="플래너" options={[{ value: '', label: '모든 플래너' }, ...shownPlanners.map((p) => ({ value: p.id, label: partner ? p.name : `${p.name} · ${p.partnerName}` }))]} onChange={(v) => setUrl({ planner: v })} />
+              </div>
+            </Ctl>
+            {colControl}
+          </>
+        }
+        detail={o && (
+          <Detail
+            id={o.id}
+            title="견적서"
+            onClose={view.close}
+            onPrev={view.onPrev}
+            onNext={view.onNext}
+            actions={
+              <PopMenu label="더 보기" items={[
+                { key: 'open', label: '결제 화면 열어 보기', onClick: () => window.open(`/pay/${o.code}`, '_blank', 'noopener') },
+                o.status === 'paid' && !o.tossPaid && o.refundAmount === 0 && { key: 'unpaid', label: '결제 확인 되돌리기', onClick: () => void unpaid(o) },
+                o.status === 'sent' && { key: 'cancel', label: '견적서 취소', onClick: () => void cancel(o) },
+              ]}
+              ><IcMore size={18} /></PopMenu>
+            }
+            foot={
+              <Foot>
+                <button type="button" onClick={() => void copyText(`${window.location.origin}/pay/${o.code}`, '결제 링크를 복사했어요')}>결제 링크 복사</button>
+                {o.status === 'sent' && <button type="button" className="main" disabled={busy} onClick={() => setForm('paid')}>수동 결제 확인</button>}
+                {o.status === 'paid' && <button type="button" className="main" disabled={busy} onClick={() => setForm('refund')}>환불하기</button>}
+                {o.status === 'cancelled' && <button type="button" className="main" disabled={busy} onClick={() => void act(() => patch(o, { status: 'sent' }), '되살렸어요')}>되살리기</button>}
+              </Foot>
+            }
+          >
+            <div className="ad3-hero">
+              <div>
+                <p className="ad3-hero-s" style={{ margin: 0 }}>{o.customerName} · {o.productName}</p>
+                <p className="ad3-money">{won(o.amount)}</p>
+              </div>
+              <Tag tone={statusOf(o)[1]}>{statusOf(o)[0]}</Tag>
+            </div>
+            {isPaid(o) && <AssignSec key={o.id} o={o} busy={busy} onAssign={(body, done) => void assign(o, body, done)} />}
+            <Sec title="예식">
+              <Info rows={[
+                ['날짜', o.weddingDate ? `${formatYmd(o.weddingDate)}${o.weddingTime ? ` ${o.weddingTime}` : ''}` : '날짜 미정'],
+                ['장소', o.venue],
+                ['상세 내용', (o.detail || o.memo) && <span style={{ whiteSpace: 'pre-line' }}>{o.detail || o.memo}</span>],
+              ]}
+              />
+            </Sec>
+            <Sec title="고객과 플래너">
+              <Info rows={[
+                ['고객', o.customerName],
+                ['연락처', o.customerPhone ? <Tel phone={o.customerPhone} /> : '아직 없어요'],
+                ['플래너', `${o.plannerName} · ${o.partnerName}`],
+                ['쓴 날', formatKstDateTime(o.createdAt)],
+              ]}
+              />
+            </Sec>
+            <Sec title="결제">
+              <Info rows={[
+                ['결제 수단', o.payMethod && `${o.payMethod}${o.tossPaid ? ' · 토스' : ''}`],
+                ['결제한 때', o.paidAt && formatKstDateTime(o.paidAt)],
+                ['입금자', o.depositorName],
+                ['환불', o.refundAmount > 0 && `${won(o.refundAmount)}${o.refundedAt ? ` · ${formatKstDateTime(o.refundedAt)}` : ''}`],
+                ['환불한 까닭', o.refundReason],
+                ['업체 수수료', `${won(cutOf(o))} (${o.commissionRate}%)${isPaid(o) ? '' : ' 예정'}`],
+                ['견적서 번호', o.code],
+              ]}
+              />
+            </Sec>
+            <NoteSec key={`n-${o.id}`} o={o} busy={busy} onSave={(note) => void act(() => patch(o, { adminNote: note }), '메모를 저장했어요')} />
+          </Detail>
+        )}
+      >
+        {stats}
+        <ErrorNote error={list.error} what="견적서를" onRetry={list.reload} />
+        <div className="ad3-listtop"><p className="n"><b>{num(list.total)}</b>건</p></div>
+        <Table
+          list={list}
+          cols={cols}
+          getId={getOrderId}
+          openId={view.id}
+          onOpen={view.open}
+          isOff={(x) => x.status === 'cancelled'}
+          rowLabel={(x) => `${x.customerName} ${statusOf(x)[0]}`}
+          empty={{ title: '여기에 맞는 견적서가 없어요', desc: only ? `${monthText(month)} 말고 다른 달도 볼까요?` : '거르기를 풀면 모두 볼 수 있어요', action: '모두 보기', onAction: () => setUrl({ status: 'all', partner: '', planner: '', only: '', q: '' }) }}
+        />
+      </Split>
+      <PaidModal o={o} open={form === 'paid'} busy={busy} onClose={() => setForm(null)} onSubmit={(b) => void act(() => adminFetch('POST', `${API}/orders/${o?.id}/paid`, b), '결제를 확인했어요. 판매에 들어갔어요')} />
+      <RefundModal o={o} open={form === 'refund'} busy={busy} onClose={() => setForm(null)} onSubmit={(b) => void act(() => adminFetch('POST', `${API}/orders/${o?.id}/refund`, b), o?.tossPaid ? '토스 결제를 환불했어요' : '환불을 적어 뒀어요. 돈은 고객에게 직접 보내 주세요')} />
+    </>
   );
 }
 
-function RefundForm({ o, busy, onCancel, onSubmit }: { o: Order; busy: boolean; onCancel: () => void; onSubmit: (b: any) => void }) {
-  const left = o.amount - o.refundAmount;
-  const [amount, setAmount] = useState(String(left));
-  const [reason, setReason] = useState('');
-  const n = Number(amount.replace(/[^0-9]/g, ''));
-  return (
-    <FormRow>
-      <b>환불</b>
-      <input className="adm-input sm" style={{ width: 140 }} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ''))} aria-label="환불 금액" />
-      <span className="text-[13px]">원 / 남은 {won(left)}</span>
-      <input className="adm-input sm" style={{ width: 260 }} placeholder="환불 사유(5자 이상 권장)" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} aria-label="환불 사유" />
-      <button type="button" className="adm-btn danger sm" disabled={busy || !n || n > left || reason.trim().length < 2} onClick={async () => {
-        const ok = await adminConfirm({
-          title: `${won(n)} 환불할까요?`,
-          description: o.tossPaid ? '토스 결제를 바로 취소해요(되돌릴 수 없어요). 업체 수수료도 그만큼 줄어요.' : '토스 밖 결제라 기록만 남겨요 — 돈은 고객에게 직접 보내 주세요. 업체 수수료도 그만큼 줄어요.',
-          confirmText: '환불',
-        });
-        if (ok) onSubmit({ amount: n, reason: reason.trim() });
-      }}>환불</button>
-      <button type="button" className="adm-btn ghost sm" onClick={onCancel}>닫기</button>
-    </FormRow>
-  );
-}
-
-function AssignForm({ o, busy, onCancel, onSubmit }: { o: Order; busy: boolean; onCancel: () => void; onSubmit: (b: any) => void }) {
+function AssignSec({ o, busy, onAssign }: { o: Order; busy: boolean; onAssign: (body: Record<string, unknown>, done: string) => void }) {
   const [q, setQ] = useState('');
-  const [pros, setPros] = useState<Array<{ id: string; name: string; gender: string | null }>>([]);
-  const [status, setStatus] = useState(o.assignStatus);
-  useEffect(() => {
-    const t = window.setTimeout(async () => {
-      try {
-        const r = await adminFetch('GET', `/api/v1/admin/planner-sales/pros?q=${encodeURIComponent(q)}`, undefined, { cache: false });
-        setPros(r.pros);
-      } catch { setPros([]); }
-    }, 250);
-    return () => window.clearTimeout(t);
-  }, [q]);
+  const [open, setOpen] = useState(!o.assignedProProfileId);
+  const term = useDebounced(q, 200);
+  const { data } = useAdOne<Array<{ id: string; name: string; gender: string | null }>>(open ? `p:${term}` : null, async () => (await adminFetch('GET', `${API}/pros?q=${encodeURIComponent(term)}`, undefined, { cache: false })).pros || []);
+  const sex = (g: string | null) => (!g ? undefined : ['male', '남성'].includes(g) ? '남' : ['female', '여성'].includes(g) ? '여' : g);
   return (
-    <div className="space-y-2 py-1">
-      <FormRow>
-        <b>사회자 배정</b>
-        <span className="text-[13px]">지금: {o.assignedProName ? <b>{o.assignedProName}</b> : '없음'}</span>
-        <select className="adm-input sm adm-select-sm" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="진행 단계">
-          {ASSIGN.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}
-        </select>
-        <button type="button" className="adm-btn primary sm" disabled={busy || status === o.assignStatus} onClick={() => onSubmit({ assignStatus: status })}>단계 저장</button>
-        {o.assignedProProfileId && <button type="button" className="adm-btn ghost sm" disabled={busy} onClick={() => onSubmit({ assignedProProfileId: '' })}>배정 풀기</button>}
-        <button type="button" className="adm-btn ghost sm" onClick={onCancel}>닫기</button>
-      </FormRow>
-      <FormRow>
-        <input className="adm-input sm" style={{ width: 220 }} placeholder="사회자 이름 찾기" value={q} onChange={(e) => setQ(e.target.value)} aria-label="사회자 이름" />
-        {pros.slice(0, 12).map((p) => (
-          <button key={p.id} type="button" className={`adm-chip${p.id === o.assignedProProfileId ? ' on' : ''}`} disabled={busy} onClick={() => onSubmit({ assignedProProfileId: p.id })}>
-            {p.name}{p.gender ? ` · ${p.gender === 'male' || p.gender === '남성' ? '남' : p.gender === 'female' || p.gender === '여성' ? '여' : p.gender}` : ''}
-          </button>
-        ))}
-        {!pros.length && <span className="text-[12px] text-[var(--admin-muted)]">찾는 사회자가 없어요</span>}
-      </FormRow>
-    </div>
+    <Sec title="사회자 배정" right={o.assignedProProfileId && <button type="button" className="ad3-link" onClick={() => setOpen((v) => !v)}>{open ? '그만 고르기' : '다른 사회자로'}</button>}>
+      {o.assignedProProfileId && (
+        <div style={{ display: 'grid', gap: 10, marginBottom: open ? 14 : 0 }}>
+          <Info rows={[['사회자', <Link key="p" className="ad3-link" href={`/admin/pros?open=${o.assignedProProfileId}`}>{o.assignedProName}</Link>]]} />
+          <Select value={o.assignStatus} ariaLabel="진행 단계" disabled={busy} options={ASSIGN.filter((a) => a.value !== 'waiting' || o.assignStatus === 'waiting')} onChange={(v) => onAssign({ assignStatus: v }, `‘${ASSIGN.find((a) => a.value === v)?.label}’로 바꿨어요`)} />
+          <CtlWide disabled={busy} onClick={() => onAssign({ assignedProProfileId: '' }, `${o.assignedProName}님 배정을 풀었어요`)}>배정 풀기</CtlWide>
+        </div>
+      )}
+      {open && (
+        <div className="ad3-morph" style={{ display: 'grid', gap: 10 }}>
+          <Input value={q} placeholder="사회자 이름 찾기" aria-label="사회자 이름" onChange={(e) => setQ(e.target.value)} />
+          {!data ? <Sk h={34} style={{ borderRadius: 10 }} /> : (
+            <div className="ad3-picks">
+              {data.slice(0, 12).map((p) => (
+                <button key={p.id} type="button" className={p.id === o.assignedProProfileId ? 'on' : ''} disabled={busy} onClick={() => onAssign({ assignedProProfileId: p.id }, `${p.name}님을 배정했어요`)}>{p.name}{sex(p.gender) && <small>{sex(p.gender)}</small>}</button>
+              ))}
+              {!data.length && <p className="ad3-c2" style={{ margin: 0 }}>찾는 사회자가 없어요</p>}
+            </div>
+          )}
+        </div>
+      )}
+    </Sec>
   );
 }
 
-function NoteForm({ o, busy, onCancel, onSubmit }: { o: Order; busy: boolean; onCancel: () => void; onSubmit: (b: any) => void }) {
+function NoteSec({ o, busy, onSave }: { o: Order; busy: boolean; onSave: (note: string) => void }) {
   const [note, setNote] = useState(o.adminNote || '');
+  const dirty = note !== (o.adminNote || '');
+  useSaveKey(() => onSave(note), dirty);
   return (
-    <FormRow>
-      <b>운영 메모</b>
-      <input className="adm-input sm" style={{ minWidth: 320, flex: 1 }} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder="고객 연락 여부 · 식순 확정 · 특이사항" aria-label="운영 메모" />
-      <button type="button" className="adm-btn primary sm" disabled={busy} onClick={() => onSubmit({ adminNote: note })}>저장</button>
-      <button type="button" className="adm-btn ghost sm" onClick={onCancel}>닫기</button>
-    </FormRow>
+    <Sec title="운영 메모" right={dirty && <Hb size="sm" tone="blue" busy={busy} onClick={() => onSave(note)}>저장</Hb>}>
+      <Area minRows={2} maxLength={1000} value={note} aria-label="운영 메모" placeholder="고객 연락 · 식순 확정 · 특이사항" onChange={(e) => setNote(e.target.value)} />
+    </Sec>
+  );
+}
+
+/** 토스 밖 결제(현장 · 계좌) 확인 — 받은 금액이 견적서와 다르면 받은 금액으로 고쳐진다(수수료도 그 금액 기준) */
+function PaidModal({ o, open, busy, onClose, onSubmit }: { o: Order | null; open: boolean; busy: boolean; onClose: () => void; onSubmit: (b: Record<string, unknown>) => void }) {
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const [f, setF] = useState({ date: today, method: '법인계좌 입금', amount: '', name: '' });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open && o) setF({ date: today, method: '법인계좌 입금', amount: String(o.amount), name: o.depositorName || '' }); }, [open, o?.id]);
+  const n = Number(f.amount || 0);
+  const submit = async () => {
+    if (!o || n < 10000 || busy) return;
+    if (n !== o.amount && !(await adminConfirm({ title: '받은 금액이 견적서와 달라요', description: `견적서 ${won(o.amount)}, 받은 금액 ${won(n)}이에요. 받은 금액으로 고쳐 확인할까요? 수수료도 그 금액으로 셈해요.`, confirmText: '받은 금액으로 확인' }))) return;
+    onSubmit({ paidAt: f.date, payMethod: f.method, amount: n, depositorName: f.name.trim() });
+  };
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      busy={busy}
+      title="토스 밖에서 받았나요?"
+      sub="현장이나 계좌로 받은 결제만 확인해 주세요. 결제 링크로 낸 건 저절로 바뀌어요"
+      foot={<Foot><button type="button" disabled={busy} onClick={onClose}>닫기</button><button type="button" className="main" disabled={busy || n < 10000} onClick={() => void submit()}>{busy ? '확인하는 중' : '결제 확인'}</button></Foot>}
+    >
+      <div className="ad3-form">
+        <Field label="받은 금액"><Input unit="원" inputMode="numeric" data-autofocus="" value={comma(f.amount)} onChange={(e) => setF({ ...f, amount: digits(e.target.value) })} /></Field>
+        <Field label="받은 날"><Input type="date" value={f.date} max={today} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <Field label="결제 수단" as="div"><Select value={f.method} ariaLabel="결제 수단" options={['법인계좌 입금', '현장 결제', '기타'].map((v) => ({ value: v, label: v }))} onChange={(v) => setF({ ...f, method: v })} /></Field>
+        <Field label="입금자 이름"><Input value={f.name} maxLength={30} placeholder="통장에 찍힌 이름" onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+function RefundModal({ o, open, busy, onClose, onSubmit }: { o: Order | null; open: boolean; busy: boolean; onClose: () => void; onSubmit: (b: Record<string, unknown>) => void }) {
+  const left = o ? o.amount - o.refundAmount : 0;
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setAmount(String(left)); setReason(''); } }, [open, o?.id]);
+  const n = Number(amount || 0);
+  const ready = n > 0 && n <= left && reason.trim().length >= 2;
+  const submit = async () => {
+    if (!o || !ready || busy) return;
+    const ok = await adminConfirm({
+      title: `${won(n)}을 환불할까요?`,
+      description: o.tossPaid ? '토스 결제가 바로 취소되고 되돌릴 수 없어요. 업체 수수료도 그만큼 줄어요.' : '토스 밖 결제라 기록만 남아요. 돈은 고객에게 직접 보내 주세요. 업체 수수료도 그만큼 줄어요.',
+      confirmText: '환불하기',
+    });
+    if (ok) onSubmit({ amount: n, reason: reason.trim() });
+  };
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      busy={busy}
+      title={`${o?.customerName || ''}님 결제를 환불해요`}
+      sub={o?.tossPaid ? '토스 결제가 바로 취소돼요' : '토스 밖 결제라 기록만 남아요'}
+      foot={<Foot><button type="button" disabled={busy} onClick={onClose}>닫기</button><button type="button" className="main" disabled={busy || !ready} onClick={() => void submit()}>{busy ? '환불하는 중' : '환불하기'}</button></Foot>}
+    >
+      <div className="ad3-form">
+        <Field label="환불할 금액" count={`${won(left)}까지`}><Input unit="원" inputMode="numeric" bad={n > left} value={comma(amount)} onChange={(e) => setAmount(digits(e.target.value))} /></Field>
+        <Field label="환불하는 까닭" required><Area minRows={2} maxLength={200} value={reason} data-autofocus="" placeholder="예) 예식 날짜가 바뀌었어요" onChange={(e) => setReason(e.target.value)} /></Field>
+      </div>
+    </Modal>
   );
 }

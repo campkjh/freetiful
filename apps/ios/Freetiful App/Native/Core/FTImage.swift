@@ -69,6 +69,8 @@ final class FTImageLoader: @unchecked Sendable {
     func data(_ url: URL) async -> Data? { try? await session.data(from: url).0 }
     /// 그림 주소(/uploads/… · https://…)의 원본 바이트 — 크게 보기 · 저장용
     func data(_ src: String) async throws -> Data {
+        // 본문에 통째로 박힌 그림(data:image/…;base64,…)
+        if src.hasPrefix("data:"), let comma = src.firstIndex(of: ","), let data = Data(base64Encoded: String(src[src.index(after: comma)...]), options: .ignoreUnknownCharacters) { return data }
         guard let url = FTAPI.asset(src), let data = await data(url) else { throw URLError(.badURL) }
         return data
     }

@@ -1,0 +1,69 @@
+# 프리티풀 어드민(Windows) — 빌드하고, 진짜로 켜서 찍고, 설치 파일을 만든다. 결과는 desktop-dist 가지에(성공·실패 모두).
+#   받기: git fetch origin desktop-dist && git archive origin/desktop-dist | tar x -C <폴더>
+# 비밀값을 쓰지 않는다. 권한은 결과 가지에 올리는 contents: write 하나.
+name: desktop-windows
+
+on:
+  push:
+    branches: [wt-desktop]
+    paths:
+      - 'apps/desktop/windows/**'
+      - 'apps/desktop/dev/**'
+      - 'apps/desktop/version.txt'
+      - '.github/workflows/desktop-windows.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-windows
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      DIST: ${{ github.workspace }}\..\dist
+      DOTNET_CLI_UI_LANGUAGE: en
+      DOTNET_NOLOGO: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - name: 빌드
+        id: build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:DIST | Out-Null
+          cd apps/desktop/windows
+          $bad = 0
+          foreach ($c in 'Release', 'Debug') { dotnet build FreetifulDesk.csproj -c $c 2>&1 | Tee-Object -FilePath "$env:DIST/build-$c.txt"; if ($LASTEXITCODE) { $bad = 1 } }
+          if (Test-Path bin/Release/net48/FreetifulAdmin.exe) {
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DOut=$env:DIST" installer.iss 2>&1 | Tee-Object -FilePath "$env:DIST/build-setup.txt"
+            if ($LASTEXITCODE) { $bad = 1 }
+          }
+          Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup 6\Languages" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name | Out-File "$env:DIST/inno-languages.txt"
+          exit $bad
+      - name: 웹 의존성
+        if: steps.build.outcome == 'success'
+        shell: pwsh
+        run: npm ci --workspace apps/web --include-workspace-root --ignore-scripts --no-audit --no-fund 2>&1 | Tee-Object -FilePath "$env:DIST/npm.txt" | Select-Object -Last 15
+      - name: 켜서 찍기 · 깔고 지우기
+        if: steps.build.outcome == 'success'
+        timeout-minutes: 16
+        shell: pwsh
+        run: ./apps/desktop/dev/windows.ps1 -Out $env:DIST
+      - name: 결과 올리기
+        if: always()
+        shell: bash
+        run: |
+          D="$(cygpath -u "$DIST")"
+          mkdir -p "$D/apps/web"
+          # 이 가지는 결과만 담는다 — Vercel 이 빌드하려 들지 않게
+          echo '{"git":{"deploymentEnabled":false}}' | tee "$D/vercel.json" > "$D/apps/web/vercel.json"
+          G="$PWD/.git"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/dist-index" GIT_AUTHOR_NAME=github-actions GIT_AUTHOR_EMAIL=actions@github.com GIT_COMMITTER_NAME=github-actions GIT_COMMITTER_EMAIL=actions@github.com
+          cd "$D"
+          git --git-dir="$G" --work-tree=. add -f -A
+          C=$(git --git-dir="$G" commit-tree "$(git --git-dir="$G" write-tree)" -m "윈도 빌드 결과 ${GITHUB_SHA:0:8} · ${{ job.status }}")
+          git --git-dir="$G" push -f origin "$C:refs/heads/desktop-dist"

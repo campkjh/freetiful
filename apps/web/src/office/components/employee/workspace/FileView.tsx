@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
+import { goOffice, isDesk } from '@/lib/desk/env'
 import { wsApi, wsIsDone, type WsFileView, type WsMe, type WsRow, type WsSheet } from '@/office/lib/office-chat/workspace'
 import { kstYmd } from '@/office/lib/office-chat/client'
 import { OFFICE_CSS, OcSheet, useClosing, useOcClass } from '../office-chat/officeKit'
@@ -30,6 +31,7 @@ export default function FileView({ fileId, titleHint, focus, me, onClose }: {
   const backToCal = useRef(!!focus?.back)
   const goCal = useCallback(() => {
     backToCal.current = false
+    if (isDesk()) { goOffice('/chat?office=schedule', () => {}); return }
     if (window.history.length > 1) window.history.back()
     else window.location.href = '/chat?office=schedule'
   }, [])

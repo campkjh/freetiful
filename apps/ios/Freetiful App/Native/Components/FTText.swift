@@ -40,17 +40,28 @@ struct FTLinkText: View {
     }
 }
 
-/// 서버가 준 HTML 본문(공지 · 약관 · 상세 소개) — 내용 높이만큼 저절로 커진다
+/// 서버가 준 HTML 본문(공지 · 약관 · 상세 소개) — 내용 높이만큼 저절로 커진다. 본문 속 스크립트는 돌지 않는다(CSP).
+/// onImage = 그림을 누르면 (본문 그림 주소들, 몇 번째) — 크게 보기에 쓴다
 struct FTHTML: View {
     let html: String
     var css = ""
-    @State private var height: CGFloat = 1
-    init(_ html: String, css: String = "") { self.html = html; self.css = css }
-    var body: some View { Web(html: html, css: css, height: $height).frame(height: height) }
+    var onImage: (([String], Int) -> Void)?
+    @State private var height: CGFloat
+    /// 한 번 잰 높이 — 다시 열 때 아래 내용이 덜컥 밀리지 않게
+    @MainActor private static var known: [String: CGFloat] = [:]
+    init(_ html: String, css: String = "", onImage: (([String], Int) -> Void)? = nil) {
+        self.html = html; self.css = css; self.onImage = onImage
+        _height = State(initialValue: Self.known[html] ?? 1)
+    }
+    var body: some View {
+        Web(html: html, css: css, onImage: onImage, height: $height).frame(height: height)
+            .onChange(of: height) { _, next in if Self.known.count > 40 { Self.known.removeAll() }; Self.known[html] = next }
+    }
 
     private struct Web: UIViewRepresentable {
         let html: String
         let css: String
+        let onImage: (([String], Int) -> Void)?
         @Binding var height: CGFloat
 
         func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -58,6 +69,7 @@ struct FTHTML: View {
             let c = WKWebViewConfiguration()
             c.allowsInlineMediaPlayback = true
             c.userContentController.add(Relay(context.coordinator), name: "size")
+            c.userContentController.add(Relay(context.coordinator), name: "image")
             let w = WKWebView(frame: .zero, configuration: c)
             w.isOpaque = false
             w.backgroundColor = .clear
@@ -71,8 +83,10 @@ struct FTHTML: View {
             context.coordinator.parent = self
             guard context.coordinator.loaded != html else { return }
             context.coordinator.loaded = html
+            let key = UUID().uuidString
             w.loadHTMLString("""
-            <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+            <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'nonce-\(key)'; object-src 'none'; base-uri 'none'; form-action 'none'">
+            <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
             <style>
             @font-face{font-family:Pretendard;src:local("Pretendard-Regular");font-weight:400}@font-face{font-family:Pretendard;src:local("Pretendard-SemiBold");font-weight:600}@font-face{font-family:Pretendard;src:local("Pretendard-Bold");font-weight:700}
             *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;padding:0;background:transparent;-webkit-text-size-adjust:100%}
@@ -83,16 +97,20 @@ struct FTHTML: View {
             table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #E5E8EB;padding:8px}hr{border:0;border-top:1px solid #E5E8EB;margin:20px 0}
             \(css)
             </style></head><body><div id="ft">\(html)</div>
-            <script>var e=document.getElementById('ft');function s(){webkit.messageHandlers.size.postMessage(Math.ceil(e.getBoundingClientRect().height))}new ResizeObserver(s).observe(e);addEventListener('load',s);s();</script>
+            <script nonce="\(key)">var e=document.getElementById('ft');function s(){webkit.messageHandlers.size.postMessage(Math.ceil(e.getBoundingClientRect().height))}new ResizeObserver(s).observe(e);addEventListener('load',s);s();
+            e.addEventListener('click',function(v){var t=v.target;if(t.tagName!=='IMG'||t.closest('a'))return;var a=[].slice.call(e.querySelectorAll('img'));webkit.messageHandlers.image.postMessage({at:a.indexOf(t),list:a.map(function(i){return i.currentSrc||i.src})})});</script>
             </body></html>
             """, baseURL: URL(string: FTAPI.webBase))
         }
-        static func dismantleUIView(_ w: WKWebView, coordinator: Coordinator) { w.configuration.userContentController.removeScriptMessageHandler(forName: "size") }
+        static func dismantleUIView(_ w: WKWebView, coordinator: Coordinator) { w.configuration.userContentController.removeAllScriptMessageHandlers() }
 
         private final class Relay: NSObject, WKScriptMessageHandler {
             weak var to: Coordinator?
             init(_ to: Coordinator) { self.to = to }
-            func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { if let n = m.body as? NSNumber { to?.resize(CGFloat(n.doubleValue)) } }
+            func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+                if m.name == "size", let n = m.body as? NSNumber { to?.resize(CGFloat(n.doubleValue)) }
+                if m.name == "image", let d = m.body as? [String: Any], let list = d["list"] as? [String], let at = (d["at"] as? NSNumber)?.intValue, list.indices.contains(at) { to?.parent.onImage?(list, at) }
+            }
         }
         @MainActor
         final class Coordinator: NSObject, WKNavigationDelegate {
@@ -116,6 +134,8 @@ struct FTVideo: View {
     var radius: CGFloat = 12
     var ratio: CGFloat = 16 / 9
     @State private var playing = false
+    /// 올린 영상은 표지가 없다 — 첫 장면을 뽑아 쓴다
+    @State private var first: UIImage?
 
     /// youtu.be/ID · watch?v=ID · shorts/ID · embed/ID
     static func youtube(_ src: String) -> String? {
@@ -132,7 +152,8 @@ struct FTVideo: View {
                 if playing {
                     if let id { YouTube(id: id) } else { Player(src: src) }
                 } else {
-                    FTImage(poster ?? id.map { "https://i.ytimg.com/vi/\($0)/hqdefault.jpg" }, side: 800)
+                    if let first { Image(uiImage: first).resizable().scaledToFill().transition(.opacity) }
+                    else { FTImage(poster ?? id.map { "https://i.ytimg.com/vi/\($0)/hqdefault.jpg" }, side: 800) }
                     Button { FTHaptic.tap(); playing = true } label: {
                         Image(systemName: "play.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(.white).frame(width: 60, height: 60)
                             .background(Color.black.opacity(0.45), in: Circle())
@@ -142,6 +163,10 @@ struct FTVideo: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .task(id: src) {
+                guard poster == nil, id == nil, let frame = await FTVideoFrame.of(src) else { return }
+                withAnimation(.easeOut(duration: 0.25)) { first = frame }
+            }
     }
 
     private struct Player: UIViewControllerRepresentable {
@@ -174,5 +199,23 @@ struct FTVideo: View {
             return w
         }
         func updateUIView(_ w: WKWebView, context: Context) {}
+    }
+}
+
+/// 영상 첫 장면(앞부분만 받아 온다) — 한 번 뽑은 것은 기억한다
+enum FTVideoFrame {
+    private static let kept = NSCache<NSString, UIImage>()
+    static func of(_ src: String) async -> UIImage? {
+        if let hit = kept.object(forKey: src as NSString) { return hit }
+        guard let url = FTAPI.asset(src) else { return nil }
+        let maker = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        maker.appliesPreferredTrackTransform = true
+        maker.maximumSize = CGSize(width: 1200, height: 1200)
+        maker.requestedTimeToleranceBefore = CMTime(seconds: 1, preferredTimescale: 600)
+        maker.requestedTimeToleranceAfter = CMTime(seconds: 2, preferredTimescale: 600)
+        guard let shot = try? await maker.image(at: CMTime(seconds: 0.6, preferredTimescale: 600)).image else { return nil }
+        let image = UIImage(cgImage: shot)
+        kept.setObject(image, forKey: src as NSString)
+        return image
     }
 }

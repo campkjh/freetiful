@@ -5,6 +5,11 @@ final class FTNavController: UINavigationController, UIGestureRecognizerDelegate
     var onChange: (() -> Void)?
     /// 다음 밀기를 왼쪽에서 들어오게(홈 → 비즈). 한 번 쓰고 비운다
     var leftSlide: FTLeftSlide?
+    /// 지금 화면에 나와 있는가
+    private(set) var awake = false
+
+    override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); awake = true }
+    override func viewDidDisappear(_ animated: Bool) { super.viewDidDisappear(animated); awake = false }
 
     override func viewDidLoad() {
         super.viewDidLoad()

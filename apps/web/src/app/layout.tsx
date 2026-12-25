@@ -79,6 +79,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   document.head.appendChild(script);
                 };
                 var bootMarketing = function () {
+                  // 사내 화면(/desk)과 PC 프로그램 안에는 광고·분석 스크립트를 붙이지 않는다(사내 대화가 보이는 화면 · 직원 접속이 통계에 섞이지 않게)
+                  if (window.__ftDesk || (location.pathname + '/').indexOf('/desk/') === 0) return;
                   if (window.__freetifulMarketingLoaded) return;
                   window.__freetifulMarketingLoaded = true;
                   appendScript('https://developers.kakao.com/sdk/js/kakao.min.js', { defer: true });

@@ -15,6 +15,10 @@ const LIST = [
   // 홈 배너 · 첫 진입 팝업 · 듀오 펼침(PC 판) — 켜자마자 빈 칸이 안 보이게
   ['banners/home-top-villadegd-bg.webp', 1206], ['banners/home-top-mc-no1-8x3.webp', 1206], ['banners/home-top-wedding-run-8x3.webp', 1206],
   ['banners/home-top-chouchoumonde-bg.webp', 1206], ['banners/home-top-signup-5000-8x3.webp', 1206], ['banners/home-top-ceramique-bg.webp', 1206],
+  // 친구 초대 · 미션 · 행사 기사 신청 — 원본이 1MB 넘는 그림이라 줄여서 넣는다
+  ['referral-event/hero-top.png', 1850], ['referral-event/avatar-girl-main.png', 216], ['referral-event/avatar-boy-main.png', 216],
+  ['referral-event/avatar-girl.png', 216], ['referral-event/avatar-boy.png', 216], ['referral-event/avatar-woman.png', 216],
+  ['mission/secret-mission.webp', 1206], ['article-request/hero-tall.webp', 1514], ['article-request/sample-mc.webp', 180],
   ['icons/biz-folder.png', 168], ['popups/signup-5000.webp', 1100], ['home/pc-quick-match-tall.webp', 1040], ['home/pc-wedding-forest-tall.webp', 1040],
 ];
 (async () => {

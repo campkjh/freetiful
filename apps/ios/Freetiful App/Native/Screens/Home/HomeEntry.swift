@@ -23,6 +23,7 @@ final class HomeEntry {
             popupOpen = true
             Task {
                 try? await Task.sleep(for: .milliseconds(500))
+                guard await waitForHome(screen) else { popupOpen = false; return }
                 showPopup()
             }
         }
@@ -30,9 +31,24 @@ final class HomeEntry {
             guard let checkin = await FTMission.homeCheckin() else { return }
             if popupOpen { pending = checkin; return }
             try? await Task.sleep(for: .milliseconds(600))
+            guard await waitForHome(screen) else { return }
             FTMission.show(checkin)
         }
         Task { await waitForHint(screen) }
+    }
+
+    /// 홈이 맨 앞에 보일 때까지 — 알림을 눌러 다른 화면으로 바로 들어온 사람을 창이 덮지 않게(5분 안에 홈으로 안 오면 그만)
+    private func waitForHome(_ screen: FTScreenModel?) async -> Bool {
+        for _ in 0..<1200 {
+            if Self.isFront(screen) { return true }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        return false
+    }
+    private static func isFront(_ screen: FTScreenModel?) -> Bool {
+        guard let root = FTNav.shared.root else { return false }
+        return root.presentedViewController == nil && root.main.viewControllers.count == 1 && root.tabs.selected == "home"
+            && screen?.isVisible == true && UIApplication.shared.applicationState == .active
     }
 
     private func showPopup() {
@@ -65,9 +81,7 @@ final class HomeEntry {
         var quiet = 0
         for _ in 0..<600 {
             try? await Task.sleep(for: .milliseconds(200))
-            guard let root = FTNav.shared.root else { return }
-            let free = root.presentedViewController == nil && !popupOpen && pending == nil && root.main.viewControllers.count == 1 && root.tabs.selected == "home"
-                && screen?.isVisible == true && !FTLayout.shared.isWide && UIApplication.shared.applicationState == .active && !HomeStore.shared.isTouching
+            let free = Self.isFront(screen) && !popupOpen && pending == nil && !FTLayout.shared.isWide && !HomeStore.shared.isTouching
             quiet = free ? quiet + 1 : 0
             guard quiet >= 6 else { continue }
             FTStore.set(key, true)

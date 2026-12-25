@@ -317,7 +317,7 @@ function KakaoGlyph() {
 }
 
 /** 공유·저장 버튼 — 이미지는 열 때 미리 그려 둔다(누르는 순간 공유 시트를 불러야 해서) */
-export function SettlementBillActions({ bill }: { bill: SettlementBillData }) {
+export function SettlementBillActions({ bill, admin }: { bill: SettlementBillData; /** 어드민 창 — 사장 단추 견본(파랑 · 연파랑)으로 */ admin?: boolean }) {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -351,6 +351,14 @@ export function SettlementBillActions({ bill }: { bill: SettlementBillData }) {
     }
   };
 
+  if (admin) {
+    return (
+      <div className="ad3-foot">
+        <button type="button" onClick={save}>이미지 저장</button>
+        <button type="button" className="main" onClick={share} disabled={busy}>카카오톡으로 공유</button>
+      </div>
+    );
+  }
   return (
     <div className="flex gap-2">
       <button
