@@ -39,7 +39,8 @@ function visitorId(): string {
 
 export function shouldTrackPath(pathname: string): boolean {
   if (!pathname || pathname === '/') return false;
-  if (/^\/(admin|auth|api)(\/|$)/.test(pathname)) return false;
+  // desk = 사내 PC 프로그램 화면(직원이 하루 종일 켜 둔다) — 고객 인사이트에 안 섞는다
+  if (/^\/(admin|auth|api|desk)(\/|$)/.test(pathname)) return false;
   try {
     if (window.self !== window.top) return false;
     const h = window.location.hostname;

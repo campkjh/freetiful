@@ -14,6 +14,7 @@ import { OFFICE_CSS, useClosing, useOcClass } from '../office-chat/officeKit'
 import { TossIcon } from '../office-chat/TossIcon'
 import { officeShell } from '../office-chat/chat/fileActions'
 import { WS_CSS, roleColor } from './wsKit'
+import { deskDownload } from '@/lib/desk/env'
 
 const MEDIA_CSS = `
 .wsm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
@@ -269,6 +270,7 @@ function MediaViewer({ items, start, hasMore, onMore, onClose }: { items: WsMedi
       return
     }
     if (shell === 'browser' && !touch) {
+      if (deskDownload(it.dl)) return
       const a = document.createElement('a')
       a.href = it.dl
       a.rel = 'noopener'

@@ -27,6 +27,7 @@ import { KEmoji, KakaoPhotoGrid, KakaoReactRow } from '../store/kakao/KakaoChat'
 import { firstPreviewUrl } from '@/office/lib/chat/link-preview'
 import { LinkPreviewCard, useLinkPreview } from './LinkPreviewCard'
 import { useRouter } from 'next/navigation'
+import { goOffice } from '@/lib/desk/env'
 import { wsLinkOf } from '@/office/lib/office-chat/ws-link'
 
 export const AVATAR_X = 10
@@ -360,7 +361,7 @@ export const MessageRow = memo(function MessageRow({ m, mine, head, tail, fresh,
             <Body text={ws ? ws.head : m.body} names={names} query={query} mine={mine} meName={meName} />
             {ws?.rest && <span data-chat-ws-path style={{ display: 'block', marginTop: 3, fontSize: `calc(13px * var(--k-msg-scale, 1))`, lineHeight: 1.45, opacity: 0.55 }}>{ws.rest}</span>}
             {ws && <button type="button" data-chat-ws-open className="k-press" aria-label="워크스페이스에서 보기"
-              onClick={(e) => { e.stopPropagation(); triggerHaptic('light'); router.push(ws.path) }}
+              onClick={(e) => { e.stopPropagation(); triggerHaptic('light'); goOffice(ws.path, (p) => router.push(p)) }}
               style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, width: '100%', minWidth: 200, height: 44, marginTop: 10, marginBottom: 2, border: 0, borderRadius: 14,
                 background: mine ? 'rgba(255,255,255,.22)' : 'var(--k-btn2, #E8F3FF)', color: mine ? 'inherit' : 'var(--k-on-btn2, #1B64DA)', fontSize: 15, fontWeight: 600, letterSpacing: '-.2px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
               바로가기<TossIcon name="arrowRight" size={15} />
@@ -417,7 +418,7 @@ export const MessageRow = memo(function MessageRow({ m, mine, head, tail, fresh,
               transformOrigin: tailLook === 'kakao' ? (mine ? '100% 0' : '0 0') : mine ? '100% 100%' : '0 100%' }}>
             <div ref={bubbleRef} data-k-bubble {...pressHandlers}
               onContextMenu={(e) => { e.preventDefault(); unpress(); if (anchorRef.current) h.onLongPress(m, anchorRef.current) }}
-              style={{ minWidth: 0, maxWidth: 'min(286px, calc(100vw - 132px))', overflow: 'hidden', transition: 'box-shadow .3s ease',
+              style={{ minWidth: 0, maxWidth: 'min(var(--k-bubble-max, 286px), calc(100vw - 132px))', overflow: 'hidden', transition: 'box-shadow .3s ease',
                 WebkitUserSelect: 'none', userSelect: 'none', WebkitTouchCallout: 'none', boxShadow: current ? '0 0 0 2px var(--k-hit-ring)' : undefined, ...bubbleStyle }}>
               {inner}
             </div>

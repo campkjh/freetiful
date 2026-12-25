@@ -34,24 +34,9 @@ import {
   WEDDING_PARTNER_CATEGORIES,
   WEDDING_PARTNER_CATEGORY_ICONS,
   categoryTileColor,
-  WEDDING_PARTNER_CATEGORY_TABS,
 } from '@/lib/business-categories';
-import {
-  getBusinessDisplayTags,
-  isPopularBusinessPartner,
-  sortPopularPartnersFirst,
-} from '@/lib/business-popularity';
-import {
-  getRelevantBusinessCategories,
-  isBusinessRelevantToAnyCategory,
-  sanitizeBusinessImageUrls,
-} from '@/lib/business-quality';
-import { deriveBusinessTagSuggestions, extractBusinessTagsFromHtml } from '@/lib/business-tags';
-import {
-  getWeddingPartnerImageSet,
-  getWeddingPartnerSectionCategories,
-  mergeWeddingPartnerImages,
-} from '@/lib/wedding-partner-images';
+import { sortPopularPartnersFirst } from '@/lib/business-popularity';
+import { getBusinessPartnerSections, mapHomePartners, type BusinessPartner } from '@/lib/business/partner-list';
 import { discoveryApi, getCachedProList } from '@/lib/api/discovery.api';
 import { useImageTone } from '@/lib/image-tone';
 import PartnerToneCard from '@/components/business/PartnerToneCard';
@@ -564,21 +549,6 @@ function proCategoryHref(category: string) {
 
 /* placeholder to anchor subsequent edits */
 // ─── Business Partners (기업회원) ──────────────────────────────
-interface BusinessPartner {
-  id: string;
-  category: string;
-  categories: string[];
-  name: string;
-  location: string;
-  images: string[];
-  tags: string[];
-  isPopular: boolean;
-  originalPrice: number;
-  discountPercent: number;
-}
-
-const BIZ_CATEGORIES = WEDDING_PARTNER_CATEGORY_TABS;
-const WEDDING_PARTNER_SECTION_ORDER = BIZ_CATEGORIES.filter((category) => category !== '전체');
 
 // 실제 파트너십 데이터는 /api/v1/business 에서 로드 (목업 데이터 제거됨)
 const HOME_PROS_CACHE_KEY = 'freetiful-pros-cache-v6';
@@ -711,41 +681,6 @@ function BusinessPartnerSection({
       {showDivider && <div aria-hidden className="h-7 lg:h-12" />}
     </section>
   );
-}
-
-function getBusinessPartnerSections(businesses: BusinessPartner[]) {
-  const grouped = new Map<string, BusinessPartner[]>();
-
-  businesses.forEach((business) => {
-    const categories = business.categories.length > 0 ? business.categories : [business.category];
-    categories
-      .filter((category) => category && category !== '전체' && category !== '인기')
-      .forEach((category) => {
-        const items = grouped.get(category) || [];
-        items.push(business);
-        grouped.set(category, items);
-      });
-  });
-
-  const orderedCategories = [
-    ...WEDDING_PARTNER_SECTION_ORDER,
-    ...Array.from(grouped.keys()).filter((category) => !WEDDING_PARTNER_SECTION_ORDER.includes(category)),
-  ];
-
-  // 스냅·헤어는 뒤쪽 업체가 먼저 보이도록 순서를 뒤집는다(요청)
-  const REVERSED_SECTIONS = ['스냅', '헤어'];
-
-  return orderedCategories
-    .map((category) => {
-      // 사진이 없는 업체는 카드가 통째로 렌더되지 않아 줄에 빈칸만 남는다 → 아예 뺀다
-      const withImage = (grouped.get(category) || []).filter((b) => Boolean(b.images?.[0]));
-      const sorted = sortPopularPartnersFirst(withImage);
-      return {
-        category,
-        businesses: REVERSED_SECTIONS.includes(category) ? [...sorted].reverse() : sorted,
-      };
-    })
-    .filter((section) => section.businesses.length > 0);
 }
 
 const BANNERS = [
@@ -2702,52 +2637,7 @@ export default function HomePage() {
         if (cancelled) return;
         const items = Array.isArray(res.data) ? res.data : res.data?.items;
         if (!Array.isArray(items)) return;
-        const mapped: BusinessPartner[] = items.filter((b: any) => isBusinessRelevantToAnyCategory(b)).map((b: any, i: number) => {
-          const categories = getRelevantBusinessCategories(b);
-          const visibleCategories = categories;
-          const isPopular = isPopularBusinessPartner(b, categories);
-          const businessName = b.businessName || b.name || b.title || '웨딩 파트너';
-          const partnerImageSet = getWeddingPartnerImageSet(businessName, b.name, b.title);
-          const apiImages = Array.isArray(b.images)
-            ? b.images.map((image: any) => image?.imageUrl).filter(Boolean)
-            : [];
-          const mergedImages = sanitizeBusinessImageUrls(mergeWeddingPartnerImages(
-            partnerImageSet?.images,
-            [b.image, b.imageUrl],
-            apiImages,
-          ));
-          const displayCategories = Array.from(new Set([
-            ...(visibleCategories.length > 0 ? visibleCategories : categories),
-            ...getWeddingPartnerSectionCategories(partnerImageSet),
-          ]));
-          const businessCategories = Array.from(
-            new Set(displayCategories.filter((name): name is string => Boolean(name))),
-          );
-          const address = b.address || '';
-          const markerTags = extractBusinessTagsFromHtml(b.descriptionHtml);
-          const sourceTags = Array.isArray(b.tags) && b.tags.length > 0
-            ? b.tags
-            : markerTags.length > 0
-              ? markerTags
-              : deriveBusinessTagSuggestions({
-                businessName,
-                businessType: b.businessType,
-                address,
-                categoryNames: businessCategories,
-              });
-          return {
-            id: b.id || String(i),
-            category: businessCategories[0] || b.businessType || '웨딩홀',
-            categories: businessCategories.length > 0 ? businessCategories : [b.businessType || '웨딩홀'],
-            name: businessName,
-            location: address.split(' ')[0] || b.region || '전국',
-            images: mergedImages,
-            tags: getBusinessDisplayTags(businessCategories, b.businessType, isPopular, 3, sourceTags),
-            isPopular,
-            originalPrice: b.originalPrice ?? 0,
-            discountPercent: b.discountPercent ?? 0,
-          };
-        }).filter((b: BusinessPartner) => b.name.trim().length > 0 && b.images.length > 0);
+        const mapped = mapHomePartners(items);
         const sorted = sortPopularPartnersFirst(mapped);
         setBusinesses(sorted);
         try { localStorage.setItem(BUSINESS_CACHE_KEY, JSON.stringify({ data: sorted, ts: Date.now() })); } catch {}
