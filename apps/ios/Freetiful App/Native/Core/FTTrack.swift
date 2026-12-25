@@ -25,6 +25,7 @@ enum FTTrack {
 
     static func open(_ raw: String) {
         let path = FTRoutes.parse(raw).0
+        if path == "/main" || path == "/" { home() }
         guard now?.path != path else { return }
         pause(); flush(); now = nil
         guard path != "/", !["/admin", "/auth", "/api"].contains(where: { path == $0 || path.hasPrefix($0 + "/") }) else { return }
@@ -32,6 +33,16 @@ enum FTTrack {
         now = v
         send("/landing/pageview", ["id": v.id, "path": path, "visitorId": visitor, "sessionKey": session, "platform": "ios-app", "device": "mobile", "entry": !entered])
         entered = true
+    }
+
+    /// 홈 방문 1건 — 어드민의 '오늘 방문 · 앱' 과 전환 퍼널 첫 단계(웹 trackLandingVisit('home') 과 같은 값). 앱을 켜고 사람마다 한 번
+    private static var homes: Set<String> = []
+    private static func home() {
+        guard homes.insert(FTSession.shared.user?.id ?? "anonymous").inserted else { return }
+        let body: [String: Any] = ["page": "home", "sessionKey": session, "landingPath": "/main", "platform": "ios-app"]
+        #if !DEBUG
+        Task { _ = try? await FTAPI.send("POST", "/landing/visit", body: body, auth: FTSession.shared.isLoggedIn) }
+        #endif
     }
 
     private static func pause() {

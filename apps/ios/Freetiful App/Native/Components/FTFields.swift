@@ -156,7 +156,7 @@ struct FTPickerField: View {
             Button { ftHide(); action() } label: {
                 HStack(spacing: 10) {
                     if let icon { FTIcon(icon, 22, .ftHint) }
-                    Text(value ?? placeholder).ft(17, value == nil ? .regular : .medium, value == nil ? .ftMute : .ftInk).lineLimit(1)
+                    Text(value ?? placeholder).ft(17, value == nil ? .regular : .medium, value == nil ? .ftMute : .ftInk).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ftMute)
                 }

@@ -162,7 +162,7 @@ final class FTScreenController: UIHostingController<AnyView> {
         self.path = path
         self.route = route
         super.init(rootView: AnyView(EmptyView()))
-        rootView = AnyView(content.environment(\.ftNav, FTNavProxy(self)).environment(\.ftScreen, model).tint(.ftBlue))
+        rootView = AnyView(content.environment(\.ftNav, FTNavProxy(self)).environment(\.ftScreen, model).modifier(FTActivePhase()).tint(.ftBlue))
         model.onBar = { [weak self] in self?.applyBar() }
         view.backgroundColor = .white
         hidesBottomBarWhenPushed = true
