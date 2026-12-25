@@ -65,7 +65,7 @@ struct RmInviteScreen: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
                 Text("사내 채팅 · 스케줄을 쓰는 멤버 · 권한").ft(14.5, .regular, .ftSub, ls: -0.2).padding(.horizontal, 4).padding(.bottom, 4)
-                if let failed = model.failed { FTErrorView(message: failed) { model.retry() }.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)) }
+                if let failed = model.failed { FTErrorView(message: failed) { model.retry() }.padding(.vertical, 40).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)) }
                 else if let members = model.members {
                     if !model.isRoot {
                         Text("최종 관리자만 멤버를 넣고 뺄 수 있어요. 지금은 보기만 할 수 있어요.").ft(13.5, .regular, .ftInk3, lh: 1.5)
@@ -125,7 +125,8 @@ private struct RmStaffCard: View {
                 HStack(spacing: 12) {
                     RmStaffFace(name: m.name, photo: m.photo)
                     VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 5) {
+                        // 꼬리표가 많으면 다음 줄로 — 이름이 잘리지 않게
+                        FTFlow(gap: 5, lineGap: 4) {
                             Text(m.name).ft(16, .bold, .ftInk, ls: -0.3).lineLimit(1)
                             if let exec = m.exec { RmStaffTag(exec, fg: .white, bg: .ftInk) }
                             if m.root { RmStaffTag("최종 관리자", fg: .ftBlue, bg: .ftBlueSoft) }

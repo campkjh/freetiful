@@ -47,6 +47,11 @@ struct RmDrawerScreen: View {
             guard await store.loadDetail(roomId) else { ofToast("없어진 채팅방이에요"); OtStore.shared.close(roomId); return }
         }
         .task {
+            // 목록을 거치지 않고 바로 열렸으면(알림 등) 내 정보와 1:1 설정이 비어 있다
+            if !ChatOffice.shared.isMember { await ChatOffice.shared.refresh() }
+            if store.rooms == nil { await store.refresh() }
+        }
+        .task {
             let r = await OfficeAPI.call("media", ["room_id": roomId, "kind": "image", "video": true], timeout: 15)
             guard !r.cancelled else { return }
             withAnimation(.ftSnappy) { pictures = Array((r.j?.items.arr ?? []).map(OtMessage.init).filter { $0.attachmentURL != nil }.prefix(20)) }
@@ -57,12 +62,12 @@ struct RmDrawerScreen: View {
         }
     }
 
-    /// 알림 · 즐겨찾기 · 설정. 접은 듀오의 기둥에는 둘까지만 들어가 앞의 둘은 ⋯ 로 모은다
+    /// 알림 · 즐겨찾기 · 설정. 듀오 기둥에서는 셋이 ← 에 닿아 앞의 둘은 ⋯ 로 모은다
     private var buttons: [FTBarItem] {
         guard let p = room?.prefs else { return [] }
         let bell = (p.muted ? "of-alarmOff" : "of-bell", p.muted ? "알림 켜기" : "알림 끄기"), star = (p.favorite ? "of-star" : "of-starLine", p.favorite ? "즐겨찾기 빼기" : "즐겨찾기")
         let settings = FTBarItem("settings", .icon("of-setting"), "채팅방 설정") { RmNav.push("/chat/office/\(roomId)/settings") }
-        if FTLayout.shared.hasRail, !FTLayout.shared.isWide {
+        if FTLayout.shared.hasRail {
             return [settings, .more([FTMenuItem(bell.1, icon: bell.0) { toggle(muted: true) }, FTMenuItem(star.1, icon: star.0) { toggle(muted: false) }])]
         }
         return [FTBarItem("mute", .icon(bell.0), bell.1) { toggle(muted: true) }, FTBarItem("favorite", .icon(star.0), star.1) { toggle(muted: false) }, settings]

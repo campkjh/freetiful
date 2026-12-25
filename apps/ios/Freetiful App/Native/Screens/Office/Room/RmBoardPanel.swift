@@ -141,7 +141,7 @@ struct RmBoardScreen: View {
 
     @ViewBuilder private var page: some View {
         if model.notReady { OfNotReady(what: "사내 채팅").obCard(top: 0) }
-        else if let failed = model.failed { FTErrorView(message: failed) { model.retry() }.obCard(top: 0) }
+        else if let failed = model.failed { FTErrorView(message: failed) { model.retry() }.padding(.vertical, 40).obCard(top: 0) }
         else if !model.ready {
             ForEach(Array([132.0, 88, 88].enumerated()), id: \.offset) { _, h in FTShimmer().frame(height: h).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(.horizontal, 16) }
         } else {
