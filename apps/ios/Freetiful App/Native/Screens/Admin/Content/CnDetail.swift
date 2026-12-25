@@ -37,12 +37,11 @@ struct CnEditDetail<Content: View, Foot: View>: View {
     init(_ title: String, items: [FTBarItem] = [], dirty: Bool, @ViewBuilder content: () -> Content, @ViewBuilder foot: () -> Foot) {
         self.title = title; self.items = items; self.dirty = dirty; self.content = content(); self.foot = foot()
     }
-    static func ask() async -> Bool { await FTDialog.ask("저장하지 않고 나갈까요?", "바꾼 내용이 사라져요.", ok: "나가기", cancel: "계속 고치기") }
 
     var body: some View {
         if let pane {
             AdDetail(title, items: items) { content } foot: { foot }
-                .environment(\.adPane, AdPane { if dirty { Task { if await Self.ask() { pane.close() } } } else { pane.close() } })
+                .environment(\.adPane, AdPane { if dirty { Task { if await CnText.leave() { pane.close() } } } else { pane.close() } })
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) { content }
@@ -53,7 +52,7 @@ struct CnEditDetail<Content: View, Foot: View>: View {
             .background(Color.white.ignoresSafeArea())
             .ftBar(title, items: items, onBack: {
                 guard dirty else { return true }
-                Task { if await Self.ask() { nav.pop() } }
+                Task { if await CnText.leave() { nav.pop() } }
                 return false
             })
         }

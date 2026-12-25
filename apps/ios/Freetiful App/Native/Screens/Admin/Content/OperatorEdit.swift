@@ -35,7 +35,7 @@ struct CnOpEditScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .ftBar(edit.isNew ? "새 글" : edit.post?.title ?? "운영 글", items: edit.post == nil ? [] : [.more(menu)], onBack: {
             guard edit.dirty, !edit.busy else { return true }
-            Task { if await CnEditDetail<EmptyView, EmptyView>.ask() { nav.pop() } }
+            Task { if await CnText.leave() { nav.pop() } }
             return false
         })
         .task { await edit.load() }
@@ -210,12 +210,14 @@ struct CnPhotos: View {
             ForEach(Array(items.enumerated()), id: \.element) { i, src in photo(i, src) }
             if items.count < max {
                 Button { FTHaptic.tap(); add() } label: {
-                    VStack(spacing: 6) {
-                        if busy { ProgressView() } else { Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.ftHint) }
-                        Text(busy ? "올리는 중" : "\(items.count)/\(max)").ft(13, .semibold, .ftHint).monospacedDigit()
-                    }
-                    .frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit)
-                    .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Color.ftFill.aspectRatio(1, contentMode: .fit)
+                        .overlay {
+                            VStack(spacing: 6) {
+                                if busy { ProgressView() } else { Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.ftHint) }
+                                Text(busy ? "올리는 중" : "\(items.count)/\(max)").ft(13, .semibold, .ftHint).monospacedDigit()
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(FTPress()).disabled(busy).accessibilityLabel("사진 올리기")
             }

@@ -2,7 +2,17 @@ import SwiftUI
 
 /// 바뀐 기록 한 줄(GET /admin/audit-logs)
 struct CnAudit: Identifiable {
-    struct Change: Identifiable { let id: String; let name: String; let before: J; let after: J; let both: Bool; let moved: Bool }
+    struct Change: Identifiable {
+        let id: String
+        let name: String
+        let before: J
+        let after: J
+        /// 앞뒤에 다 있는 칸 · 그중 값이 달라진 칸
+        let both: Bool
+        let moved: Bool
+        /// 한쪽에만 있으면 있는 쪽
+        let only: J
+    }
     let id: String
     let adminName: String?
     let adminEmail: String?
@@ -24,7 +34,7 @@ struct CnAudit: Identifiable {
         let order = Dictionary(uniqueKeysWithValues: Self.fields.enumerated().map { ($0.element.0, $0.offset) })
         changes = Set(b.keys).union(a.keys).subtracting(["source"]).map { key in
             let both = b[key] != nil && a[key] != nil
-            return Change(id: key, name: Self.field(key), before: J(b[key]), after: J(a[key]), both: both, moved: both && Self.same(b[key]) != Self.same(a[key]))
+            return Change(id: key, name: Self.field(key), before: J(b[key]), after: J(a[key]), both: both, moved: both && Self.same(b[key]) != Self.same(a[key]), only: J(a[key] ?? b[key]))
         }.sorted { ($0.moved ? 0 : 1, order[$0.id] ?? 99, $0.id) < ($1.moved ? 0 : 1, order[$1.id] ?? 99, $1.id) }
     }
     private static func same(_ v: Any?) -> Data? { v.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.fragmentsAllowed, .sortedKeys]) } }
@@ -33,7 +43,7 @@ struct CnAudit: Identifiable {
     var title: String { Self.actions[action] ?? "그 밖의 변경" }
     var summary: String {
         guard let c = changes.first else { return "" }
-        return "\(c.name) " + (c.both ? "\(Self.show(c.id, c.before)) → \(Self.show(c.id, c.after))" : Self.show(c.id, c.after.exists ? c.after : c.before))
+        return "\(c.name) " + (c.both ? "\(Self.show(c.id, c.before)) → \(Self.show(c.id, c.after))" : Self.show(c.id, c.only))
     }
     var target: String? { targetType.map { ["operator_profile": "운영 프로필", "community_post": "글", "community_comment": "댓글", "community_test_metric": "글", "user": "회원", "pro": "사회자", "pro_profile": "사회자"][$0] ?? $0 } }
     /// 바뀐 것을 볼 수 있는 화면
@@ -143,7 +153,7 @@ private struct CnAuditDetail: View {
                     .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Text(CnAudit.show(c.id, c.after, long: true)).ft(15, .medium, .ftInk2, lh: 1.55).frame(maxWidth: .infinity, alignment: .leading).padding(12)
                     .background(Color(ft: 0xF1F6FF), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            } else { Text(CnAudit.show(c.id, c.after.exists ? c.after : c.before, long: true)).ft(15, .medium, .ftInk2, lh: 1.55) }
+            } else { Text(CnAudit.show(c.id, c.only, long: true)).ft(15, .medium, .ftInk2, lh: 1.55) }
         }
         .fixedSize(horizontal: false, vertical: true)
     }

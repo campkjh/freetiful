@@ -37,6 +37,8 @@ enum CnText {
         return text.range(of: "[가-힣]", options: .regularExpression) != nil ? text : fallback
     }
     @MainActor static func oops(_ error: Error, _ fallback: String) { if let text = fail(error, fallback) { FTToast.show(text, error: true) } }
+    /// 저장 안 한 것이 있을 때 — 나가도 되나
+    @MainActor static func leave() async -> Bool { await FTDialog.ask("저장하지 않고 나갈까요?", "바꾼 내용이 사라져요.", ok: "나가기", cancel: "계속 고치기") }
 }
 
 // MARK: - 소식
@@ -78,8 +80,10 @@ enum CnStep {
             withAnimation(.easeOut(duration: 0.2)) { at.wrappedValue = ids[n] }
             if n >= ids.count - 3 { more() }
         }
-        return [FTBarItem("prev", .symbol("chevron.up"), "앞 줄", enabled: i > 0) { go(i - 1) },
-                FTBarItem("next", .symbol("chevron.down"), "다음 줄", enabled: i < ids.count - 1) { go(i + 1) }]
+        let prev = FTBarItem("prev", .symbol("chevron.up"), "앞 줄", enabled: i > 0) { go(i - 1) }
+        let next = FTBarItem("next", .symbol("chevron.down"), "다음 줄", enabled: i < ids.count - 1) { go(i + 1) }
+        // 접은 듀오는 기둥에 하나만 서고 나머지는 ⋯ 로 접힌다 — 더 자주 쓰는 '다음'을 세운다
+        return FTLayout.shared.hasRail && !FTLayout.shared.isWide ? [next, prev] : [prev, next]
     }
 }
 

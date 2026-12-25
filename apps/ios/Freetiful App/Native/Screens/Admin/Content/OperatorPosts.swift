@@ -77,19 +77,21 @@ struct CnOpPostsPage: View {
                 Group {
                     Text(p.title).ft(16, .semibold, .ftInk, lh: 1.4).lineLimit(2)
                     Text(CnText.join([p.group, p.excerpt])).ft(14, .medium, .ftSub, lh: 1.43).lineLimit(1)
-                    Text(CnText.join([p.profile ?? "—", p.shown ? "좋아요 \(p.stats.likes.comma) · 댓글 \(p.stats.comments.comma) · 조회 \(p.stats.views.comma)" : nil, p.test.map { "테스트 +\($0.views.comma)" }]))
-                        .ft(13, .medium, .ftHint, lh: 1.4).monospacedDigit().lineLimit(1)
+                    Text(CnText.join([p.profile ?? "—", p.when])).ft(13, .medium, .ftSub, lh: 1.4).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
+                    if p.shown {
+                        Text(CnText.join(["좋아요 \(p.stats.likes.comma)", "댓글 \(p.stats.comments.comma)", "조회 \(p.stats.views.comma)", p.test.map { "테스트 +\($0.views.comma)" }]))
+                            .ft(13, .medium, .ftHint, lh: 1.4).monospacedDigit().lineLimit(1)
+                    }
                 }
                 .opacity(p.live ? 1 : 0.55)
                 HStack(spacing: 6) {
                     p.tag
-                    Text(p.when).ft(13, .medium, .ftSub).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 4)
                     if desk.busy == p.id { ProgressView().frame(height: 32) } else {
-                        FTPill(title: p.action.short, fg: p.live ? .ftInk3 : .ftBlueDeep, bg: p.live ? .ftFill : .ftBlueSoft) { Task { await desk.run(p, p.action.key) } }.disabled(desk.busy != nil)
+                        FTPill(title: p.action.short, fg: p.live ? .ftInk3 : .ftBlueDeep, bg: p.live ? .ftFill : .ftBlueSoft) { Task { await desk.run(p, p.action.key) } }.fixedSize().disabled(desk.busy != nil)
                     }
                 }
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -157,7 +159,7 @@ private struct CnOpPostDetail: View {
         let p = post
         AdDetail("운영 글", items: CnStep.items(desk.list, $at), menu: menu) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 8) { p.tag; Text(p.when).ft(14, .medium, .ftSub).monospacedDigit() }
+                HStack(spacing: 8) { p.tag; if p.status != "scheduled" { Text(p.when).ft(14, .medium, .ftSub).monospacedDigit() } }
                 if !p.live {
                     AdNote(p.status == "scheduled" ? "\(CnText.stamp(p.publishAt))에 저절로 올라가요" : p.status == "draft" ? "임시저장한 글이라 앱에는 안 보여요" : "앱에서 빠져 있어요. 좋아요와 댓글은 그대로 남아 있어요",
                            p.status == "scheduled" ? .gray : .orange)

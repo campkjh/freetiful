@@ -37,11 +37,12 @@ struct CnReportsPage: View {
             HStack(spacing: 6) {
                 AdTag(r.reason, r.waiting ? .red : .gray)
                 if r.pending > 1 { AdTag("\(r.pending)건", .orange) }
-                Spacer(minLength: 0)
                 if !r.waiting { AdTag(r.stateName) }
+                Spacer(minLength: 0)
+                Text(CnText.join([r.what, r.author == nil ? "지워짐" : r.targetActive == false ? "숨김" : nil])).ft(13, .medium, .ftHint)
             }
             Text(r.text).ft(16, .semibold, .ftInk, lh: 1.45).lineLimit(2).padding(.top, 2)
-            Text(CnText.join([r.what, r.isComment ? r.postTitle : nil, r.author == nil ? "지워짐" : r.targetActive == false ? "숨김" : nil])).ft(14, .medium, .ftSub, lh: 1.43).lineLimit(1)
+            if r.isComment, let title = r.postTitle { Text(title).ft(14, .medium, .ftSub, lh: 1.43).lineLimit(1) }
             Text(r.detail ?? "자세한 말은 없어요").ft(14, .medium, .ftSub, lh: 1.43).lineLimit(1)
             Text(CnText.join([r.author.map { "쓴 사람 \($0.nickname)" }, "신고 \(r.reporter)", CnText.ago(r.createdAt)])).ft(13, .medium, .ftHint, lh: 1.4).lineLimit(1)
             if r.waiting {
