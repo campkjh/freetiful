@@ -3,7 +3,9 @@ import SwiftUI
 /// ① 첫 장면(웹 SceneIntro) — 영상 → 일정 주고받기(채팅) → 진행자 고르기
 struct BizIntroScene: View {
     @Environment(\.bizBox) private var box
-    var body: some View { if box.wide { BizIntroWide() } else { BizIntroStack() } }
+    @Environment(\.accessibilityReduceMotion) private var still
+    // 움직임 줄이기면 넓은 화면도 쌓는 배치로(웹과 같다)
+    var body: some View { if box.wide, !still { BizIntroWide() } else { BizIntroStack() } }
 }
 
 /// 폰 화면에 맞는 영상 · 포스터 · 구도 — 세로로 긴 화면은 진행자를 따라 잘라 둔 세로 편집본
@@ -53,13 +55,14 @@ private struct BizIntroStack: View {
     @Environment(\.accessibilityReduceMotion) private var still
 
     private var heroH: CGFloat { max(540, box.h) }
+    private var chat: (top: CGFloat, height: CGFloat) { box.wide ? (64, BizChatCard.tall) : (42, BizChatCard.short) }
 
     var body: some View {
         let media = BizHeroMedia(box)
         VStack(spacing: 0) {
             hero(media)
-            BizChatCard(film: film, media: media, own: owner == 1).padding(.horizontal, 20).padding(.top, 42).bizAnchor("dock-chat")
-            BizHostList().padding(.horizontal, 20).padding(.top, 160).bizAnchor("dock-hosts")
+            BizChatCard(film: film, media: media, own: owner == 1).frame(maxWidth: 672).padding(.horizontal, 20).padding(.top, chat.top).bizAnchor("dock-chat")
+            BizHostList().frame(maxWidth: 672).padding(.horizontal, 20).padding(.top, 160).bizAnchor("dock-hosts")
         }
         .background(alignment: .top) {
             BizCue(track: track, value: { $0 >= 18 }) { on in if !still { open = on } }
@@ -67,18 +70,19 @@ private struct BizIntroStack: View {
         }
         .bizTrack(track)
         .bizAnchor("dock-intro")
+        .bizShade("intro") { [half = box.h / 2, heroH] rel in rel + half < heroH }
         .onChange(of: media.film, initial: true) { film.load(media.film) }
         .onChange(of: live && !still, initial: true) { _, on in film.play(on) }
     }
     /// 어느 칸이 더 보이나(-1 = 비슷 — 그대로 둔다)
     private func holder(_ rel: CGFloat) -> Int {
-        let hero = BZ.clamp(heroH - rel, 0, box.h), top = heroH + 42
-        let card = max(0, min(top + 460, rel + box.h) - max(top, rel))
+        let hero = BZ.clamp(heroH - rel, 0, box.h), top = heroH + chat.top
+        let card = max(0, min(top + chat.height, rel + box.h) - max(top, rel))
         return hero > card * 1.15 ? 0 : card > hero * 1.15 ? 1 : -1
     }
 
     private func hero(_ media: BizHeroMedia) -> some View {
-        let words = BizCopy.Intro.heroWords.map(\.now), size = BZ.fit(words, base: 40, ls: -0.16, width: box.w - 64)
+        let words = BizCopy.Intro.heroWords.map(\.now), size = BZ.fit(words, base: box.wide ? 56 : 40, ls: -0.16, width: box.w - 64)
         let bottom = box.rail > 0 ? max(20, box.bottom + 8) : box.bottom + 20, l = FTLayout.shared
         return ZStack(alignment: .bottom) {
             ZStack(alignment: .bottom) {
@@ -106,6 +110,7 @@ private struct BizIntroStack: View {
 
 /// 일정 주고받기 카드 — 흐린 영상 위 살짝 기운 폰에서 대화가 한 줄씩(화면에 들어오면 한 번)
 private struct BizChatCard: View {
+    static let short: CGFloat = 460, tall: CGFloat = 560
     let film: BizFilm, media: BizHeroMedia, own: Bool
     @State private var step = 0
     @State private var on = false
@@ -113,7 +118,7 @@ private struct BizChatCard: View {
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        let scale: CGFloat = box.w <= 340 ? 0.68 : 0.74
+        let wide = box.wide, scale: CGFloat = wide ? 0.86 : box.w <= 340 ? 0.68 : 0.74
         ZStack(alignment: .top) {
             BizFilmBox(film: film, poster: media.poster, ratio: media.ratio, anchor: media.anchor, own: own, side: 560)
                 .scaleEffect(1.15).blur(radius: 10).overlay(Color.black.opacity(0.38))
@@ -125,21 +130,21 @@ private struct BizChatCard: View {
             .scaleEffect(scale, anchor: .top).rotationEffect(.degrees(-6), anchor: .top)
             // 원래 크기(352)로 두면 좁은 화면에서 온 장면이 그만큼 넓어진다
             .frame(width: 352 * scale)
-            .padding(.top, 30)
+            .padding(.top, wide ? 40 : 30)
             .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity).frame(height: 460, alignment: .top)
-        .overlay(alignment: .bottom) { LinearGradient(colors: [Color(ft: 0x1A1F29, 0), Color(ft: 0x000C1E, 0.8)], startPoint: .top, endPoint: .bottom).frame(height: 253).allowsHitTesting(false) }
+        .frame(maxWidth: .infinity).frame(height: wide ? Self.tall : Self.short, alignment: .top)
+        .overlay(alignment: .bottom) { LinearGradient(colors: [Color(ft: 0x1A1F29, 0), Color(ft: 0x000C1E, 0.8)], startPoint: .top, endPoint: .bottom).frame(height: wide ? 300 : 253).allowsHitTesting(false) }
         .overlay(alignment: .bottom) {
             BizInView(0.24) { on in
                 VStack(spacing: 8) {
-                    VStack(spacing: 0) { ForEach(Array(BizCopy.Intro.chatTitle.enumerated()), id: \.offset) { Text($1.now).ft(24, .bold, .white, lh: 1.4, ls: -0.48) } }
-                    VStack(spacing: 0) { ForEach(Array(BizCopy.Intro.chatDesc.enumerated()), id: \.offset) { Text($1.now).ft(14, .medium, .white.opacity(0.8), lh: 1.6, ls: -0.28) } }
+                    VStack(spacing: 0) { ForEach(Array(BizCopy.Intro.chatTitle.enumerated()), id: \.offset) { Text($1.now).ft(wide ? 28 : 24, .bold, .white, lh: 1.4, ls: -0.48) } }
+                    VStack(spacing: 0) { ForEach(Array(BizCopy.Intro.chatDesc.enumerated()), id: \.offset) { Text($1.now).ft(wide ? 16 : 14, .medium, .white.opacity(0.8), lh: 1.6, ls: -0.28) } }
                 }
                 .multilineTextAlignment(.center).padding(.horizontal, 24)
                 .bizRise(on, y: 80, .timingCurve(0.25, 1, 0.5, 1, duration: 0.7))
             }
-            .padding(.bottom, 23)
+            .padding(.bottom, wide ? 36 : 23)
         }
         .background(Color(ft: 0x1A1E26))
         .clipShape(.rect(cornerRadius: 32, style: .continuous))
@@ -163,27 +168,30 @@ private struct BizChatCard: View {
 
 /// 진행자 고르기 — 회색 카드 속 앱 화면 조각 + 제목 · 설명 · 알약(하나씩 떠오름)
 private struct BizHostList: View {
+    @Environment(\.bizBox) private var box
     @Environment(\.ftNav) private var nav
     var body: some View {
+        let wide = box.wide, row = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 60))
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) { ForEach(Array(BizCopy.Intro.listTitle.enumerated()), id: \.offset) { Text($1.now).ft(36, .bold, Color(ft: 0x020913, 0.91), lh: 1.28, ls: -0.72) } }
+            VStack(alignment: .leading, spacing: 0) { ForEach(Array(BizCopy.Intro.listTitle.enumerated()), id: \.offset) { Text($1.now).ft(wide ? 44 : 36, .bold, Color(ft: 0x020913, 0.91), lh: 1.28, ls: -0.72) } }
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 60) {
-                ForEach(Array(BizCopy.Intro.listItems.enumerated()), id: \.offset) { i, it in
-                    BizInView(0.26) { on in
-                        VStack(alignment: .leading, spacing: 0) {
-                            BizHostShot(index: i)
-                            Text(it.title.now).ft(18, .bold, Color(ft: 0x333D4B), lh: 1.48, ls: -0.36).padding(.top, 24)
-                            Text(BZ.keep(it.desc.now)).ft(14, .regular, .ftSub, lh: 1.6, ls: -0.28).padding(.top, 8)
-                            BizPill(it.cta.now) { nav.push(it.href) }.padding(.top, 27)
-                        }
-                        .bizRise(on, y: 80, .timingCurve(0.25, 1, 0.5, 1, duration: 0.7))
-                    }
-                }
-            }
-            .padding(.top, 32)
+            VStack(alignment: .leading, spacing: 60) { ForEach(0..<2, id: \.self) { r in row { item(r * 2); item(r * 2 + 1) } } }
+                .padding(.top, 32)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func item(_ i: Int) -> some View {
+        let it = BizCopy.Intro.listItems[i]
+        return BizInView(0.26) { on in
+            VStack(alignment: .leading, spacing: 0) {
+                BizHostShot(index: i)
+                Text(it.title.now).ft(18, .bold, Color(ft: 0x333D4B), lh: 1.48, ls: -0.36).padding(.top, 24)
+                Text(BZ.keep(it.desc.now)).ft(14, .regular, .ftSub, lh: 1.6, ls: -0.28).padding(.top, 8)
+                BizPill(it.cta.now) { nav.push(it.href) }.padding(.top, 27)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .bizRise(on, y: 80, .timingCurve(0.25, 1, 0.5, 1, duration: 0.7))
+        }
     }
 }
 
