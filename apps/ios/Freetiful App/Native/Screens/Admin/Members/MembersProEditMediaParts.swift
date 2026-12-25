@@ -53,15 +53,15 @@ struct MbPhotoGrid: View {
             FTHaptic.select()
             edit.movePhoto(from, to: to)
         })
+        .accessibilityLabel(main ? "\(i + 1)번째 사진, 대표" : "\(i + 1)번째 사진, 눌러서 대표로")
+        .accessibilityAction(named: "앞으로") { edit.movePhoto(src, to: i - 1) }
+        .accessibilityAction(named: "뒤로") { edit.movePhoto(src, to: i + 1) }
         .overlay(alignment: .topTrailing) {
             Button { FTHaptic.tap(); edit.removePhoto(src); look() } label: {
                 Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).background(.black.opacity(0.5), in: Circle()).padding(5).contentShape(Rectangle())
             }
             .buttonStyle(FTPress()).accessibilityLabel("\(i + 1)번째 사진 빼기")
         }
-        .accessibilityLabel(main ? "\(i + 1)번째 사진, 대표" : "\(i + 1)번째 사진, 눌러서 대표로")
-        .accessibilityAction(named: "앞으로") { edit.movePhoto(src, to: i - 1) }
-        .accessibilityAction(named: "뒤로") { edit.movePhoto(src, to: i + 1) }
         .transition(.scale(scale: 0.9).combined(with: .opacity))
     }
 
