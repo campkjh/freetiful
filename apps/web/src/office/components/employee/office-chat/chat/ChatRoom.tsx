@@ -20,6 +20,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
+import { goOffice } from '@/lib/desk/env'
 import { canHandOff } from '@/office/lib/office-chat/access'
 import { newClientId, officeCall, rememberSentFile, uploadOfficeFile, copyToClipboard, kstTime } from '@/office/lib/office-chat/client'
 import { attachmentLabel, OFFICE_AI_TEXT_MAX, OFFICE_CATEGORY_LABEL, OFFICE_DEFAULT_PREFS, OFFICE_ROOM_NAME_MAX, type OfficeAttachment, type OfficeCategory, type OfficeMember, type OfficeMessage, type OfficeRoomDetail, type OfficeRoomPrefs, type OfficeRoomSummary } from '@/office/lib/office-chat/contract'
@@ -69,7 +70,31 @@ const isBubbleKind = (m: Msg): 'text' | 'image' | 'file' | 'gif' => m.attachment
 /** 크게 보기로 여는 첨부(사진·GIF·동영상 — 동영상은 VideoViewer) — 나머지 파일은 미리보기(FilePreview) */
 const isViewable = (m: Msg) => (m.attachment?.kind === 'image' || m.attachment?.kind === 'gif' || isVideoAttachment(m.attachment)) && !!m.attachment_url
 
-export default function ChatRoom({ session, roomId, initial, jump, otherUnread, canInvite, onClose, onOpenRoom, onRoomsChanged, onCreateRoom, dm = false, onOpenDm, directory, rooms }: {
+const DESK_VP = { kb: false, top: 0, height: 0 }
+/** 오른쪽 클릭 메뉴 자리(PC) — 마우스 끝에서 열린다(메뉴가 말풍선 안쪽 11px 에서 여는 셈을 거꾸로) */
+function deskMenuRect(at: { x: number; y: number } | null, el: HTMLElement): DOMRect {
+  return at ? new DOMRect(at.x - 11, at.y, 22, 0) : el.getBoundingClientRect()
+}
+
+/** PC 프로그램·/desk 전용(app/desk) — 폰·앱·보통 웹은 이 값을 안 준다(그러면 전부 예전 그대로) */
+export type ChatRoomDesk = {
+  /** 머리를 프로그램 창 툴바가 그린다(Mac) — 웹 머리 자리는 검색·캡처 중에만 연다 */
+  nativeHead: boolean
+  /** 웹이 그리는 PC 머리(윈도·브라우저) — 뒤로 단추 없음 */
+  head: (x: { title: string; count: number; onSearch: () => void; onDrawer: () => void }) => React.ReactNode
+  /** 방 이름·인원(1:1·나와의 채팅은 0) — 창 제목 */
+  onTitle: (title: string, count: number) => void
+  /** 프로그램 메뉴·툴바·끌어 놓기가 부르는 손잡이 */
+  api: React.MutableRefObject<ChatRoomDeskApi | null>
+  /** 쓰다 만 글 — 방을 닫거나 옮겨도 남는다 */
+  draft: string
+  onDraft: (text: string) => void
+  /** 오른쪽 클릭한 마우스 자리(메뉴를 그 자리에) — 없으면 말풍선 자리 */
+  menuAt: () => { x: number; y: number } | null
+}
+export type ChatRoomDeskApi = { search: () => void; drawer: () => void; focus: () => void; sendFiles: (files: File[]) => void; canSend: () => 'ok' | 'locked' | 'busy' }
+
+export default function ChatRoom({ session, roomId, initial, jump, otherUnread, canInvite, onClose, onOpenRoom, onRoomsChanged, onCreateRoom, dm = false, onOpenDm, directory, rooms, desk }: {
   session: EmployeeSession
   roomId: string
   initial: OfficeRoomSummary | null
@@ -90,6 +115,8 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
   directory?: OfficeMember[]
   /** 내 방 목록('대화 중' 표지) */
   rooms?: OfficeRoomSummary[] | null
+  /** PC 프로그램·/desk 화면(app/desk/_ui/DeskRoom)만 준다 */
+  desk?: ChatRoomDesk
 }) {
   const employeeId = session.employee_id
   const meName = session.nickname ?? ''
@@ -159,7 +186,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
   }, [])
 
   // ── 입력 · 카테고리(치는 동안 규칙 → 멈추면 AI) ──
-  const [text, setText] = useState('')
+  const [text, setText] = useState(desk?.draft ?? '')
   const [picked, setPicked] = useState<OfficeCategory | null>(null)
   const [aiCat, setAiCat] = useState<{ text: string; value: OfficeCategory; ai: boolean } | null>(null)
   const trimmed = text.trim()
@@ -297,7 +324,9 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
   }
 
   // ── 키보드 · 크기 ──
-  const vp = useChatViewport()
+  const kbVp = useChatViewport()
+  // PC 창은 위아래로 줄여도 키보드가 뜬 게 아니다(프로그램·/desk 만)
+  const vp = desk ? DESK_VP : kbVp
   const kbSeen = useRef(0)
   useEffect(() => { if (vp.kb) kbSeen.current = Math.max(kbSeen.current, window.innerHeight - vp.height) }, [vp])
   // 앱 키보드 높이도 기억 — 판을 열면 hidden spec 이라 앱이 키보드를 내리고 keyboard 0 을 보내도 판 높이는 진짜 키보드 높이로(W2)
@@ -578,7 +607,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
     if ((r.data as { duplicate?: boolean }).duplicate && feed.hasMore && head && r.data.message.created_at < head.created_at) toast('이미 보내진 글이에요 — 위쪽 원래 자리에 있어요')
     feed.mergeSent(r.data.message)
   }
-  const sendFiles = async (fileList: FileList | null) => {
+  const sendFiles = async (fileList: FileList | File[] | null) => {
     // 입력칸을 비우기 전에 복사 — value='' 는 같은 FileList 를 제자리에서 비워, 고른 사진·파일이 하나도 안 보내졌다(4차)
     const files = fileList ? [...fileList] : []
     if (fileRef.current) fileRef.current.value = ''
@@ -774,7 +803,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
         const now = performance.now()
         if (pressedAt.current.id !== m.id || now - pressedAt.current.at > 700) triggerHaptic('medium')
         pressedAt.current = { id: m.id, at: now }
-        taRef.current?.blur(); setCatMenu(false); setMenu({ m, rect: el.getBoundingClientRect() })
+        taRef.current?.blur(); setCatMenu(false); setMenu({ m, rect: desk ? deskMenuRect(desk.menuAt(), el) : el.getBoundingClientRect() })
       },
       onReact: (m, e) => void react(m, e),
       onAddReaction: (m) => setSheet({ k: 'moreReact', m }),
@@ -858,7 +887,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
       case 'account': setSheet({ k: 'board', tab: 'account' }); break
       case 'notice': goNotice(); break
       case 'bookmarks': if (v2) setSheet({ k: 'bookmarks' }); else toast('책갈피는 준비 중이에요'); break
-      case 'calendar': router.push('/chat?office=schedule&from=chat'); break
+      case 'calendar': goOffice('/chat?office=schedule&from=chat', (p) => router.push(p)); break
       case 'board': setSheet({ k: 'board', tab: 'free' }); break
       case 'summary': setSheet({ k: 'summary' }); break
       case 'issues': setSheet({ k: 'board', tab: 'issues' }); break
@@ -880,17 +909,34 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
       case 'issues': setSheet({ k: 'board', tab: 'issues' }); break
       case 'account': setSheet({ k: 'board', tab: 'account' }); break
       case 'summary': setSheet({ k: 'summary' }); break
-      case 'calendar': router.push('/chat?office=schedule&from=chat'); break
+      case 'calendar': goOffice('/chat?office=schedule&from=chat', (p) => router.push(p)); break
       // 1:1 켜짐이면 NewChatSheet(1:1 + 단체), 아니면 종전 이름 칸 — 누른 순간 정해 열린 채 바뀌지 않게
       case 'newRoom': setSheet({ k: 'newRoom', dm: dmOn && !!onOpenDm }); break
       case 'left': onRoomsChanged(); leave(); break
     }
   }
 
+  // ── PC 프로그램(/desk) 손잡이 — 폰·앱·보통 웹은 desk 가 없어 아무 일도 안 한다 ──
+  const deskCount = !isDm && count > 1 ? count : 0
+  const onDeskTitle = desk?.onTitle
+  useEffect(() => { onDeskTitle?.(title, deskCount) }, [onDeskTitle, title, deskCount])
+  const onDraft = desk?.onDraft
+  useEffect(() => { onDraft?.(text) }, [onDraft, text])
+  useLayoutEffect(() => {
+    if (!desk) return
+    desk.api.current = {
+      search: openSearch, drawer: openDrawer, focus: () => taRef.current?.focus({ preventScroll: true }),
+      sendFiles: (files) => void sendFiles(files), canSend: () => (locked ? 'locked' : uploading ? 'busy' : 'ok'),
+    }
+  })
+
   // ── 그리기 ──
   const lastUnseen = unseen[unseen.length - 1]
-  const showToolbar = !native && !panel && !search && !capture && !locked && (focused || vp.kb)
+  // PC(프로그램)는 도구줄이 늘 보인다 — 다른 곳을 누를 때마다 입력창이 오르내리지 않게
+  const showToolbar = !native && !panel && !search && !capture && !locked && (focused || vp.kb || !!desk)
   const composerBottomGap = panel || showToolbar || vp.kb ? 6 : 'max(calc(var(--k-sb) - 6px), 10px)'
+  /** PC 프로그램(Mac 툴바) — 웹 머리를 접는다(검색·캡처 중엔 편다) */
+  const bareHead = !!desk?.nativeHead && !search && !capture
   const frame: React.CSSProperties = !native && vp.kb ? { top: vp.top, height: vp.height } : { top: 0, bottom: 0 }
   const floatBottom = (native ? glass.bottom : bottomH) + 10
   /** 서랍 '새 채팅' 모양 — 누른 순간 고정(sheet.dm): 1:1 켜짐이면 NewChatSheet(1:1 + 단체), 아니면 종전 NewRoomSheet(이름만) */
@@ -903,7 +949,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
       <ChatStyles />
 
       {/* 글 목록 — 머리·입력창 밑으로 지나간다 */}
-      <div ref={listRef} onScroll={onScroll} onTouchStart={() => { bottomRun.current = 0 }} onWheel={() => { bottomRun.current = 0 }} onClick={() => { if (catMenu) setCatMenu(false) }}
+      <div ref={listRef} data-desk-log={desk ? '' : undefined} onScroll={onScroll} onTouchStart={() => { bottomRun.current = 0 }} onWheel={() => { bottomRun.current = 0 }} onClick={() => { if (catMenu) setCatMenu(false) }}
         style={{ position: 'absolute', inset: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', paddingTop: padTop + (detail?.notice && !search ? 56 : 0), paddingBottom: padBottom + 12 + mentionPad }}>
         {feed.notReady ? <NotReady what="사내 채팅" /> : feed.authError ? (
           <div style={{ padding: '80px 24px', textAlign: 'center', color: 'var(--k-t3)', fontSize: 15 }}>다시 로그인해 주세요</div>
@@ -958,7 +1004,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
       {/* 머리(웹 — 앱 네이티브 유리가 있으면 숨김) */}
       {!native && (
         <div ref={headRef} style={{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 8, paddingTop: 'max(var(--k-st), 8px)', pointerEvents: 'none' }}>
-          <div style={{ height: 60, display: 'flex', alignItems: 'center', gap: 12, padding: '0 20px 16px', pointerEvents: 'auto' }}>
+          <div style={{ height: bareHead ? 0 : 60, display: 'flex', alignItems: 'center', gap: 12, padding: bareHead ? 0 : '0 20px 16px', pointerEvents: 'auto' }}>
             {search ? (
               <ChatSearchMotion closing={searchMotion.closing}>
                 <button type="button" aria-label="검색 닫기" className="k-circle k-glass" onClick={closeSearch}><TossIcon name="back" size={22} /></button>
@@ -971,6 +1017,8 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
                 <div style={{ flex: 1, textAlign: 'center', fontSize: 17, fontWeight: 700 }}>캡처할 말풍선 고르기</div>
                 <span style={{ width: 44 }} />
               </>
+            ) : desk ? (
+              bareHead ? null : desk.head({ title, count: count > 1 && !isDm ? count : 0, onSearch: openSearch, onDrawer: openDrawer })
             ) : (
               <>
                 <button type="button" aria-label={otherUnread > 0 ? `뒤로 · 다른 방 안 읽은 ${otherUnread}개` : '뒤로'} onClick={leave}

@@ -14,6 +14,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { officePath } from '@/lib/desk/env'
 import { toast } from 'sonner'
 import type { EmployeeSession } from '@/office/lib/employee/session'
 import { kstYmd } from '@/office/lib/office-chat/client'
@@ -99,10 +100,10 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
     if (deep) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소에서 한 번 읽어 판을 연다
       setPanel({ kind: 'file', file_id: deep.file_id, title: '', focus: deep.focus })
-      router.replace('/chat?office=workspace')
+      router.replace(officePath('/chat?office=workspace'))
     }
     if (media) {
-      router.replace('/chat?office=workspace')
+      router.replace(officePath('/chat?office=workspace'))
       // 사진첩 이름·직함·(하위 폴더 이름)을 받아 판을 연다 — 권한 없음·빠진 사진첩이면 알림만
       void wsApi.mediaList(media.source_id, media.folder).then((r) => {
         if (!alive) return

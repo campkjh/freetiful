@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { officeCall } from '@/office/lib/office-chat/client'
+import { canMarkRead, noteDeskRead, onDeskActive } from '@/lib/desk/env'
 import type { OfficeIssue, OfficeMessageV2 } from '@/office/lib/office-chat/contract'
 import type { MentionHit } from '@/office/lib/office-chat/mentions'
 
@@ -92,6 +93,8 @@ export function useRoomFeed(employeeId: string, roomId: string, opts: { onFresh?
     rewind.current = { at: at < cur.at ? at : cur.at, floor: floor < cur.floor ? floor : cur.floor, ids }
   }, [])
   const polling = useRef(false)
+  /** PC 프로그램만: 창이 뒤에 있는 동안 온 글 = 아직 안 읽음 → 창이 앞으로 나오면 그때 읽음(보통 웹·앱은 canMarkRead 가 늘 참이라 안 쓴다) */
+  const unreadHeld = useRef(false)
   /** 처음 불러온 글·이전 글 = 등장 모션 없음(새로 온 것만 bubbleGrow) */
   const staticKeys = useRef<Set<string>>(new Set())
   const onFresh = useRef(opts.onFresh)
@@ -120,7 +123,7 @@ export function useRoomFeed(employeeId: string, roomId: string, opts: { onFresh?
         const params: Record<string, unknown> = { room_id: roomId }
         const rw = initial ? null : rewind.current
         let rwCovered = false
-        if (initial) params.mark_read = true
+        if (initial) { if (canMarkRead()) params.mark_read = true; else unreadHeld.current = true }
         else {
           params.after = rw && rw.at < cursor.current! ? rw.at : cursor.current
           // reset 을 알아듣는다고 알린다(옛 화면은 이 표시가 없어 서버가 종전대로 앞 200개를 준다)
@@ -135,6 +138,7 @@ export function useRoomFeed(employeeId: string, roomId: string, opts: { onFresh?
         if (r.status === 404 || r.data?.code === 'NO_ROOM') { setGone(true); setLoaded(true); return }
         if (r.status === 401) { setAuthError(true); return }
         if (!r.data?.ok) return
+        if (params.mark_read) noteDeskRead(roomId)
         const d = r.data
         if (d.reset) { cursor.current = null; rewind.current = null; restart = true; continue }
         if (d.cursor) cursor.current = d.cursor
@@ -159,8 +163,10 @@ export function useRoomFeed(employeeId: string, roomId: string, opts: { onFresh?
           const fresh = incoming.filter((m) => !m.deleted && !known.has(keyOf(m)) && m.sender_id !== employeeId)
           if (fresh.length) {
             onFresh.current?.(fresh)
-            if (document.visibilityState === 'visible') void officeCall(employeeId, 'read', { room_id: roomId }, 6000)
-            setReads((prev) => ({ ...prev, [employeeId]: new Date().toISOString() }))
+            if (canMarkRead()) {
+              if (document.visibilityState === 'visible') void officeCall(employeeId, 'read', { room_id: roomId }, 6000).then(() => noteDeskRead(roomId))
+              setReads((prev) => ({ ...prev, [employeeId]: new Date().toISOString() }))
+            } else unreadHeld.current = true
           }
         }
         setMessages((prev) => mergeMessages(initial ? prev.filter((m) => m.pending || m.failed) : prev, incoming))
@@ -180,6 +186,15 @@ export function useRoomFeed(employeeId: string, roomId: string, opts: { onFresh?
     document.addEventListener('visibilitychange', onShow)
     return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', onShow) }
   }, [poll])
+
+  // PC 프로그램만: 창이 앞으로 나오면 밀린 글을 읽음으로
+  useEffect(() => onDeskActive(() => {
+    void poll()
+    if (!unreadHeld.current) return
+    unreadHeld.current = false
+    void officeCall(employeeId, 'read', { room_id: roomId }, 6000).then(() => noteDeskRead(roomId))
+    setReads((prev) => ({ ...prev, [employeeId]: new Date().toISOString() }))
+  }), [poll, employeeId, roomId])
 
   /** 이전 글 60개 */
   const loadOlder = useCallback(async (): Promise<boolean> => {

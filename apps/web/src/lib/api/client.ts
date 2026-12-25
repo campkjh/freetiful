@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { useAuthStore } from '../store/auth.store';
 import { noteMissionSent } from '../mission-sent';
+import { isDesk } from '../desk/env';
+import { deskRefreshToken, installDeskSession, isDeskSignedOut } from '../desk/session';
 
 // Same-origin 사용 — Next.js rewrites가 /api/* → NEXT_PUBLIC_API_URL (Railway)로 프록시.
 // 이렇게 하면 CORS 없이 freetiful.com 내부에서 모든 API 호출 가능.
@@ -29,6 +31,9 @@ apiClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// PC 프로그램·/desk(창이 여럿)만 — 다른 창의 로그인·로그아웃·토큰 갱신을 따라간다. 보통 웹·앱은 아무 일도 안 한다
+installDeskSession();
 
 let isRefreshing = false;
 let failedQueue: Array<{ resolve: (v: string) => void; reject: (e: unknown) => void }> = [];
@@ -66,6 +71,13 @@ apiClient.interceptors.response.use(
     isRefreshing = true;
 
     try {
+      if (isDesk()) {
+        // 창이 여럿이라 갱신은 한 창씩 · 다른 창이 이미 받아 뒀으면 그걸 쓴다(lib/desk/session)
+        const token = await deskRefreshToken(String(original.headers?.Authorization || '').replace(/^Bearer\s+/, '') || null);
+        failedQueue.forEach((q) => q.resolve(token));
+        original.headers.Authorization = `Bearer ${token}`;
+        return apiClient(original);
+      }
       const store = useAuthStore.getState();
       if (!store.refreshToken) {
         promptLoginForExpiredSession(error);
@@ -80,6 +92,8 @@ apiClient.interceptors.response.use(
       return apiClient(original);
     } catch (e) {
       failedQueue.forEach((q) => q.reject(e));
+      // 프로그램: 인터넷이 끊겨 갱신을 못 한 것은 로그아웃이 아니다(노트북을 덮었다 열 때)
+      if (isDesk() && !isDeskSignedOut(e)) return Promise.reject(e);
       if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
         useAuthStore.getState().logout();
         window.location.href = '/admin/login';
