@@ -120,7 +120,7 @@ struct ChatPage: View {
         let none = list.loaded && list.rows.isEmpty
         AdListPage("채팅 매칭", list: list, key: [status, query, range.from, range.to, match].joined(separator: "|"),
                    fetch: { page, limit in
-                       let j = try await AdAPI.get("/chat-connections", filters.merging(["page": page, "limit": limit]) { a, _ in a })
+                       let j = try await DealText.ask("대화를") { try await AdAPI.get("/chat-connections", filters.merging(["page": page, "limit": limit]) { a, _ in a }) }
                        return AdPart(rows: j.data.arr.compactMap(DealChat.init), total: j.total.i ?? j.data.arr.count, extra: j.stats)
                    },
                    search: ("고객 이름 · 연락처 · 사회자", $query), open: opening, empty: filtered ? "여기에 맞는 대화가 없어요" : "아직 이어진 대화가 없어요") {
@@ -131,6 +131,7 @@ struct ChatPage: View {
             }
         } summary: {
             VStack(spacing: 12) {
+                if !match.isEmpty { AdNote("한 번의 견적 요청에서 생긴 대화만 모아 보고 있어요.", .blue) }
                 stats
                 DealAnswersCard(data: answers, picked: query) { name in query = query == name ? "" : name }
             }
@@ -208,7 +209,7 @@ final class DealAnswers {
             attention = all.filter { !$0.good && !$0.silent }.sorted(by: fast)
             silent = all.filter(\.silent).sorted { $0.rooms > $1.rooms }
             loaded = true; error = nil
-        } catch { if !loaded, let text = error.ftMessage { self.error = text } }
+        } catch { if !loaded, let text = DealText.load(error, "응답 현황을") { self.error = text } }
     }
 }
 

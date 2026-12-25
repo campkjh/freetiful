@@ -66,12 +66,13 @@ struct PartnersPage: View {
         AdListPage("플래너 업체", list: list, key: "업체",
                    fetch: { page, _ in
                        guard page == 1 else { return AdPart(rows: [], total: 0) }
-                       let j = try await AdAPI.get("/planner-sales/overview")
+                       let j = try await DealText.ask("플래너 업체를") { try await AdAPI.get("/planner-sales/overview") }
                        let rows = j.partners.arr.compactMap(DealPartner.init)
                        return AdPart(rows: rows, total: rows.count, extra: j.summary)
                    },
                    unit: "곳", open: opening, items: [FTBarItem("partner-add", .symbol("plus"), "업체 추가하기") { make() }], empty: "플래너 업체가 없어요") { p in
-            AdRow(p.label, lines: ["플래너 \(p.linked.count)명 · 수수료 \(p.rate)%", "이 달 결제 \(p.tally.paid.comma)건 · 업체 수수료 \(AdText.won(p.tally.commission))"], right: AdText.won(p.tally.net), off: !p.active)
+            DealCell(p.label, right: AdText.won(p.tally.net), lines: ["플래너 \(p.linked.count)명 · 수수료 \(p.rate)%", "이 달 결제 \(p.tally.paid.comma)건 · 업체 수수료 \(AdText.won(p.tally.commission))"]) { EmptyView() }
+                .opacity(p.active ? 1 : 0.5)
         } detail: { id in PartnerDetail(id: id, desk: desk, opening: id == opening ? planner : "") }
         .dealReset(list.loaded && list.rows.isEmpty ? DealReset(text: "제휴 업체를 먼저 만들어 주세요", button: "업체 추가하기") { make() } : nil)
         .onAppear { if making, !asked { asked = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { make() } } }

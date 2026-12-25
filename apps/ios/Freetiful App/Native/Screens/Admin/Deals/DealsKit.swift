@@ -10,6 +10,16 @@ enum DealText {
         let said = e.body.message.isArray ? e.body.message[0].str : e.body.message.str
         return said.range(of: "[가-힣]", options: .regularExpression) != nil ? said : fallback
     }
+    /// 목록 · 상세를 못 받았을 때(웹 ErrorNote) — 'Internal server error' 같은 영어 까닭은 보여 주지 않는다
+    static func load(_ error: Error, _ what: String) -> String? {
+        guard let e = error as? FTAPI.Failure else { return error.ftMessage }
+        let short = "\(what) 불러오지 못했어요 (\(e.status))"
+        return e.isOffline ? e.message : e.status == 401 || e.status == 403 ? "이 화면을 볼 권한이 없는 계정이에요" : fail(e, short)
+    }
+    /// 목록 틀에 넘기는 받기 — 오류를 위의 우리말로 바꿔 던진다
+    static func ask<T>(_ what: String, _ run: () async throws -> T) async throws -> T {
+        do { return try await run() } catch let e as FTAPI.Failure { throw FTAPI.Failure(status: e.status, message: load(e, what) ?? e.message, body: e.body) }
+    }
     /// 받침에 맞는 '으로 · 로'
     static func ro(_ word: String) -> String {
         guard let c = word.unicodeScalars.last.map({ Int($0.value) - 0xAC00 }), c >= 0, c <= 11171 else { return word + "로" }
@@ -174,4 +184,10 @@ struct DealClearChip: View {
         }
         .buttonStyle(.plain).accessibilityHint("누르면 풀려요")
     }
+}
+
+private struct BarEdge: Shape { func path(in r: CGRect) -> Path { Path(r.insetBy(dx: 0, dy: -24)) } }
+extension View {
+    /// 거르기 칩이 많아 넘칠 때 — 두 칸의 상세 카드나 시계 기둥 밑으로 비쳐 보이지 않게 옆만 자른다
+    func dealBarEdge() -> some View { clipShape(BarEdge()) }
 }

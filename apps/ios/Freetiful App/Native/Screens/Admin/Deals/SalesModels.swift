@@ -147,14 +147,15 @@ final class SalesDesk {
 
     func load(_ month: String?) async throws {
         self.month = month
-        let j = try await AdAPI.get("/planner-sales/overview", ["month": month])
+        let j = try await DealText.ask("판매 현황을") { try await AdAPI.get("/planner-sales/overview", ["month": month]) }
         guard self.month == month else { return }
         summary = DealTally(j.summary); partners = j.partners.arr.compactMap(DealPartner.init)
     }
 
     static func fetchOrders(status: String = "all", partner: String = "", planner: String = "", month: String? = nil, search: String = "") async throws -> AdPart<DealOrder> {
-        let j = try await AdAPI.get("/planner-sales/orders", ["status": status == "all" ? nil : status, "partnerId": partner.isEmpty ? nil : partner, "plannerId": planner.isEmpty ? nil : planner,
-                                                             "month": month, "search": search.isEmpty ? nil : search])
+        let ask: [String: Any?] = ["status": status == "all" ? nil : status, "partnerId": partner.isEmpty ? nil : partner, "plannerId": planner.isEmpty ? nil : planner,
+                                                             "month": month, "search": search.isEmpty ? nil : search]
+        let j = try await DealText.ask("견적서를") { try await AdAPI.get("/planner-sales/orders", ask) }
         let rows = j.orders.arr.compactMap(DealOrder.init)
         return AdPart(rows: rows, total: rows.count)
     }

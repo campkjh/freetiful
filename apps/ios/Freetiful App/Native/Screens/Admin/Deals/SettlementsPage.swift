@@ -139,7 +139,7 @@ struct SettlementsPage: View {
         let filters = filters, list = work.list
         AdListPage("정산 내역", list: list, key: [status, query, sort, range.from, range.to].joined(separator: "|"),
                    fetch: { page, limit in
-                       let j = try await AdAPI.get("/settlements", filters.merging(["page": page, "limit": limit]) { a, _ in a })
+                       let j = try await DealText.ask("정산을") { try await AdAPI.get("/settlements", filters.merging(["page": page, "limit": limit]) { a, _ in a }) }
                        return AdPart(rows: j.data.arr.compactMap(DealSettle.init), total: j.meta.total.int, extra: j.summary)
                    },
                    search: ("이름 · 연락처 · 행사", $query), open: opening,

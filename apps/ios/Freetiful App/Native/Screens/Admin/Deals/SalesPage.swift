@@ -43,7 +43,9 @@ struct SalesPage: View {
 
     /// 고른 플래너 > 업체 > 전체
     private var tally: DealTally? { desk.planner(planner)?.tally ?? desk.partner(partner)?.tally ?? desk.summary }
-    private func card(_ who: String?) -> some View { AdCard("\(AdMonthChip.text(month)) 판매", note: who, help: Self.monthHelp) { DealTallyStats(tally: tally) } }
+    private func card(_ who: String?) -> some View {
+        AdCard("\(AdMonthChip.text(month)) 판매", note: who, help: Self.monthHelp + (tab == "orders" ? "\n결제 완료에는 환불한 견적서도 함께 나와요." : "")) { DealTallyStats(tally: tally) }
+    }
     static let monthHelp = "결제한 날 기준이에요. 지난달 결제를 이번 달에 환불하면 그만큼의 수수료가 이번 달에서 빠져요."
 
     // MARK: 판매 현황
@@ -89,6 +91,7 @@ struct SalesPage: View {
                 AdMenuChip("업체", Binding(get: { partner }, set: { self.partner = $0; self.planner = "" }), [("", "모든 업체")] + desk.partners.map { ($0.id, $0.name) })
                 AdMenuChip("플래너", $planner, [("", "모든 플래너")] + shown.map { ($0.id, partner.isEmpty ? "\($0.name) · \($0.partnerName)" : $0.name) })
             }
+            .dealBarEdge()
         } summary: { card(desk.planner(planner)?.name ?? desk.partner(partner)?.name) } row: { o in
             DealOrderRow(o: o).dealActs([DealAct("결제 링크 복사", "link") { DealText.copy(o.payLink, "결제 링크를 복사했어요") }]
                                         + (o.status == "sent" ? [DealAct("견적서 취소", "xmark.circle", tint: .ftHint) { Task { await desk.cancel(o) } }] : []))
@@ -130,7 +133,7 @@ struct DealOrderRow: View {
     var body: some View {
         DealCell(o.customer, right: AdText.won(o.amount), rightSub: "수수료 \(o.cutText)", lines: [
             o.depositor.map { "입금자 \($0)" } ?? o.phone.map { AdText.phone($0) } ?? "연락처 없음",
-            "예식 " + [[o.dayText, o.time].compactMap { $0 }.joined(separator: " "), o.venue].compactMap { $0 }.joined(separator: " · "), "\(o.plannerName) · \(o.partnerName)",
+            (o.day == nil ? "" : "예식 ") + [[o.day == nil ? "예식일 미정" : o.dayText, o.time].compactMap { $0 }.joined(separator: " "), o.venue].compactMap { $0 }.joined(separator: " · "), "\(o.plannerName) · \(o.partnerName)",
         ]) {
             HStack(spacing: 6) {
                 o.tag

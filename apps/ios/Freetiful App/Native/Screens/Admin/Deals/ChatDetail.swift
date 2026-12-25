@@ -51,11 +51,13 @@ struct ChatDetail: View {
             }
             .lineLimit(1).minimumScaleFactor(0.7)
             if let r {
-                Text([r.multi ? "모두에게" : "1:1 문의", r.eventWhen.isEmpty ? nil : r.eventWhen, r.kind, r.place].compactMap { $0 }.joined(separator: " · ")).ft(14, .medium, .ftSub, lh: 1.43)
+                let event = [r.eventWhen.isEmpty ? nil : r.eventWhen, r.kind, r.place].compactMap { $0 }.joined(separator: " · ")
+                if !event.isEmpty { Text(event).ft(14, .medium, .ftSub, lh: 1.43) }
             }
         }
         if let r {
             VStack(spacing: 0) {
+                AdInfo([.init("문의", r.kindTag.text, tone: r.kindTag.tone)]).overlay(alignment: .trailing) { AdHelp(DealChat.kindHelp) }
                 AdInfo([
                     r.contact.map { $0.contains("@") ? .init("고객 연락처", $0) : .phone("고객 연락처", $0) },
                     .init("들어온 곳", r.source), .init("요청한 때", AdText.time(r.askedAt)), .time("첫 답장", r.repliedAt),
@@ -81,7 +83,7 @@ struct ChatDetail: View {
             let j = try await AdAPI.get("/chat-connections/\(FTRoutes.escape(id))/messages")
             names = (j.customerName.text, j.proName.text)
             messages = j.messages.arr.compactMap(DealMessage.init)
-        } catch { if messages == nil, let text = error.ftMessage { self.error = text } }
+        } catch { if messages == nil, let text = DealText.load(error, "대화를") { self.error = text } }
     }
 }
 

@@ -90,7 +90,7 @@ struct PaymentsPage: View {
     var body: some View {
         let filters = filters
         AdListPage("결제 조회", list: list, key: [status, sort, range.from, range.to, query].joined(separator: "|"),
-                   fetch: { page, limit in try await AdAPI.page("/payments", filters.merging(["page": page, "limit": limit]) { a, _ in a }, AdPayment.init) },
+                   fetch: { page, limit in try await DealText.ask("결제를") { try await AdAPI.page("/payments", filters.merging(["page": page, "limit": limit]) { a, _ in a }, AdPayment.init) } },
                    search: ("이름 · 연락처 · 행사", $query), open: opening,
                    menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }], empty: query.isEmpty ? "결제가 없어요" : "‘\(query)’에 맞는 결제가 없어요") {
             AdFilterBar {
