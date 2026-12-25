@@ -94,7 +94,7 @@ struct ChatQuoteSheet: View {
                 thread.sendSystem("💰 견적서 발송: \(amount.comma)원", system)
             } catch {
                 if ChatGuard.show(error) { return }
-                FTToast.show("견적서 발송 실패: \(error.ftMessage ?? "발송 실패")", error: true)
+                if let why = error.ftMessage { FTToast.show("견적서 발송 실패: \(why)", error: true) }
             }
         }
     }

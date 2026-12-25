@@ -258,7 +258,7 @@ final class ChatRoomController: UIViewController {
                 do { try await thread.edit(id, to: text) } catch {
                     if bar.mode == .normal, bar.text.isEmpty { bar.setMode(.edit(id: id, text: text), focus: false) }
                     if ChatGuard.show(error) { return }
-                    FTToast.show(error.ftMessage ?? "메시지를 수정하지 못했어요", error: true)
+                    if let text = error.ftMessage { FTToast.show(text, error: true) }
                 }
             }
             return

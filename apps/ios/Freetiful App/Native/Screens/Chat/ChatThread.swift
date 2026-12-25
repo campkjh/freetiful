@@ -82,8 +82,9 @@ final class ChatThread {
 
     private func save() {
         saveWork?.cancel()
+        let user = me
         let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
+            guard let self, user == self.me else { return }   // 그사이 계정을 바꿨으면 새 사람 자리에 적지 않는다
             FTCache.shared.write("chat.m.\(self.roomId)", J(self.messages.filter { !$0.isPending }.suffix(40).map(\.json)), user: true)
         }
         saveWork = work

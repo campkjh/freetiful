@@ -58,7 +58,7 @@ struct ChatDeleteSheet: View {
                 // 두 칸이면 오른쪽에 열려 있던 그 방도 닫는다
                 if ChatStore.shared.openId == room.id { FTNav.shared.root?.tabs.page?.clearDetail() }
             } catch {
-                FTToast.show("채팅방 삭제에 실패했습니다. 잠시 후 다시 시도해주세요.", error: true)
+                if error.ftMessage != nil { FTToast.show("채팅방 삭제에 실패했습니다. 잠시 후 다시 시도해주세요.", error: true) }
                 await ChatStore.shared.loadRooms(force: true)
             }
             dismiss()

@@ -66,7 +66,7 @@ extension ChatRoomController {
                     return true
                 } catch {
                     if ChatGuard.show(error) { return false }
-                    FTToast.show("위치 전송 실패\(error.ftMessage.map { " (\($0))" } ?? "") · 잠시 후 다시 시도해 주세요", error: true)
+                    if let why = error.ftMessage { FTToast.show("위치 전송 실패 (\(why)) · 잠시 후 다시 시도해 주세요", error: true) }
                     return false
                 }
             }

@@ -224,8 +224,10 @@ final class ChatStore {
         change(id) { $0.muted = muted }
         threads[id]?.muted = muted
         FTToast.show(muted ? "이 채팅방 알림을 껐어요" : "이 채팅방 알림을 켰어요")
+        let user = me
         Task {
             do { _ = try await FTAPI.patch("/chat/rooms/\(id)/mute", ["muted": muted]) } catch {
+                guard user == me else { return }
                 change(id) { $0.muted = !muted }
                 threads[id]?.muted = !muted
                 FTToast.show("알림 설정을 바꾸지 못했어요", error: true)

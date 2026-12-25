@@ -55,6 +55,7 @@ extension ChatThread {
             place(saved, mine: true)
             ChatStore.shared.refreshSoon()
         } catch {
+            guard m.senderId == me else { return }
             if let info = ChatGuard.read(error) {
                 removed(key)
                 restore?(m.content)
@@ -68,8 +69,10 @@ extension ChatThread {
         }
     }
 
-    /// 소켓으로 먼저(1.2초), 안 되면 REST. 같은 clientMessageId 라 두 번 가도 서버가 하나로 본다
+    /// 소켓으로 먼저(1.2초), 안 되면 REST. 같은 clientMessageId 라 두 번 가도 서버가 하나로 본다.
+    /// 기다리는 사이 계정을 바꿨으면 그만둔다 — 앞 사람의 글이 새 사람 이름으로 나가지 않게
     func deliver(_ m: ChatMessage) async throws -> ChatMessage {
+        guard m.senderId == me else { throw CancellationError() }
         let type = m.json["type"] as? String ?? "text"
         var body: [String: Any] = ["type": type, "content": m.content, "metadata": m.meta.raw ?? [String: Any]()]
         if let reply = m.reply?.id, UUID(uuidString: reply) != nil || FTAPI.isMock { body["replyToId"] = reply }
@@ -82,6 +85,7 @@ extension ChatThread {
             }
             // 답이 늦었어도 방송이 먼저 와 있으면 그것
             if let hit = message(m.key), hit.id != m.key { return hit }
+            guard m.senderId == me else { throw CancellationError() }
         }
         let j = try await FTAPI.post("/chat/rooms/\(roomId)/messages", body)
         guard let saved = ChatMessage(j) else { throw FTAPI.Failure(status: 500, message: "메시지 전송에 실패했습니다", body: j) }
@@ -146,6 +150,7 @@ extension ChatThread {
                 Task { @MainActor in self?.update(key) { if case .uploading(let was) = $0.phase, p > was { $0.phase = .uploading(min(p, 0.99)) } } }
             }
             await before?.value
+            guard m.senderId == me else { return }
             update(key) { $0.content = url }
             guard let ready = message(key) else { return }
             place(try await deliver(ready), mine: true)
@@ -153,10 +158,10 @@ extension ChatThread {
             if m.kind == .file { FTToast.show("\(local.name) 전송 완료") }
         } catch {
             await before?.value
-            guard message(key) != nil else { return }
+            guard m.senderId == me, message(key) != nil else { return }
             if ChatGuard.show(error) { removed(key); return }
             update(key) { $0.phase = .failed }
-            let why = error.ftMessage ?? ""
+            guard let why = error.ftMessage else { return }
             FTToast.show(m.kind == .voice ? "음성 전송 실패\(why.isEmpty ? "" : " (\(why.prefix(60)))")" : "\(label) 전송 실패: \(why)", error: true)
         }
     }
@@ -215,19 +220,21 @@ extension ChatThread {
 
     func edit(_ id: String, to text: String) async throws {
         guard let old = message(id)?.content, old != text else { return }
+        let user = me
         edited(id, text)
         do {
             _ = try await FTAPI.put("/chat/messages/\(id)", ["content": text])
             ChatStore.shared.socket?.emit("editMessage", ["messageId": id, "roomId": roomId, "content": text])   // 상대 화면에도
             ChatStore.shared.refreshSoon()
         } catch {
-            edited(id, old)
+            if user == me { edited(id, old) }
             throw error
         }
     }
 
     func delete(_ id: String) {
         guard let m = message(id) else { return }
+        let user = me
         removed(id)
         Task {
             do {
@@ -235,8 +242,9 @@ extension ChatThread {
                 ChatStore.shared.socket?.emit("deleteMessage", ["messageId": id, "roomId": roomId])
                 ChatStore.shared.refreshSoon()
             } catch {
+                guard user == me else { return }
                 place(m, mine: true)
-                FTToast.show(error.ftMessage ?? "메시지를 삭제하지 못했어요", error: true)
+                if let text = error.ftMessage { FTToast.show(text, error: true) }
             }
         }
     }

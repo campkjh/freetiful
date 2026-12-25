@@ -68,8 +68,9 @@ final class ChatRoomModel {
                 if shown { ChatStore.shared.enter(id); settle() }
                 ChatStore.shared.refreshSoon()
             } catch {
-                if let text = error.ftMessage { FTToast.show(text, error: true) }
-                nav?.pop()
+                guard let text = error.ftMessage else { return }
+                FTToast.show(text, error: true)
+                leave()
             }
         }
     }
@@ -161,6 +162,9 @@ final class ChatRoomModel {
              : FTMenuItem("프로필 보기", icon: "icon-toss-user") { [weak self] in self?.openPartner() },
          FTMenuItem("대화 삭제", icon: "icon-toss-bin", danger: true, separated: true) { [weak self] in self?.askDelete() }]
     }
+    /// 기다린 뒤 닫기 — 그새 손으로 나갔으면 다른 화면을 닫지 않게
+    private func leave() { if nav?.host?.navigationController != nil { nav?.pop() } }
+
     private func askDelete() {
         let id = thread.roomId
         guard !thread.isPending else { nav?.pop(); return }
@@ -169,8 +173,8 @@ final class ChatRoomModel {
             do {
                 try await ChatStore.shared.delete(id)
                 FTToast.show("대화가 삭제되었습니다")
-                nav?.pop()
-            } catch { FTToast.show("대화 삭제에 실패했습니다", error: true) }
+                leave()
+            } catch { if error.ftMessage != nil { FTToast.show("대화 삭제에 실패했습니다", error: true) } }
         }
     }
 
