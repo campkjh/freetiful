@@ -154,8 +154,11 @@ struct CommunityDetail: View {
             }
             let text = post.v.body
             if !text.isEmpty {
-                FTLinkText(text, big ? 17 : 16.5, .regular, .ftInk, lh: 1.7).textSelection(.enabled)
+                FTLinkText(text, big ? 17 : 16.5, .regular, .ftInk, lh: 1.7)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous).inset(by: -10))
+                    .contextMenu { CommunityMenu(items: [CommunityMenu.copy(text)]) }
                     .padding(.top, 20)
             }
             if !post.images.isEmpty { photos.padding(.top, 16) }

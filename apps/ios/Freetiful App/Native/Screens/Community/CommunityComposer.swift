@@ -246,7 +246,7 @@ struct CommunityTagLine: View {
                 Button { FTHaptic.tap(); withAnimation(.ftSpring) { draft.remove(tag: tag) } } label: {
                     HStack(spacing: 5) {
                         Text("#\(tag.name)").ft(13.5, .semibold, .ftBlue)
-                        Image(systemName: "xmark").font(.system(size: 8.5, weight: .black)).foregroundStyle(Color.ftBlue.opacity(0.6))
+                        Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold)).foregroundStyle(Color.ftBlue.opacity(0.6))
                     }
                     .padding(.leading, 10).padding(.trailing, 9).frame(height: 28).background(Color.ftBlueSoft, in: Capsule())
                 }
@@ -329,7 +329,7 @@ struct CommunityPollEditor: View {
                         .onChange(of: line.text) { _, next in if next.count > 40 { line.text = String(next.prefix(40)) } }
                     if draft.poll.count > 2 {
                         Button { FTHaptic.tap(); withAnimation(.ftSpring) { draft.poll.removeAll { $0.id == line.id } } } label: {
-                            Image(systemName: "xmark").font(.system(size: 9, weight: .black)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).background(Color.ftLine, in: Circle())
+                            Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).background(Color.ftLine, in: Circle())
                                 .contentShape(Rectangle().inset(by: -8))
                         }
                         .buttonStyle(FTPress(scale: 0.9))
@@ -412,7 +412,7 @@ struct CommunityPhotoThumb: View {
             .clipShape(shape)
             .overlay(alignment: .topTrailing) {
                 Button { FTHaptic.tap(); draft.remove(photo: photo.id) } label: {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .black)).foregroundStyle(.white).frame(width: 22, height: 22).background(Color(ft: 0x191F28, 0.62), in: Circle())
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).background(Color(ft: 0x191F28, 0.62), in: Circle())
                         .padding(5).contentShape(Rectangle())
                 }
                 .buttonStyle(FTPress(scale: 0.88))

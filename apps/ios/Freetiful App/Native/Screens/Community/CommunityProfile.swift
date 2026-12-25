@@ -89,7 +89,7 @@ struct CommunityIdentitySheet: View {
     @State private var error: String?
     private var me: CommunityMe { .shared }
 
-    static func show() { FTDialog.present(large: true) { _ in CommunityIdentitySheet() } }
+    static func show() { FTDialog.present { _ in CommunityIdentitySheet() } }
     init() {
         _name = State(initialValue: CommunityMe.shared.profile?.nickname ?? "")
         _photo = State(initialValue: CommunityMe.shared.profile?.customAvatar)

@@ -12,7 +12,7 @@ struct CommunityEditSheet: View {
     @State private var saving = false
     private struct Option: Identifiable, Equatable { let id = UUID(); var server: String?; var text: String }
 
-    static func show(_ post: CommunityPost) { FTDialog.present(large: true) { close in CommunityEditSheet(post: post, close: close) } }
+    static func show(_ post: CommunityPost) { FTDialog.present { close in CommunityEditSheet(post: post, close: close) } }
 
     init(post: CommunityPost, close: @escaping ((() -> Void)?) -> Void) {
         self.post = post; self.close = close
@@ -59,7 +59,7 @@ struct CommunityEditSheet: View {
                         .onChange(of: option.text) { _, next in if next.count > 80 { option.text = String(next.prefix(80)) } }
                     if options.count > 2 {
                         Button { FTHaptic.tap(); withAnimation(.ftSpring) { options.removeAll { $0.id == option.id } } } label: {
-                            Image(systemName: "xmark").font(.system(size: 9, weight: .black)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).background(Color.ftLine, in: Circle()).contentShape(Rectangle().inset(by: -8))
+                            Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).background(Color.ftLine, in: Circle()).contentShape(Rectangle().inset(by: -8))
                         }
                         .buttonStyle(FTPress(scale: 0.9))
                         .accessibilityLabel("선택지 빼기")

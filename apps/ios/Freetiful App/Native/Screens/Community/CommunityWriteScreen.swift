@@ -227,7 +227,7 @@ struct CommunityQuizEditor: View {
                             .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(at == item.id ? Color.ftBlue : .ftLine, lineWidth: at == item.id ? 1.5 : 1) }
                         if draft.quiz.count > 1 {
                             Button { FTHaptic.tap(); withAnimation(.ftSpring) { draft.quiz.removeAll { $0.id == item.id } } } label: {
-                                Image(systemName: "xmark").font(.system(size: 9, weight: .black)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).background(Color.ftLine, in: Circle()).contentShape(Rectangle().inset(by: -8))
+                                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).background(Color.ftLine, in: Circle()).contentShape(Rectangle().inset(by: -8))
                             }
                             .buttonStyle(FTPress(scale: 0.9))
                             .accessibilityLabel("문제 \(i + 1) 빼기")

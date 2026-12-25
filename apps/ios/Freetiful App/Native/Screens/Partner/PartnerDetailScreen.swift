@@ -254,7 +254,7 @@ struct PartnerNameBlock: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(partner?.category ?? seed?.categories.first ?? "").ft(14, .semibold, tone.subColor, ls: -0.2)
             Text(partner?.name ?? seed?.name ?? "").ft(24, .bold, .ftInk, lh: 1.35, ls: -0.5).padding(.top, 4).accessibilityAddTraits(.isHeader)
-            if let intro = partner?.intro, !intro.isEmpty { Text(intro).ft(16, .regular, .ftInk2, lh: 1.6, ls: -0.3).textSelection(.enabled).padding(.top, 8).transition(.opacity) }
+            if let intro = partner?.intro, !intro.isEmpty { Text(intro).ft(16, .regular, .ftInk2, lh: 1.6, ls: -0.3).padding(.top, 8).transition(.opacity) }
             HStack(spacing: 6) {
                 if !place.isEmpty {
                     HStack(spacing: 3) { FTIcon("tm-TossPin", 15, tone.subColor); Text(place).ft(14, .regular, tone.subColor, ls: -0.2).lineLimit(1) }

@@ -238,7 +238,7 @@ final class CommunityThread {
 
     func menu(_ c: CommunityComment, detail: Bool) -> [FTMenuItem] {
         guard !c.isDead else { return [] }
-        var list = [FTMenuItem("답글 달기", symbol: "arrowshape.turn.up.left") { self.reply(to: c, mention: !detail) }]
+        var list = [FTMenuItem("답글 달기", symbol: "arrowshape.turn.up.left") { self.reply(to: c, mention: !detail) }, CommunityMenu.copy(c.content)]
         if detail, canPin(c) { list.append(FTMenuItem(c.isPinned ? "고정 해제" : "고정", symbol: c.isPinned ? "pin.slash" : "pin") { self.pin(c) }) }
         if isMine(c) || (detail && isAdmin) {
             list.append(FTMenuItem("수정", symbol: "pencil") { self.edit(c) })

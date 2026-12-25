@@ -51,7 +51,7 @@ struct PartnerLocation: View {
         VStack(alignment: .leading, spacing: 0) {
             PartnerHead(eyebrow: "Location") { Text("오시는 길") }
             HStack(alignment: .top, spacing: 12) {
-                Text(partner.address).ft(15, .regular, .ftInk3, lh: 1.6, ls: -0.2).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                Text(partner.address).ft(15, .regular, .ftInk3, lh: 1.6, ls: -0.2).frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: copy) {
                     HStack(spacing: 4) { FTIcon("tm-TossCopy", 15, .ftInk3); Text("복사").ft(13, .semibold, .ftInk3) }
                         .padding(.horizontal, 10).frame(height: 32).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -71,9 +71,9 @@ struct PartnerLocation: View {
             .padding(.top, 12)
             .animation(.easeOut(duration: 0.3), value: spot)
             HStack(spacing: 8) {
-                brand(Color(ft: 0xFBE300), { nav.open(place.kakao) }) { Image("icon-brand-kakao-talk").resizable().scaledToFit().frame(width: 28, height: 28); Text("카카오맵").ft(15, .bold, Color(ft: 0x3B1E1E), ls: -0.2) }
+                brand(Color(ft: 0xFBE300), 6, { nav.open(place.kakao) }) { Image("icon-brand-kakao-talk").resizable().scaledToFit().frame(width: 28, height: 28); Text("카카오맵").ft(15, .bold, Color(ft: 0x3B1E1E), ls: -0.2) }
                     .accessibilityLabel("카카오맵에서 보기")
-                brand(Color(ft: 0x03C75A), { nav.open(place.naver) }) { Image("icon-brand-naver-wordmark").resizable().scaledToFit().frame(height: 11); Text("지도").ft(15, .bold, .white, ls: -0.2) }
+                brand(Color(ft: 0x03C75A), 8, { nav.open(place.naver) }) { naverWord; Text("지도").ft(15, .bold, .white, ls: -0.2) }
                     .accessibilityLabel("네이버 지도에서 보기")
             }
             .padding(.top, spot == .none ? 0 : 10)
@@ -87,9 +87,12 @@ struct PartnerLocation: View {
         nav.toast("주소를 복사했어요")
     }
 
-    private func brand<Label: View>(_ color: Color, _ action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
+    /// 'NAVER' 글자 — 그림은 정사각 칸 가운데에 폭을 꽉 채워 들어 있다(글자 높이 11)
+    private var naverWord: some View { Image("icon-brand-naver-wordmark").resizable().frame(width: 57, height: 57).frame(height: 11) }
+
+    private func brand<Label: View>(_ color: Color, _ gap: CGFloat, _ action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
         Button { FTHaptic.tap(); action() } label: {
-            HStack(spacing: 7) { label() }.frame(maxWidth: .infinity).frame(height: 48).background(color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            HStack(spacing: gap) { label() }.frame(maxWidth: .infinity).frame(height: 48).background(color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.98))
     }

@@ -145,7 +145,7 @@ final class CommunityDraft {
     func addPhotos() async {
         let room = Self.maxPhotos - photos.count
         guard room > 0 else { FTToast.show("사진은 최대 \(Self.maxPhotos)장까지 올릴 수 있어요"); return }
-        let picked = await FTPhotos.pick(limit: room)
+        let picked = await FTPhotos.choose(limit: room)
         guard !picked.isEmpty else { return }
         message = ""
         let next = picked.map { Photo(image: $0.image, data: $0.data, url: nil, state: .uploading) }
