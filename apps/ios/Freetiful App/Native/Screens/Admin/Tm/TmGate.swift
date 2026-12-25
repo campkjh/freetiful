@@ -1,0 +1,143 @@
+import SwiftUI
+
+/// TM 상담 화면의 문 — 토큰이 없으면 로그인 카드, 임시 비밀번호면 새 비밀번호 카드, 자리가 없으면 안내.
+/// 통과하면 내용을 그리고, 보이는 동안 자료를 새로 받고 '지금 접속'에 올린다
+struct TmPage<Content: View>: View {
+    let title: String
+    let feed: TmFeed
+    var every: Double
+    /// 상담원도 볼 수 있는 화면(채팅)
+    var chat: Bool
+    let content: Content
+    @Environment(\.ftNav) private var nav
+
+    init(_ title: String, _ feed: TmFeed, every: Double = 6, chat: Bool = false, @ViewBuilder content: () -> Content) {
+        self.title = title; self.feed = feed; self.every = every; self.chat = chat; self.content = content()
+    }
+
+    var body: some View {
+        let store = TmStore.shared, me = store.me
+        Group {
+            if store.token.isEmpty {
+                card("TM 상담 로그인", store.why.isEmpty ? "TM 서비스에서 쓰는 이메일과 비밀번호로 한 번만 로그인하면 돼요." : store.why) { TmLoginForm() }
+            } else if let me, me.must {
+                card("새 비밀번호를 정해 주세요", "임시 비밀번호로 로그인하셨어요. 본인만 아는 비밀번호로 바꿔야 시작할 수 있어요.") { TmPasswordForm { store.passed() } }
+            } else if let me, me.seat.isEmpty {
+                card("연결된 직원 자리가 없어요", "\(me.email) 계정에 연결된 자리가 없어요. 관리자에게 TM 상담 › 직원 화면에서 이 이메일을 등록해 달라고 요청해 주세요.") { other }
+            } else if let me, !me.admin, !chat {
+                card("상담 채팅만 볼 수 있어요", "\(me.label)은 상담원 자리예요. 결제 · 정산 · 설정은 TM 관리자 계정에서 봐요.") {
+                    HStack(spacing: FT.buttonGap) { other; FTButton("상담 채팅 열기") { nav.push("/admin/tm/chat") } }
+                }
+            } else {
+                content.overlay(alignment: .bottom) { TmUndoBar() }
+            }
+        }
+        .tmLive(feed, every: every)
+        .tmPresence()
+    }
+    private var other: some View { FTButton("다른 TM 계정으로", .secondary) { TmStore.shared.signOut() } }
+
+    private func card<Inner: View>(_ head: String, _ desc: String, @ViewBuilder _ inner: () -> Inner) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(head).ft(22, .bold, .ftInk, lh: 1.4)
+                    Text(desc).ft(15, .medium, .ftSub, lh: 1.55)
+                }
+                inner()
+            }
+            .padding(24)
+            .frame(maxWidth: 440, alignment: .leading)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .padding(.horizontal, FT.gutter).padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        .adBar(title)
+    }
+}
+
+private struct TmLoginForm: View {
+    @State private var email = ""
+    @State private var password = ""
+    @State private var busy = false
+    @State private var bad = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            FTField("이메일", "name@gmail.com", text: $email, keyboard: .emailAddress, content: .username, submit: .next)
+            FTField("비밀번호", "비밀번호", text: $password, content: .password, secure: true, submit: .go, onSubmit: submit)
+            TmBad(bad)
+            FTButton("로그인", loading: busy, action: submit)
+        }
+    }
+    private func submit() {
+        guard !busy else { return }
+        let mail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !mail.isEmpty, !password.isEmpty else { bad = "이메일과 비밀번호를 입력해 주세요"; return }
+        busy = true
+        bad = ""
+        Task {
+            do {
+                try await TmStore.shared.login(mail, password)
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            } catch { if !(error is CancellationError) { bad = TmStore.fail(error, "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요") } }
+            busy = false
+        }
+    }
+}
+
+/// 새 비밀번호 두 번 — 임시 비밀번호로 들어온 첫날 · 메뉴의 [비밀번호 바꾸기]
+struct TmPasswordForm: View {
+    var cancel: (() -> Void)?
+    let done: () -> Void
+    @State private var a = ""
+    @State private var b = ""
+    @State private var busy = false
+    @State private var bad = ""
+
+    init(cancel: (() -> Void)? = nil, done: @escaping () -> Void) { self.cancel = cancel; self.done = done }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            FTField("새 비밀번호", "8자 이상", text: $a, content: .newPassword, secure: true, submit: .next)
+            FTField("한 번 더", "같은 비밀번호", text: $b, content: .newPassword, secure: true, submit: .done, onSubmit: submit)
+            TmBad(bad)
+            HStack(spacing: FT.buttonGap) {
+                if let cancel { FTButton("취소", .secondary, enabled: !busy, action: cancel) }
+                FTButton("바꾸기", loading: busy, action: submit)
+            }
+        }
+    }
+    private func submit() {
+        guard !busy else { return }
+        guard a.count >= 8 else { bad = "8자 이상으로 정해 주세요"; return }
+        guard a == b else { bad = "두 비밀번호가 달라요"; return }
+        busy = true
+        bad = ""
+        Task {
+            do {
+                _ = try await TmStore.shared.send(["action": "password", "password": a])
+                FTToast.show("비밀번호를 바꿨어요")
+                done()
+            } catch { if !(error is CancellationError) { bad = TmStore.fail(error, "저장하지 못했어요. 다시 시도해 주세요") } }
+            busy = false
+        }
+    }
+    @MainActor static func open() {
+        FTDialog.present { close in
+            FTSheet("TM 비밀번호 바꾸기", desc: "새 비밀번호를 두 번 입력해 주세요") {
+                TmPasswordForm(cancel: { close(nil) }) { close(nil) }
+            }
+        }
+    }
+}
+
+private struct TmBad: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        if !text.isEmpty { Text(text).ft(14, .medium, .ftRed, lh: 1.5).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isStaticText) }
+    }
+}
