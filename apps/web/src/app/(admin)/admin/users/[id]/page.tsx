@@ -3,345 +3,207 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Archive, ExternalLink, RefreshCw, Save, Trash2 } from '@/app/(admin)/admin/_components/admin-icons';
 import toast from 'react-hot-toast';
-import { adminFetch } from '../../_components/adminFetch';
-import { AdminSwitch } from '../../_components/AdminSwitch';
-import { AdminErrorPanel, extractAdminError, type AdminErrorInfo } from '../../_components/ErrorPanel';
+import { adminFetch, clearAdminFetchCache } from '../../_components/adminFetch';
 import { adminConfirm } from '../../_components/adminDialog';
-import { RollingNumber } from '../../_components/AdminNumber';
-import { useAdminRefresh } from '../../_components/adminRefresh';
+import { formatKstDateTime } from '../../_components/adminEvent';
 import { PlannerAssignPanel } from '../../_components/plannerPartnersAdmin';
+import { Area, Avatar, copyText, DetailSkeleton, ErrorNote, failText, Field, Hb, Info, Input, PopMenu, Sec, Stats, Switch, Tag } from '../../_components/ad3/bits';
+import { Ctl, CtlBox, CtlChecks, CtlRows, CtlSwitch } from '../../_components/ad3/controls';
+import { AdminHeadActions, useAdminCrumb, useLeaveGuard, useSaveKey } from '../../_components/ad3/head';
+import { useAdOne } from '../../_components/ad3/hooks';
+import { IcMore } from '../../_components/ad3/icons';
+import { proStatus, providerName, roleName, ROLES } from '../../_components/ad3/people';
+import { EditSplit } from '../../_components/ad3/phone';
+import { Relations, type RelData } from '../../_components/ad3/relations';
 
-const ROLES = ['general', 'pro', 'business', 'admin', 'planner']; // planner = 제휴 웨딩플래너(261214) — 업체 배정은 아래 '플래너 업체' 칸에서(권한도 같이 바뀜)
-const PAYMENT_STATUSES = ['pending', 'completed', 'failed', 'refunded', 'escrowed', 'settled'];
-const QUOTATION_STATUSES = ['pending', 'accepted', 'paid', 'cancelled', 'refunded', 'expired'];
-const MATCH_STATUSES = ['open', 'matched', 'cancelled', 'expired'];
-const SETTING_FIELDS = ['chatPush', 'bookingPush', 'paymentPush', 'reviewPush', 'systemPush', 'marketingPush', 'marketingSms', 'marketingEmail'];
+/* 회원 상세 — 왼쪽에서 이름·권한·알림을 고치고, 오른쪽에서 이어진 기록을 본다.
+ * 저장은 바뀐 값만 보낸다 — 서버는 권한 '사회자'가 오면 프로필을 승인 상태로 돌려놓기 때문에(ensureApprovedProProfile),
+ * 전화번호만 고쳤는데 정지·반려한 프로필이 다시 승인되던 일이 있었다. */
 
-function dateText(v?: string | null) {
-  if (!v) return '-';
-  return new Date(v).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
-}
+type Payload = {
+  user: {
+    id: string;
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    role: string;
+    profileImageUrl: string | null;
+    isActive: boolean;
+    isBanned: boolean;
+    banReason: string | null;
+    referralCode: string | null;
+    createdAt: string;
+    notificationSettings?: Record<string, boolean> | null;
+    authProviders?: Array<{ id: string; provider: string; providerEmail?: string | null }>;
+    proProfile?: { id: string; status: string; shortIntro?: string | null; images?: Array<{ imageUrl: string }>; _count?: { reviews?: number; quotations?: number; chatRooms?: number } } | null;
+    _count?: { chatRooms?: number; matchRequests?: number; reviews?: number };
+  };
+  relations: RelData;
+};
 
-function money(v?: number | null) {
-  return `${Number(v || 0).toLocaleString()}원`;
-}
+const NOTI = [
+  ['chatPush', '채팅'], ['bookingPush', '예약'], ['paymentPush', '결제'], ['reviewPush', '리뷰'], ['systemPush', '공지'],
+  ['marketingPush', '혜택 알림'], ['marketingSms', '혜택 문자'], ['marketingEmail', '혜택 이메일'],
+] as const;
 
-function Section({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className="bg-white rounded-[20px] overflow-hidden">
-      <div className="px-5 py-4 border-b border-[#F2F4F6] flex items-center gap-3">
-        <h2 className="text-sm font-extrabold text-gray-900">{title}</h2>
-        <div className="ml-auto">{right}</div>
-      </div>
-      <div className="p-5">{children}</div>
-    </section>
-  );
-}
-
-function MiniButton({ children, onClick, tone = 'gray' }: { children: React.ReactNode; onClick: () => void; tone?: 'gray' | 'red' | 'blue' }) {
-  const cls = tone === 'red'
-    ? 'bg-red-50 text-red-600 hover:bg-red-100'
-    : tone === 'blue'
-      ? 'bg-blue-50 text-blue-600 hover:bg-blue-100'
-      : 'bg-gray-100 text-gray-600 hover:bg-gray-200';
-  return <button onClick={onClick} className={`px-2.5 py-1.5 rounded-lg text-xs font-bold ${cls}`}>{children}</button>;
-}
-
-function StatusSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (value: string) => void }) {
-  return (
-    <select
-      value={value || ''}
-      onChange={(e) => onChange(e.target.value)}
-      className="h-8 rounded-lg border border-gray-200 px-2 text-xs font-semibold text-gray-700 bg-white"
-    >
-      {options.map((option) => <option key={option} value={option}>{option}</option>)}
-    </select>
-  );
-}
+type Form = { name: string; email: string; phone: string; role: string; profileImageUrl: string; isActive: boolean; isBanned: boolean; banReason: string; referralCode: string; noti: string[] };
+const formOf = (u: Payload['user']): Form => ({
+  name: u.name || '', email: u.email || '', phone: u.phone || '', role: u.role === 'user' ? 'general' : u.role || 'general', profileImageUrl: u.profileImageUrl || '',
+  isActive: !!u.isActive, isBanned: !!u.isBanned, banReason: u.banReason || '', referralCode: u.referralCode || '',
+  noti: NOTI.map(([k]) => k).filter((k) => u.notificationSettings?.[k]),
+});
 
 export default function AdminUserDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const userId = params?.id as string;
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [lastError, setLastError] = useState<AdminErrorInfo | null>(null);
-  const [payload, setPayload] = useState<any>(null);
-  const [form, setForm] = useState<any>({});
-  const user = payload?.user;
-  const relations = payload?.relations || {};
+  const id = String(params?.id || '');
+  const { data, error, reload, put } = useAdOne<Payload>(id || null, (k) => adminFetch('GET', `/api/v1/admin/users/${k}`, undefined, { cache: false }));
+  const user = data?.user;
+  const saved = useMemo(() => (user ? formOf(user) : null), [user]);
+  const savedKey = saved ? `${id}|${JSON.stringify(saved)}` : '';
+  const [form, setForm] = useState<Form | null>(null);
+  // 기록을 고쳐 다시 받아도(값이 같으면) 고치던 글은 지킨다
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (saved) setForm(saved); }, [savedKey]);
 
-  const counts = useMemo(() => user?._count || {}, [user]);
-
-  const load = async () => {
-    if (!userId) return;
-    setLoading(true);
-    setLastError(null);
-    try {
-      const data = await adminFetch('GET', `/api/v1/admin/users/${userId}`);
-      setPayload(data);
-      setForm({
-        name: data.user?.name || '',
-        email: data.user?.email || '',
-        phone: data.user?.phone || '',
-        role: data.user?.role || 'general',
-        profileImageUrl: data.user?.profileImageUrl || '',
-        isActive: !!data.user?.isActive,
-        isBanned: !!data.user?.isBanned,
-        banReason: data.user?.banReason || '',
-        referralCode: data.user?.referralCode || '',
-        notificationSettings: data.user?.notificationSettings || {},
-      });
-    } catch (e: any) {
-      const err = extractAdminError(e);
-      setLastError(err);
-      toast.error(`유저 상세 로드 실패: ${err.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { load(); }, [userId]);
-  // 머리 오른쪽 새로고침 — 본문을 새로 띄우지 않고 다시 받기만(같은 값이면 숫자 다이얼이 다시 돌지 않게)
-  useAdminRefresh(() => { load(); });
+  const dirty = !!form && !!saved && JSON.stringify(form) !== JSON.stringify(saved);
+  const badEmail = !!form?.email && !/^\S+@\S+\.\S+$/.test(form.email);
+  const [busy, setBusy] = useState(false);
+  const letGo = useLeaveGuard(dirty);
+  useAdminCrumb(user ? user.name || '이름 없음' : null);
+  const edit = (p: Partial<Form>) => setForm((f) => (f ? { ...f, ...p } : f));
 
   const save = async () => {
-    setSaving(true);
+    if (!form || !saved || !dirty || busy) return;
+    if (badEmail) { toast.error('이메일을 다시 확인해 주세요'); return; }
+    const body: Record<string, unknown> = {};
+    for (const k of ['name', 'email', 'phone', 'role', 'profileImageUrl', 'isActive', 'isBanned', 'banReason', 'referralCode'] as const) if (form[k] !== saved[k]) body[k] = typeof form[k] === 'string' ? (form[k] as string).trim() : form[k];
+    if (JSON.stringify(form.noti) !== JSON.stringify(saved.noti)) body.notificationSettings = Object.fromEntries(NOTI.map(([k]) => [k, form.noti.includes(k)]));
+    if (body.role === 'pro' && !(await adminConfirm({ title: '사회자로 바꿀까요?', description: '사회자 프로필이 없으면 승인된 프로필이 저절로 만들어져요.', confirmText: '바꾸기' }))) return;
+    if (body.role === 'admin' && !(await adminConfirm({ title: '관리자로 바꿀까요?', description: '모든 관리자 화면을 쓸 수 있게 돼요.', confirmText: '바꾸기' }))) return;
+    setBusy(true);
     try {
-      const data = await adminFetch('PATCH', `/api/v1/admin/users/${userId}`, form);
-      setPayload(data);
-      toast.success('유저 설정이 저장되었습니다');
-    } catch (e: any) {
-      toast.error(`저장 실패: ${e?.response?.data?.message || e?.message || ''}`);
+      put(await adminFetch('PATCH', `/api/v1/admin/users/${id}`, body));
+      clearAdminFetchCache();
+      toast.success('저장했어요');
+    } catch (e) {
+      toast.error(failText(e, '저장하지 못했어요'));
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
+  useSaveKey(() => void save(), dirty);
 
-  const run = async (label: string, method: string, path: string, body?: any, confirmText?: string) => {
-    if (confirmText && !(await adminConfirm(confirmText))) return;
-    try {
-      await adminFetch(method, path, body);
-      toast.success(label);
-      await load();
-    } catch (e: any) {
-      toast.error(`${label} 실패: ${e?.response?.data?.message || e?.message || ''}`, { duration: 6000 });
-    }
+  const name = form?.name || '이름 없음';
+  const archive = async () => {
+    if (!(await adminConfirm({ title: `${name}님 계정을 보관할까요?`, description: '로그인할 수 없게 되고 이메일 앞에 표시가 붙어요. 채팅·결제 기록은 그대로 남아요.', confirmText: '보관하기' }))) return;
+    try { await adminFetch('PATCH', `/api/v1/admin/users/${id}/archive`, {}); await reload(); toast.success('계정을 보관했어요'); } catch (e) { toast.error(failText(e, '보관하지 못했어요')); }
   };
-
-  const hardDeleteUser = async () => {
-    if (!(await adminConfirm(`${form.name} 계정을 완전히 삭제할까요? 연관 데이터가 있으면 실패할 수 있습니다.`))) return;
+  const drop = async () => {
+    if (!(await adminConfirm({ title: `${name}님을 완전히 지울까요?`, description: '채팅·견적·리뷰·매칭 기록까지 함께 지워지고 되돌릴 수 없어요.', confirmText: '완전히 지우기' }))) return;
     try {
-      await adminFetch('DELETE', `/api/v1/admin/users/${userId}`);
-      toast.success('유저가 삭제되었습니다');
+      await adminFetch('DELETE', `/api/v1/admin/users/${id}`);
+      letGo();
+      clearAdminFetchCache();
+      toast.success('지웠어요');
       router.push('/admin/users');
-    } catch (e: any) {
-      toast.error(`삭제 실패: ${e?.response?.data?.message || e?.message || ''}`, { duration: 6000 });
-    }
+    } catch (e) { toast.error(`${failText(e, '지우지 못했어요')} — 이어진 기록 때문에 막히면 ‘보관하기’를 써 주세요`, { duration: 8000 }); }
   };
 
-  // 처음(또는 다른 유저로 바뀜)만 불러오는 화면 — 같은 유저 새로고침은 화면을 그대로 두고 값만 바꾼다
-  if (loading && payload?.user?.id !== userId) {
-    return <div className="py-20 text-center text-sm text-gray-400">유저 데이터를 불러오는 중...</div>;
-  }
+  const rel = data?.relations;
+  const paid = (rel?.payments || []).filter((p) => ['completed', 'escrowed', 'settled'].includes(p.status || ''));
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={() => router.back()} className="adm-btn icon bg-white" aria-label="뒤로"><ArrowLeft size={18} /></button>
-        <div>
-          <h1 className="text-xl font-extrabold text-gray-900">유저 상세 · 관계 데이터</h1>
-          <p className="text-xs text-gray-400 mt-0.5">{user?.id}</p>
-        </div>
-        <button type="button" onClick={load} className="adm-btn icon ml-auto bg-white" aria-label="새로고침"><RefreshCw size={16} /></button>
-      </div>
-
-      <AdminErrorPanel error={lastError} label="유저 상세" />
-
-      <div className="grid gap-4 md:grid-cols-4">
-        {[
-          ['채팅', counts.chatRooms],
-          ['매칭요청', counts.matchRequests],
-          ['리뷰', counts.reviews],
-        ].map(([label, value]) => (
-          <div key={label} className="bg-white rounded-[20px] p-4">
-            <p className="text-xs text-gray-400 font-bold">{label}</p>
-            <p className="mt-1 text-2xl font-extrabold text-gray-900"><RollingNumber value={Number(value || 0)} /></p>
-          </div>
-        ))}
-      </div>
-
-      <Section
-        title="유저 기본 설정"
-        right={
-          <div className="flex gap-2">
-            <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold disabled:opacity-50">
-              <Save size={14} /> 저장
-            </button>
-            <MiniButton tone="gray" onClick={() => run('보관처리 완료', 'PATCH', `/api/v1/admin/users/${userId}/archive`, {}, `${form.name} 계정을 보관처리할까요?`)}><Archive size={13} className="inline mr-1" />보관</MiniButton>
-            <MiniButton tone="red" onClick={hardDeleteUser}><Trash2 size={13} className="inline mr-1" />삭제</MiniButton>
-          </div>
+    <>
+      <AdminHeadActions>
+        {form && (
+          <PopMenu label="더 보기" items={[
+            { key: 'copy', label: '회원 번호 복사', onClick: () => void copyText(id, '회원 번호를 복사했어요') },
+            { key: 'archive', label: '보관하기', onClick: () => void archive() },
+            { key: 'drop', label: '완전히 지우기', onClick: () => void drop() },
+          ]}
+          ><IcMore size={18} /></PopMenu>
+        )}
+        <Link className="ad3-hb" href={`/admin/users?open=${id}`}>나가기</Link>
+        <Hb tone="dark" disabled={!dirty} busy={busy} onClick={() => void save()} title="저장하기 ⌘S">저장하기</Hb>
+      </AdminHeadActions>
+      <EditSplit
+        plain
+        controlsLabel="고치기"
+        stageLabel="기록"
+        controls={!form ? <DetailSkeleton /> : (
+          <>
+            <Ctl title="기본 정보">
+              <CtlBox>
+                <Field label="이름"><Input value={form.name} maxLength={40} onChange={(e) => edit({ name: e.target.value })} /></Field>
+                <Field label="이메일"><Input type="email" value={form.email} bad={badEmail} onChange={(e) => edit({ email: e.target.value })} /></Field>
+                <Field label="연락처"><Input type="tel" inputMode="tel" value={form.phone} onChange={(e) => edit({ phone: e.target.value })} /></Field>
+                <Field label="프로필 사진 주소"><Input value={form.profileImageUrl} placeholder="https://" onChange={(e) => edit({ profileImageUrl: e.target.value })} /></Field>
+                <Field label="추천 코드"><Input value={form.referralCode} onChange={(e) => edit({ referralCode: e.target.value })} /></Field>
+              </CtlBox>
+            </Ctl>
+            <Ctl title="권한" help="플래너는 오른쪽 ‘플래너 업체’에서 배정하면 바뀌어요.">
+              <CtlRows label="권한" value={form.role} options={ROLES.filter((r) => r.value !== 'planner' || form.role === 'planner' || saved?.role === 'planner')} onChange={(v) => edit({ role: v })} />
+            </Ctl>
+            <Ctl title="계정">
+              <CtlSwitch label="로그인할 수 있어요"><Switch on={form.isActive} label="로그인할 수 있어요" onChange={(v) => edit({ isActive: v })} /></CtlSwitch>
+              <CtlSwitch label="차단" help="차단하면 앱을 쓸 수 없어요."><Switch on={form.isBanned} label="차단" onChange={(v) => edit({ isBanned: v })} /></CtlSwitch>
+              {(form.isBanned || form.banReason) && <div className="ad3-morph" style={{ marginTop: 8 }}><Field label="차단한 까닭"><Area minRows={2} value={form.banReason} onChange={(e) => edit({ banReason: e.target.value })} /></Field></div>}
+            </Ctl>
+            <Ctl title="알림 받기" more={{ label: form.noti.length === NOTI.length ? '모두 끄기' : '모두 켜기', onClick: () => edit({ noti: form.noti.length === NOTI.length ? [] : NOTI.map(([k]) => k) }) }}>
+              <CtlChecks label="알림 받기" values={form.noti} options={NOTI.map(([value, label]) => ({ value: value as string, label }))} onChange={(v) => edit({ noti: NOTI.map(([k]) => k as string).filter((k) => v.includes(k)) })} />
+            </Ctl>
+          </>
+        )}
+        stage={
+          <>
+            <ErrorNote error={error} what="회원을" onRetry={reload} />
+            {!user || !form ? (error ? null : <DetailSkeleton />) : (
+              <>
+                <div className="ad3-hero">
+                  <Avatar src={form.profileImageUrl} name={form.name} size="lg" />
+                  <div>
+                    <p className="ad3-hero-t">{name}</p>
+                    <p className="ad3-hero-s">{form.email || '이메일 없음'}</p>
+                  </div>
+                  <span className="ad3-tags">
+                    <Tag tone="blue">{roleName(form.role)}</Tag>
+                    {form.isBanned ? <Tag tone="red">차단</Tag> : !form.isActive ? <Tag>보관됨</Tag> : null}
+                  </span>
+                </div>
+                <Stats items={[
+                  { label: '채팅', value: user._count?.chatRooms ?? rel?.chatRooms?.length ?? 0, unit: '개' },
+                  { label: '매칭 요청', value: user._count?.matchRequests ?? rel?.matchRequests?.length ?? 0, unit: '번' },
+                  { label: '결제', value: paid.reduce((a, p) => a + (p.amount || 0), 0), unit: '원', sub: paid.length ? `${paid.length}건` : undefined },
+                  { label: '쓴 리뷰', value: user._count?.reviews ?? rel?.reviews?.length ?? 0, unit: '개' },
+                ]}
+                />
+                <Sec title="가입">
+                  <Info rows={[
+                    ['가입한 날', formatKstDateTime(user.createdAt)],
+                    ['로그인', user.authProviders?.map((a) => providerName(a.provider)).join(' · ')],
+                  ]}
+                  />
+                </Sec>
+                {user.proProfile && (
+                  <Sec title="사회자 프로필" right={<span className="ad3-acts"><Link className="ad3-hb blue sm" href={`/admin/pros/${user.proProfile.id}/edit`}>사회자 고치기</Link><a className="ad3-hb sm" href={`/pros/${user.proProfile.id}`} target="_blank" rel="noreferrer">공개 페이지</a></span>}>
+                    <div className="ad3-line">
+                      <Avatar src={user.proProfile.images?.[0]?.imageUrl || user.profileImageUrl} name={user.name} size="lg" />
+                      <div>
+                        <span className="ad3-c1"><Tag sm tone={proStatus(user.proProfile.status)[1]}>{proStatus(user.proProfile.status)[0]}</Tag> 리뷰 {user.proProfile._count?.reviews || 0} · 견적 {user.proProfile._count?.quotations || 0} · 채팅 {user.proProfile._count?.chatRooms || 0}</span>
+                        <span className="ad3-c2 wrap2">{user.proProfile.shortIntro || '한 줄 소개가 없어요'}</span>
+                      </div>
+                    </div>
+                  </Sec>
+                )}
+                <Sec title="플래너 업체"><div style={{ maxWidth: 420 }}><PlannerAssignPanel userId={id} userName={name} onChanged={() => void reload()} /></div></Sec>
+                <Sec title="이어진 기록"><Relations relations={rel} side="user" onChanged={reload} /></Sec>
+              </>
+            )}
+          </>
         }
-      >
-        <div className="grid gap-3 md:grid-cols-2">
-          <Field label="이름" value={form.name} onChange={(v) => setForm((f: any) => ({ ...f, name: v }))} />
-          <Field label="이메일" value={form.email} onChange={(v) => setForm((f: any) => ({ ...f, email: v }))} />
-          <Field label="전화번호" value={form.phone} onChange={(v) => setForm((f: any) => ({ ...f, phone: v }))} />
-          <Field label="프로필 이미지 URL" value={form.profileImageUrl} onChange={(v) => setForm((f: any) => ({ ...f, profileImageUrl: v }))} />
-          <Field label="추천 코드" value={form.referralCode} onChange={(v) => setForm((f: any) => ({ ...f, referralCode: v }))} />
-          <div>
-            <label className="block text-xs font-bold text-gray-400 mb-1">권한</label>
-            <select value={form.role} onChange={(e) => setForm((f: any) => ({ ...f, role: e.target.value }))} className="w-full h-10 rounded-lg border border-gray-200 px-3 text-sm">
-              {ROLES.map((role) => (
-                <option key={role} value={role} disabled={role === 'planner' && form.role !== 'planner'}>
-                  {role === 'planner' && form.role !== 'planner' ? 'planner (아래 플래너 업체에서 배정)' : role}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Field label="차단 사유" value={form.banReason} onChange={(v) => setForm((f: any) => ({ ...f, banReason: v }))} />
-        </div>
-        <div className="mt-4 flex flex-wrap gap-4">
-          <CheckField label="활성 계정" checked={form.isActive} onChange={(v) => setForm((f: any) => ({ ...f, isActive: v }))} />
-          <CheckField label="차단 계정" checked={form.isBanned} onChange={(v) => setForm((f: any) => ({ ...f, isBanned: v }))} />
-          {SETTING_FIELDS.map((field) => (
-            <CheckField
-              key={field}
-              label={field}
-              checked={!!form.notificationSettings?.[field]}
-              onChange={(v) => setForm((f: any) => ({ ...f, notificationSettings: { ...(f.notificationSettings || {}), [field]: v } }))}
-            />
-          ))}
-        </div>
-      </Section>
-
-      {user && (
-        <Section title="플래너 업체">
-          <PlannerAssignPanel userId={userId} userName={form.name || user.name || '회원'} onChanged={load} />
-        </Section>
-      )}
-
-      {user?.proProfile && (
-        <Section title="연결된 사회자 프로필">
-          <div className="flex items-start gap-4">
-            <img src={user.proProfile.images?.[0]?.imageUrl || user.profileImageUrl || '/images/default-profile.png'} alt="" className="w-20 h-20 rounded-xl object-cover bg-gray-100" />
-            <div className="flex-1">
-              <p className="text-sm font-extrabold text-gray-900">{user.name}</p>
-              <p className="text-xs text-gray-500 mt-1">상태 {user.proProfile.status} · 리뷰 {user.proProfile._count?.reviews || 0} · 견적 {user.proProfile._count?.quotations || 0} · 채팅 {user.proProfile._count?.chatRooms || 0}</p>
-              <p className="text-xs text-gray-500 mt-1 line-clamp-2">{user.proProfile.shortIntro || '소개 없음'}</p>
-              <div className="mt-3 flex gap-2">
-                <Link href={`/admin/pros/${user.proProfile.id}/edit`} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-blue-50 text-blue-600 text-xs font-bold">
-                  사회자 수정 <ExternalLink size={12} />
-                </Link>
-                <Link href={`/pros/${user.proProfile.id}`} target="_blank" className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-gray-100 text-gray-600 text-xs font-bold">
-                  공개페이지 <ExternalLink size={12} />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </Section>
-      )}
-
-      <Section title={`채팅방 (${relations.chatRooms?.length || 0})`}>
-        <div className="space-y-2">
-          {(relations.chatRooms || []).map((room: any) => (
-            <Row key={room.id} title={room.proProfile?.user?.name || room.id} meta={`메시지 ${room._count?.messages || 0} · 견적 ${room._count?.quotations || 0} · ${dateText(room.lastMessageAt || room.createdAt)}`}>
-              <MiniButton tone="red" onClick={() => run('채팅방 숨김 처리 완료', 'DELETE', `/api/v1/admin/chat-rooms/${room.id}`, undefined, '양쪽 채팅 목록에서 이 채팅방을 숨김 처리할까요?')}>숨김</MiniButton>
-            </Row>
-          ))}
-        </div>
-      </Section>
-
-      <EditableList
-        title={`견적 (${relations.quotations?.length || 0})`}
-        items={relations.quotations || []}
-        render={(q: any) => (
-          <Row key={q.id} title={`${q.proProfile?.user?.name || '사회자'} · ${money(q.amount)}`} meta={`${q.title || '제목 없음'} · ${dateText(q.createdAt)}`}>
-            <StatusSelect value={q.status} options={QUOTATION_STATUSES} onChange={(status) => run('견적 상태 변경 완료', 'PATCH', `/api/v1/admin/quotations/${q.id}`, { status })} />
-            <MiniButton tone="red" onClick={() => run('견적 삭제 완료', 'DELETE', `/api/v1/admin/quotations/${q.id}`, undefined, '견적을 삭제할까요?')}>삭제</MiniButton>
-          </Row>
-        )}
       />
-
-      <EditableList
-        title={`결제 (${relations.payments?.length || 0})`}
-        items={relations.payments || []}
-        render={(p: any) => (
-          <Row key={p.id} title={`${p.proProfile?.user?.name || '사회자'} · ${money(p.amount)}`} meta={`${p.method || 'method 없음'} · ${dateText(p.createdAt)}`}>
-            <StatusSelect value={p.status} options={PAYMENT_STATUSES} onChange={(status) => run('결제 상태 변경 완료', 'PATCH', `/api/v1/admin/payments/${p.id}`, { status })} />
-            <MiniButton tone="red" onClick={() => run('결제 삭제 완료', 'DELETE', `/api/v1/admin/payments/${p.id}`, undefined, '결제와 연결 리뷰를 삭제할까요?')}>삭제</MiniButton>
-          </Row>
-        )}
-      />
-
-      <EditableList
-        title={`매칭 요청 (${relations.matchRequests?.length || 0})`}
-        items={relations.matchRequests || []}
-        render={(m: any) => (
-          <Row key={m.id} title={`${m.category?.name || '카테고리'} · ${m.eventLocation || '장소 없음'}`} meta={`전달 ${m.deliveries?.length || 0}건 · ${dateText(m.createdAt)}`}>
-            <StatusSelect value={m.status} options={MATCH_STATUSES} onChange={(status) => run('매칭 요청 변경 완료', 'PATCH', `/api/v1/admin/match-requests/${m.id}`, { status })} />
-            <MiniButton tone="red" onClick={() => run('매칭 요청 삭제 완료', 'DELETE', `/api/v1/admin/match-requests/${m.id}`, undefined, '매칭 요청과 전달 내역을 삭제할까요?')}>삭제</MiniButton>
-          </Row>
-        )}
-      />
-
-      <Section title={`알림 (${relations.notifications?.length || 0})`}>
-        <div className="space-y-2">
-          {(relations.notifications || []).map((n: any) => (
-            <Row key={n.id} title={`${n.title || n.type} ${n.isRead ? '' : '· 안읽음'}`} meta={`${n.body || ''} · ${dateText(n.createdAt)}`}>
-              <MiniButton tone="blue" onClick={() => run('알림 상태 변경 완료', 'PATCH', `/api/v1/admin/notifications/${n.id}`, { isRead: !n.isRead })}>{n.isRead ? '안읽음' : '읽음'}</MiniButton>
-              <MiniButton tone="red" onClick={() => run('알림 삭제 완료', 'DELETE', `/api/v1/admin/notifications/${n.id}`, undefined, '알림을 삭제할까요?')}>삭제</MiniButton>
-            </Row>
-          ))}
-        </div>
-      </Section>
-
-      <Section title={`작성 리뷰 (${relations.reviews?.length || 0})`}>
-        <div className="space-y-2">
-          {(relations.reviews || []).map((r: any) => (
-            <Row key={r.id} title={`${r.proProfile?.user?.name || '사회자'} · ${Number(r.avgRating || 0).toFixed(1)}점`} meta={`${r.comment || '내용 없음'} · ${dateText(r.createdAt)}`}>
-              <MiniButton tone="red" onClick={() => run('리뷰 삭제 완료', 'DELETE', `/api/v1/admin/reviews/${r.id}`, undefined, '리뷰를 삭제할까요?')}>삭제</MiniButton>
-            </Row>
-          ))}
-        </div>
-      </Section>
-    </div>
-  );
-}
-
-function Field({ label, value, onChange, type = 'text' }: { label: string; value: any; onChange: (v: string) => void; type?: string }) {
-  return (
-    <div>
-      <label className="block text-xs font-bold text-gray-400 mb-1">{label}</label>
-      <input value={value || ''} type={type} onChange={(e) => onChange(e.target.value)} className="w-full h-10 rounded-lg border border-gray-200 px-3 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-100" />
-    </div>
-  );
-}
-
-function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <AdminSwitch checked={checked} onChange={onChange} label={label} />
-  );
-}
-
-function Row({ title, meta, children }: { title: string; meta?: string; children?: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-gray-900 truncate">{title}</p>
-        {meta && <p className="text-xs text-gray-500 truncate mt-0.5">{meta}</p>}
-      </div>
-      <div className="flex items-center gap-2 shrink-0">{children}</div>
-    </div>
-  );
-}
-
-function EditableList({ title, items, render }: { title: string; items: any[]; render: (item: any) => React.ReactNode }) {
-  return (
-    <Section title={title}>
-      {items.length === 0 ? <p className="text-sm text-gray-400">데이터가 없습니다</p> : <div className="space-y-2">{items.map(render)}</div>}
-    </Section>
+    </>
   );
 }
