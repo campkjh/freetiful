@@ -250,6 +250,14 @@ private struct QuickPartStep: View {
 private struct QuickPhoneStep: View {
     let flow: QuickFlow
     var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            page
+            if FTLayout.shared.quickPadBeside {
+                QuickKeypad { flow.press($0) }.disabled(flow.submitting).frame(width: 250).padding(.trailing, FT.gutter).quickItem(1, flow.forward)
+            }
+        }
+    }
+    private var page: some View {
         QuickPage(title: "연락받을 번호를\n입력해주세요", sub: "\(flow.contact)(으)로 연락드려요. 매칭된 사회자 연결에만 사용돼요.") {
             if QuickLead.isTest(FTSession.shared.user) {
                 Text("테스트 계정이라 신청해도 사회자에게는 가지 않아요").ft(13, .semibold, Color(ft: 0xB25E09), ls: 0)
@@ -281,6 +289,11 @@ private struct QuickCaret: View {
         Rectangle().fill(Color.ftBlue).frame(width: 2, height: 28).opacity(on ? 1 : 0)
             .task { while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(500)); on.toggle() } }
     }
+}
+
+extension FTLayout {
+    /// 숫자판을 신청 버튼 아래에 두면 적은 번호가 가려지는 높이(접은 듀오 · 아이폰의 가로) — 그때는 질문 오른쪽에 둔다
+    var quickPadBeside: Bool { height < 560 }
 }
 
 /// 번호 키패드(3칸) — 신청 버튼 바로 아래

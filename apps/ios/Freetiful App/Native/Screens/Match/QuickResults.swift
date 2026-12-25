@@ -167,7 +167,7 @@ struct QuickCard: View, Equatable {
     private func card(_ tone: FTTone, _ learn: @escaping (UIImage) -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         return VStack(alignment: .leading, spacing: 0) {
-            FTImage(pro.photo, side: 300, anchor: UnitPoint(x: 0.5, y: 0.2), fallback: "web-default-profile", onLoad: learn)
+            FTImage(pro.photo, side: 300, anchor: UnitPoint(x: 0.5, y: photo < width * 1.2 ? 0.06 : 0.2), fallback: "web-default-profile", onLoad: learn)   // 낮춘 사진은 머리가 안 잘리게 위쪽부터
                 .frame(width: width, height: photo)
                 .mask(FTFade())
                 .overlay(alignment: .topLeading) { if pro.career > 0 { FTPhotoBadge(text: "경력 \(pro.career)년", height: 30).padding(14) } }

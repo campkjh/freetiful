@@ -6,7 +6,6 @@ struct QuickScreen: View {
     @State private var flow = QuickFlow()
     @State private var sheet = false
     @Environment(\.ftNav) private var nav
-    @Environment(\.ftScreen) private var screen
     @Environment(\.accessibilityReduceMotion) private var still
 
     init(_ c: FTRoutes.Context) {}
@@ -62,7 +61,7 @@ struct QuickScreen: View {
     // MARK: 머리 — 뒤로 + 몇 번째 질문인지
 
     private var head: some View {
-        let mark = flow.step.progress, rail = screen?.barInRail ?? false
+        let mark = flow.step.progress, rail = FTLayout.shared.hasRail   // 듀오는 ← 가 늘 기둥에 있다
         return HStack(spacing: 0) {
             if !rail {
                 Button { FTHaptic.tap(); if back() { nav.pop() } } label: {
@@ -129,7 +128,7 @@ struct QuickScreen: View {
         case .phone:
             VStack(spacing: 8) {
                 FTButton("매칭 신청하기", loading: flow.submitting, enabled: flow.phone.count >= 10) { Task { await flow.submit() } }
-                QuickKeypad { flow.press($0) }.disabled(flow.submitting)
+                if !FTLayout.shared.quickPadBeside { QuickKeypad { flow.press($0) }.disabled(flow.submitting) }
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         case .done: FTButton(flow.needsLogin ? "로그인하고 견적 보기" : toMatches ? "매칭 현황 보기" : "홈으로") { leave() }
