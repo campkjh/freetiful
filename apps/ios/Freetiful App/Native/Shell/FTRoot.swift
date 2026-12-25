@@ -222,6 +222,23 @@ final class FTRootController: UIViewController {
         return tabs.page?.list.topViewController as? FTScreenController
     }
 
+    // MARK: 묶음이 스스로 갖는 탭(비즈) → 기둥
+
+    private var shownDock: FTDock?
+    /// 지금 보는 묶음(비즈)의 탭을 가진 화면 — 그 위에 쌓인 같은 묶음의 화면을 보는 동안에도 남는다
+    var dockScreen: FTScreenController? {
+        guard let top = main.topViewController as? FTScreenController,
+              let owner = main.viewControllers.last(where: { ($0 as? FTScreenController)?.model.dock != nil }) as? FTScreenController,
+              let dock = owner.model.dock, owner === top || top.path.hasPrefix(dock.scope) else { return nil }
+        return owner
+    }
+    /// 기둥에서 묶음 탭을 눌렀다 — 위에 쌓인 화면을 걷고 그 칸으로
+    func runDock(_ id: String) {
+        guard let owner = dockScreen else { return }
+        if main.topViewController !== owner { main.popToViewController(owner, animated: true) }
+        owner.model.dockAction?(id)
+    }
+
     /// 화면이 바뀌었다(열림 · 닫힘 · 탭 바꿈 · 머리 단추 바뀜) → 기둥의 ← 와 단추를 다시 맞춘다
     func screenChanged(force: Bool = false) {
         guard isViewLoaded, !syncing else { return }
@@ -235,6 +252,12 @@ final class FTRootController: UIViewController {
             owner?.applyBar()
         }
         guard rail != nil else { return }
+        let dock = dockScreen?.model.dock
+        if dock != shownDock {
+            shownDock = dock
+            tabs.syncBar()
+            view.setNeedsLayout()   // 칸 수가 바뀌면 알약 길이도
+        }
         let depth = main.viewControllers.count > 1 || !(tabs.page?.detailScreens.isEmpty ?? true)
         if tabs.bar.railBackRequested != depth {
             tabs.bar.railBackRequested = depth

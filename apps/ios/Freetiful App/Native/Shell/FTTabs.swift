@@ -251,6 +251,13 @@ final class FTTabsController: UIViewController, LiquidGlassNavigationBarDelegate
 
     func syncBar() {
         guard isViewLoaded else { return }
+        // 듀오 기둥: 비즈처럼 제 탭을 가진 묶음을 보는 동안은 그 탭으로
+        if barInRail, let dock = FTNav.shared.root?.dockScreen?.model.dock {
+            bar.configure(items: dock.items, selectedPath: "", selectedItemId: dock.selected, showsModeToggle: false, isProMode: false, isBizStyle: true)
+            bar.setBadges([:])
+            bar.setVisible(true, animated: bar.window != nil)
+            return
+        }
         let path = items.first { $0.id == selected }?.path ?? "/main"
         bar.configure(items: items.map(\.item), selectedPath: path, selectedItemId: selected, showsModeToggle: false, isProMode: false)
         let b = FTBadges.shared
@@ -306,6 +313,7 @@ final class FTTabsController: UIViewController, LiquidGlassNavigationBarDelegate
 
     func liquidGlassNavigationBar(_ navBar: LiquidGlassNavigationBar, didSelect item: LiquidNavItem) {
         guard let root = FTNav.shared.root else { return }
+        if barInRail, root.dockScreen != nil { root.runDock(item.id); return }
         let onRoot = root.main.viewControllers.count == 1
         if item.id == selected, onRoot {
             // 다시 누르면 맨 위로 · 마이는 두 번 누르면 계정 전환
