@@ -46,6 +46,8 @@ final class AdList<Row: Identifiable> where Row.ID == String {
     private(set) var error: String?
     /// 고른 줄(여럿 처리)
     var picked: Set<String> = []
+    /// 줄이 바뀐 횟수 — 여럿 처리를 그만뒀는지(아무것도 안 바뀜) 볼 때
+    @ObservationIgnored private(set) var changes = 0
 
     @ObservationIgnored private let limit: Int
     @ObservationIgnored private var page = 1
@@ -65,7 +67,7 @@ final class AdList<Row: Identifiable> where Row.ID == String {
     /// 같은 거르기로 처음부터 다시(당겨서 새로고침 · 처리한 뒤)
     func again() async {
         guard let fetch else { return }
-        turn += 1
+        turn += 1; changes += 1
         let mine = turn
         busy = true
         do {
@@ -107,15 +109,15 @@ final class AdList<Row: Identifiable> where Row.ID == String {
     }
     func patch(_ id: String, _ change: (inout Row) -> Void) {
         guard let i = rows.firstIndex(where: { $0.id == id }) else { return }
-        change(&rows[i])
+        change(&rows[i]); changes += 1
     }
     func remove(_ id: String) {
         guard let i = rows.firstIndex(where: { $0.id == id }) else { return }
-        rows.remove(at: i)
+        rows.remove(at: i); changes += 1
         total = max(0, total - 1)
         picked.remove(id)
     }
-    func insert(_ row: Row, at i: Int = 0) { rows.insert(row, at: min(i, rows.count)); total += 1 }
+    func insert(_ row: Row, at i: Int = 0) { changes += 1; rows.insert(row, at: min(i, rows.count)); total += 1 }
 }
 
 /// 어드민 화면이 쓰는 글(웹 adminEvent.ts · bits.tsx 와 같은 모양)

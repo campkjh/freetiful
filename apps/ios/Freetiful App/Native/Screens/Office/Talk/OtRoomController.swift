@@ -162,7 +162,7 @@ final class OtRoomController: UIViewController {
         }
         feed.setInsets(top: safe.top + head + 4, bottom: size.height - line + 12 + (mention.shown ? 48 : 0))
 
-        if !entered, size.width > 100, model.talk.loaded || !model.talk.messages.isEmpty, model.room != nil || model.talk.loaded {
+        if !entered, model.knowsMe, size.width > 100, model.talk.loaded || !model.talk.messages.isEmpty, model.room != nil || model.talk.loaded {
             entered = true
             dress()
             feed.start()

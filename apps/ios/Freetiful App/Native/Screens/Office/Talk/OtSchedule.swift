@@ -88,7 +88,7 @@ private struct OtScheduleWrite: View {
             if let file { attachment(file) }
             ZStack(alignment: .topLeading) {
                 if text.isEmpty { Text("예약 메시지를 입력해 주세요.").ft(17, .regular, Color(uiColor: OtColor.ph)).padding(.horizontal, 20).padding(.top, 14).allowsHitTesting(false) }
-                TextEditor(text: $text).font(.ft(17)).lineSpacing(6).foregroundStyle(Color.ftInk).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.always).focused($typing).padding(.horizontal, 15).padding(.top, 6)
+                TextEditor(text: $text).font(.ft(17)).lineSpacing(6).foregroundStyle(Color.ftInk).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.always).focused($typing).simultaneousGesture(TapGesture().onEnded { typing = true }).padding(.horizontal, 15).padding(.top, 6)
                     .accessibilityLabel("예약 메시지")
                     .onChange(of: text) { _, t in if t.utf16.count > OtLimit.text { text = (t as NSString).substring(to: OtLimit.text) } }
             }
@@ -158,7 +158,7 @@ private struct OtScheduleWrite: View {
                 row("bell") { Text("미리 알림 받지 않음").ft(16); Spacer(minLength: 0) }
                 HStack(alignment: .top, spacing: 6) {
                     OfIcon("info", 14, Color(uiColor: OtColor.ink3)).padding(.top, 2)
-                    Text("예약한 시각이 되면 대화방에 보여요. 그 전까지는 예약 목록에서만 보이고, 고치거나 취소할 수 있어요.").ft(13, .regular, Color(uiColor: OtColor.ink3), lh: 1.5).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("예약한 시각이 되면 대화방에 보여요. 그 전까지는 예약 목록에서만 보이고, 고치거나 취소할 수 있어요.").ft(13, .regular, Color(uiColor: OtColor.ink3), lh: 1.5).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 14)
                 if let list { FTButton("예약 목록 보기", .secondary) { typing = false; list() }.padding(.horizontal, 16) }

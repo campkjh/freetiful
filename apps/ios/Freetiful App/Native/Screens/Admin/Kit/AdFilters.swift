@@ -12,11 +12,15 @@ struct AdFilterBar<Content: View>: View {
             glass.padding(.horizontal, FT.gutter).padding(.vertical, 6)
         }
         .scrollClipDisabled()
+        // 유리 그림자는 위아래로 살리고, 넘친 칩이 시계 기둥이나 상세 판 밑으로 비치지 않게 옆만 자른다
+        .clipShape(AdSideClip())
     }
     @ViewBuilder private var glass: some View {
         if #available(iOS 26.0, *) { GlassEffectContainer(spacing: 8) { HStack(spacing: 8) { content } } } else { HStack(spacing: 8) { content } }
     }
 }
+
+struct AdSideClip: Shape { func path(in r: CGRect) -> Path { Path(r.insetBy(dx: 0, dy: -24)) } }
 
 /// 칩 겉모양 — 고른 것이 있으면 파랑
 struct AdChipLabel: View {

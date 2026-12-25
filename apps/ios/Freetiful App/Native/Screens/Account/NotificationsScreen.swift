@@ -81,7 +81,7 @@ struct NotificationsScreen: View {
             .onChange(of: screen?.scrollToTop) { _, _ in withAnimation { proxy.scrollTo("top", anchor: .top) } }
         }
         .background(Color.white.ignoresSafeArea())
-        .ftBar("알림", style: rail ? .hidden : .clear, items: [FTBarItem("settings", .icon("icon-toss-setting-mono"), "알림 설정") { nav.push("/my/notifications") }])
+        .ftBar("알림", style: rail ? .hidden : .clear, items: [FTBarItem("settings", .icon("of-setting"), "알림 설정") { nav.push("/my/notifications") }])
         .task { if session.isLoggedIn { await list.load() } }
         .onChange(of: screen?.isVisible) { _, on in if on == true, session.isLoggedIn { Task { await list.load(fresh: 10) } } }
         .onDisappear { FTBadges.shared.refresh() }
