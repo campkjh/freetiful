@@ -52,16 +52,18 @@ struct BizAskRow: View {
     private var editable: Bool { ask.canEdit && message.step != .file && !unused }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 6) {
-            if mine {
-                Spacer(minLength: 0)
-                time
-            } else {
+        HStack(alignment: .bottom, spacing: 8) {
+            if !mine {
                 Group { if first { BizAskAvatar() } else { Color.clear.frame(height: 1) } }
-                    .frame(width: 40).frame(maxHeight: .infinity, alignment: .top).padding(.trailing, 2)
+                    .frame(width: 40).frame(maxHeight: .infinity, alignment: .top)
             }
-            bubble
-            if !mine { time; Spacer(minLength: 0) }
+            // 말풍선과 시간이 한 묶음으로 줄의 78% 안에 — 시간은 늘 말풍선 바로 옆
+            HStack(alignment: .bottom, spacing: 6) {
+                if mine { time }
+                bubble
+                if !mine { time }
+            }
+            .frame(maxWidth: max(160, width * 0.78), alignment: mine ? .trailing : .leading)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
@@ -97,7 +99,6 @@ struct BizAskRow: View {
                 }
             }
         }
-        .frame(maxWidth: max(120, width * 0.78 - 62), alignment: mine ? .trailing : .leading)
         .modifier(BizAskGrow(on: message.at >= ask.openedAt, mine: mine))
     }
 
