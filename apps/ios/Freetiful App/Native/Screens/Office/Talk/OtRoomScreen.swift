@@ -83,6 +83,7 @@ private struct OtRoomHost: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> OtRoomController {
         let c = OtRoomController(model)
         model.stage = c
+        model.start()
         return c
     }
     func updateUIViewController(_ c: OtRoomController, context: Context) {
@@ -194,9 +195,9 @@ struct OtNoticeBar: View {
                 .transition(.opacity)
             }
         }
-        .background(.white.opacity(0.35), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .ftGlass(RoundedRectangle(cornerRadius: 18, style: .continuous), tint: .white.opacity(0.75))
+        .background(.white.opacity(0.35))
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .ftGlass(RoundedRectangle(cornerRadius: 18, style: .continuous), tint: .white.opacity(0.75))
     }
     private func pill(_ title: String, _ ink: UIColor = OtColor.ink, _ run: @escaping () -> Void) -> some View {
         Button { FTHaptic.tap(); run() } label: { Text(title).ft(12.5, .semibold, Color(uiColor: ink)).padding(.horizontal, 12).frame(height: 30).background(Color.black.opacity(0.06), in: Capsule()).contentShape(Capsule()) }

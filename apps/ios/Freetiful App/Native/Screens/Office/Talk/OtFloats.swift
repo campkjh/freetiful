@@ -241,9 +241,7 @@ struct OtMentionList: View {
             }
         }
         .padding(6)
-        .background(.white.opacity(0.4), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .ftGlass(RoundedRectangle(cornerRadius: 16, style: .continuous), tint: .white.opacity(0.8))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white).shadow(color: .black.opacity(0.14), radius: 18, y: 8))
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain).accessibilityLabel("멘션할 대화상대")
     }

@@ -14,7 +14,7 @@ final class OtRoomController: UIViewController {
     var sending = false
 
     private let dock = OtPassView()
-    private let roof = OtFadeView([(0.94, 0), (0.8, 0.8), (0, 1)]), floor = OtFadeView([(0, 0), (1, 0.4), (1, 1)])
+    private let roof = OtFadeView([(0.98, 0), (0.95, 0.74), (0, 1)]), floor = OtFadeView([(0, 0), (1, 0.4), (1, 1)])
     private lazy var foot = UIHostingController(rootView: OtFoot(model: model))
     private lazy var names = UIHostingController(rootView: OtMentionList(model: model))
     private let mention = OtMentionPill(), fresh = OtFreshPill(), down = OtDownPill()

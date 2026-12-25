@@ -62,15 +62,24 @@ final class OtRoomModel {
 
     // MARK: 화면
 
+    /// 화면이 만들어졌다 — 밀려 들어오는 사이에 첫 목록을 받는다
+    func start() {
+        hook()
+        Task { await poll() }
+    }
+    private func hook() {
+        talk.holder = self
+        talk.onChange = { [weak self] in self?.changed() }
+        talk.onFresh = { [weak self] in self?.arrived($0) }
+        talk.onCommand = { [weak self] in self?.run($0) }
+    }
     func visible(_ next: Bool) {
         guard on != next else { return }
         on = next
         if next {
             store.look(id)
             talk.screens += 1
-            talk.onChange = { [weak self] in self?.changed() }
-            talk.onFresh = { [weak self] in self?.arrived($0) }
-            talk.onCommand = { [weak self] in self?.run($0) }
+            hook()
             changed()
             DispatchQueue.main.async { [self] in talk.flush() }
         } else {
@@ -79,7 +88,6 @@ final class OtRoomModel {
         }
     }
     func poll() async {
-        guard on else { return }
         let first = !opened
         await talk.poll(first: first)
         if talk.loaded { opened = true }
@@ -88,6 +96,8 @@ final class OtRoomModel {
     func closed() {
         visible(false)
         guessTask?.cancel(); searchTask?.cancel()
+        // 같은 방을 새 화면이 이미 이어받았으면 그대로 둔다
+        guard talk.holder === self else { return }
         talk.onChange = nil; talk.onFresh = nil; talk.onCommand = nil
     }
 
