@@ -5,8 +5,8 @@ import UIKit
 @MainActor
 final class ChatRoomController: UIViewController {
     let model: ChatRoomModel
-    /// 머리판 아랫변(이 화면 좌표)
-    var top: CGFloat = 0 { didSet { if abs(top - oldValue) > 0.1 { view.setNeedsLayout() } } }
+    /// 머리판 높이(머리줄 아래부터)
+    var head: CGFloat = 0 { didSet { if abs(head - oldValue) > 0.1 { view.setNeedsLayout() } } }
     var onCompact: ((Bool) -> Void)?
 
     private(set) var feed: ChatFeed
@@ -42,7 +42,6 @@ final class ChatRoomController: UIViewController {
         view.addSubview(feed)
         fadeView.isUserInteractionEnabled = false
         fade.colors = [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.withAlphaComponent(0.92).cgColor, UIColor.white.cgColor]
-        fade.locations = [0, 0.45, 1]
         fadeView.layer.addSublayer(fade)
         view.addSubview(fadeView)
         view.addSubview(down)
@@ -83,6 +82,7 @@ final class ChatRoomController: UIViewController {
         bar.text = thread.draft
         model.inputEmpty = bar.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         bar.onHeight = { [weak self] in self?.fitBar(animated: true) }
+        bar.onMode = { [weak self] in self?.model.composing = $0 != .normal }
         bar.onChange = { [weak self] in self?.typed($0) }
         bar.onFocus = { [weak self] on in self?.focused(on) }
         bar.onSend = { [weak self] text, mode in self?.send(text, mode) }
@@ -132,16 +132,19 @@ final class ChatRoomController: UIViewController {
         recorder.frame = bar.frame
         let traySize = trayFit(), trayHeight = traySize.height
         tray.view.frame = CGRect(x: (safe.left + (view.bounds.width - safe.right) - traySize.width) / 2, y: barTop - trayHeight, width: traySize.width, height: trayHeight)
-        fadeView.frame = CGRect(x: 0, y: barTop - 14, width: view.bounds.width, height: view.bounds.height - barTop + 14)
+        // 추천 칩 뒤로 지나가는 글까지 옅어지게(검색 알약은 혼자 떠 있다)
+        let fadeTop = barTop - 10 - (model.searching ? 0 : trayHeight), fadeHeight = view.bounds.height - fadeTop
+        fadeView.frame = CGRect(x: 0, y: fadeTop, width: view.bounds.width, height: fadeHeight)
         CATransaction.begin()
         CATransaction.setDisableActions(UIView.inheritedAnimationDuration == 0)
         fade.frame = fadeView.bounds
+        fade.locations = [0, NSNumber(value: Double(min(0.6, 44 / max(1, fadeHeight)))), 1]
         CATransaction.commit()
         let column = min(view.bounds.width - safe.left - safe.right, 704)
         down.center = CGPoint(x: view.bounds.width - safe.right - (view.bounds.width - safe.left - safe.right - column) / 2 - 16 - 22, y: barTop - trayHeight - 10 - 22)
-        feed.setInsets(top: max(top, safe.top) + 4, bottom: view.bounds.height - barTop + trayHeight + 6)
+        feed.setInsets(top: safe.top + head + 4, bottom: view.bounds.height - barTop + trayHeight + 12)
 
-        if !entered, top > 0, view.bounds.width > 100, !thread.messages.isEmpty || !thread.loading {
+        if !entered, head > 0, view.bounds.width > 100, !thread.messages.isEmpty || !thread.loading {
             entered = true
             feed.start()
             if ChatRoomEntrance.take(thread.roomId) { feed.enter() }

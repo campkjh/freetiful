@@ -112,7 +112,11 @@ enum ChatPick {
             guard let movie = try? await item.loadTransferable(type: Movie.self) else { return nil }
             return await FTPhotos.video(movie.url, name: "video")
         }
-        guard let photo = try? await item.loadTransferable(type: Photo.self) else { return nil }
+        guard let photo = try? await item.loadTransferable(type: Photo.self) else {
+            // 파일로 못 주는 사진(편집본 · 옮겨지는 중)은 그림으로 한 번 더
+            guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return nil }
+            return FTPhotos.picked(image)
+        }
         defer { try? FileManager.default.removeItem(at: photo.url) }
         let url = photo.url
         guard let image = await Task.detached(priority: .userInitiated, operation: { FTPhotos.downsample(url, maxSide: 1600) }).value else { return nil }

@@ -137,3 +137,9 @@ enum ChatMark {
         return out
     }
 }
+
+extension View {
+    /// 머리줄에 닿는 가로 스크롤에 시스템이 그어 주는 선 · 흐림을 끈다
+    @ViewBuilder
+    func chatPlainEdges() -> some View { if #available(iOS 26.0, *) { scrollEdgeEffectHidden(true, for: .all) } else { self } }
+}

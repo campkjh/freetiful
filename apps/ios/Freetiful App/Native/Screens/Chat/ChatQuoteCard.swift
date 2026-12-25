@@ -14,7 +14,7 @@ final class ChatQuotes {
     @ObservationIgnored private var plansAt = Date.distantPast
 
     func load(_ id: String) async {
-        if let at = asked[id], Date().timeIntervalSince(at) < 2 { return }
+        if let at = asked[id], Date().timeIntervalSince(at) < 4 { return }
         asked[id] = Date()
         guard let j = try? await FTAPI.get("/quotation/\(id)", fresh: true), j.isObject else { return }
         detail[id] = j

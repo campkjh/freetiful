@@ -61,7 +61,7 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
         if list.frame != frame {
             let gap = distance, widthChanged = list.frame.width != frame.width
             list.frame = frame
-            if widthChanged { builder.width = column; rebuild(.reset, keep: started) }
+            if widthChanged, started { builder.width = column; rebuild(.reset) }
             applyInsets()
             if started { list.contentOffset.y = clamp(floorOffset - gap) }
         }
@@ -98,6 +98,7 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
     /// 처음 한 번(맨 아래에서 시작)
     func start() {
         guard !started, bounds.width > 100 else { return }
+        layoutIfNeeded()   // 목록 자리부터 잡혀야 맨 아래가 맞는다
         builder.width = column
         rows = builder.rows(thread)
         known = Set(rows.map(\.id))
@@ -109,8 +110,8 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
         started = true
     }
 
-    func rebuild(_ change: ChatThread.Change, keep: Bool = true) {
-        guard started else { start(); return }
+    func rebuild(_ change: ChatThread.Change) {
+        guard started else { return }
         if case .progress(let key) = change {
             if let m = thread.message(key) { bubbleCell(key)?.progress(m) }
             return

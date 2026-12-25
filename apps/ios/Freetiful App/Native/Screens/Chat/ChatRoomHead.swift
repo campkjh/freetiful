@@ -120,11 +120,14 @@ struct ChatRoomHead: View {
             .background(Color.white.ignoresSafeArea(edges: [.top, .horizontal]))
             if let notice = model.notice { bar(notice).transition(.move(edge: .top).combined(with: .opacity)) }
         }
-        .clipped()
+        .clipShape(SideClip())
         .animation(.ftSnappy, value: compact)
         .animation(.ftSnappy, value: deal.exists)
         .animation(.ftSnappy, value: model.notice)
     }
+
+    /// 옆 기둥 밑으로는 넘어가지 않게(위로는 흰 바탕이 화면 끝까지)
+    private struct SideClip: Shape { func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX, y: r.minY - 300, width: r.width, height: r.height + 300)) } }
 
     private func card(_ deal: ChatDeal) -> some View {
         HStack(spacing: 12) {
@@ -165,6 +168,7 @@ struct ChatRoomHead: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 12)
             }
+            .chatPlainEdges()
             .transition(.opacity)
         }
     }

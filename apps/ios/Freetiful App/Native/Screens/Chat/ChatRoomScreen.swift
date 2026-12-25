@@ -6,21 +6,20 @@ struct ChatRoomScreen: View {
     @Environment(\.ftNav) private var nav
     @Environment(\.ftScreen) private var screen
     @State private var model: ChatRoomModel
-    @State private var headBottom: CGFloat = 0
+    @State private var headHeight: CGFloat = 0
     @State private var compact = false
 
     init(_ c: FTRoutes.Context) { _model = State(initialValue: ChatRoomModel(c)) }
 
     var body: some View {
         let thread = model.thread
-        ChatRoomHost(model: model, top: headBottom, compact: $compact)
+        ChatRoomHost(model: model, head: headHeight, compact: $compact)
             .ignoresSafeArea()
             .overlay(alignment: .top) {
                 ChatRoomHead(model: model, compact: compact)
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("room")).maxY } action: { headBottom = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
             }
             .overlay { state(thread) }
-            .coordinateSpace(.named("room"))
             .background(Color.white.ignoresSafeArea())
             .ftBar("", items: model.searching ? [FTBarItem("close", .text("닫기"), "검색 닫기") { model.endSearch() }] : [.more(model.menu)])
             .onAppear { model.nav = nav; model.open() }
@@ -50,7 +49,7 @@ struct ChatRoomScreen: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 60)
             .frame(maxHeight: .infinity, alignment: .top)
-            .padding(.top, headBottom)
+            .padding(.top, headHeight)
         }
     }
 }
@@ -79,7 +78,7 @@ struct ChatRoomSkeleton: View {
 
 struct ChatRoomHost: UIViewControllerRepresentable {
     let model: ChatRoomModel
-    let top: CGFloat
+    let head: CGFloat
     @Binding var compact: Bool
 
     func makeUIViewController(context: Context) -> ChatRoomController {
@@ -89,7 +88,7 @@ struct ChatRoomHost: UIViewControllerRepresentable {
         return c
     }
     func updateUIViewController(_ c: ChatRoomController, context: Context) {
-        c.top = top
+        c.head = head
         c.sync()
     }
     static func dismantleUIViewController(_ c: ChatRoomController, coordinator: ()) { c.model.closed() }

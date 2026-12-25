@@ -12,6 +12,8 @@ final class ChatHands: NSObject, UIGestureRecognizerDelegate {
     private let arrow = UIImageView(image: UIImage(systemName: "arrowshape.turn.up.left.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)))
     private let ring = UIView(frame: CGRect(x: 0, y: 0, width: 34, height: 34))
     private var menu: ChatMenuButton?
+    /// 이만큼 밀면 답장
+    private static let `catch`: CGFloat = 54
 
     init(_ room: ChatRoomController) {
         self.room = room
@@ -120,13 +122,13 @@ final class ChatHands: NSObject, UIGestureRecognizerDelegate {
             paint()
         case .changed:
             guard let cell = swiping else { return }
-            // 멀리 갈수록 덜 따라오는 고무줄
-            let d = max(0, -x), move = 96 * (1 - 1 / (d * 0.62 / 96 + 1))
+            // 손을 그대로 따라오다가 걸리는 자리부터는 고무줄
+            let d = max(0, -x), move = d < Self.catch ? d : Self.catch + (d - Self.catch) * 0.22
             cell.slide.transform = CGAffineTransform(translationX: -move, y: 0)
-            let share = min(1, move / 44)
+            let share = min(1, move / Self.catch)
             ring.alpha = share
             ring.transform = CGAffineTransform(scaleX: 0.6 + 0.4 * share, y: 0.6 + 0.4 * share)
-            if (move >= 44) != armed { armed.toggle(); paint(); if armed { FTHaptic.press() } }
+            if (move >= Self.catch) != armed { armed.toggle(); paint(); if armed { FTHaptic.press() } }
         case .ended, .cancelled, .failed:
             guard let cell = swiping else { return }
             swiping = nil

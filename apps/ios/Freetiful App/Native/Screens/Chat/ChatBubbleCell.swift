@@ -35,7 +35,7 @@ enum ChatBubblePath {
         p.addCurve(to: at(1.18357, 17.3377), controlPoint1: at(10.7093, 16.1751), controlPoint2: at(5.97586, 17.3173))
         p.close()
         // 겹치는 곳이 비지 않게 두 도형의 도는 방향을 맞춘다(내 것은 좌우가 뒤집혀 반대로 돈다)
-        return mine ? p : p.reversing()
+        return mine ? p.reversing() : p
     }
 }
 

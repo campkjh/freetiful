@@ -18,6 +18,8 @@ final class ChatRoomModel {
     private(set) var searchBusy = false
     var inputEmpty = true
     var recording = false
+    /// 답장 · 고치기 머리글이 떠 있다
+    var composing = false
     /// '@' 뒤에 치고 있는 말 — 상대 이름 후보
     var mention = false
 
@@ -167,7 +169,7 @@ final class ChatRoomModel {
     /// 상대가 마지막으로 말했거나 아직 대화가 없을 때만
     var showsSuggestions: Bool {
         _ = thread.revision
-        return !searching && inputEmpty && !recording && !thread.suggestionUsed && !thread.suggestions.isEmpty && thread.canSuggest
+        return !searching && inputEmpty && !recording && !composing && !thread.suggestionUsed && !thread.suggestions.isEmpty && thread.canSuggest
     }
     private func planSuggestions() {
         guard thread.canSuggest else { suggestTask?.cancel(); suggestKey = nil; return }

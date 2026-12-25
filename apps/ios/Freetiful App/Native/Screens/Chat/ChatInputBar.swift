@@ -131,13 +131,14 @@ final class ChatInputBar: UIView, UITextViewDelegate {
     private let plusGlass = ChatGlass(radius: 22, interactive: true), pill = ChatGlass(radius: 22)
     private var plus: ChatIconButton!, emoji: ChatIconButton!, send: ChatIconButton!
     private let banner = ChatReplyBanner(frame: .zero)
-    private(set) var mode = Mode.normal
+    private(set) var mode = Mode.normal { didSet { if (mode == .normal) != (oldValue == .normal) { onMode?(mode) } } }
     private var sendImages: (on: UIImage?, off: UIImage?) = (nil, nil)
 
     var onSend: ((String, Mode) -> Void)?
     var onPlus: (() -> Void)?
     var onEmoji: (() -> Void)?
     var onHeight: (() -> Void)?
+    var onMode: ((Mode) -> Void)?
     var onChange: ((String) -> Void)?
     var onFocus: ((Bool) -> Void)?
     /// 옆 기둥 등 비켜 줄 만큼

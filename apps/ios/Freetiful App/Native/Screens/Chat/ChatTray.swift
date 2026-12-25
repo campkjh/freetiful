@@ -44,8 +44,12 @@ struct ChatTray: View {
             .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
         }
         .scrollClipDisabled()
+        .clipShape(SideClip())
         .accessibilityLabel("답장 추천")
     }
+
+    /// 그림자는 위아래로 살리고 옆 기둥 밑으로는 넘어가지 않게
+    private struct SideClip: Shape { func path(in r: CGRect) -> Path { Path(r.insetBy(dx: 0, dy: -24)) } }
 
     // MARK: 검색 이동
 
