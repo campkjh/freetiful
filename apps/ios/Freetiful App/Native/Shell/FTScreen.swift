@@ -167,6 +167,15 @@ final class FTScreenController: UIHostingController<AnyView> {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+    /// SwiftUI 가 화면에 붙은 뒤 ← 숨김을 제 기본값(보임)으로 되돌린다 — 기둥에 ← 가 있는데 머리줄에도 하나 더 생기지 않게 우리가 정한 값만 받는다
+    private final class BarItem: UINavigationItem {
+        func hideBack(_ hidden: Bool) { super.setHidesBackButton(hidden, animated: false) }
+        override var hidesBackButton: Bool { get { super.hidesBackButton } set {} }
+        override func setHidesBackButton(_ hidesBackButton: Bool, animated: Bool) {}
+    }
+    private let barItem = BarItem()
+    override var navigationItem: UINavigationItem { barItem }
+
     /// 밀기 전에 한 번 그려 둔다 — 제목 · 단추가 전환이 끝난 뒤 뒤늦게 나타나지 않게
     func prepare(in bounds: CGRect) {
         guard bounds.width > 0 else { return }
@@ -202,7 +211,7 @@ final class FTScreenController: UIHostingController<AnyView> {
         item.backButtonTitle = bar.title.isEmpty ? nil : bar.title
         item.style = .browser          // ← 옆 왼쪽 제목
         item.backButtonDisplayMode = .minimal
-        item.hidesBackButton = bar.hidesBack || inRail
+        barItem.hideBack(bar.hidesBack || inRail)
         // ← 를 눌렀을 때 화면이 먼저 물어볼 수 있게(쓰던 글 확인 등)
         // (backAction 이 있으면 hidesBackButton 이어도 시스템 ← 가 나타난다 — 기둥에 ← 가 있을 때는 두지 않는다)
         item.backAction = model.onBack == nil || item.hidesBackButton ? nil : UIAction { [weak self] _ in
