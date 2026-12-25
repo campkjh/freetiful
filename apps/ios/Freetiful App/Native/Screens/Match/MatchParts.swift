@@ -44,7 +44,6 @@ struct MatchTitleMenu<ID: Hashable>: View {
     }
     let items: [Item]
     @Binding var selection: ID
-    var size: CGFloat = 20
 
     var body: some View {
         let current = items.first { $0.id == selection }
@@ -60,8 +59,8 @@ struct MatchTitleMenu<ID: Hashable>: View {
             .pickerStyle(.inline)
         } label: {
             HStack(spacing: 4) {
-                Text(current?.title ?? "").ft(size, .bold, .ftInk, ls: size * -0.02).lineLimit(1).contentTransition(.opacity)
-                Image(systemName: "chevron.down").font(.system(size: size * 0.6, weight: .bold)).foregroundStyle(Color.ftHint).padding(.top, 2)
+                Text(current?.title ?? "").ft(20, .bold).lineLimit(1).contentTransition(.opacity)
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.ftHint).padding(.top, 2)
             }
             .frame(height: 44)
             .contentShape(Rectangle())

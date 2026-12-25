@@ -49,11 +49,11 @@ const isMono = (svg) => {
   return Math.max(r, g, b) - Math.min(r, g, b) < 36 && Math.max(r, g, b) < 170;
 };
 
-async function emit(name, svg) {
+async function emit(name, svg, mono = isMono(svg)) {
   const dir = path.join(OUT, `${name}.imageset`);
   fs.mkdirSync(dir, { recursive: true });
   const info = { author: 'xcode', version: 1 };
-  if (isMono(svg)) {
+  if (mono) {
     fs.writeFileSync(path.join(dir, 'icon.svg'), svg.replace(/currentColor/gi, '#000000').replace(/(fill|stroke)="#[0-9a-fA-F]{3,6}"/g, '$1="#000000"'));
     fs.writeFileSync(path.join(dir, 'Contents.json'), JSON.stringify({ images: [{ idiom: 'universal', filename: 'icon.svg' }], info, properties: { 'preserves-vector-representation': true, 'template-rendering-intent': 'template' } }, null, 2));
     return 'mono';
@@ -80,7 +80,9 @@ async function emit(name, svg) {
   ];
   for (const [prefix, file] of sets) {
     const mod = loadTsx(path.join(WEB, file));
-    for (const [k, Comp] of Object.entries(mod)) {
+    for (const [key, Comp] of Object.entries(mod)) {
+      // 기본 내보내기(AiIcon.tsx)는 파일 이름으로
+      const k = key === 'default' ? path.basename(file, '.tsx') : key;
       if (typeof Comp !== 'function' && !(Comp && Comp.$$typeof)) continue;
       if (!/^[A-Z]/.test(k)) continue;
       let svg = '';
@@ -115,6 +117,13 @@ async function emit(name, svg) {
     let svg = fs.readFileSync(f, 'utf8').replace(/<\?xml[^>]*>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>/g, '').trim();
     if (!svg.startsWith('<svg')) { console.log('svg 아님', name); continue; }
     try { made[name] = await emit(name, svg); } catch (e) { console.log('건너뜀', name, String(e.message).slice(0, 60)); }
+  }
+  // 퀵매칭 아이콘(public/quick-match/icons) — 옅은 회색 한 가지 색이라 색은 앱이 입힌다. 전체를 덮는 클립 · 마스크는 걷어 낸다
+  const QM = path.join(ROOT, 'apps/web/public/quick-match/icons');
+  for (const f of files(QM).filter((x) => x.endsWith('.svg'))) {
+    const name = 'qm-' + path.basename(f, '.svg');
+    const svg = fs.readFileSync(f, 'utf8').trim().replace(/<defs>[\s\S]*?<\/defs>|<mask[\s\S]*?<\/mask>/g, '').replace(/ (clip-path|mask)="[^"]*"/g, '');
+    made[name] = await emit(name, svg, true);
   }
   const names = Object.keys(made).sort();
   fs.writeFileSync(path.join(__dirname, 'icons.txt'), names.map((n) => n + (made[n] === 'color' ? ' *' : '')).join('\n') + '\n');

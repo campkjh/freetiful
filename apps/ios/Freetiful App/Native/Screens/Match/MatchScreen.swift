@@ -13,26 +13,17 @@ struct MatchScreen: View {
     @State private var entering = true
     private static let all = "전체"
 
-    private var wide: Bool { FTLayout.shared.isWide }
-
     var body: some View {
         let every = store.visible
         let shown = filter == Self.all ? every : every.filter { $0.cards.contains { $0.status.rawValue == filter } }
         ScrollView {
-            LazyVStack(spacing: 0) {
-                if wide {
-                    Text("보낸 문의와 사회자별 진행 상태를 한눈에 확인하세요").ft(14, .regular, .ftHint)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, FT.gutter).padding(.bottom, 4)
-                }
-                content(every, shown)
-            }
-            .padding(.bottom, 28)
+            LazyVStack(spacing: 0) { content(every, shown) }.padding(.bottom, 28)
         }
         .refreshable { await store.load(force: true) }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 4 } action: { _, next in scrolled = next }
         .safeAreaInset(edge: .top, spacing: 0) {
             MatchHead(scrolled: scrolled) {
-                MatchTitleMenu(items: items(every), selection: $filter, size: wide ? 26 : 20).matchEnter(x: 0, y: 14, on: entering)
+                MatchTitleMenu(items: items(every), selection: $filter).matchEnter(x: 0, y: 14, on: entering)
             } trailing: {
                 if !(screen?.barInRail ?? false) { MatchHeadButton(icon: "ic-HeaderSearch", label: "사회자 검색") { nav.push("/search") } }
             }

@@ -55,6 +55,7 @@ co-MyTerms *
 co-Pending *
 co-Replied *
 ic-Account
+ic-Ai *
 ic-Alarm
 ic-Calendar
 ic-Camera
@@ -340,6 +341,29 @@ ms-IcPencil
 pt-EventMc *
 pt-PartnerCategory *
 pt-Pros *
+qm-back
+qm-backspace
+qm-building
+qm-calendar
+qm-call
+qm-chat
+qm-check
+qm-check-circle
+qm-church
+qm-clock
+qm-crown
+qm-diamond
+qm-heart
+qm-home
+qm-message
+qm-pin
+qm-play
+qm-refresh
+qm-smile
+qm-sparkle
+qm-star
+qm-tree
+qm-user
 tm-TossBack
 tm-TossCamera
 tm-TossChatBubble

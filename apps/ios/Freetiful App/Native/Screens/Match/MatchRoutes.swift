@@ -5,5 +5,7 @@ import SwiftUI
 enum MatchRoutes {
     static func register() {
         FTRoutes.register("/inquiries", login: true, tab: "match") { _ in MatchScreen() }
+        FTRoutes.register("/pro-dashboard/inquiries", login: true, tab: "match") { _ in RequestsScreen() }
+        FTRoutes.register("/pro-dashboard/auto-reply", login: true, tab: "match") { _ in AutoReplyScreen() }
     }
 }
