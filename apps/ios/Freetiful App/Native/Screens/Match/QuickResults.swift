@@ -3,16 +3,19 @@ import SwiftUI
 /// 매칭 결과 — 사회자 카드를 옆으로 넘기며 고른다
 struct QuickResults: View {
     let flow: QuickFlow
-    @Environment(\.ftNav) private var nav
+    /// 스크롤하지 않고 보이는 높이 · 제목 높이 — 키 작은 화면에서 카드 한 장이 통째로 들어오게 사진 높이를 맞춘다
+    @State private var seen: CGFloat = 0
+    @State private var head: CGFloat = 0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 QuickTitle(title, sub: "옆으로 넘겨 보고, 의뢰할 사회자를 눌러 선택하세요. 여러 명 선택할 수 있어요.").padding(.horizontal, 16)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
                 if flow.failed {
                     failure
                 } else {
-                    QuickRow(flow: flow, slider: flow.slider)
+                    QuickRow(flow: flow, slider: flow.slider, room: seen > 0 && head > 0 ? seen - head - 10 : 0)
                         .id(flow.rerolled)
                         .matchEnter(flow.rerolled ? 0.08 : 0.37, on: true)
                         .padding(.top, 2)
@@ -23,6 +26,7 @@ struct QuickResults: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { seen = $0 }
         .animation(.easeOut(duration: 0.16), value: flow.rerolled)
     }
 
@@ -47,16 +51,17 @@ struct QuickResults: View {
 private struct QuickRow: View {
     let flow: QuickFlow
     let slider: QuickSlider
+    let room: CGFloat
     @State private var width: CGFloat = 0
     @Environment(\.ftNav) private var nav
 
     var body: some View {
-        let list = flow.shown, picked = Set(flow.picked), card = cardWidth
+        let list = flow.shown, picked = Set(flow.picked), card = cardWidth, photo = photoHeight
         VStack(spacing: 0) {
             QuickTrack(slider: slider) {
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, p in
                     QuickSlide(slider: slider, index: i) {
-                        QuickCard(pro: p, on: picked.contains(p.id), width: card) { press(i, p.id) } open: { open(p) }.equatable()
+                        QuickCard(pro: p, on: picked.contains(p.id), width: card, photo: photo) { press(i, p.id) } open: { open(p) }.equatable()
                     }
                 }
             }
@@ -75,10 +80,16 @@ private struct QuickRow: View {
         .accessibilityLabel("추천 사회자 \(list.count)명")
     }
 
-    /// 키 작은 화면은 카드를 조금 줄여 이름 줄까지 첫 화면에 더 들어오게(넘치면 세로로 내려 본다)
+    /// 키 작은 화면(듀오 등)은 카드를 조금 줄인다
+    private var short: Bool { FTLayout.shared.height <= 720 }
     private var cardWidth: CGFloat {
         guard width > 0 else { return 260 }
-        return FTLayout.shared.height <= 720 ? min(width * 0.64, 260) : min(width * 0.72, 300)
+        return short ? min(width * 0.64, 260) : min(width * 0.72, 300)
+    }
+    /// 사진은 4:5 — 키 작은 화면은 카드 글(130)과 점(44)까지 한눈에 들어오게 낮춘다
+    private var photoHeight: CGFloat {
+        let full = cardWidth * 1.25
+        return short && room > 0 ? min(full, max(cardWidth * 0.86, room - 174)) : full
     }
     private func place() {
         guard width > 0 else { return }
@@ -135,16 +146,18 @@ struct QuickCard: View, Equatable {
     let pro: FTPro
     let on: Bool
     let width: CGFloat
+    /// 사진 높이
+    let photo: CGFloat
     let press: () -> Void
     let open: () -> Void
 
-    nonisolated static func == (a: QuickCard, b: QuickCard) -> Bool { a.pro == b.pro && a.on == b.on && a.width == b.width }
+    nonisolated static func == (a: QuickCard, b: QuickCard) -> Bool { a.pro == b.pro && a.on == b.on && a.width == b.width && a.photo == b.photo }
 
     var body: some View {
         FTToned(pro.photo, .portrait) { tone, learn in
             Button(action: press) { card(tone, learn) }
                 .buttonStyle(FTPress(scale: 0.97))
-                .overlay(alignment: .topLeading) { portfolio.padding(.leading, 14).padding(.top, width * 1.25 - 24 - 32) }
+                .overlay(alignment: .topLeading) { portfolio.padding(.leading, 14).padding(.top, photo - 24 - 32) }
         }
         .frame(width: width)
         .ftZoomSource("qm-\(pro.id)", radius: 28)
@@ -155,7 +168,7 @@ struct QuickCard: View, Equatable {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         return VStack(alignment: .leading, spacing: 0) {
             FTImage(pro.photo, side: 300, anchor: UnitPoint(x: 0.5, y: 0.2), fallback: "web-default-profile", onLoad: learn)
-                .frame(width: width, height: width * 1.25)
+                .frame(width: width, height: photo)
                 .mask(FTFade())
                 .overlay(alignment: .topLeading) { if pro.career > 0 { FTPhotoBadge(text: "경력 \(pro.career)년", height: 30).padding(14) } }
                 .overlay(alignment: .topTrailing) { QuickCheck(on: on, color: tone.accent).padding(14) }

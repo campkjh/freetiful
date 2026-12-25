@@ -74,18 +74,33 @@ struct PlannerScreen: View {
 
     private var skeleton: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FTSkeleton(150, 14, radius: 6)
-            FTSkeleton(nil, 46, radius: 14).padding(.top, 14)
-            FTSkeleton(170, 24, radius: 8).padding(.top, 34)
-            FTSkeleton(260, 15, radius: 6).padding(.top, 12)
-            HStack(spacing: 8) { FTSkeleton(nil, 128, radius: 18); FTSkeleton(nil, 128, radius: 18) }.padding(.top, 26)
-            FTSkeleton(nil, 52, radius: 14).padding(.top, 34)
-            FTSkeleton(nil, 52, radius: 14).padding(.top, 34)
+            bone(150, 14)
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(ft: 0xE9ECF1)).frame(height: 46).padding(.top, 14)
+            bone(170, 24).padding(.top, 32)
+            bone(250, 15).padding(.top, 12)
+            HStack(spacing: 8) {
+                ForEach(0..<2, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: 9) { FTSkeleton(92, 16, radius: 6); FTSkeleton(108, 12, radius: 6); FTSkeleton(80, 18, radius: 6) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14).padding(.vertical, 18)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+            }
+            .padding(.top, 28)
+            ForEach(0..<3, id: \.self) { _ in
+                bone(64, 14).padding(.top, 26)
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white).frame(height: 52).padding(.top, 8)
+            }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: 560)
         .padding(.horizontal, 20).padding(.top, 18)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("불러오는 중…")
+    }
+    /// 회색 바탕에 바로 놓이는 글 줄 — 흰 바탕에 맞춘 뼈대 색은 여기서 안 보여 한 단계 짙게
+    private func bone(_ width: CGFloat, _ height: CGFloat) -> some View {
+        FTSkeleton(width, height, radius: 6).colorMultiply(Color(ft: 0xEEF1F6))
     }
 }
 
