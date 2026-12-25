@@ -68,7 +68,7 @@ struct WsField: View {
     @ViewBuilder private var date: some View {
         HStack(spacing: 8) {
             if let day = CalDay(text) {
-                pick(day.full, "날짜") { CalPick.date(day) { put($0.ymd + (text.count > 10 ? String(text.dropFirst(10)) : "")) } }
+                pick(day.full, "날짜", short: "\(day.parts.y). \(day.parts.m). \(day.parts.d).(\(CalDate.dow[day.dow]))") { CalPick.date(day) { put($0.ymd + (text.count > 10 ? String(text.dropFirst(10)) : "")) } }
                 if text.count > 10 { pick(WsText.time(String(text.dropFirst(11).prefix(5))) ?? "", "시각") { CalPick.time(String(text.dropFirst(11).prefix(5))) { if let t = $0 { put(day.ymd + "T" + t) } } }.fixedSize() }
             } else if text.isEmpty {
                 pick(nil, "날짜") { CalPick.date(.today) { put($0.ymd) } }
@@ -91,17 +91,21 @@ struct WsField: View {
         }
         .buttonStyle(FTPress(scale: 0.96)).accessibilityLabel("\(label) 지우기").transition(.opacity)
     }
-    private func pick(_ value: String?, _ what: String, action: @escaping () -> Void) -> some View {
+    /// short = 자리가 좁을 때(날짜 옆에 시각까지 있을 때) 쓸 짧은 글
+    private func pick(_ value: String?, _ what: String, short: String? = nil, action: @escaping () -> Void) -> some View {
         Button {
             FTHaptic.tap()
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             action()
         } label: {
+            let words = { (s: String) in Text(s).ft(16, value == nil ? .regular : .medium, value == nil ? .ftMute : .ftInk, ls: -0.3).lineLimit(1) }
             HStack(spacing: 8) {
-                Text(value ?? (what == "시각" ? "시간을 골라 주세요" : "날짜를 골라 주세요")).ft(16, value == nil ? .regular : .medium, value == nil ? .ftMute : .ftInk, ls: -0.3).lineLimit(1).minimumScaleFactor(0.85)
+                if let value, let short { ViewThatFits(in: .horizontal) { words(value); words(short); words(short).minimumScaleFactor(0.75) } } else {
+                    words(value ?? (what == "시각" ? "시간을 골라 주세요" : "날짜를 골라 주세요")).minimumScaleFactor(0.85)
+                }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 16).frame(height: 52)
+            .padding(.horizontal, 14).frame(height: 52)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(missing ? Color.ftRed : .ftLine, lineWidth: 1.5))
         }

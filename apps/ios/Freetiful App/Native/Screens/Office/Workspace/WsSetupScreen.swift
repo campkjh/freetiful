@@ -54,7 +54,7 @@ struct WsSetupScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(connected ? "업무용 구글 계정 연결됨" : "아직 연결 전이에요").ft(16, .bold, .ftInk, ls: -0.3)
                     Text(connected ? [bridge.email, WsText.ago(data?.bridge.checked_at.date).map { "\($0) 확인" }].compactMap { $0 }.joined(separator: " · ") : "아래 4단계를 한 번만 하면 돼요(PC 권장)")
-                        .ft(13, .regular, .ftHint).lineLimit(1)
+                        .ft(13, .regular, .ftHint).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if connected { WsChip(title: steps ? "접기" : "다시 연결") { withAnimation(.ftOut(0.3)) { steps.toggle() } } }

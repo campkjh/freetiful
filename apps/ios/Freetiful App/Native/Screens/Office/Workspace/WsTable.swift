@@ -55,8 +55,10 @@ final class WsTableHost: NSObject, UICollectionViewDataSource, UICollectionViewD
         func wide(_ s: String, _ f: UIFont) -> CGFloat { (String(s.prefix(40)) as NSString).size(withAttributes: [.font: f]).width }
         let columns = max(t.sheet.headers.count, t.rows.prefix(60).map(\.cells.count).max() ?? 0, 1)
         return [44] + (0..<columns).map { c in
-            let most = t.rows.prefix(60).map { wide($0.trimmed(c), body) }.max() ?? 0
-            return min(c == titleCol ? 168 : 200, max(64, wide(t.sheet.title(c), head) + 26, most + 26)).rounded(.up)
+            // 상태는 알약(12.5 굵게 + 안쪽 18 + 바깥 16)으로 그린다
+            let pill = t.sheet.kinds[c] == .status
+            let most = t.rows.prefix(60).map { wide($0.trimmed(c), pill ? head : body) }.max() ?? 0
+            return min(c == titleCol ? 168 : 200, max(64, wide(t.sheet.title(c), head) + 26, most + (pill ? 37 : 26))).rounded(.up)
         }
     }
 
@@ -83,10 +85,23 @@ final class WsTableHost: NSObject, UICollectionViewDataSource, UICollectionViewD
 /// 줄 = 섹션, 칸 = 아이템. 첫 섹션(머리글) · 첫 칸(줄 번호) · 제목 칸이 붙는다
 private final class WsTableLayout: UICollectionViewLayout {
     static let head: CGFloat = 38, line: CGFloat = 48
-    var widths: [CGFloat] = [] { didSet { xs = widths.reduce(into: [0]) { $0.append($0.last! + $1) } } }
+    /// 글 길이에 맞춘 너비. 표가 화면보다 좁으면 줄 번호만 빼고 고르게 넓혀 오른쪽이 비지 않게 한다
+    var widths: [CGFloat] = [] { didSet { fit() } }
     var count = 0
     var stick: Int?
-    private var xs: [CGFloat] = [0]
+    private var shown: [CGFloat] = [], xs: [CGFloat] = [0], room: CGFloat = 0
+
+    private func fit() {
+        let number = widths.first ?? 0, rest = widths.reduce(0, +) - number
+        let k = rest > 0 && number + rest < room ? (room - number) / rest : 1
+        shown = widths.enumerated().map { $0 == 0 ? $1 : $1 * k }
+        xs = shown.reduce(into: [0]) { $0.append($0.last! + $1) }
+    }
+    override func prepare() {
+        super.prepare()
+        let now = collectionView.map { $0.bounds.width - $0.adjustedContentInset.left - $0.adjustedContentInset.right } ?? 0
+        if now != room { room = now; fit() }
+    }
 
     override var collectionViewContentSize: CGSize { CGSize(width: xs.last ?? 0, height: Self.head + CGFloat(count) * Self.line) }
     override func shouldInvalidateLayout(forBoundsChange b: CGRect) -> Bool { true }
@@ -100,9 +115,9 @@ private final class WsTableLayout: UICollectionViewLayout {
     override func layoutAttributesForItem(at i: IndexPath) -> UICollectionViewLayoutAttributes? {
         guard let v = collectionView, widths.indices.contains(i.item) else { return nil }
         let a = UICollectionViewLayoutAttributes(forCellWith: i), at = v.contentOffset, left = max(0, at.x)
-        let x = i.item == 0 ? left : i.item == stick ? max(xs[i.item], left + widths[0]) : xs[i.item]
+        let x = i.item == 0 ? left : i.item == stick ? max(xs[i.item], left + shown[0]) : xs[i.item]
         let y = i.section == 0 ? max(0, at.y) : Self.head + CGFloat(i.section - 1) * Self.line
-        a.frame = CGRect(x: x, y: y, width: widths[i.item], height: i.section == 0 ? Self.head : Self.line)
+        a.frame = CGRect(x: x, y: y, width: shown[i.item], height: i.section == 0 ? Self.head : Self.line)
         a.zIndex = (i.section == 0 ? 4 : 0) + (i.item == 0 ? 3 : i.item == stick ? 2 : 0)
         return a
     }

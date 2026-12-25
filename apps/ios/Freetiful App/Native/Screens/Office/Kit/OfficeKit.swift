@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 import UIKit
 
 /// 사내 서버 호출 — 길은 POST /office-chat 하나, 무엇을 할지는 action 으로 가른다(웹 officeCall 과 같은 약속)
@@ -165,11 +166,11 @@ struct OfficeChipBar: View {
     }
 }
 
-/// 사내 채팅은 아직 웹 칸 그대로(톡방은 다음 묶음). 웹 안에서 '채팅' 칩을 누르면 네이티브 목록으로 돌아온다
+/// 사내 채팅은 아직 웹 칸 그대로(톡방은 다음 묶음). 웹 안에서 다른 칩이나 [바로가기]를 누르면 네이티브 칸으로 넘어온다
 struct OfficeWebPane: UIViewControllerRepresentable {
     let section: ChatOffice.Section
     let query: [String: String]
-    func makeCoordinator() -> ChatOfficePane.Watcher { ChatOfficePane.Watcher() }
+    func makeCoordinator() -> Watcher { Watcher() }
     func makeUIViewController(context: Context) -> FTWebController {
         var values = query
         values["office"] = section == .office ? "chat" : section.rawValue
@@ -178,6 +179,34 @@ struct OfficeWebPane: UIViewControllerRepresentable {
         return web
     }
     func updateUIViewController(_ c: FTWebController, context: Context) {}
+
+    /// 웹의 칸 이동은 같은 주소(/chat)에서 물음표만 바뀌어 공용 다리가 잡지 않는다 — 주소를 지켜보다 넘긴다
+    @MainActor
+    final class Watcher {
+        private var token: NSKeyValueObservation?
+        func watch(_ web: FTWebController) {
+            DispatchQueue.main.async { [weak self, weak web] in
+                guard let view = web?.view.subviews.compactMap({ $0 as? WKWebView }).first else { return }
+                self?.token = view.observe(\.url, options: [.new]) { [weak self] view, _ in
+                    MainActor.assumeIsolated {
+                        guard let self, self.token != nil, let url = view.url, url.path == "/chat" else { return }
+                        let query = OfficeLink.query(url)
+                        guard query["office"] != "chat" else { return }
+                        // 웹 화면이 이어서 주소를 정리(ws_… 지우기)해도 처음 것 하나만 넘긴다
+                        self.token = nil
+                        withAnimation(.ftSnappy) { if query["office"] == nil { ChatOffice.shared.pick(.chat) } else { ChatOffice.shared.open(query) } }
+                    }
+                }
+            }
+        }
+    }
+}
+enum OfficeLink {
+    /// 주소의 물음표 뒤 값들('+' 는 띄어쓰기)
+    static func query(_ url: URL) -> [String: String] {
+        let items = (url.query(percentEncoded: true) ?? "").split(separator: "&").map { $0.split(separator: "=", maxSplits: 1).map { $0.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? String($0) } }
+        return Dictionary(items.compactMap { $0.count == 2 ? ($0[0], $0[1]) : nil }, uniquingKeysWith: { a, _ in a })
+    }
 }
 
 /// 펼친 듀오에서 사내 칸은 칸 전체 폭을 쓴다 — 채팅 탭은 원래 [목록 | 상세] 로 나뉘므로, 이 칸이 보이는 동안만 한 칸으로 합친다
@@ -210,6 +239,13 @@ private struct OfficeWideKeeper: ViewModifier {
     private func later() { DispatchQueue.main.async { OfficeWide.take() } }
 }
 extension View {
+    /// 큰 시트(large)에 넣은 FTSheet 본문 — 내용이 짧으면 FTSheet 가 '시계 아래에서 시작하는 낮은 창'으로 보고 듀오 기둥 폭까지 써서
+    /// 오른쪽 글이 시계 밑으로 들어간다. 키를 채워 기둥 폭을 비워 두게 한다
+    @MainActor func officeTall() -> some View {
+        let clear = FTLayout.shared.railClear, height = FTNav.shared.root?.view.bounds.height ?? 0
+        return frame(minHeight: clear > 0 ? max(0, height - clear) : nil, alignment: .top)
+    }
+
     /// 펼침에서 칸 전체 폭 쓰기
     func officeFullWidth() -> some View { modifier(OfficeWideKeeper()) }
 

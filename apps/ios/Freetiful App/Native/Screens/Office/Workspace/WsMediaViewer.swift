@@ -48,7 +48,9 @@ final class WsMediaViewer: UIViewController, UIPageViewControllerDataSource, UIP
     private let pages = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 20])
     private let back = UIView(), count = UILabel(), info = UILabel(), name = UILabel()
     private let close = UIButton(type: .system), original = UIButton(type: .system)
-    private var chrome: [UIView] { [close, original, count, info, name] }
+    /// 밝은 사진이 글 밑까지 와도 읽히게 위아래에 까는 그늘
+    private let shades = [WsShade(top: true), WsShade(top: false)]
+    private var chrome: [UIView] { shades + [close, original, count, info, name] }
 
     private init(_ model: WsAlbumModel, _ index: Int) { self.model = model; self.index = index; super.init(nibName: nil, bundle: nil) }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -69,7 +71,8 @@ final class WsMediaViewer: UIViewController, UIPageViewControllerDataSource, UIP
         view.addSubview(pages.view)
         pages.didMove(toParent: self)
         pages.setViewControllers([page(index)], direction: .forward, animated: false)
-        for (label, size, weight, white) in [(count, 15, FTWeight.semibold, 1), (info, 13.5, .semibold, 0.86), (name, 12, .regular, 0.5)] as [(UILabel, CGFloat, FTWeight, CGFloat)] {
+        for v in shades { view.addSubview(v) }
+        for (label, size, weight, white) in [(count, 15, FTWeight.semibold, 1), (info, 13.5, .semibold, 0.86), (name, 12, .regular, 0.7)] as [(UILabel, CGFloat, FTWeight, CGFloat)] {
             label.font = .ft(size, weight)
             label.textColor = UIColor(white: 1, alpha: white)
             label.textAlignment = .center
@@ -114,6 +117,8 @@ final class WsMediaViewer: UIViewController, UIPageViewControllerDataSource, UIP
         original.frame = CGRect(x: safe.left + w - 12 - wide, y: top, width: wide, height: 44)
         count.frame = CGRect(x: safe.left + 64, y: top, width: max(0, w - 72 - wide - 64), height: 44)
         count.center.x = min(max(safe.left + w / 2, count.bounds.width / 2 + safe.left + 60), original.frame.minX - count.bounds.width / 2)
+        shades[0].frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: top + 76)
+        shades[1].frame = CGRect(x: 0, y: bottom - 92, width: view.bounds.width, height: view.bounds.height - bottom + 92)
         name.frame = CGRect(x: safe.left + 20, y: bottom - 24, width: w - 40, height: 16)
         info.frame = CGRect(x: safe.left + 20, y: bottom - 45, width: w - 40, height: 18)
     }
@@ -146,7 +151,7 @@ final class WsMediaViewer: UIViewController, UIPageViewControllerDataSource, UIP
         count.text = "\(index + 1) / \(model.items.count)\(model.next == nil ? "" : "+")"
         info.text = [m.when, m.weight, m.isVideo ? WsMedia.clock(m.dur) : nil].compactMap { $0 }.joined(separator: " · ")
         name.text = m.name
-        // 영상은 재생 단추 줄이 아래에 있어 글과 겹친다
+        // 영상은 화면을 누르면 재생 단추가 나온다 — 머리 · 아래 글은 숨기지 않는다
         if m.isVideo, bare { toggle() }
         view.setNeedsLayout()
     }
@@ -208,6 +213,17 @@ final class WsMediaViewer: UIViewController, UIPageViewControllerDataSource, UIP
     }
 }
 
+private final class WsShade: UIView {
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+    init(top: Bool) {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        let dark = [0.55, 0.3, 0].map { UIColor(white: 0, alpha: $0).cgColor }
+        (layer as? CAGradientLayer)?.colors = top ? dark : dark.reversed()
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+}
+
 /// 사진 한 장 — 큰 그림이 안 뜨면 작은 그림, 그다음 서버 대리
 private final class WsPhotoPage: UIViewController {
     private let item: WsMedia
@@ -260,11 +276,7 @@ private final class WsVideoPage: UIViewController {
         if let url = URL(string: item.src) { player.player = AVPlayer(url: url) }
         addChild(player)
         poster.contentMode = .scaleAspectFit
-        for v in [player.view!, poster] {
-            v.frame = view.bounds
-            v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            view.addSubview(v)
-        }
+        for v in [player.view!, poster] { view.addSubview(v) }
         player.didMove(toParent: self)
         ready = player.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] p, _ in
             guard p.isReadyForDisplay else { return }
@@ -273,6 +285,15 @@ private final class WsVideoPage: UIViewController {
         Task {
             for src in item.pictures { if let data = try? await FTImageLoader.shared.data(src), let image = UIImage(data: data) { poster.image = image; return } }
         }
+    }
+    /// 위 단추 줄과 아래 글 사이에 놓는다 — 재생 단추 줄이 겹치지 않게
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let safe = view.window?.safeAreaInsets ?? view.safeAreaInsets
+        // 펼친 듀오처럼 넓으면 영상이 시계 밑까지 커지므로 기둥 옆에서 멈춘다
+        let broad = view.bounds.width > view.bounds.height
+        let area = view.bounds.inset(by: UIEdgeInsets(top: max(safe.top, 12) + 56, left: broad ? safe.left : 0, bottom: max(safe.bottom, 14) + 54, right: broad ? safe.right : 0))
+        for v in [player.view!, poster] { v.frame = area }
     }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)

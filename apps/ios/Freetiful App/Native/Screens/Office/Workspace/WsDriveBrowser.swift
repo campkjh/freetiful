@@ -31,6 +31,7 @@ struct WsDriveBrowser: View {
                 if path.count > 2 { Text(path.map(\.title).joined(separator: " › ")).ft(12.5, .regular, .ftMute).lineLimit(1).truncationMode(.head).padding(.horizontal, 24).padding(.top, 6) }
                 list.padding(.top, 12)
             }
+            .officeTall()
         }
         .task(id: here) { await load() }
     }
@@ -69,23 +70,31 @@ struct WsDriveBrowser: View {
     @ViewBuilder private func row(_ it: Item, _ i: Int) -> some View {
         let folder = it.kind == "folder", can = media ? folder : folder || it.kind == "sheet"
         let line = HStack(spacing: 12) {
-            WsBadge(icon: folder ? "folder" : it.kind == "other" ? "file" : "excel", fg: can ? .ftPrimary : .ftHint, bg: can ? Color(ft: 0xEDF4FF) : .ftFill)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(it.title).ft(15.5, .semibold, can ? .ftInk : .ftHint, lh: 1.35, ls: -0.3).lineLimit(2).multilineTextAlignment(.leading)
-                Text(folder ? "폴더" : media ? "폴더를 골라 주세요" : it.kind == "sheet" ? "구글 시트" : it.kind == "excel" ? "엑셀 파일 — 구글 시트로 변환하면 연결돼요" : "시트가 아니에요").ft(13, .regular, .ftHint).lineLimit(1)
+            HStack(spacing: 12) {
+                WsBadge(icon: folder ? "folder" : it.kind == "other" ? "file" : "excel", fg: can ? .ftPrimary : .ftHint, bg: can ? Color(ft: 0xEDF4FF) : .ftFill)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(it.title).ft(15.5, .semibold, can ? .ftInk : .ftHint, lh: 1.35, ls: -0.3).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(folder ? "폴더" : media ? "폴더를 골라 주세요" : it.kind == "sheet" ? "구글 시트" : it.kind == "excel" ? "엑셀 파일 — 구글 시트로 변환하면 연결돼요" : "시트가 아니에요").ft(13, .regular, .ftHint).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .allowsHitTesting(false).accessibilityHidden(folder)
             if can {
                 if has(it.id) { ok("연결됨") }
                 else if covered, !folder { Text("폴더로 연결됨").ft(12.5, .semibold, .ftMute).fixedSize() }
-                else { WsChip(title: busy == it.id ? "…" : "추가", on: true) { Task { await put(it.id, it.title) } }.disabled(busy != nil) }
+                else { WsChip(title: busy == it.id ? "…" : "추가", on: true) { Task { await put(it.id, it.title) } }.disabled(busy != nil).accessibilityLabel("\(it.title) 추가") }
             }
-            if folder { OfIcon("arrowRight", 16, .ftMute) }
+            if folder { OfIcon("arrowRight", 16, .ftMute).allowsHitTesting(false) }
         }
         .padding(.horizontal, 24).padding(.vertical, 12)
+        // 줄 전체가 폴더로 들어가는 단추 — [추가]는 그 위에 따로 놓인다
+        line.background {
+            if folder {
+                Button { FTHaptic.tap(); withAnimation(.ftSnappy) { path.append(Step(id: it.id, title: it.title)) } } label: { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(FTRowPress()).accessibilityLabel("\(it.title), 폴더")
+            }
+        }
         .overlay(alignment: .top) { if i > 0 { Color(ft: 0xEEF0F3).frame(height: 1).padding(.horizontal, 24) } }
-        .contentShape(Rectangle())
-        if folder { Button { FTHaptic.tap(); withAnimation(.ftSnappy) { path.append(Step(id: it.id, title: it.title)) } } label: { line }.buttonStyle(FTRowPress()) } else { line }
     }
 
     private func load() async {
