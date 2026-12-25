@@ -11,6 +11,7 @@ enum MyRoutes {
         FTRoutes.register("/my/notifications", login: true, tab: "my") { _ in MyNotifySettingsScreen() }
         FTRoutes.register("/my/support", login: true, tab: "my") { _ in MySupportScreen() }
         FTRoutes.register("/my/terms", login: false, tab: "my") { _ in MyTermsScreen() }
+        FTRoutes.register("/terms/:slug", login: false) { MyPolicyScreen($0) }
         FTRoutes.register("/my/faq", login: false, tab: "my") { _ in MyFaqScreen() }
         FTRoutes.register("/my/announcements", login: false, tab: "my") { _ in MyNoticesScreen() }
         FTRoutes.register("/my/invite", login: true, tab: "my") { _ in MyInviteScreen() }

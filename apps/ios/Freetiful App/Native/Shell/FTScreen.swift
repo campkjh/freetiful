@@ -144,6 +144,9 @@ final class FTScreenModel {
     var scrollToTop = 0
     /// 머리 단추가 듀오 기둥으로 가 있는가 — 머리줄을 직접 그리는 화면(style: .hidden)은 이때 자기 단추를 숨긴다
     fileprivate(set) var barInRail = false
+    /// 이 화면 묶음이 스스로 갖는 아래 탭(.ftDock)
+    @ObservationIgnored var dock: FTDock? { didSet { if dock != oldValue { DispatchQueue.main.async { FTNav.shared.root?.screenChanged() } } } }
+    @ObservationIgnored var dockAction: ((String) -> Void)?
 
     func run(_ id: String) { actions[id]?() }
     func runMenu(_ id: String, _ item: FTMenuItem) { menus[id]?.first { $0.id == item.id }?.action() }
@@ -166,6 +169,15 @@ final class FTScreenController: UIHostingController<AnyView> {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// SwiftUI 가 화면에 붙은 뒤 ← 숨김을 제 기본값(보임)으로 되돌린다 — 기둥에 ← 가 있는데 머리줄에도 하나 더 생기지 않게 우리가 정한 값만 받는다
+    private final class BarItem: UINavigationItem {
+        func hideBack(_ hidden: Bool) { super.setHidesBackButton(hidden, animated: false) }
+        override var hidesBackButton: Bool { get { super.hidesBackButton } set {} }
+        override func setHidesBackButton(_ hidesBackButton: Bool, animated: Bool) {}
+    }
+    private let barItem = BarItem()
+    override var navigationItem: UINavigationItem { barItem }
 
     /// 밀기 전에 한 번 그려 둔다 — 제목 · 단추가 전환이 끝난 뒤 뒤늦게 나타나지 않게
     func prepare(in bounds: CGRect) {
@@ -202,7 +214,7 @@ final class FTScreenController: UIHostingController<AnyView> {
         item.backButtonTitle = bar.title.isEmpty ? nil : bar.title
         item.style = .browser          // ← 옆 왼쪽 제목
         item.backButtonDisplayMode = .minimal
-        item.hidesBackButton = bar.hidesBack || inRail
+        barItem.hideBack(bar.hidesBack || inRail)
         // ← 를 눌렀을 때 화면이 먼저 물어볼 수 있게(쓰던 글 확인 등)
         // (backAction 이 있으면 hidesBackButton 이어도 시스템 ← 가 나타난다 — 기둥에 ← 가 있을 때는 두지 않는다)
         item.backAction = model.onBack == nil || item.hidesBackButton ? nil : UIAction { [weak self] _ in

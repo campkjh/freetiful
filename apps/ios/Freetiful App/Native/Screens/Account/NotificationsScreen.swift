@@ -63,15 +63,15 @@ struct NotificationsScreen: View {
         let fresh = Self.groups(shown.filter { !$0.isRead }), old = Self.groups(shown.filter(\.isRead))
         ScrollViewReader { proxy in
             List {
-                title.plainRow().padding(.horizontal, 20).padding(.top, rail ? 20 : 2).padding(.bottom, 14).id("top")
+                title.padding(.horizontal, 20).padding(.top, rail ? 20 : 2).padding(.bottom, 14).column().plainRow().id("top")
                 ForEach(Array(fresh.enumerated()), id: \.element.id) { i, g in row(g, i) }
                 if !old.isEmpty {
-                    if !fresh.isEmpty { Text("지난 알림").ft(17, .bold, .ftInk).padding(.horizontal, 20).padding(.top, 32).padding(.bottom, 8).plainRow() }
+                    if !fresh.isEmpty { Text("지난 알림").ft(17, .bold, .ftInk).padding(.horizontal, 20).padding(.top, 32).padding(.bottom, 8).column().plainRow() }
                     ForEach(Array(old.enumerated()), id: \.element.id) { i, g in row(g, fresh.count + i) }
                 }
                 if !session.isLoggedIn { empty("로그인하면 알림을 볼 수 있어요", "채팅 · 견적 · 예약 소식을 놓치지 않게 알려 드려요", login: true).plainRow() }
                 else if list.value == nil, list.error != nil { FTErrorView(message: "알림을 불러오지 못했어요") { Task { await list.load(force: true) } }.frame(height: 380).plainRow() }
-                else if list.value == nil { skeleton.plainRow() }
+                else if list.value == nil { skeleton.column().plainRow() }
                 else if shown.isEmpty { empty(filter == "all" ? "새로운 알림이 없어요" : "\(now.title)이 없어요", "새 소식이 오면 여기에서 알려 드릴게요").plainRow() }
             }
             .listStyle(.plain)
@@ -135,12 +135,11 @@ struct NotificationsScreen: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, boxed ? 12 : 20).padding(.vertical, 14)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(NoticePress(unread: !n.isRead, radius: boxed ? 18 : 0))
         .padding(.horizontal, boxed ? 8 : 0).padding(.vertical, boxed ? 2 : 0)
+        .column()
         .mySlide(i, from: 0.12, step: 0.04)
         .plainRow(n.isRead || boxed ? .white : Color(ft: 0xF2F6FC))
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -233,6 +232,8 @@ private struct NoticePress: ButtonStyle {
 }
 
 private extension View {
+    /// 넓은 화면에서도 제목 · 줄 · 뼈대가 한 기둥에 선다
+    func column() -> some View { frame(maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity) }
     /// List 의 기본 여백 · 구분선 없이
     func plainRow(_ color: Color = .white) -> some View {
         listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(color)
