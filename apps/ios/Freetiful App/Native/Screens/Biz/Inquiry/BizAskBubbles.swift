@@ -87,7 +87,8 @@ struct BizAskRow: View {
                 }
                 .buttonStyle(BizAskPlain())
                 .allowsHitTesting(editable)
-                .accessibilityLabel(editable ? "\(ask.field(step).now): \(ask.answerText(step)) · \(BizAskCopy.editAria.now)" : ask.answerText(step))
+                // 사회자 답은 글 자체에 '희망 사회자:' 가 있다
+                .accessibilityLabel(editable ? "\(step == .pros ? "" : ask.field(step).now + ": ")\(ask.answerText(step)) · \(BizAskCopy.editAria.now)" : ask.answerText(step))
                 .opacity(unused ? 0.4 : 1)
                 .animation(.easeOut(duration: 0.3), value: unused)
                 .keyframeAnimator(initialValue: 1.0, trigger: ask.pulse[step] ?? 0) { view, k in view.scaleEffect(k) } keyframes: { _ in

@@ -13,7 +13,7 @@ struct BizCompleteScreen: View {
         GeometryReader { box in
             ScrollView {
                 VStack(spacing: 0) {
-                    badge(wide ? 96 : 84).padding(.bottom, wide ? 36 : 26)
+                    mark(wide ? 96 : 84).padding(.bottom, wide ? 36 : 26)
                     Text(BizCompleteCopy.title.now).ft(wide ? 36 : 28, .bold, .ftInk, lh: 1.35, ls: wide ? -1.2 : -0.8).multilineTextAlignment(.center).bizSubRise(18, 0.26).accessibilityAddTraits(.isHeader)
                     Text(BizCompleteCopy.lead.now).ft(wide ? 18 : 16, .medium, .ftInk3, lh: 1.6).multilineTextAlignment(.center).padding(.top, 10).bizSubRise(18, 0.34)
                     steps.padding(.top, wide ? 36 : 28).bizSubRise(24, 0.44)
@@ -37,7 +37,7 @@ struct BizCompleteScreen: View {
         }
     }
 
-    private func badge(_ side: CGFloat) -> some View {
+    private func mark(_ side: CGFloat) -> some View {
         Circle().fill(Color.ftBlue)
             .overlay {
                 BizCheck().trim(from: 0, to: drawn || still ? 1 : 0)

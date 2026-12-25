@@ -9,6 +9,8 @@ struct BizCompanyPage: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var place = BizCeoPlace()
     @State private var scrolled = false
+    /// 듀오 기둥의 시계 뒤로 밤 장면(맺음 · 바닥글)이 왔는가 — 그때만 시계를 흰 글자로
+    @State private var night = false
     /// 몇 장면까지 붙였나 — 화면이 밀려 들어오는 동안은 첫 장면만 그린다
     @State private var ready = 1
     private static let count = 7
@@ -34,6 +36,7 @@ struct BizCompanyPage: View {
             }
         }
         .onChange(of: tab.toTop) { withAnimation(.ftOut(0.8)) { position.scrollTo(edge: .top) } }
+        .onChange(of: night && tab.on && FTLayout.shared.hasRail) { _, on in screen?.bar.lightStatusBar = on }
     }
 
     private var page: some View {
@@ -52,6 +55,8 @@ struct BizCompanyPage: View {
         .onScrollGeometryChange(for: CGPoint.self) { CGPoint(x: $0.containerSize.width, y: $0.contentOffset.y + $0.contentInsets.top) } action: { _, v in
             place.move(v.y, width: v.x)
             if scrolled != (v.y > 4) { scrolled = v.y > 4 }
+            let dark = place.night(v.y)
+            if night != dark { night = dark }
         }
         .ignoresSafeArea(edges: .bottom)
     }
@@ -95,6 +100,11 @@ private final class BizCeoPlace {
         go?(max(0, y + dy), seconds)
     }
 
+    /// 시계 · 와이파이 높이(기둥 가림 영역 아래 끝에서 조금 위 — 머리줄 56 은 뺀다)에 남색이 닿았나
+    func night(_ y: CGFloat) -> Bool {
+        guard let first = frames[5]?.minY else { return false }
+        return y + FTLayout.shared.railClear - 30 - 56 > first + 140
+    }
     func move(_ y: CGFloat, width w: CGFloat) {
         self.y = y
         if width == 0 { width = w }

@@ -4,7 +4,8 @@ import SwiftUI
 struct BizAskScreen: View {
     @State private var ask = BizAsk.open()
     @State private var position = ScrollPosition(edge: .bottom)
-    @State private var width: CGFloat = 0
+    /// 대화 칸 폭 — 첫 그림부터 제 폭으로(0 이면 말풍선이 좁게 접혀 길어졌다 줄며 아래가 비었다)
+    @State private var width = min(680, FTLayout.shared.width - 24)
     @Environment(\.ftNav) private var nav
     @Environment(\.ftScreen) private var screen
 
@@ -14,7 +15,11 @@ struct BizAskScreen: View {
                 intro
                 talk
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { w in
+                guard abs(w - width) > 0.5 else { return }
+                width = w
+                settle()
+            }
             .frame(maxWidth: 680)
             .padding(.horizontal, 12).padding(.bottom, 16)
             .frame(maxWidth: .infinity)
@@ -42,6 +47,15 @@ struct BizAskScreen: View {
         Task {
             try? await Task.sleep(for: .milliseconds(40))   // 새로 붙은 칸 높이가 잡힌 뒤
             withAnimation(.ftOut(0.4)) { position.scrollTo(edge: .bottom) }
+        }
+    }
+    /// 접고 펴면 말풍선 줄 수가 달라진다 — 움직임 없이 맨 아래를 다시 맞춘다
+    private func settle() {
+        Task {
+            for wait in [20, 150, 350] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                position.scrollTo(edge: .bottom)
+            }
         }
     }
     private func attach() {
