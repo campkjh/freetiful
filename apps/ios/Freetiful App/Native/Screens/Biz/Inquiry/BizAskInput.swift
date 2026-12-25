@@ -70,7 +70,7 @@ struct BizAskInput: UIViewRepresentable {
         }
         func textViewDidChange(_ v: UITextView) {
             if step == .phone {
-                let neat = BizPhone.format(v.text)
+                let neat = BizAskPhone.format(v.text)
                 if neat != v.text { v.text = neat }
             }
             owner.text = v.text
@@ -155,7 +155,7 @@ extension String {
 }
 
 /// 전화번호 하이픈 — 휴대폰 010-1234-5678 · 서울 02-123-4567 · 지역 031-123-4567 · 대표번호 1588-1234. + 로 시작하면(해외) 숫자만
-enum BizPhone {
+enum BizAskPhone {
     static func format(_ raw: String) -> String {
         let s = raw.filter { ("0"..."9").contains($0) || $0 == "+" }
         if s.hasPrefix("+") { return "+" + s.filter { $0 != "+" }.prefix(15) }

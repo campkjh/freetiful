@@ -188,6 +188,70 @@ texts.ask = () => {
   ]);
 };
 
+/** 기업소개(웹 components/biz/ceo) — 인사말 문단은 형광펜 · 파란 글 조각째로 */
+texts.ceo = () => {
+  const C = web('components/biz/ceo/content.ts').raw, toss = web('components/biz/toss/content.ts').raw;
+  const { FACE, L, PEOPLE } = web('components/biz/ceo/CeoOrg.tsx', ['FACE', 'L', 'PEOPLE']).top;
+  const { KO } = web('components/biz/ceo/CeoReviewPhone.tsx', ['KO']).top;
+  const page = web(pageOf('ceo'));
+  const orb = toss.MATCH.cards.find((c) => c.orb).orb;
+  const at = (p) => p.split(' ').map((x) => parseFloat(x) / 100);
+  const face = (key) => { const f = FACE[key] || { x: 0.5, y: 0.3, s: 0.68 }; return [f.x, f.y, f.s]; };
+  const leaders = C.LEADERS.map((l) => ({ key: l.key, name: l.name, role: l.role, code: C.titleCode(l.badge), src: l.image, tone: l.tone, cut: !!l.cut }));
+  const chart = [{ id: C.ORG_CEO.badge, name: C.ORG_CEO.name, title: Object.fromEntries(['ko', 'en', 'ja', 'zh'].map((k) => [k, C.CEO_ROLE[k] === C.ORG_CEO.badge ? C.ORG_CEO.badge : `${C.ORG_CEO.badge} ${C.CEO_ROLE[k]}`])) }, ...PEOPLE].map((p) => {
+    const l = C.LEADERS.find((x) => x.badge === p.id);
+    return { id: p.id, name: p.name, title: p.title, src: l.image, cut: !!l.cut, face: face(l.key), teams: p.teams || [] };
+  });
+  const seg = (x) => (x.k ? `BizCeoSeg(${q(x.s)}, .${x.k})` : `BizCeoSeg(${q(x.s)})`);
+  save('Company/BizCeoCopy.swift', [
+    copy('BizCeoCopy', '기업소개(웹 biz/ceo · components/biz/ceo/content.ts)', {
+      name: C.CEO_NAME, role: C.CEO_ROLE, company: C.COMPANY,
+      eyebrow: C.HERO.eyebrow, title: C.HERO.title, titleFull: C.HERO.titleFull, sub: C.HERO.sub, motto: C.HERO.motto, portrait: C.HERO.portrait.lg, face: C.HERO.face, alt: C.HERO.alt, scrollHint: C.HERO.scrollHint,
+      statSuffix: C.STAT.suffix, statLabel: C.STAT.label, statChips: C.STAT.chips, statChipsLabel: C.STAT.chipsLabel, thanks: C.THANKS, tagline: C.TAGLINE,
+      valuesTitle: C.VALUES_HEAD.title, values: C.VALUES.map((v) => ({ num: v.num, title: v.title, desc: v.desc, photo: v.photo && v.photo.src, at: v.photo ? at(v.photo.pos) : undefined })), screens: C.VALUES.find((v) => v.screens).screens,
+      leadersTitle: C.LEADERS_HEAD.title, leadersSub: C.LEADERS_HEAD.sub, prev: C.LEADERS_HEAD.prev, next: C.LEADERS_HEAD.next, leaders,
+      orgTitle: C.ORG_HEAD.title, chart, caption: C.ORG_CAPTION, more: L.more, teams: L.teams, ceoMore: L.ceoMore, divisions: L.divisions,
+      closingPhoto: C.CLOSING.photo, ask: C.CLOSING.cta, links: C.CLOSING.links,
+    }),
+    copy('BizCeoOrbCopy', '폰 속 키워드 판(웹 CeoReviewPhone) — 한국어는 캡처 속 판과 같은 글, 다른 언어는 비즈 홈 판의 글', {
+      top: { ...orb.titleTop, ko: KO.titleTop }, strong: { ...orb.titleStrong, ko: KO.titleStrong }, rest: { ...orb.titleRest, ko: KO.titleRest },
+      inner: orb.orbLines.map((o, i) => ({ ...o, ko: KO.orbLines[i] })), words: orb.keywords.map((o, i) => ({ ...o, ko: [...KO.primary, ...KO.secondary][i] })),
+    }),
+    copy('BizNightCopy', '남색 바닥글(웹 toss/TossChrome BizFooter)', {
+      slogan: toss.INTRO.heroWords, links: C.FOOTER.links.map((l) => ({ label: l.label, href: l.href, external: !!l.external })),
+      name: page.find('프리티풀', 'Freetiful'), ceo: page.find('대표', 'CEO'), phone: C.FOOTER.phone, email: C.FOOTER.email, address: C.FOOTER.address,
+      lands: web('components/biz/toss/TossChrome.globe.tsx', ['LANDS']).top.LANDS.map((poly) => poly.flat()),
+    }),
+    ['/// 인사말 문단 — [문단][언어] = 글 조각', 'enum BizCeoLetterCopy {', '    static let paragraphs: [[BizLang: [BizCeoSeg]]] = [',
+      ...C.LETTER.map((p) => `        [${['ko', 'en', 'ja', 'zh'].map((k) => `.${k}: [${p[k].map(seg).join(', ')}]`).join(',\n         ')}],`), '    ]', '}', ''],
+  ]);
+};
+
+/** 채용(웹 careers) — 화면 안 글이라 소스 차례로 묶는다(제목 바로 뒤가 설명) */
+texts.careers = () => {
+  const P = web('app/(main)/careers/page.tsx', ['COMPANY']);
+  const pair = (ko) => { const i = P.texts.indexOf(P.find(ko)); return { title: P.texts[i], desc: P.texts[i + 1] }; };
+  const tone = { blue: [0xeff6ff, 0x3b82f6], rose: [0xfff1f2, 0xf43f5e], amber: [0xfffbeb, 0xf59e0b], violet: [0xf5f3ff, 0x8b5cf6], emerald: [0xecfdf5, 0x10b981], cyan: [0xecfeff, 0x06b6d4] };
+  const role = (ko, type = 'full', place = 'seoul') => ({ ...pair(ko), type, place });
+  save('Careers/CareersCopy.swift', [copy('CareersCopy', '채용(웹 careers)', {
+    menuCulture: P.find('문화', 'Culture'), menuPositions: P.find('채용공고', 'Positions'), menuBenefits: P.find('복지', 'Benefits'), apply: P.find('지원하기', 'Apply'), about: P.find('회사소개', 'About'), home: P.find('홈으로'),
+    title: P.find('소중한 순간을'), lead: P.find('전국 1,000여 명의'), seePositions: P.find('채용공고 보기'), seeCulture: P.find('우리 문화'),
+    valuesTitle: P.find('프리티풀이\n일하는'), values: ['신뢰를 설계', '고객의 순간', '함께 성장합니다', '빠르게 실행'].map(pair),
+    positionsTitle: P.find('채용 중인'), full: P.find('정규직', 'Full-time'), intern: P.find('정규직/인턴'), seoul: P.find('서울', 'Seoul'), remote: P.find('서울/리모트'),
+    teams: [
+      { name: P.find('개발', 'Engineering'), icon: 'lu-Code', color: tone.blue, roles: [role('프론트엔드'), role('백엔드'), role('AI/ML', 'full', 'remote')] },
+      { name: P.find('마케팅', 'Marketing'), icon: 'lu-Megaphone', color: tone.rose, roles: [role('그로스'), role('콘텐츠', 'intern')] },
+      { name: P.find('디자인', 'Design'), icon: 'lu-Palette', color: tone.violet, roles: [role('프로덕트')] },
+      { name: P.find('운영', 'Operations'), icon: 'lu-Headphones', color: tone.emerald, roles: [role('사회자 매니저'), role('고객 경험')] },
+    ],
+    benefitsTitle: P.find('함께하면 누리는'),
+    benefits: [['유연근무제', 'lu-Clock', 'blue'], ['건강 지원', 'lu-Heart', 'rose'], ['성장 지원', 'lu-Star', 'amber'], ['최신 장비', 'lu-Zap', 'violet'], ['팀 문화', 'lu-Users', 'emerald'], ['보상 체계', 'lu-Briefcase', 'cyan']].map(([ko, icon, c]) => ({ ...pair(ko), icon, color: tone[c] })),
+    applyLead: P.find('프리티풀과 함께 성장할'), name: P.find('이름 *'), phone: P.find('연락처'), email: P.find('이메일 *'), pick: P.find('지원 포지션 선택'), other: P.find('기타 / 열린'), message: P.find('자기소개 및'),
+    submit: P.find('지원서 제출'), sending: P.find('전송 중'), after: P.find('지원서 검토 후'), missing: P.find('필수 항목을'), done: P.find('지원서가 접수'),
+    company: P.find('프리티풀', 'Freetiful'), address: P.find('서울시 중구'),
+  })]);
+};
+
 /** 상담 상대 프로필(프리티풀 f 마크) — 웹 BizBotAvatar 의 도형 그대로 */
 function mark() {
   const src = fs.readFileSync(path.join(WEB, 'components/biz/BizInquiryChat.tsx'), 'utf8');
@@ -199,6 +263,21 @@ function mark() {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'mark.svg'), `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 ${w} ${h}" fill="none"><g transform="translate(${-x} ${-y})">${paths.join('')}</g></svg>\n`);
   fs.writeFileSync(path.join(dir, 'Contents.json'), JSON.stringify({ images: [{ idiom: 'universal', filename: 'mark.svg' }], info, properties: { 'preserves-vector-representation': true } }, null, 2));
+}
+
+/** 기업소개 카드 속 폰의 상태 줄(신호 · 와이파이 · 배터리) — 웹 CeoValues StatusBar 의 도형 그대로 */
+function status() {
+  const src = fs.readFileSync(path.join(WEB, 'components/biz/ceo/CeoValues.tsx'), 'utf8');
+  const part = src.slice(src.indexOf('function StatusBar'), src.indexOf('function PhonePair'));
+  const svgs = [...part.matchAll(/<svg viewBox="0 0 (\d+) (\d+)"[^>]*>(.*?)<\/svg>/g)];
+  if (svgs.length !== 3) throw new Error('상태 줄 도형을 못 찾음');
+  svgs.forEach(([, w, h, body], i) => {
+    const name = ['bars', 'wifi', 'battery'][i], dir = path.join(SETS, `bizp-sb-${name}.imageset`);
+    const inner = body.replaceAll('strokeOpacity', 'stroke-opacity').replaceAll('fillOpacity', 'fill-opacity').replaceAll('strokeWidth', 'stroke-width').replaceAll('currentColor', '#0B0B0F');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${name}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="#0B0B0F">${inner}</svg>\n`);
+    fs.writeFileSync(path.join(dir, 'Contents.json'), JSON.stringify({ images: [{ idiom: 'universal', filename: `${name}.svg` }], info, properties: { 'preserves-vector-representation': true } }, null, 2));
+  });
 }
 
 // ───────── 로고
@@ -232,5 +311,5 @@ if (require.main === module) (async () => {
   fs.mkdirSync(SETS, { recursive: true });
   fs.writeFileSync(path.join(SETS, 'Contents.json'), JSON.stringify({ info }, null, 2));
   if (!want.length || want.includes('text')) for (const f of Object.values(texts)) f();
-  if (!want.length || want.includes('images')) { mark(); await images(); }
+  if (!want.length || want.includes('images')) { mark(); status(); await images(); }
 })();

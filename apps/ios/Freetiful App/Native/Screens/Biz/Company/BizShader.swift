@@ -1,7 +1,7 @@
 import MetalKit
 import SwiftUI
 
-/// 화면 가득 칠하는 조각 셰이더 하나(웹 CeoSilk · CeoSpace 의 WebGL 자리). 셰이더 글은 앱이 켜진 뒤 뒤쪽에서 옮긴다 —
+/// 웹 CeoSilk · CeoSpace 의 WebGL 자리 — 화면 가득 칠하는 조각 셰이더 하나. 셰이더 글은 앱이 켜진 뒤 뒤쪽에서 옮긴다 —
 /// 첫 장이 그려져야 서서히 나타나고, 그 전 · 못 그리는 기기에서는 뒤에 깐 그라데이션이 그대로 보인다
 struct BizShader {
     /// `fragment float4 bizPixel(BizOut in [[stage_in]], constant float4 *u [[buffer(0)]] …)` — 좌표는 웹처럼 왼쪽 아래가 0
@@ -14,6 +14,8 @@ struct BizShader {
     /// (그림 칸 크기, 화면 크기, 시각) → 셰이더가 읽는 값
     let values: (CGSize, CGSize, Float) -> [SIMD4<Float>]
     var table: ((MTLDevice) -> MTLTexture?)?
+    /// 점을 하나하나 찍는 그림(바닥글 지구본)이면 그 점들 — 셰이더의 `bizDot` 이 자리를 정하고, 점 사이로는 뒤가 비친다
+    var dots: (@Sendable () -> [SIMD4<Float>])?
 
     static let head = """
     #include <metal_stdlib>
@@ -45,6 +47,8 @@ final class BizShaderCanvas: MTKView, MTKViewDelegate {
     private let shader: BizShader
     private var pipeline: MTLRenderPipelineState?
     private var table: MTLTexture?
+    private var dots: MTLBuffer?
+    private var dotCount = 0
     private var time: Double
     private var last: CFTimeInterval = 0
     var run = false { didSet { if run != oldValue { sync() } } }
@@ -61,6 +65,8 @@ final class BizShaderCanvas: MTKView, MTKViewDelegate {
         enableSetNeedsDisplay = false
         isUserInteractionEnabled = false
         backgroundColor = .clear
+        isOpaque = shader.dots == nil
+        clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         alpha = 0
         delegate = self
         Task { await prepare() }
@@ -74,14 +80,25 @@ final class BizShaderCanvas: MTKView, MTKViewDelegate {
         } else {
             guard let library = try? await gpu.makeLibrary(source: BizShader.head + shader.code, options: nil) else { return }
             let plan = MTLRenderPipelineDescriptor()
-            plan.vertexFunction = library.makeFunction(name: "bizCorner")
+            plan.vertexFunction = library.makeFunction(name: shader.dots == nil ? "bizCorner" : "bizDot")
             plan.fragmentFunction = library.makeFunction(name: "bizPixel")
-            plan.colorAttachments[0].pixelFormat = .bgra8Unorm
+            let ink = plan.colorAttachments[0]!
+            ink.pixelFormat = .bgra8Unorm
+            if shader.dots != nil {
+                ink.isBlendingEnabled = true
+                ink.destinationRGBBlendFactor = .oneMinusSourceAlpha
+                ink.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+            }
             guard let made = try? await gpu.makeRenderPipelineState(descriptor: plan) else { return }
             Self.ready[shader.code] = made
             pipeline = made
         }
         table = shader.table?(gpu)
+        if let make = shader.dots {
+            let list = await Task.detached(priority: .utility, operation: make).value
+            dots = gpu.makeBuffer(bytes: list, length: MemoryLayout<SIMD4<Float>>.stride * max(1, list.count))
+            dotCount = list.count
+        }
         sync()
         if isPaused { draw() }
     }
@@ -116,7 +133,13 @@ final class BizShaderCanvas: MTKView, MTKViewDelegate {
         pen.setRenderPipelineState(pipeline)
         pen.setFragmentBytes(values, length: MemoryLayout<SIMD4<Float>>.stride * values.count, index: 0)
         if let table { pen.setFragmentTexture(table, index: 0) }
-        pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        if let dots {
+            pen.setVertexBytes(values, length: MemoryLayout<SIMD4<Float>>.stride * values.count, index: 0)
+            pen.setVertexBuffer(dots, offset: 0, index: 1)
+            pen.drawPrimitives(type: .point, vertexStart: 0, vertexCount: dotCount)
+        } else {
+            pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
         pen.endEncoding()
         buffer.present(drawable)
         buffer.commit()

@@ -267,8 +267,8 @@ final class BizAsk {
             guard !text.isEmpty else { fail(BizAskCopy.errName); return }
             answers.name = String(text.prefix(30))
         case .phone:
-            let phone = BizPhone.format(text)
-            guard BizPhone.isValid(phone) else { fail(BizAskCopy.errPhone); return }
+            let phone = BizAskPhone.format(text)
+            guard BizAskPhone.isValid(phone) else { fail(BizAskCopy.errPhone); return }
             answers.phone = phone
         default:
             guard !text.isEmpty else { fail(BizAskCopy.errMessage); return }
