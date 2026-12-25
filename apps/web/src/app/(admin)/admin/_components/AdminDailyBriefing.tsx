@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import StyleIntroCard from '@/components/pros/StyleIntroCard';
 import { adminFetch } from './adminFetch';
-import { X, RefreshCw } from './admin-icons';
+import { X } from './admin-icons';
 import { AdminAiOrb } from './AdminAiOrb';
 import { AdminAiAnnouncement } from './AdminAiAnnouncement';
 import { useAuthStore } from '@/lib/store/auth.store';
@@ -79,7 +79,7 @@ export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
     { label: '신규 가입', value: `${data.today.signups.toLocaleString('ko-KR')}명`, key: 'signups' },
   ] : [];
 
-  return createPortal(<div className="adm-ai-float">
+  return createPortal(<div className="ad3 adm-ai-float">
     <AdminAiAnnouncement key={adminScope} scope={adminScope} used={open} onOpen={() => setOpen(true)} trigger={trigger} />
     <AnimatePresence>
       {open && <motion.div ref={panel} id="admin-daily-briefing" role="dialog" aria-modal={false} aria-labelledby="admin-briefing-title" aria-busy={loading} tabIndex={-1} className="adm-ai-panel"
@@ -87,12 +87,12 @@ export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
         <header className="adm-ai-head"><div><h2 id="admin-briefing-title">오늘 하루 요약</h2><p>{data ? `${data.date.slice(5).replace('-', '월 ')}일 · ${timeLabel(data.generatedAt)} 기준` : '오늘의 운영 데이터를 살펴볼게요'}</p></div><button type="button" aria-label="오늘 요약 닫기" onClick={() => close(true)}><X size={19} /></button></header>
         <div className="adm-ai-scroll" data-lenis-prevent>
           <StyleIntroCard className="adm-ai-summary" compact title={data?.source === 'rule' ? '운영 지표 집계 요약' : 'AI가 정리한 오늘의 흐름'} waitText="매출과 의뢰 흐름을 분석하고 있어요…" loading={loading && !data} summary={data ? { summary: data.summary, keywords: [], source: data.source, reviewCount: 0 } : null} />
-          {error && <div role="status" className="adm-ai-error">{data ? '새 요약을 불러오지 못했어요. 이전 요약을 표시하고 있어요.' : '요약을 불러오지 못했어요.'}<button type="button" className="adm-btn weak sm" onClick={() => void load()} disabled={loading}><RefreshCw size={14} /> 다시 시도</button></div>}
+          {error && <div role="status" className="adm-ai-error">{data ? '새 요약을 불러오지 못했어요. 이전 요약을 표시하고 있어요.' : '요약을 불러오지 못했어요.'}<button type="button" className="ad3-hb sm" onClick={() => void load()} disabled={loading}>다시 시도</button></div>}
           {data && <div key={data.generatedAt} className="adm-ai-details">
             <dl className="adm-ai-metrics">{metrics.map((item, index) => <div key={item.key} className="style-chip" style={{ animationDelay: `${0.25 + index * 0.045}s` }}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
             <h3>확인할 흐름</h3>
             <ul className="adm-ai-insights">{data.insights.map((line, index) => <li key={index} className="style-word" style={{ animationDelay: `${0.6 + index * 0.1}s` }}>{line}</li>)}</ul>
-            <nav className="adm-ai-actions" aria-label="운영 확인"><Link href="/admin/chat-connections" onClick={() => close()}>응답 대기 {data.today.unresponded}건</Link><Link href="/admin/inquiries" onClick={() => close()}>미처리 문의 {data.pendingInquiries}건</Link><Link href="/admin/pros" onClick={() => close()}>승인 대기 {data.pendingPros}명</Link></nav>
+            <nav className="adm-ai-actions" aria-label="운영 확인"><Link href="/admin/chat-connections" onClick={() => close()}>응답 대기 {data.today.unresponded}건</Link><Link href="/admin/pros" onClick={() => close()}>승인 대기 {data.pendingPros}명</Link></nav>
           </div>}
         </div>
         <footer className="adm-ai-foot">2시간마다 갱신{data && <> · 다음 {timeLabel(data.expiresAt)}</>}<span>{data?.source === 'ai' ? 'AI 분석' : data ? '실제 수치 기반' : '한국시간 기준'}</span></footer>

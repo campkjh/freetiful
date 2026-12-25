@@ -104,6 +104,12 @@ const nextConfig = {
       { source: '/oauth/naver/callback', destination: '/auth/naver/callback', permanent: false },
       ...oauthCompatibilityRedirects('kakao'),
       ...oauthCompatibilityRedirects('naver'),
+      // (261225 사장 '안 쓰는 기능 소거') 지운 어드민 화면 — 즐겨찾기로 들어와도 어드민 홈으로
+      {
+        source: '/admin/:gone(partners|businesses|inquiries|wedding-mc-leads|banners|announcements|faqs|policies|referral-event|bookings|plan-templates|reception)/:rest*',
+        destination: '/admin',
+        permanent: false,
+      },
     ];
   },
   async rewrites() {
