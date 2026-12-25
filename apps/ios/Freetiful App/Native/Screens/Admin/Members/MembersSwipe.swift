@@ -37,7 +37,8 @@ struct MbSwipe: ViewModifier {
             .offset(x: x)
             .background(alignment: .trailing) { if x < 0 { buttons } }
             .clipped()
-            .padding(.horizontal, -16).padding(.vertical, -13)
+            // 글자 없는 빈 자리에서 밀어도 잡히게(안 그러면 누른 것으로 보고 상세가 열린다)
+            .contentShape(Rectangle())
             .gesture(MbPan(isOpen: x != 0) { move in
                 switch move {
                 case .began: from = x; if hub.open != id { hub.open = id }
@@ -45,6 +46,7 @@ struct MbSwipe: ViewModifier {
                 case .ended(let speed): settle(x < -full * 0.5 && speed < 300 || speed < -400 ? -full : 0)
                 }
             })
+            .padding(.horizontal, -16).padding(.vertical, -13)
             .onChange(of: hub.open) { _, now in if now != id, x != 0 { settle(0) } }
             .accessibilityActions { ForEach(actions) { a in Button(a.id) { a.run() } } }
     }
