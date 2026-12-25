@@ -39,8 +39,8 @@ struct OtIssueCard: View {
             }
             if canHandoff, !submitted || again {
                 HStack(spacing: 8) {
-                    FTButton("맞아요, 작업 맡기기", loading: busy) { handoff(nil) }
                     FTButton("설명 보강", .secondary, enabled: !busy) { more() }.frame(width: 104)
+                    FTButton("맞아요, 작업 맡기기", loading: busy) { handoff(nil) }
                 }
                 .padding(.top, 16)
                 if !submitted {

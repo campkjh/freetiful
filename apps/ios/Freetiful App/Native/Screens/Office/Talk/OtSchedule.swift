@@ -88,7 +88,7 @@ private struct OtScheduleWrite: View {
             if let file { attachment(file) }
             ZStack(alignment: .topLeading) {
                 if text.isEmpty { Text("예약 메시지를 입력해 주세요.").ft(17, .regular, Color(uiColor: OtColor.ph)).padding(.horizontal, 20).padding(.top, 14).allowsHitTesting(false) }
-                TextEditor(text: $text).font(.ft(17)).lineSpacing(6).foregroundStyle(Color.ftInk).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.always).focused($typing).padding(.horizontal, 15).padding(.top, 6)
+                TextEditor(text: $text).font(.ft(17)).lineSpacing(6).foregroundStyle(Color.ftInk).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.always).focused($typing).simultaneousGesture(TapGesture().onEnded { typing = true }).padding(.horizontal, 15).padding(.top, 6)
                     .accessibilityLabel("예약 메시지")
                     .onChange(of: text) { _, t in if t.utf16.count > OtLimit.text { text = (t as NSString).substring(to: OtLimit.text) } }
             }

@@ -95,7 +95,9 @@ final class OtInputBar: UIView, UITextViewDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         let r = Self.round, h = pillHeight, w = pillWidth, left = safe.left + Self.side, right = bounds.width - safe.right - Self.side, floor = Self.tall
-        // 묶음은 알약의 아랫변에 붙는다 — 크기는 그대로인 유리가 묶음 안에서 자리만 옮기면 시스템이 옛 자리 모양으로 잘라 그린다
+        // 두 줄부터는 묶음을 푼다 — 키가 다른 유리를 한 묶음에 오래 두면 시스템이 [+] · 보내기의 한쪽을 잘라 그린다. 붙고 갈라지는 일은 모두 한 줄일 때 일어난다
+        group.melts = locked || textHeight <= r
+        // 묶음은 알약의 아랫변에 붙는다 — 알약이 커져도 [+] · 보내기는 묶음 안에서 제자리다
         group.frame = CGRect(x: 0, y: Self.top + h - floor, width: bounds.width, height: floor + Self.gap + OtToolRow.height)
         plusGlass.frame = CGRect(x: left, y: floor - r, width: r, height: r)
         sendGlass.frame = CGRect(x: right - r, y: floor - r, width: r, height: r)

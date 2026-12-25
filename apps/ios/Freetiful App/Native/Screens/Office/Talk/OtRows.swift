@@ -111,7 +111,7 @@ final class OtRowBuilder {
         let list = talk.messages
         func card(_ m: OtMessage) -> OtIssue? { talk.issues[m.id].flatMap { $0.status == "dismissed" ? nil : $0 } }
         var base = Hasher()
-        base.combine(width); base.combine(term); base.combine(room.names); base.combine(room.quiet)
+        base.combine(width); base.combine(term); base.combine(room.me); base.combine(room.names); base.combine(room.quiet)
         let common = base.finalize()
         var out: [OtLine] = [], kept: [String: OtLine] = [:]
         out.reserveCapacity(list.count + 24)
