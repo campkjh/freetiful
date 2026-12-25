@@ -9,8 +9,7 @@ enum OtPreview {
     static func open(_ m: OtMessage) { open(m, among: [m]) }
     /// among = 옆으로 넘겨 볼 것들, source = 누른 그림(그 자리에서 커지며 열린다)
     static func open(_ m: OtMessage, among list: [OtMessage], from source: UIView? = nil) {
-        let views = list.filter(\.isViewable)
-        if let at = views.firstIndex(where: { $0.id == m.id }) { RmViewer.show(views, at: at, from: source) }
+        if m.isViewable { RmViewer.show(m, among: list.filter(\.isViewable), from: source) }
         else if let a = m.attachment, a.kind != .gif { file(m) }
     }
     static func file(_ m: OtMessage) { RmNav.push("/chat/office/\(m.roomId)/file", seed: m) }
@@ -123,7 +122,7 @@ final class RmFileModel {
             let url = await fetch()
             saving = false
             guard let url else { ofToast("받지 못했어요", error: true); return }
-            RmShare.present([url])
+            OtShare.show([url])
         }
     }
     func openOutside() {
@@ -202,7 +201,7 @@ struct RmFileScreen: View {
         if let model {
             RmFileFace(model: model)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.ftFill.ignoresSafeArea())
+                .rmGray()
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     HStack(spacing: FT.buttonGap) {
                         FTButton("공유 · 저장", .secondary, loading: model.saving) { model.save() }

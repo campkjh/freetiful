@@ -46,6 +46,35 @@ extension RmLine where Tail == EmptyView {
     }
 }
 
+/// 가로로 미는 줄이 접은 듀오의 기둥(시계) 밑으로 나가지 않게 — 위아래 그림자는 그대로 보인다
+private struct RmSideClip: Shape { func path(in r: CGRect) -> Path { Path(r.insetBy(dx: 0, dy: -30)) } }
+
+/// 회색 화면의 머리줄 — 글이 밑으로 지나갈 때 흰 띠가 아니라 화면과 같은 회색으로 흐려진다
+private struct RmGrayBar: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Probe { Probe() }
+    func updateUIViewController(_ c: Probe, context: Context) {}
+    final class Probe: UIViewController {
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            var screen: UIViewController = self
+            while let up = screen.parent, !(up is UINavigationController) { screen = up }
+            guard screen.parent is UINavigationController else { return }
+            let look = UINavigationBarAppearance()
+            look.configureWithDefaultBackground()
+            look.shadowColor = .clear
+            look.backgroundColor = .ftFill.withAlphaComponent(0.9)
+            look.titleTextAttributes = [.font: UIFont.ft(19, .bold), .foregroundColor: UIColor.ftInk]
+            screen.navigationItem.standardAppearance = look
+            screen.navigationItem.compactAppearance = look
+        }
+    }
+}
+extension View {
+    func rmSideClip() -> some View { scrollClipDisabled().clipShape(RmSideClip()) }
+    /// 회색 바탕 화면
+    func rmGray() -> some View { background { ZStack { Color.ftFill; RmGrayBar() }.ignoresSafeArea() } }
+}
+
 struct RmRule: View {
     var inset: CGFloat = 14
     var body: some View { Color.ftLine.frame(height: 0.5).padding(.horizontal, inset) }
@@ -72,27 +101,22 @@ struct RmBadge: View {
 
 /// 동영상 칸 그림 — 첫 장면 · 재생 표시 · 길이
 struct RmVideoThumb: View {
-    let url: String?
-    let path: String
-    var dur: Double?
+    let m: OtMessage
     var small = false
     @State private var frame: UIImage?
-    private static let frames = NSCache<NSString, UIImage>()
     var body: some View {
         Color(ft: 0x191F28)
-            .overlay { if let frame { Image(uiImage: frame).resizable().scaledToFill().transition(.opacity) } }
+            .overlay { if let shown = frame ?? m.attachment.flatMap({ OtPoster.cached($0.path) }) { Image(uiImage: shown).resizable().scaledToFill().transition(.opacity) } }
             .clipped()
             .overlay {
                 Image(systemName: "play.fill").font(.system(size: small ? 11 : 15, weight: .semibold)).foregroundStyle(.white).offset(x: small ? 0.5 : 1)
                     .frame(width: small ? 24 : 34, height: small ? 24 : 34).background(.black.opacity(0.42), in: Circle())
             }
             .overlay(alignment: .bottomTrailing) {
-                if let dur, !small { Text(OtFormat.duration(dur)).ft(11, .semibold, .white, ls: 0).padding(.horizontal, 5).frame(height: 17).background(.black.opacity(0.5), in: Capsule()).padding(5) }
+                if let dur = m.attachment.flatMap(OtPoster.duration), !small { Text(OtFormat.duration(dur)).ft(11, .semibold, .white, ls: 0).padding(.horizontal, 5).frame(height: 17).background(.black.opacity(0.5), in: Capsule()).padding(5) }
             }
-            .task(id: path) {
-                if let hit = Self.frames.object(forKey: path as NSString) { frame = hit; return }
-                guard frame == nil, let url, let got = await FTVideoFrame.of(url) else { return }
-                Self.frames.setObject(got, forKey: path as NSString)
+            .task(id: m.id) {
+                guard let a = m.attachment, OtPoster.cached(a.path) == nil, let got = await OtPoster.load(m, a) else { return }
                 withAnimation(.easeOut(duration: 0.2)) { frame = got }
             }
     }

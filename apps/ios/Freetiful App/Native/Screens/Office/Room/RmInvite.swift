@@ -81,7 +81,7 @@ struct RmInviteScreen: View {
             }
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 32).ftReadable()
         }
-        .background(Color.ftFill.ignoresSafeArea())
+        .rmGray()
         .ftBar("사내 계정", items: model.isRoot ? [FTBarItem("add", .icon("of-plus"), "사내 멤버 추가") { adding = true }] : [])
         .ftSheet(isPresented: $adding, large: true) { RmStaffAdd(model: model) }
         .task { await model.load() }

@@ -95,7 +95,7 @@ struct RmSettingsScreen: View {
             guard let j = r.j else { if !r.cancelled { ofToast(r.fail?.say("내보내지 못했어요") ?? "내보내지 못했어요", error: true) }; return }
             guard let file = RmShare.file(j.name.s ?? "대화.txt", Data(j["text"].str.utf8)) else { ofToast("저장하지 못했어요", error: true); return }
             let count = j["count"].int
-            RmShare.present([file]) { done in
+            OtShare.show([file]) { done in
                 try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
                 if done { ofToast("대화 \(count.comma)개를 저장했어요") }
             }
@@ -103,7 +103,7 @@ struct RmSettingsScreen: View {
     }
 }
 
-/// 파일 만들어 공유 창으로
+/// 공유 창에 넘길 파일 만들기
 @MainActor
 enum RmShare {
     /// 임시 자리에 그 이름 그대로 — 다 쓰면 담긴 폴더째 지운다
@@ -116,15 +116,6 @@ enum RmShare {
             try data.write(to: url)
             return url
         } catch { return nil }
-    }
-    static func present(_ items: [Any], from view: UIView? = nil, done: @escaping (Bool) -> Void = { _ in }) {
-        guard let top = FTNav.shared.top else { done(false); return }
-        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        sheet.completionWithItemsHandler = { _, ok, _, _ in done(ok) }
-        let base = view ?? top.view!
-        sheet.popoverPresentationController?.sourceView = base
-        sheet.popoverPresentationController?.sourceRect = view?.bounds ?? CGRect(x: base.bounds.midX, y: 60, width: 1, height: 1)
-        top.present(sheet, animated: true)
     }
 }
 

@@ -120,7 +120,7 @@ private struct RmFolderSheet: View {
                 FTField(nil, "폴더 이름", text: $folder, limit: 60, onSubmit: save).rmAutofocus()
                 Button { FTHaptic.tap(); remove() } label: {
                     Text(armed ? "한 번 더 누르면 목록에서 지워요" : "이 계정 목록에서 지우기").ft(14, .semibold, armed ? .ftRed : .ftHint, ls: -0.2).contentTransition(.opacity)
-                        .padding(.vertical, 8).padding(.horizontal, 4).contentShape(Rectangle())
+                        .padding(.vertical, 8).contentShape(Rectangle())
                 }
                 .buttonStyle(FTPress(scale: 0.97)).disabled(busy)
             }

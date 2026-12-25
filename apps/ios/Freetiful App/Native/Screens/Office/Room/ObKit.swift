@@ -127,6 +127,7 @@ struct RmChipRow<ID: Hashable>: View {
                 }
                 .padding(.horizontal, 16)
             }
+            .rmSideClip()
             .onChange(of: selection) { _, next in withAnimation(.ftOut(0.4)) { proxy.scrollTo(next, anchor: .center) } }
             .onAppear { proxy.scrollTo(selection, anchor: .center) }
         }

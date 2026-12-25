@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 방에서 띄우는 시트 — AI 에게 묻기 · AI 정리 · 공감한 사람 · 책갈피 · 캡처(웹 Sheets.tsx)
+/// 방에서 띄우는 시트 — AI 에게 묻기 · AI 정리 · 공감한 사람 · 책갈피(웹 Sheets.tsx)
 @MainActor
 enum OtSheets {
     static func ask(_ m: OtMessage) { FTDialog.present { close in RmAskSheet(m: m) { close(nil) } } }
@@ -15,7 +15,6 @@ enum OtSheets {
             RmBookmarksSheet(roomId: roomId) { m in close { RmNav.back(roomId, .jump(id: m.id, at: m.createdAt)) } }
         }
     }
-    static func capture(_ image: UIImage) { FTDialog.present { close in RmCaptureSheet(image: image) { close(nil) } } }
 
     fileprivate static func copy(_ text: String) {
         UIPasteboard.general.string = text
@@ -227,30 +226,5 @@ private struct RmBookmarksSheet: View {
         let r = await OfficeAPI.call("bookmarks", ["room_id": roomId], timeout: 15)
         guard !r.cancelled else { return }
         withAnimation(.ftSnappy) { if let j = r.j { list = j.messages.arr.map(OtMessage.init) } else { failed = true } }
-    }
-}
-
-private struct RmCaptureSheet: View {
-    let image: UIImage
-    let close: () -> Void
-    var body: some View {
-        FTSheet("캡처") {
-            Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.ftLine, lineWidth: 1))
-                .frame(maxHeight: max(220, (FTNav.shared.root?.view.bounds.height ?? 700) * 0.48)).frame(maxWidth: .infinity)
-                .accessibilityLabel("캡처한 말풍선")
-        } footer: {
-            HStack(spacing: FT.buttonGap) {
-                FTButton("닫기", .secondary, action: close)
-                FTButton("공유 · 저장", action: share)
-            }
-        }
-    }
-    private func share() {
-        guard let png = image.pngData(), let file = RmShare.file("사내채팅_캡처_\(Int(Date().timeIntervalSince1970 * 1000)).png", png) else { ofToast("저장하지 못했어요", error: true); return }
-        RmShare.present([file]) { done in
-            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
-            if done { ofToast("이미지를 저장했어요"); close() }
-        }
     }
 }

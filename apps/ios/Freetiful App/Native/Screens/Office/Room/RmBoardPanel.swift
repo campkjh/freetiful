@@ -96,19 +96,19 @@ struct RmBoardScreen: View {
     var body: some View {
         ScrollViewReader { scroll in
             ScrollView {
-                LazyVStack(spacing: 10) { page }
-                    .padding(.top, 4).padding(.bottom, 28).id("top")
-                    .frame(maxWidth: 720).frame(maxWidth: .infinity)
+                LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+                    Section { VStack(spacing: 0) { LazyVStack(spacing: 10) { page } }.frame(maxWidth: 720).frame(maxWidth: .infinity) } header: { tabs }
+                }
+                .padding(.bottom, 28).id("top")
             }
-            .safeAreaInset(edge: .top, spacing: 0) { tabs }
             .onChange(of: tab) { scroll.scrollTo("top", anchor: .top) }
         }
-        .background(Color.ftFill.ignoresSafeArea())
+        .rmGray()
         .ftBar("채팅 정리")
         .officeEvery(8, id: model.roomId) { await model.load() }
     }
 
-    /// 떠 있는 유리 탭 — 글이 그 밑으로 지나간다
+    /// 떠 있는 유리 탭 — 글이 그 밑으로 흐려지며 지나간다
     private var tabs: some View {
         ScrollViewReader { row in
             ScrollView(.horizontal, showsIndicators: false) {
@@ -132,7 +132,8 @@ struct RmBoardScreen: View {
                 }
                 .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 12)
             }
-            .scrollClipDisabled()
+            .rmSideClip()
+            .background { LinearGradient(stops: [.init(color: .ftFill, location: 0), .init(color: .ftFill.opacity(0.9), location: 0.72), .init(color: .ftFill.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom) }
             .onChange(of: tab) { _, next in withAnimation(.ftOut(0.4)) { row.scrollTo(next, anchor: .center) } }
             .onAppear { row.scrollTo(tab, anchor: .center) }
         }
@@ -148,7 +149,7 @@ struct RmBoardScreen: View {
             case .account: RmAccounts(model: model)
             case .issues:
                 if model.issues.isEmpty { OfEmpty("twinkle", "AI 가 짚은 이슈가 없어요", "버그제보·추가개발 글을 보내면 여기에 모여요").obCard(top: 0) }
-                ForEach(Array(model.issues.enumerated()), id: \.element.id) { i, x in RmIssueCard(issue: x, canHandOff: model.canHandOff) { await model.load() }.padding(.horizontal, 16).ftRise(rise(i), distance: 8) }
+                ForEach(Array(model.issues.enumerated()), id: \.element.id) { i, x in OtIssueCard(issue: x, canHandoff: model.canHandOff) { Task { await model.load() } }.padding(.horizontal, 16).ftRise(rise(i), distance: 8) }
             case .files:
                 if model.files.isEmpty { OfEmpty("file", "올린 파일이 없어요").obCard(top: 0) } else {
                     LazyVStack(spacing: 0) { ForEach(model.files) { m in RmFileRow(m: m) { OtPreview.open(m, among: model.files) } } }.padding(.vertical, 6).obCard(top: 0)
@@ -258,30 +259,7 @@ struct RmCategoryTag: View {
 /// 작은 움짤 — 보이는 동안만 움직인다
 struct RmGif: UIViewRepresentable {
     let src: String
-    func makeUIView(context: Context) -> Player { Player(src) }
-    func updateUIView(_ v: Player, context: Context) {}
-    static func dismantleUIView(_ v: Player, coordinator: ()) { v.stop() }
-    func sizeThatFits(_ p: ProposedViewSize, uiView: Player, context: Context) -> CGSize? { p.replacingUnspecifiedDimensions() }
-
-    final class Player: UIImageView {
-        private let src: String
-        private var data: Data?
-        private var turn = 0
-        init(_ src: String) { self.src = src; super.init(frame: .zero); contentMode = .scaleAspectFill; clipsToBounds = true }
-        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-        override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { stop() } else { play() } }
-        func stop() { turn += 1 }
-        private func play() {
-            turn += 1
-            let my = turn
-            Task { [weak self, src] in
-                guard let data = try? await FTImageLoader.shared.data(src), let self, my == turn else { return }
-                image = image ?? UIImage(data: data)
-                CGAnimateImageDataWithBlock(data as CFData, nil) { [weak self] _, frame, stop in
-                    guard let self, my == turn else { stop.pointee = true; return }
-                    image = UIImage(cgImage: frame)
-                }
-            }
-        }
-    }
+    func makeUIView(context: Context) -> OtGifView { OtGifView(frame: .zero) }
+    func updateUIView(_ v: OtGifView, context: Context) { v.show(OtGifBook.sources(src), px: 360) }
+    func sizeThatFits(_ p: ProposedViewSize, uiView: OtGifView, context: Context) -> CGSize? { p.replacingUnspecifiedDimensions() }
 }

@@ -35,7 +35,7 @@ struct RmDrawerScreen: View {
             .padding(.bottom, tab == .notion ? 90 : 24)
             .frame(maxWidth: 640).frame(maxWidth: .infinity)
         }
-        .background(Color.ftFill.ignoresSafeArea())
+        .rmGray()
         .overlay(alignment: .bottom) {
             if tab == .notion, board.board != nil { ObFloating(store: board).frame(maxWidth: 640).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
@@ -318,7 +318,7 @@ struct RmThumb: View {
     var small = false
     @State private var image: UIImage?
     var body: some View {
-        if let a = m.attachment, m.isVideo { RmVideoThumb(url: m.attachmentURL, path: a.path, dur: a.dur, small: small) } else {
+        if m.isVideo { RmVideoThumb(m: m, small: small) } else {
             Color.ftFill
                 .overlay { if let shown = image ?? hit { Image(uiImage: shown).resizable().scaledToFill().transition(.opacity) } }
                 .clipped()
@@ -336,9 +336,9 @@ struct RmThumb: View {
 /// 첨부 그림 받기 — 주소가 끝났으면 새로 받아서
 enum RmPicture {
     static func load(_ m: OtMessage, _ a: OtAttachment, px: Int) async -> UIImage? {
-        await OtPictures.shared.load(a.path, px: px) {
-            if let url = await OtSigned.url(a, m.attachmentURL) { return url }
-            return await OtSigned.renew(m)
-        }
+        let got = await OtPictures.shared.load(a.path, px: px) { if let url = await OtSigned.url(a, m.attachmentURL) { return url }; return await OtSigned.renew(m) }
+        if let got { return got }
+        guard let fresh = await OtSigned.renew(m) else { return nil }
+        return await OtPictures.shared.load(a.path, px: px) { fresh }
     }
 }
