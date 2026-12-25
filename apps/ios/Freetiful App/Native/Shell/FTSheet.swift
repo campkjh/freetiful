@@ -48,9 +48,17 @@ struct FTSheet<Content: View, Footer: View>: View {
                 .padding(.bottom, Footer.self == EmptyView.self ? 0 : 16)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0; send() }
         }
+        .ignoresSafeArea(.container, edges: free ? .horizontal : [])
         .background(Color.white.ignoresSafeArea())
     }
     private func send() { if bodyHeight > 0 { report?((bodyHeight + footerHeight).rounded(.up)) } }
+
+    /// 듀오: 시트가 기둥의 시계 · 카메라 아래에서 시작하면 기둥 폭까지 다 쓴다(오른쪽이 비어 치우쳐 보이지 않게)
+    private var free: Bool {
+        let clear = FTLayout.shared.railClear
+        guard clear > 0, let height = FTNav.shared.root?.view.bounds.height else { return false }
+        return height - 34 - bodyHeight - footerHeight >= clear - 68
+    }
 }
 
 extension FTSheet where Footer == EmptyView {

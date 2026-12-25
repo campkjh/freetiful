@@ -113,7 +113,7 @@ extension View {
                         LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14)
                         Color.white
                     }
-                    .ignoresSafeArea(edges: .bottom)
+                    .ignoresSafeArea(edges: [.bottom, .horizontal])   // 듀오 기둥 밑까지
                 }
         }
     }

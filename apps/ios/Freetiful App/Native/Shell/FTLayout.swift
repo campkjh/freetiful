@@ -18,6 +18,9 @@ final class FTLayout {
     fileprivate(set) var width: CGFloat = 393
     fileprivate(set) var height: CGFloat = 760
     fileprivate(set) var isWide = false
+    /// 기둥에서 시계 · 카메라가 차지한 아래 끝(창 좌표). 기둥이 없으면 0 — 이보다 아래에서 시작하는 시트는 기둥 폭까지 써도 된다
+    private(set) var railClear: CGFloat = 0
+    func setRailClear(_ y: CGFloat) { if abs(railClear - y) > 0.5 { railClear = y } }
 
     var hasRail: Bool { rail != nil }
     var isRoomy: Bool { width >= 600 }

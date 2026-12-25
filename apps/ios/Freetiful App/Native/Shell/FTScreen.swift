@@ -198,12 +198,14 @@ final class FTScreenController: UIHostingController<AnyView> {
         let item = navigationItem
         let inRail = FTNav.shared.root?.takesBarItems(of: self) ?? false
         if model.barInRail != inRail { model.barInRail = inRail }
-        item.title = bar.title
+        item.title = bar.style == .hidden ? nil : bar.title   // 숨긴 화면은 전환 중에도 제목이 비치지 않게
+        item.backButtonTitle = bar.title.isEmpty ? nil : bar.title
         item.style = .browser          // ← 옆 왼쪽 제목
         item.backButtonDisplayMode = .minimal
         item.hidesBackButton = bar.hidesBack || inRail
         // ← 를 눌렀을 때 화면이 먼저 물어볼 수 있게(쓰던 글 확인 등)
-        item.backAction = model.onBack == nil ? nil : UIAction { [weak self] _ in
+        // (backAction 이 있으면 hidesBackButton 이어도 시스템 ← 가 나타난다 — 기둥에 ← 가 있을 때는 두지 않는다)
+        item.backAction = model.onBack == nil || item.hidesBackButton ? nil : UIAction { [weak self] _ in
             guard let self else { return }
             if self.model.onBack?() ?? true { FTNav.shared.pop(from: self) }
         }
