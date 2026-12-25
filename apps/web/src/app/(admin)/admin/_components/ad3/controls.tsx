@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import toast from 'react-hot-toast';
 import { AdminDatePop } from '../AdminDatePop';
 import { Help } from './bits';
-import { IcCheck, IcCheckSm, IcExcel, IcMinus, IcSearch, IcX } from './icons';
+import { IcCheck, IcCheckSm, IcChev, IcExcel, IcMinus, IcSearch, IcX } from './icons';
 
 /* ─────────────────────────────────────────────────────────────
  * 조절 칸 조각 — 견본(토스 결제 화면 편집기)의 왼쪽 278 칸 그대로.
@@ -211,6 +211,20 @@ export function CtlRange({ value, onChange, presets = LIST_PRESETS, withDates = 
         </div>
       )}
     </>
+  );
+}
+
+/** 달 고르기 — ‹ 2026년 12월 › (값 = 2026-12) */
+export const thisMonth = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7);
+export const monthText = (m: string) => `${Number(m.slice(0, 4))}년 ${Number(m.slice(5, 7))}월`;
+export function CtlMonth({ value, onChange }: { value: string; onChange: (m: string) => void }) {
+  const go = (d: number) => { const [y, m] = value.split('-').map(Number); onChange(new Date(Date.UTC(y, m - 1 + d, 1)).toISOString().slice(0, 7)); };
+  return (
+    <div className="ad3-month" role="group" aria-label="달 고르기">
+      <button type="button" aria-label="이전 달" onClick={() => go(-1)}><IcChev size={16} style={{ transform: 'rotate(180deg)' }} /></button>
+      <span key={value} className="ad3-num" aria-live="polite">{monthText(value)}</span>
+      <button type="button" aria-label="다음 달" disabled={value >= thisMonth()} onClick={() => go(1)}><IcChev size={16} /></button>
+    </div>
   );
 }
 

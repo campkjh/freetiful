@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { adminConfirm } from '../adminDialog';
+import { rewriteUrl } from './hooks';
 
 /* ─────────────────────────────────────────────────────────────
  * 판 머리와 화면 사이의 길
@@ -71,7 +72,8 @@ export function useLeaveGuard(dirty: boolean) {
     // 뒤로가기 — 한 칸을 끼워 두고, 누르면 물어본 뒤 진짜로 되돌린다
     window.history.pushState({ adGuard: true }, '', window.location.href);
     const onPop = () => {
-      if (!live.current) return;
+      // 상세 판을 닫아 끼워 둔 칸으로 돌아온 것이면 아직 이 화면 안이다
+      if (!live.current || window.history.state?.adGuard) return;
       window.history.pushState({ adGuard: true }, '', window.location.href);
       void ask().then((ok) => { if (ok) { live.current = false; window.history.go(-2); } });
     };
@@ -83,8 +85,16 @@ export function useLeaveGuard(dirty: boolean) {
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('popstate', onPop);
-      // 저장을 마쳐 지킬 게 없어졌으면 끼워 둔 칸도 치운다(뒤로가기 한 번에 앞 화면으로)
-      if (!live.current && window.history.state?.adGuard) window.history.back();
+      // 저장을 마쳐 지킬 게 없어졌으면 끼워 둔 칸도 치운다(뒤로가기 한 번에 앞 화면으로). 그 사이 바뀐 주소(고른 업체 등)는 지킨다
+      if (!live.current && window.history.state?.adGuard) {
+        const { href, pathname } = window.location;
+        const keep = () => {
+          window.removeEventListener('popstate', keep, true);
+          if (window.location.pathname === pathname && window.location.href !== href) rewriteUrl(href);
+        };
+        window.addEventListener('popstate', keep, true);
+        window.history.back();
+      }
     };
   }, [dirty, router]);
 

@@ -142,7 +142,7 @@ export function Tel({ phone, children }: { phone?: string | null; children?: Rea
 
 /* ── 단추 · 스위치 ───────────────────────────────────────── */
 
-export function Hb({ tone, size, icon, busy, children, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'dark' | 'line'; size?: 'sm'; icon?: boolean; busy?: boolean }) {
+export function Hb({ tone, size, icon, busy, children, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'dark' | 'line' | 'blue'; size?: 'sm'; icon?: boolean; busy?: boolean }) {
   return (
     <button type="button" {...rest} disabled={rest.disabled || busy} className={`ad3-hb ${tone || ''} ${size || ''} ${icon ? 'icon' : ''} ${className}`}>
       {busy && <span className="ad3-spin sm" aria-hidden="true" />}
@@ -316,7 +316,7 @@ export function Modal({ open, onClose, title, sub, foot, children, size, busy }:
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       // 위에 알림창·달력이 떠 있으면 그쪽이 먼저
-      if (document.querySelector('.adm-dlg-root, .adm-datepop')) return;
+      if (document.querySelector('.ad3-dlg-root, .adm-datepop')) return;
       e.preventDefault();
       if (!busyRef.current) closeRef.current();
     };

@@ -25,6 +25,11 @@ function readUrl<T extends UrlShape>(defaults: T, from: URLSearchParams | null):
   return out as T;
 }
 const hereParams = () => new URLSearchParams(window.location.search);
+/** 지금 기록 칸의 우리 표시(상세 판이 만든 칸 · 저장 지킴이 끼워 둔 칸)를 지키며 주소만 고쳐 쓴다 */
+export function rewriteUrl(url: string) {
+  const s = window.history.state;
+  window.history.replaceState({ adPushed: !!s?.adPushed, adGuard: !!s?.adGuard }, '', url);
+}
 
 function urlOf(defaults: UrlShape, state: UrlShape) {
   const sp = hereParams();
@@ -48,17 +53,26 @@ export function useUrlState<T extends UrlShape>(defaults: T) {
   const params = useSearchParams();
   const [state, setState] = useState<T>(() => readUrl(defaults, params as unknown as URLSearchParams));
   const live = useRef(state);
+  /** 뒤로가기로 판을 닫는 중 — 도착한 주소에 다시 적을 값 */
+  const landing = useRef<T | null>(null);
   const path = useRef('');
   path.current = usePathname() || '';
 
   const follow = useCallback(() => {
     if (window.location.pathname !== path.current) return; // 다른 화면으로 떠나는 중
+    if (landing.current) {
+      // 판을 연 뒤 바꾼 거르기는 그대로 두고 판만 닫는다
+      const keep = landing.current;
+      landing.current = null;
+      rewriteUrl(urlOf(base.current, keep));
+      return;
+    }
     const next = readUrl(base.current, hereParams());
     if (Object.keys(next).every((k) => next[k] === live.current[k])) return;
     live.current = next;
     setState(next);
   }, []);
-  useEffect(() => { follow(); }, [params, follow]);
+  useEffect(() => { if (!landing.current) follow(); }, [params, follow]);
   useEffect(() => {
     window.addEventListener('popstate', follow);
     return () => window.removeEventListener('popstate', follow);
@@ -72,16 +86,94 @@ export function useUrlState<T extends UrlShape>(defaults: T) {
     const url = urlOf(base.current, next);
     // Next(14.1+) 가 자기 값(__NA 등)을 스스로 옮겨 붙인다 — 우리 표시만 넘긴다
     if (how === 'push') window.history.pushState({ adPushed: true }, '', url);
-    else window.history.replaceState({ adPushed: !!window.history.state?.adPushed }, '', url);
+    else rewriteUrl(url);
   }, []);
 
-  return [state, set] as const;
+  /** 상세 판 닫기 — 열 때 만든 뒤로가기 칸이 있으면 그 칸을 되돌리고, 없으면 주소만 지운다 */
+  const shut = useCallback((patch: Partial<T>) => {
+    if (!window.history.state?.adPushed) { set(patch); return; }
+    const next = { ...live.current, ...patch } as T;
+    live.current = next;
+    setState(next);
+    landing.current = next;
+    window.history.back();
+  }, [set]);
+
+  return [state, set, shut] as const;
 }
 
-/** 상세 판을 닫는다 — 열 때 만든 뒤로가기 칸이 있으면 그 칸을 되돌리고, 없으면 주소만 지운다 */
-export function closePushed(clear: () => void) {
-  if (window.history.state?.adPushed) window.history.back();
-  else clear();
+/**
+ * 주소의 open=ID 와 짝인 상세 판 — 줄을 누르면 열고(뒤로가기 한 칸), ↑↓ 는 그 칸 안에서 옮긴다.
+ * 거르기를 바꾸거나 지워서 목록에 없어진 줄이면 저절로 닫힌다.
+ * loose = 목록에 없는 ID 도 연다(⌘K 로 찾아온 회원 등 — 상세를 따로 불러오는 화면만). 지운 뒤에는 직접 close 를 부를 것.
+ */
+export function useOpenRow<T, U extends UrlShape & { open: string }>(
+  list: { rows: T[]; loading: boolean; stale: boolean },
+  getId: (row: T) => string,
+  [url, set, shut]: readonly [U, (patch: Partial<U>, how?: 'replace' | 'push') => void, (patch: Partial<U>) => void],
+  loose = false,
+) {
+  const { rows, loading, stale } = list;
+  const id = url.open;
+  const i = id ? rows.findIndex((r) => getId(r) === id) : -1;
+  useEffect(() => {
+    if (!loose && id && !loading && !stale && i < 0) set({ open: '' } as Partial<U>);
+  }, [loose, id, i, loading, stale, set]);
+  const open = (row: T) => set({ open: getId(row) } as Partial<U>, id ? 'replace' : 'push');
+  return {
+    id: i >= 0 || loose ? id : '',
+    row: i >= 0 ? rows[i] : null,
+    open,
+    close: () => shut({ open: '' } as Partial<U>),
+    onPrev: i > 0 ? () => open(rows[i - 1]) : null,
+    onNext: i >= 0 && i < rows.length - 1 ? () => open(rows[i + 1]) : null,
+  };
+}
+
+/**
+ * 하나 불러오기(상세 판 · 고치는 화면) — key 가 바뀌면 새로 받는다. ↑↓ 로 빠르게 넘기면 마지막 것만 부른다.
+ * key 가 null 이면 쉰다. reload() 는 지금 값을 둔 채 조용히 다시 받는다.
+ * keep = 다음 값이 올 때까지 앞 값을 보여 준다(달·기간을 바꿀 때 숫자가 0 으로 떨어졌다 오르지 않게).
+ */
+export function useAdOne<T>(key: string | null | undefined, load: (key: string) => Promise<T>, keep = false) {
+  const [got, setGot] = useState<{ key: string; v: T } | null>(null);
+  const [fail, setFail] = useState<{ key: string; e: AdminErrorInfo } | null>(null);
+  const seq = useRef(0);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const gotRef = useRef(got);
+  gotRef.current = got;
+
+  const run = useCallback(async (k: string) => {
+    const my = ++seq.current;
+    try {
+      const v = await loadRef.current(k);
+      if (my !== seq.current) return;
+      setGot({ key: k, v });
+      setFail(null);
+    } catch (e) {
+      if (my === seq.current) setFail({ key: k, e: extractAdminError(e) });
+    }
+  }, []);
+  useEffect(() => {
+    if (!key) { seq.current += 1; return; }
+    if (gotRef.current?.key === key) return;
+    const t = window.setTimeout(() => void run(key), gotRef.current ? 110 : 0);
+    return () => window.clearTimeout(t);
+  }, [key, run]);
+  useEffect(() => () => { seq.current += 1; }, []);
+
+  const fresh = !!got && got.key === key;
+  const data = got && (fresh || (keep && !!key)) ? got.v : null;
+  const error = fail && fail.key === key ? fail.e : null;
+  return {
+    data,
+    error,
+    loading: !!key && !fresh && !error,
+    reload: useCallback(async () => { if (key) await run(key); }, [key, run]),
+    /** 저장 응답 등으로 값을 바로 갈아 끼운다 */
+    put: useCallback((v: T) => { if (key) { seq.current += 1; setGot({ key, v }); setFail(null); } }, [key]),
+  };
 }
 
 /** 폭 단계 — 조절 칸을 늘 펴 둘지(wide) · 단추로 펼칠지(mid) · 아래 시트로 낼지(slim) */
@@ -107,7 +199,7 @@ export function useWidth(): AdWidth {
 
 /** 창·시트·찾기·알림창이 떠 있나 — 떠 있으면 목록 단축키를 쉰다 */
 export const adBusyOverlay = () =>
-  !!document.querySelector('.ad3-modal-root, .adm-modal-root, .adm-dlg-root, .ad3-pal-root, .ad3-sheet-root.on, .ad3-drawer-root.on, .adm-photo-viewer, .ad3-pop, .adm-datepop, .adm-pi-zoom');
+  !!document.querySelector('.ad3-modal-root, .adm-modal-root, .ad3-dlg-root, .ad3-pal-root, .ad3-sheet-root.on, .ad3-drawer-root.on, .adm-photo-viewer, .ad3-pop, .adm-datepop, .adm-pi-zoom');
 
 export function isTyping(t: EventTarget | null) {
   const el = t as HTMLElement | null;

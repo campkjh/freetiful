@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Empty, Help, Sk } from './bits';
-import { CheckBox } from './controls';
-import { useAdKeys, type AdList } from './hooks';
+import { CheckBox, Ctl, CtlChecks } from './controls';
+import { useAdKeys, useWidth, type AdList } from './hooks';
 import { IcSort, IcSortNone } from './icons';
 
 /* ─────────────────────────────────────────────────────────────
@@ -16,6 +16,8 @@ import { IcSort, IcSortNone } from './icons';
 export type Col<T> = {
   key: string;
   head?: ReactNode;
+  /** '보일 칸' 목록에 적을 이름(머리가 비었거나 다르게 부를 때) */
+  name?: string;
   help?: string;
   /** 칸 폭(px). 비우면 남는 폭을 나눠 갖는다 */
   w?: number | string;
@@ -67,6 +69,16 @@ export function Table<T>({ list, cols, getId, onOpen, openId, picks, isOff, empt
     const tr = body.current?.children[i] as HTMLElement | undefined;
     tr?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, []);
+
+  // 판이 열리면 목록 폭이 줄며 높이가 달라진다 — 자리 잡힌 뒤 고른 줄이 화면 밖이면 데려온다
+  const opened = openAt >= 0;
+  const openRow = useRef(openAt);
+  openRow.current = openAt;
+  useEffect(() => {
+    if (!opened) return;
+    const t = window.setTimeout(() => { if (openRow.current >= 0) reveal(openRow.current); }, 480);
+    return () => window.clearTimeout(t);
+  }, [opened, reveal]);
 
   useAdKeys((e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -173,6 +185,35 @@ export function Table<T>({ list, cols, getId, onOpen, openId, picks, isOff, empt
   );
 }
 
+/**
+ * 보일 칸 — 조절 칸의 체크 목록으로 표 칸을 켜고 끈다(견본의 체크 목록). 고른 것은 이 브라우저에 남는다.
+ * 첫 칸(누구)은 늘 보인다. 좁은 폭에서는 표가 스스로 접으니 묶음을 숨긴다.
+ */
+export function useCols<T>(screen: string, cols: Col<T>[]) {
+  const key = `ad3-cols:${screen}`;
+  const [off, setOff] = useState<string[]>(() => {
+    try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+  });
+  const width = useWidth();
+  const pickable = cols.slice(1);
+  const put = (on: string[]) => {
+    const next = pickable.map((c) => c.key).filter((k) => !on.includes(k));
+    setOff(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* 저장이 막힌 브라우저 */ }
+  };
+  const control = width === 'wide' ? (
+    <Ctl title="보일 칸" more={off.length > 0 && { label: '모두', onClick: () => put(pickable.map((c) => c.key)) }}>
+      <CtlChecks
+        label="표에 보일 칸"
+        values={pickable.map((c) => c.key).filter((k) => !off.includes(k))}
+        options={pickable.map((c) => ({ value: c.key, label: c.name || c.head || c.key }))}
+        onChange={put}
+      />
+    </Ctl>
+  ) : null;
+  return { cols: width === 'wide' ? cols.filter((c) => !off.includes(c.key)) : cols, control };
+}
+
 /** 표 아래 — 화면에 가까워지면 이어서 불러온다 */
 export function More({ list, unit = '건' }: { list: Pick<AdList<unknown, unknown>, 'hasMore' | 'moreLoading' | 'more' | 'rows' | 'total' | 'loading' | 'stale'>; unit?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -198,16 +239,6 @@ export function More({ list, unit = '건' }: { list: Pick<AdList<unknown, unknow
       {moreLoading ? <><span className="ad3-spin sm" aria-hidden="true" />이어서 불러오는 중</> : hasMore ? `${rows.length.toLocaleString('ko-KR')} / ${total.toLocaleString('ko-KR')}${unit}` : rows.length > 12 ? '모두 봤어요' : null}
     </div>
   );
-}
-
-/** 앞·뒤 줄로 옮기기 — 상세 판 머리의 ↑↓ */
-export function neighbors<T>(rows: T[], getId: (r: T) => string, openId: string | null | undefined, open: (r: T) => void) {
-  const i = openId ? rows.findIndex((r) => getId(r) === openId) : -1;
-  return {
-    row: i >= 0 ? rows[i] : null,
-    onPrev: i > 0 ? () => open(rows[i - 1]) : null,
-    onNext: i >= 0 && i < rows.length - 1 ? () => open(rows[i + 1]) : null,
-  };
 }
 
 /** 고른 줄 처리 막대 */
