@@ -83,10 +83,11 @@ export class AdminDailyBriefingService {
       insights: [
         previous.revenue > 0 ? `어제 같은 시각보다 완료 매출이 ${Math.abs(today.revenue - previous.revenue).toLocaleString('ko-KR')}원 ${today.revenue >= previous.revenue ? '많아요' : '적어요'}.` : '어제 같은 시각의 매출이 없어 증감률은 계산하지 않았어요.',
         today.unresponded ? `오늘 접수한 의뢰 중 응답 대기 ${today.unresponded}건을 확인해주세요.` : '오늘 접수한 의뢰에 사회자 응답 대기 건이 없어요.',
-        `미처리 비즈 문의 ${pendingInquiries}건, 승인 대기 사회자 ${pendingPros}명이 있어요.`,
+        // 비즈 문의는 메일 · 시트로만 처리한다(261225 어드민 화면을 지움) — '미처리 n건'은 지울 길이 없어 말하지 않는다
+        pendingPros ? `승인 대기 사회자 ${pendingPros}명이 있어요.` : '승인을 기다리는 사회자가 없어요.',
       ],
     };
-    const ai = await this.analyze({ today, previous, pendingInquiries, pendingPros });
+    const ai = await this.analyze({ today, previous, pendingPros });
     const report: DailyBriefing = {
       date: window.date, generatedAt: now.toISOString(), expiresAt: window.expiresAt.toISOString(),
       source: ai ? 'ai' : 'rule', ...(ai || fallback), today, previous, pendingInquiries, pendingPros,
@@ -100,7 +101,7 @@ export class AdminDailyBriefingService {
     return report;
   }
 
-  private async analyze(facts: { today: Metrics; previous: Metrics; pendingInquiries: number; pendingPros: number }) {
+  private async analyze(facts: { today: Metrics; previous: Metrics; pendingPros: number }) {
     if (!this.client) return null;
     try {
       const model = this.client.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-flash-lite-latest', generationConfig: { temperature: 0.2, maxOutputTokens: 700, responseMimeType: 'application/json' } });

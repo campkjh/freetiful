@@ -166,7 +166,8 @@ struct EmailAuthScreen: View {
         case .name:
             input(TextField("", text: auth.name, prompt: hint("이름"))).textContentType(.name).submitLabel(.next)
         case .email:
-            input(TextField("", text: auth.email, prompt: hint("example@email.com"))).textContentType(self.auth.signup ? .emailAddress : .username).keyboardType(.emailAddress)
+            // .emailAddress 로 두면 한글 자판을 쓰던 사람에게 @ 없는 한글 자판이 뜬다 — .username 은 영문(@ · .)으로 열리고 새 비밀번호 저장과도 짝이 된다
+            input(TextField("", text: auth.email, prompt: hint("example@email.com"))).textContentType(.username).keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.next)
         case .password:
             HStack(spacing: 4) {
@@ -175,6 +176,7 @@ struct EmailAuthScreen: View {
                     else { input(SecureField("", text: auth.password, prompt: hint(self.auth.signup ? "비밀번호 만들기" : "비밀번호"))) }
                 }
                 .textContentType(self.auth.signup ? .newPassword : .password)
+                .keyboardType(.asciiCapable)   // '보기'를 켜도 한글 자판으로 바뀌지 않게
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(self.auth.signup ? .done : .go)
                 Button {
@@ -189,9 +191,13 @@ struct EmailAuthScreen: View {
     private func hint(_ text: String) -> Text { Text(text).foregroundStyle(Color.ftMute) }
     private func input(_ field: some View) -> some View {
         field.font(.ft(22, .semibold)).foregroundStyle(Color.ftInk).tint(.ftBlue).focused($focused).frame(height: 32).onSubmit { next() }
-            .onChange(of: [auth.name, auth.email, auth.password]) { _, _ in
+            .onChange(of: typed) { _, _ in
                 if auth.error != nil { withAnimation(.easeOut(duration: 0.15)) { auth.error = nil; auth.conflict = false } }
             }
+    }
+    /// 이 화면에서 쓰는 칸의 값만 본다 — 셋을 다 보면, 뒤에 있던 이메일 화면이 돌아올 때 그사이 바뀐 비밀번호를 '고쳤다'로 읽어 '이미 가입된 이메일' 안내를 지웠다
+    private var typed: String {
+        (step == .name ? auth.name : step == .email ? auth.email : auth.password).trimmingCharacters(in: .whitespaces)
     }
 
     @ViewBuilder private var extras: some View {

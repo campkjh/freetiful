@@ -1,201 +1,155 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { AdminErrorPanel, extractAdminError, type AdminErrorInfo } from '../../_components/ErrorPanel';
-import { AdminInfiniteScroll, appendUniqueById } from '../../_components/AdminInfiniteScroll';
 import { adminFetch } from '../../_components/adminFetch';
-import { useAdminRefresh } from '../../_components/adminRefresh';
-import { formatKstDateTime } from '../../_components/adminEvent';
-import { AuthorCell, CommunityStats, PostDrawer, ago, notifyCommunityChanged, renameAuthorIn, useNicknameChanged, useNicknameEditor, type CAuthor } from '../../_components/communityAdmin';
-import { AdminListCard, AdminTableScroll } from '../../_components/AdminListCard';
-import { RollingNumber } from '../../_components/AdminNumber';
-import { AdminRadioGroup } from '../../_components/AdminRadioGroup';
+import { ago, Author, CommunityStats, PostDetail, renameIn, REPORT_STATUS, ReportLine, tellSaved, useCommunityNews, useNickModal, type CAuthor } from '../../_components/communityAdmin';
+import { Cell, ErrorNote, failText, Foot, Hb, num, Tag } from '../../_components/ad3/bits';
+import { Ctl, CtlRows } from '../../_components/ad3/controls';
+import { useAdList, useOpenRow, useUrlState } from '../../_components/ad3/hooks';
+import { Split } from '../../_components/ad3/split';
+import { More, Table, useCols, type Col } from '../../_components/ad3/table';
 
+/** 커뮤니티 · 신고 — 숨기기(대상 숨김 + 같은 대상 신고 함께 처리) / 그대로 두기. 처리하면 다음 신고로 넘어간다 */
 interface ReportRow {
-  id: string;
-  targetType: 'post' | 'comment';
-  reason: string;
-  detail: string | null;
-  status: string;
-  createdAt: string;
-  reporter: string;
-  postId: string | null;
-  post: { id: string; title: string; isActive: boolean } | null;
-  comment: { id: string; content: string; isActive: boolean } | null;
-  targetAuthor: CAuthor | null;
-  targetActive: boolean | null;
-  sameTargetPending: number;
+  id: string; targetType: 'post' | 'comment'; reason: string; detail: string | null; status: string; createdAt: string; reporter: string; postId: string | null;
+  post: { id: string; title: string; isActive: boolean } | null; comment: { id: string; content: string; isActive: boolean } | null;
+  targetAuthor: CAuthor | null; targetActive: boolean | null; sameTargetPending: number;
 }
-
-/** 신고 상태 — 서버 값(접수·처리·기각) */
-const STATUS: [string, string][] = [
-  ['접수', '처리 대기'],
-  ['처리', '숨김 처리'],
-  ['기각', '그대로 둠'],
-  ['all', '전체'],
+/** 주소에 남기는 값 → 서버 값 · 이름 */
+const STATUS: Array<{ value: string; server: string; label: string }> = [
+  { value: 'wait', server: '접수', label: '처리 대기' }, { value: 'hidden', server: '처리', label: '숨긴 것' }, { value: 'kept', server: '기각', label: '그대로 둔 것' }, { value: 'all', server: 'all', label: '전체' },
 ];
-const STATUS_LABEL: Record<string, string> = { 접수: '처리 대기', 처리: '숨김 처리', 기각: '그대로 둠' };
+const DEFAULTS = { status: 'wait', open: '' };
+const getId = (r: ReportRow) => r.id;
+const what = (r: ReportRow) => (r.targetType === 'comment' ? '댓글' : '글');
+const targetOf = (r: ReportRow) => (r.targetType === 'comment' ? r.comment?.id : r.post?.id) || r.id;
+const textOf = (r: ReportRow) => (r.targetType === 'comment' ? r.comment?.content || '지워진 댓글' : r.post?.title || '지워진 글');
 
-/** 커뮤니티 관리 · 신고 — 숨기기(대상 숨김 + 같은 대상 신고 일괄 처리) / 그대로 두기 */
 export default function AdminCommunityReportsPage() {
-  const [rows, setRows] = useState<ReportRow[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [status, setStatus] = useState('접수');
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [lastError, setLastError] = useState<AdminErrorInfo | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const LIMIT = 30;
-  // 닉네임 바꾸기(작성자 ✎) — 바뀌면 목록에서 이름만 제자리 갱신
-  const nick = useNicknameEditor();
-  useNicknameChanged((uid, nickname) => setRows((prev) => renameAuthorIn(prev, uid, nickname)));
+  const link = useUrlState(DEFAULTS);
+  const [url, setUrl] = link;
+  const { status } = url;
+  const list = useAdList<ReportRow>({
+    key: status,
+    getId,
+    load: async (page, limit) => {
+      const sp = new URLSearchParams({ page: String(page), limit: String(limit), status: STATUS.find((s) => s.value === status)?.server || '접수' });
+      const d = await adminFetch('GET', `/api/v1/admin/community/reports?${sp}`, undefined, { cache: false });
+      return { rows: d.data || [], total: d.total || 0 };
+    },
+  });
+  const view = useOpenRow(list, getId, link);
+  const nick = useNickModal();
+  const [busy, setBusy] = useState<string | null>(null);
+  useCommunityNews((n) => {
+    if (n.kind === 'nick') list.setRows((rows) => renameIn(rows, n.id, n.nickname));
+    if ((n.kind === 'post' && n.on !== null) || n.kind === 'comment') list.setRows((rows) => rows.map((r) => (r.targetType === n.kind && targetOf(r) === n.id ? { ...r, targetActive: n.on } : r)));
+    if (n.kind === 'post' && n.on === null) void list.refresh();
+  });
 
-  const fetchRows = async (p = 1, st = status, append = false) => {
-    if (append) setLoadingMore(true);
-    else setLoading(true);
-    setLastError(null);
+  const resolve = async (r: ReportRow, action: 'hide' | 'dismiss') => {
+    if (busy) return;
+    setBusy(r.id);
+    const same = (x: ReportRow) => x.targetType === r.targetType && targetOf(x) === targetOf(r);
     try {
-      const params = new URLSearchParams({ page: String(p), limit: String(LIMIT), status: st });
-      const data = await adminFetch('GET', `/api/v1/admin/community/reports?${params.toString()}`, undefined, { cache: false });
-      const next: ReportRow[] = data.data || [];
-      setRows((prev) => (append ? appendUniqueById(prev, next) : next));
-      setTotal(data.total || 0);
-      setPage(p);
-    } catch (e: any) {
-      const err = extractAdminError(e);
-      setLastError(err);
-      toast.error(`신고 목록 로드 실패${err.status ? ` (${err.status})` : ''}: ${err.message}`, { duration: 6000 });
+      await adminFetch('PATCH', `/api/v1/admin/community/reports/${r.id}`, { action });
+      const n = list.rows.filter((x) => same(x) && x.status === '접수').length;
+      toast.success(`${action === 'hide' ? `${what(r)}을 숨겼어요` : '그대로 뒀어요'}${n > 1 ? `. 같은 신고 ${n}건도 함께 처리했어요` : ''}`);
+      if (status === 'wait') {
+        // 이어서 다음 신고 — 처리한 줄은 목록에서 빠진다
+        const at = list.rows.findIndex((x) => x.id === r.id);
+        const next = [...list.rows.slice(at + 1), ...list.rows.slice(0, at)].find((x) => !same(x));
+        if (view.id) { if (next) view.open(next); else view.close(); }
+        list.remove(list.rows.filter(same).map(getId));
+      } else {
+        list.setRows((rows) => rows.map((x) => (same(x) ? { ...x, status: action === 'hide' ? '처리' : '기각', targetActive: action === 'hide' ? false : x.targetActive } : x)));
+      }
+      tellSaved();
+      void list.refresh();
+    } catch (e) {
+      toast.error(failText(e, '처리하지 못했어요. 잠시 뒤 다시 눌러 주세요'));
     } finally {
-      if (append) setLoadingMore(false);
-      else setLoading(false);
+      setBusy(null);
     }
   };
 
-  useEffect(() => {
-    fetchRows(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { cols, control: colControl } = useCols<ReportRow>('community-reports', [
+    {
+      key: 'target', head: '신고된 것', sk: 'two', cell: (r) => (
+        <>
+          <span className="ad3-c1 wrap2">{textOf(r)}</span>
+          <span className="ad3-c2">{[what(r), r.targetType === 'comment' && r.post?.title, r.targetAuthor == null ? '지워짐' : r.targetActive === false && '숨김'].filter(Boolean).join(' · ')}</span>
+          <span className="ad3-only"><span className="ad3-c2">{r.reason} · {ago(r.createdAt)}</span></span>
+        </>
+      ),
+    },
+    { key: 'why', head: '까닭', w: 190, p: 2, sk: 'two', cell: (r) => <><Tag sm tone={r.status === '접수' ? 'red' : 'gray'}>{r.reason}</Tag>{r.sameTargetPending > 1 && <Tag sm tone="orange">{r.sameTargetPending}건</Tag>}<span className="ad3-c2" title={r.detail || undefined}>{r.detail || '자세한 말은 없어요'}</span></> },
+    { key: 'author', head: '쓴 사람', w: 190, p: 4, sk: 'who', cell: (r) => (r.targetAuthor ? <Author a={r.targetAuthor} onRename={nick.open} /> : '—') },
+    { key: 'by', head: '신고한 사람', w: 110, p: 5, align: 'r', sk: 'two', cell: (r) => <Cell main={r.reporter} sub={ago(r.createdAt)} /> },
+    {
+      key: 'do', head: '처리', name: '처리 단추', w: 156, p: 3, align: 'r', sk: 'one', cell: (r) => (r.status !== '접수' ? <Tag sm>{REPORT_STATUS[r.status]?.[0] || r.status}</Tag> : (
+        <span className="ad3-acts r">
+          <Hb size="sm" tone="blue" disabled={!!busy || r.targetAuthor == null || r.targetActive === false} onClick={() => void resolve(r, 'hide')}>숨기기</Hb>
+          <Hb size="sm" tone="line" disabled={!!busy} onClick={() => void resolve(r, 'dismiss')}>그대로 두기</Hb>
+        </span>
+      )),
+    },
+  ] satisfies Col<ReportRow>[]);
 
-  useAdminRefresh(() => fetchRows(1));
-
-  const resolve = async (row: ReportRow, action: 'hide' | 'dismiss') => {
-    setBusyId(row.id);
-    try {
-      await adminFetch('PATCH', `/api/v1/admin/community/reports/${row.id}`, { action });
-      toast.success(action === 'hide' ? `${row.targetType === 'comment' ? '댓글' : '글'}을 숨기고 신고를 처리했어요` : '그대로 두고 신고를 닫았어요');
-      notifyCommunityChanged();
-      // 같은 대상 신고가 함께 처리되니 목록을 새로 받는다
-      fetchRows(1);
-    } catch {
-      toast.error('처리하지 못했어요');
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const hasMore = rows.length < total;
-
+  const r = view.row;
   return (
-    <div className="space-y-5">
-      <CommunityStats />
-
-      <AdminErrorPanel error={lastError} label="커뮤니티 신고" />
-
-      <AdminListCard
-        filter={<>
-          <div className="adm-toolbar">
-            <AdminRadioGroup
-              value={status}
-              options={STATUS.map(([k, label]) => ({ value: k, label }))}
-              ariaLabel="신고 상태"
-              onChange={(k) => { setStatus(k); fetchRows(1, k); }}
-            />
-            <span className="grow" />
-            <span className="adm-count">총 <b><RollingNumber value={total} /></b>건</span>
-          </div>
-        </>}
-      >
-        <AdminTableScroll>
-          <table className="adm-table">
-            <thead>
-              <tr>
-                <th>신고된 것</th>
-                <th>사유</th>
-                <th>작성자</th>
-                <th>신고</th>
-                <th className="c">처리</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                Array.from({ length: 5 }).map((_, i) => <tr key={i}><td colSpan={5}><div className="adm-skel h-[44px]" /></td></tr>)
-              ) : rows.length === 0 ? (
-                <tr><td colSpan={5} className="adm-empty">{status === '접수' ? '처리할 신고가 없어요' : '신고가 없어요'}</td></tr>
-              ) : rows.map((r) => {
-                const gone = r.targetAuthor == null;
-                return (
-                  <tr key={r.id}>
-                    <td className="adm-cmt">
-                      <span className="adm-ev-head">
-                        <span className={`adm-badge ${r.targetType === 'comment' ? '' : 'blue'}`}>{r.targetType === 'comment' ? '댓글' : '글'}</span>
-                        {r.targetActive === false && <span className="adm-badge">숨김</span>}
-                        {gone && <span className="adm-badge">지워짐</span>}
-                      </span>
-                      {r.targetType === 'comment' ? (
-                        <>
-                          <span className="adm-cmt-text">{r.comment?.content || '지워진 댓글'}</span>
-                          {r.post && <button type="button" className="adm-link-btn sub" onClick={() => setOpenId(r.post!.id)}>{r.post.title}</button>}
-                        </>
-                      ) : r.post ? (
-                        <button type="button" className="adm-link-btn" onClick={() => setOpenId(r.post!.id)}>{r.post.title}</button>
-                      ) : (
-                        <span className="adm-cmt-text">지워진 글</span>
-                      )}
-                    </td>
-                    <td className="adm-reason">
-                      <span className={`adm-badge ${r.status === '접수' ? 'red' : ''}`}>{r.reason}</span>
-                      {r.detail && <span className="adm-cell-sub adm-wrap">{r.detail}</span>}
-                      {r.sameTargetPending > 1 && <span className="adm-cell-sub">같은 {r.targetType === 'comment' ? '댓글' : '글'} 신고 {r.sameTargetPending}건</span>}
-                    </td>
-                    <td>{r.targetAuthor ? <AuthorCell a={r.targetAuthor} onRename={nick.open} /> : <span className="text-[#D1D6DB]">—</span>}</td>
-                    <td className="whitespace-nowrap">
-                      <span className="adm-cell-main">{r.reporter}</span>
-                      <span className="adm-cell-sub" title={formatKstDateTime(r.createdAt)}>{ago(r.createdAt)}</span>
-                    </td>
-                    <td className="c whitespace-nowrap">
-                      {r.status === '접수' ? (
-                        <span className="inline-flex gap-1.5">
-                          <button type="button" className="adm-btn danger sm" disabled={busyId === r.id || gone || r.targetActive === false} onClick={() => resolve(r, 'hide')}>숨기기</button>
-                          <button type="button" className="adm-btn sm" disabled={busyId === r.id} onClick={() => resolve(r, 'dismiss')}>그대로 두기</button>
-                        </span>
-                      ) : (
-                        <span className="adm-badge">{STATUS_LABEL[r.status] || r.status}</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </AdminTableScroll>
-
-        <AdminInfiniteScroll
-          hasMore={hasMore}
-          loading={loadingMore}
-          loaded={rows.length}
-          total={total}
-          onLoadMore={() => {
-            if (!hasMore || loading || loadingMore) return;
-            fetchRows(page + 1, status, true);
-          }}
+    <Split
+      viewKey={status}
+      count={list.total}
+      onReset={() => setUrl({ status: 'wait' })}
+      chips={[{ key: 's', label: STATUS.find((s) => s.value === status)?.label, onClear: status === 'wait' ? undefined : () => setUrl({ status: 'wait' }) }]}
+      controls={
+        <>
+          <Ctl title="상태" help="글이나 댓글을 숨기면 거기에 걸린 신고가 모두 함께 처리돼요."><CtlRows label="신고 상태" value={status} options={STATUS.map(({ value, label }) => ({ value, label, n: value === status && !list.loading ? num(list.total) : undefined }))} onChange={(v) => setUrl({ status: v })} /></Ctl>
+          {colControl}
+        </>
+      }
+      detailWidth={460}
+      detail={r && (
+        <PostDetail
+          rowId={r.id}
+          postId={r.post?.id}
+          focus={r.targetType === 'comment' ? r.comment?.id : null}
+          title={`신고된 ${what(r)}`}
+          onClose={view.close}
+          onPrev={view.onPrev}
+          onNext={view.onNext}
+          onRename={nick.open}
+          top={
+            <div style={{ marginBottom: 20 }}>
+              <ReportLine r={r} />
+              {r.sameTargetPending > 1 && <p className="ad3-note warn" style={{ marginTop: 10 }}>같은 {what(r)}에 신고가 {r.sameTargetPending}건 쌓였어요</p>}
+            </div>
+          }
+          foot={r.status === '접수' ? (
+            <Foot>
+              <button type="button" disabled={!!busy} onClick={() => void resolve(r, 'dismiss')}>그대로 두기</button>
+              <button type="button" className="main" disabled={!!busy || r.targetAuthor == null || r.targetActive === false} onClick={() => void resolve(r, 'hide')}>{busy === r.id ? '처리하는 중' : `${what(r)} 숨기기`}</button>
+            </Foot>
+          ) : undefined}
         />
-      </AdminListCard>
-
+      )}
+    >
+      <ErrorNote error={list.error} what="신고를" onRetry={list.reload} />
+      <CommunityStats />
+      <div className="ad3-listtop"><p className="n"><b>{num(list.total)}</b>건</p></div>
+      <Table
+        list={list}
+        cols={cols}
+        getId={getId}
+        openId={view.id}
+        onOpen={view.open}
+        rowLabel={(x) => `${what(x)} 신고 ${x.reason} ${textOf(x)}`}
+        empty={status === 'wait' ? { title: '처리할 신고가 없어요', desc: '새 신고가 오면 여기에 쌓여요', action: '지난 신고 보기', onAction: () => setUrl({ status: 'all' }) } : { title: '신고가 없어요' }}
+      />
+      <More list={list} />
       {nick.modal}
-      {openId && <PostDrawer id={openId} onClose={() => setOpenId(null)} onPostChange={() => fetchRows(1)} />}
-    </div>
+    </Split>
   );
 }
