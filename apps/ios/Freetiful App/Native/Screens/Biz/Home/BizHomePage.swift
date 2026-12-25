@@ -69,6 +69,7 @@ struct BizHomePage: View {
         case 5: BizEventsScene()
         case 6: BizScaleScene()
         case 7: BizClientsScene()
+        case 8: BizStageScene()
         default: EmptyView()
         }
     }

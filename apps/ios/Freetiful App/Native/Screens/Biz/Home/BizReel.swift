@@ -25,9 +25,9 @@ final class BizReel {
         if on { pump() } else { sharp = [:]; rough = [:]; panes.allObjects.forEach { $0.layer.contents = nil } }
     }
 
-    fileprivate func show(_ pane: BizReelPane, _ i: Int, melt: Double) {
+    fileprivate func show(_ pane: BizReelPane, _ i: Int, melt: Double, every: Bool) {
         panes.add(pane)
-        let jump = pane.index >= 0 && abs(pane.index - i) > 1
+        let jump = pane.index >= 0 && abs(pane.index - i) > (every ? 0 : 1)
         pane.index = i
         if i != at {
             at = i
@@ -94,15 +94,16 @@ final class BizReelPane: UIView {
 }
 
 private struct BizReelView: UIViewRepresentable {
-    let reel: BizReel, index: Int, melt: Double
+    let reel: BizReel, index: Int, melt: Double, every: Bool
     func makeUIView(context: Context) -> BizReelPane { BizReelPane(frame: .zero) }
-    func updateUIView(_ v: BizReelPane, context: Context) { reel.show(v, index, melt: melt) }
+    func updateUIView(_ v: BizReelPane, context: Context) { reel.show(v, index, melt: melt, every: every) }
 }
 
-/// 스크롤 자리 → 몇 번째 장. 장이 바뀔 때만 그림 층을 갈아 끼운다. melt = 훌쩍 건너뛸 때 녹아드는 시간
+/// 스크롤 자리 → 몇 번째 장. 장이 바뀔 때만 그림 층을 갈아 끼운다. melt = 훌쩍 건너뛸 때 녹아드는 시간(every = 서로 다른 사진이라 장마다)
 struct BizReelScrub: View {
     let reel: BizReel, track: BizTrack
     var melt: Double = 0
+    var every = false
     let frame: (CGFloat) -> Int
-    var body: some View { BizReelView(reel: reel, index: frame(track.rel), melt: melt).accessibilityHidden(true) }
+    var body: some View { BizReelView(reel: reel, index: frame(track.rel), melt: melt, every: every).accessibilityHidden(true) }
 }
