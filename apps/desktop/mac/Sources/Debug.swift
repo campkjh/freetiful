@@ -95,6 +95,16 @@ enum Debug {
             desk.refreshActive()
             NSApp.windows.forEach { $0.contentView?.superview?.needsDisplay = true }
             done(keyWindow?.title ?? "없음")
+        case "layers": // layers room 6 — 그 칸의 레이어 크기(깊이까지)
+            let a = arg.split(separator: " ").map(String.init)
+            var out: [String] = []
+            func walk(_ l: CALayer, _ n: Int) {
+                let nm = String(describing: type(of: l)) + (l.name.map { "(\($0))" } ?? "")
+                out.append(String(repeating: "  ", count: n) + "\(nm) \(NSStringFromRect(l.frame)) b=\(NSStringFromRect(l.bounds))" + (l.masksToBounds ? " 자름" : "") + (l.mask != nil ? " 가면 \(NSStringFromRect(l.mask!.frame))" : "") + (l.isHidden ? " 숨음" : ""))
+                if n < (Int(a.last ?? "") ?? 6) { l.sublayers?.forEach { walk($0, n + 1) } }
+            }
+            if let v = pane(a[0])?.view, let l = v.layer { walk(l, 0) }
+            done("\n" + out.joined(separator: "\n"))
         case "esc": // esc win:1111 — 그 창에 진짜 키 신호로 Esc
             let w = pane(arg)?.view.window
             for t in [NSEvent.EventType.keyDown, .keyUp] {

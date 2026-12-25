@@ -60,6 +60,7 @@ namespace FreetifulDesk
         Point _to;
         double _at;
         bool _over, _overX, _placed, _leaving;
+        const TextFormatFlags BodyFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.TextBoxControl;
 
         public ToastForm(string room, string title, string sub, string body)
         {
@@ -75,7 +76,13 @@ namespace FreetifulDesk
             AccessibleName = title + " " + sub + " " + body;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             var k = this.Scale();
-            Size = new Size((int)(344 * k), (int)(92 * k));
+            // 글이 한 줄이면 낮은 카드, 두 줄이면 높은 카드(그보다 길면 …)
+            using (var t = Tone.Font(13 * k))
+            {
+                int w = (int)(344 * k), one = TextRenderer.MeasureText("가", t, Size.Empty, BodyFlags).Height;
+                var h = TextRenderer.MeasureText(body, t, new Size(w - (int)(66 * k) - (int)(16 * k), int.MaxValue), BodyFlags).Height;
+                Size = new Size(w, (int)((h > one * 1.5 ? 92 : 72) * k));
+            }
             using (var i = App.Icon(64)) _icon = i.ToBitmap();
             Opacity = 0;
             _life.Tick += (s, e) => Drop();
@@ -150,7 +157,7 @@ namespace FreetifulDesk
                 var tw = Math.Min(room, TextRenderer.MeasureText(g, _title, b, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + 1);
                 g.Text(_title, b, Tone.T1, new Rectangle(x, y, tw, (int)(20 * k)));
                 if (_sub.Length > 0 && room - tw > 40 * k) g.Text(_sub, s, Tone.T3, new Rectangle(x + tw + (int)(6 * k), y, room - tw - (int)(6 * k), (int)(20 * k)));
-                TextRenderer.DrawText(g, _body, t, new Rectangle(x, y + (int)(23 * k), w, (int)(40 * k)), Tone.T2, TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.TextBoxControl);
+                TextRenderer.DrawText(g, _body, t, new Rectangle(x, y + (int)(23 * k), w, (int)(40 * k)), Tone.T2, BodyFlags | TextFormatFlags.EndEllipsis);
             }
             if (_over)
             {

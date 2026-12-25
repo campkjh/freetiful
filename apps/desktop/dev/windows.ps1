@@ -92,6 +92,10 @@ if (Test-Path $exe) {
   Tell $tf 'u-ceo' '다른 방 글은 알림이 떠야 해요'
   $r = Do-App 'popup', 'shot 09-notice', 'state'; Say $r; Check '다른 방 글은 알림' ($r -match 'popup → 알림 판 [1-9]' -and $r -match '안 읽음 1')
 
+  # 두 줄 넘는 글 · 여러 장 쌓이기
+  Tell $tf 'u-ceo' '긴 글은 두 줄까지 보이고 그다음은 줄임표가 나와야 해요. 이 글은 일부러 길게 쓴 견본이라 두 줄을 훌쩍 넘어가요.'; Tell $main 'u-cmo' '한 줄 글이에요'
+  Say (Do-App 'front 5555', 'wait 7000', 'shot 09-notice-two')
+
   # 스크린샷 붙여넣기(진짜 클립보드 + 진짜 Ctrl+V) → 보내기(Enter)
   $bmp = New-Object System.Drawing.Bitmap 600, 380; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::FromArgb(220, 233, 255)); $g.FillRectangle([System.Drawing.Brushes]::DodgerBlue, 60, 60, 220, 40); $g.Dispose()
   [System.Windows.Forms.Clipboard]::SetImage($bmp)
