@@ -42,7 +42,9 @@ enum FTReport {
             Task {
                 guard await FTDialog.ask("\(name)님을 차단할까요?", "차단하면 이 사용자의 글과 댓글이 보이지 않아요.\n차단은 상대에게 알려지지 않고, 마이페이지에서 해제할 수 있어요.", ok: "차단하기") else { return }
                 do {
-                    try await FTAPI.post("/community/blocks", ["userId": userId])
+                    // 서버는 부를 때마다 차단 ↔ 해제를 바꾼다 — 이미 차단한 사람이라 풀려 버렸으면 한 번 더 불러 되돌린다
+                    let j = try await FTAPI.post("/community/blocks", ["userId": userId])
+                    if j.blocked.b == false { _ = try await FTAPI.post("/community/blocks", ["userId": userId]) }
                     FTHaptic.success()
                     FTToast.show("\(name)님을 차단했어요")
                     onBlocked()

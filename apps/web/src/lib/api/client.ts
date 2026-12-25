@@ -57,8 +57,8 @@ let failedQueue: Array<{ resolve: (v: string) => void; reject: (e: unknown) => v
 
 function promptLoginForExpiredSession(error?: unknown) {
   if (typeof window === 'undefined') return;
-  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
-  if (status && status !== 401) return;
+  // 서버가 '로그인이 끝났다'고 한 것만 — 인터넷이 끊겨 갱신을 못 한 것 · 서버 오류는 로그아웃이 아니다
+  if (axios.isAxiosError(error) && error.response?.status !== 401) return;
 
   try {
     useAuthStore.getState().logout();
@@ -103,13 +103,17 @@ apiClient.interceptors.response.use(
       // Bypass apiClient to avoid recursive 401 loops
       const used = String(original.headers?.Authorization || '').replace(/^Bearer /, '');
       const { accessToken, refreshToken: newRefreshToken }: TokenPair =
-        (await nativeRefresh(used)) ?? (await axios.post(`/api/v1/auth/refresh`, { refreshToken: store.refreshToken })).data.tokens;
+        (await nativeRefresh(used)) ??
+        // 끝난 출입증도 같이 — 서버가 그 사람의 세션만 보고 바로 찾는다
+        (await axios.post(`/api/v1/auth/refresh`, { refreshToken: store.refreshToken }, { headers: { Authorization: `Bearer ${used}` } })).data.tokens;
       store.setTokens(accessToken, newRefreshToken || store.refreshToken!);
       failedQueue.forEach((q) => q.resolve(accessToken));
       original.headers.Authorization = `Bearer ${accessToken}`;
       return apiClient(original);
     } catch (e) {
       failedQueue.forEach((q) => q.reject(e));
+      // iOS 앱 안: 로그인이 끝났는지는 앱이 정한다(끝났으면 앱이 로그인 창을 띄운다) — 여기서 로그아웃하면 앱까지 풀린다
+      if ((window as unknown as { __ftNative?: { refresh?: unknown } }).__ftNative?.refresh) return Promise.reject(e);
       // 프로그램: 인터넷이 끊겨 갱신을 못 한 것은 로그아웃이 아니다(노트북을 덮었다 열 때)
       if (isDesk() && !isDeskSignedOut(e)) return Promise.reject(e);
       if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {

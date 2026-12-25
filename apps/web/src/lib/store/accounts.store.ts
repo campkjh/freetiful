@@ -123,7 +123,7 @@ async function verifyAccount(account: SavedAccount): Promise<Verified | 'expired
   let accessToken: string;
   let refreshToken: string;
   try {
-    const res = await axios.post('/api/v1/auth/refresh', { refreshToken: account.refreshToken }, { timeout: 15000 });
+    const res = await axios.post('/api/v1/auth/refresh', { refreshToken: account.refreshToken }, { timeout: 15000, headers: { Authorization: `Bearer ${account.accessToken}` } });
     const tokens = res.data?.tokens;
     if (!tokens?.accessToken) return 'expired';
     accessToken = tokens.accessToken;

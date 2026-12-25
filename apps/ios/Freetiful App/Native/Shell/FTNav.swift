@@ -57,6 +57,7 @@ final class FTNav {
 
     /// 푸시 · 링크로 들어온 주소
     func open(link raw: String) {
+        if raw.hasPrefix("freetiful://pay-return") { return }   // 카드사 앱에서 결제창으로 돌아온 것 — 보던 화면 그대로
         guard root != nil else { waiting = raw; return }
         push(raw, animated: root?.viewIfLoaded?.window != nil)
     }

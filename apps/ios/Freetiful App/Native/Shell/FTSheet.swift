@@ -18,6 +18,7 @@ struct FTSheet<Content: View, Footer: View>: View {
     }
 
     @Environment(\.ftSheetHeight) private var report
+    @Environment(\.ftSheetLarge) private var large
     @State private var bodyHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
     /// 자판이 올라오면 창도 그만큼 떠오른다
@@ -81,7 +82,7 @@ struct FTSheet<Content: View, Footer: View>: View {
     /// 듀오: 시트가 기둥의 시계 · 카메라 아래에서 시작하면 기둥 폭까지 다 쓴다(오른쪽이 비어 치우쳐 보이지 않게)
     private var free: Bool {
         let clear = FTLayout.shared.railClear
-        guard clear > 0, let height = FTNav.shared.root?.view.bounds.height else { return false }
+        guard !large, clear > 0, let height = FTNav.shared.root?.view.bounds.height else { return false }
         return height - 34 - keyboard - bodyHeight - footerHeight >= clear - 68
     }
 }
@@ -103,6 +104,8 @@ extension FTSheet where Content == EmptyView {
 extension EnvironmentValues {
     /// 시트 안쪽이 자기 높이를 알리는 길
     @Entry var ftSheetHeight: ((CGFloat) -> Void)?
+    /// 늘 화면 끝까지 올라오는 시트인가(large: true)
+    @Entry var ftSheetLarge = false
     @Entry var ftDismissSheet: () -> Void = {}
 }
 
@@ -120,6 +123,7 @@ private struct FTSheetSizer<Content: View>: View {
                 height = next
             }
             .environment(\.ftDismissSheet) { dismiss() }
+            .environment(\.ftSheetLarge, large)
             .presentationDetents(large ? [.large] : [.height(height)])
             .presentationDragIndicator(.visible)
             .presentationBackground(.white)
@@ -189,6 +193,7 @@ enum FTDialog {
                 .tint(.ftBlue)
                 .environment(\.ftNav, FTNavProxy())
                 .environment(\.ftDismissSheet) { [weak self] in self?.dismiss(animated: true) }
+                .environment(\.ftSheetLarge, large)
                 .environment(\.ftSheetHeight) { [weak self] next in self?.resize(next) })
             view.backgroundColor = .white
             guard let sheet = sheetPresentationController else { return }
