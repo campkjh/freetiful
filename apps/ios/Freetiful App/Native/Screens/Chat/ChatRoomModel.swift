@@ -88,7 +88,12 @@ final class ChatRoomModel {
         guard !thread.isPending else { return }
         if on { ChatStore.shared.enter(thread.roomId); settle(); if opened { Task { await thread.refresh() } } } else {
             ChatStore.shared.leave(thread.roomId)
-            ChatVoicePlayer.shared.stop()
+            // 접고 펼 때는 잠깐 사라졌다 돌아온다 — 정말 나갔을 때만 듣던 음성을 멈춘다
+            let playing = ChatVoicePlayer.shared.key
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                if !shown, ChatVoicePlayer.shared.key == playing { ChatVoicePlayer.shared.stop() }
+            }
         }
     }
     func closed() {

@@ -299,14 +299,31 @@ final class ChatRoomController: UIViewController {
         UIView.animate(withDuration: 0.2) { self.recorder.alpha = 0; self.bar.alpha = 1 } completion: { _ in self.recorder.isHidden = true }
     }
 
+    // MARK: 나갈 때 — 접고 펼 때는 다른 칸으로 옮겨 붙느라 잠깐 사라졌다 곧 돌아온다
+
+    /// 사라지는 순간 치고 있던 칸
+    private weak var typingIn: UIView?
+    private var leftAt = Date.distantPast
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        typingIn = animated ? nil : [bar.field, titleView.field].first { $0.isFirstResponder }
+        leftAt = Date()
         stopTyping()
+    }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if Date().timeIntervalSince(leftAt) < 1 { typingIn?.becomeFirstResponder() }
+        typingIn = nil
     }
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        // 밀어서 나가려다 만 때는 녹음을 잃지 않게 다 나간 뒤에 버린다
-        if model.recording { recorder.finish(keep: false) }
+        guard model.recording else { return }
+        // 녹음은 정말 나갔을 때만 버린다(밀어서 나가려다 만 때 · 접고 펼 때는 이어진다)
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            if view.window == nil { recorder.finish(keep: false) }
+        }
     }
 }
 

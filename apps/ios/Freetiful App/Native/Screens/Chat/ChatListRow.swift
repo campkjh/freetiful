@@ -27,11 +27,17 @@ struct ChatListRow: View {
         .accessibilityHint("대화방 열기")
     }
 
+    /// 아주 좁은 화면(화면 확대를 켠 작은 아이폰)에서는 단계가 비켜 이름이 사라지지 않게
     private var head: some View {
+        ViewThatFits(in: .horizontal) { head(room.stage); head(nil) }
+            .frame(minHeight: 23)
+            .animation(.ftSnappy, value: room.unread)
+    }
+    private func head(_ stage: String?) -> some View {
         HStack(spacing: 6) {
-            Text(ChatMark.text(room.name, term, size: 16, base: .bold)).ft(16, .bold).lineLimit(1).layoutPriority(-1)
+            Text(ChatMark.text(room.name, term, size: 16, base: .bold)).ft(16, .bold).lineLimit(1).frame(idealWidth: 46).layoutPriority(-1)
             if room.muted { FTIcon("icon-chat-kr-bell-off", 15, .ftMute).accessibilityLabel("알림 꺼짐") }
-            if let stage = room.stage {
+            if let stage {
                 let tone = ChatStage.colors(stage)
                 Text(stage).ft(12, .semibold, tone.fg).lineLimit(1).fixedSize()
                     .padding(.horizontal, 6).padding(.vertical, 3)
@@ -45,8 +51,6 @@ struct ChatListRow: View {
             TimelineView(.periodic(from: .now, by: 30)) { _ in Text(ChatText.time(room.lastAt)).ft(13, .regular, .ftHint).lineLimit(1).fixedSize() }
             if pinned { Image("lu-Pin").resizable().scaledToFit().frame(width: 13, height: 13).foregroundStyle(Color.ftPrimary).accessibilityLabel("고정됨") }
         }
-        .frame(minHeight: 23)
-        .animation(.ftSnappy, value: room.unread)
     }
 
     @ViewBuilder

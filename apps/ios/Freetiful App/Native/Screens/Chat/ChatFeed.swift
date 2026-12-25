@@ -215,16 +215,18 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
 
     private func refreshVisible() {
         for path in list.indexPathsForVisibleItems where path.item < rows.count {
-            guard let cell = list.cellForItem(at: path) else { continue }
-            let row = rows[path.item]
-            switch cell {
-            case let cell as ChatBubbleCell:
-                guard case .bubble(let b) = row.body, cell.rowId != row.id || cell.stamp != row.stamp else { continue }
-                fill(cell, row, b)
-            case let cell as ChatCardCell where cell.rowId != row.id || cell.stamp != row.stamp: fill(cell, row)
-            case let cell as ChatDayCell: if case .day(let text) = row.body { cell.show(text) }
-            default: break
-            }
+            if let cell = list.cellForItem(at: path) { refresh(cell, rows[path.item]) }
+        }
+    }
+    /// 달라진 것만 다시 그린다. 접고 펴서 폭만 바뀐 줄은 내용이 같아도 자리를 다시 잡는다
+    private func refresh(_ cell: UICollectionViewCell, _ row: ChatRow) {
+        let width = list.bounds.width
+        switch cell {
+        case let cell as ChatBubbleCell:
+            if case .bubble(let b) = row.body, cell.rowId != row.id || cell.stamp != row.stamp || cell.span != width { fill(cell, row, b) }
+        case let cell as ChatCardCell where cell.rowId != row.id || cell.stamp != row.stamp || cell.span != width: fill(cell, row)
+        case let cell as ChatDayCell: if case .day(let text) = row.body { cell.show(text) }
+        default: break
         }
     }
 
@@ -256,7 +258,10 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
         cell.show(row, card?(row) ?? AnyView(EmptyView()), width: list.bounds.width, column: column)
     }
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
-        guard indexPath.item < rows.count, growing.remove(rows[indexPath.item].id) != nil else { return }
+        guard indexPath.item < rows.count else { return }
+        let row = rows[indexPath.item]
+        refresh(cell, row)   // 미리 만들어 둔 줄은 보이기 전에 내용이 바뀌었을 수 있다
+        guard growing.remove(row.id) != nil else { return }
         (cell as? ChatBubbleCell)?.grow()
         (cell as? ChatCardCell)?.grow()
     }

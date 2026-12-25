@@ -79,6 +79,8 @@ final class ChatBubbleCell: UICollectionViewCell {
     private(set) var bubble: ChatBubble?
     private(set) var rowId = ""
     private(set) var stamp = 0
+    /// 자리를 잡을 때의 목록 폭
+    private(set) var span: CGFloat = 0
 
     private let shape = CAShapeLayer(), ring = CAShapeLayer()
     private let flash = UIView()
@@ -138,6 +140,7 @@ final class ChatBubbleCell: UICollectionViewCell {
         let m = b.message, isNew = rowId != row.id
         rowId = row.id
         stamp = row.stamp
+        span = width
         bubble = b
         let left = ((width - column) / 2).rounded(), size = b.size
         slide.bounds = CGRect(x: 0, y: 0, width: width, height: row.height)

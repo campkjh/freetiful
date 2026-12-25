@@ -54,6 +54,7 @@ final class ChatTypingCell: UICollectionViewCell {
 final class ChatCardCell: UICollectionViewCell {
     private(set) var rowId = ""
     private(set) var stamp = 0
+    private(set) var span: CGFloat = 0
     private let flash = UIView()
 
     override init(frame: CGRect) {
@@ -69,6 +70,7 @@ final class ChatCardCell: UICollectionViewCell {
     func show(_ row: ChatRow, _ view: AnyView, width: CGFloat, column: CGFloat) {
         rowId = row.id
         stamp = row.stamp
+        span = width
         contentConfiguration = UIHostingConfiguration {
             view.frame(width: column, alignment: .top).frame(width: width, height: row.height, alignment: .top).id(row.id)
         }
