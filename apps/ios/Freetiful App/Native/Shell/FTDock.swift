@@ -65,6 +65,7 @@ private struct FTDockBar: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> LiquidGlassNavigationBar {
         let bar = LiquidGlassNavigationBar()
+        bar.translatesAutoresizingMaskIntoConstraints = true   // 보통 아이폰에서 SwiftUI 가 폭을 정해 준다(꺼 두면 탭이 한 점에 뭉개진다)
         bar.delegate = context.coordinator
         return bar
     }
