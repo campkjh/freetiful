@@ -24,6 +24,7 @@ enum AdminRoutes {
         }
     }
     private static func pages() {
+        MembersPages.register()
         DealsPages.register()
         TmPages.register()
         OpsPages.register()
