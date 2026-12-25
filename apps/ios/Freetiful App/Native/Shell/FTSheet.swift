@@ -92,6 +92,9 @@ extension FTSheet where Footer == EmptyView {
     }
 }
 extension FTSheet where Content == EmptyView {
+    /// 버튼만 있는 창 — 꼭 `footer:` 를 밝혀 쓴다. 밝히지 않은 `FTSheet("제목") { … }` 는 늘 본문이다
+    /// (밝히지 않아도 되게 두었더니 긴 본문이 아래 고정 버튼 자리로 들어가 스크롤이 안 됐다)
+    @_disfavoredOverload
     init(_ title: String, desc: String? = nil, @ViewBuilder footer: @escaping () -> Footer) {
         self.init(title, desc: desc, content: { EmptyView() }, footer: footer)
     }
@@ -152,12 +155,12 @@ enum FTDialog {
                 answered = true
                 done.resume(returning: value)
             }) { close in
-                FTSheet(title, desc: message) {
+                FTSheet(title, desc: message, footer: {
                     HStack(spacing: FT.buttonGap) {
                         if let cancel { FTButton(cancel, .secondary) { close(nil) } }
                         FTButton(ok) { value = true; close(nil) }
                     }
-                }
+                })
             }
         }
     }
