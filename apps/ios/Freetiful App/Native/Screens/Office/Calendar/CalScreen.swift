@@ -6,6 +6,8 @@ struct CalScreen: View {
     @Environment(\.ftScreen) private var screen
     @State private var plus = CGRect.zero
     @State private var dial = false
+    /// 시트 줄을 보러 가 있다 — 돌아오면 한 번 더 읽는다
+    @State private var gone = false
 
     private var store: CalStore { .shared }
     private var wide: Bool { FTLayout.shared.isWide }
@@ -30,7 +32,11 @@ struct CalScreen: View {
         .onChange(of: tucked, initial: true) { tuck(tucked) }
         // 다른 탭으로 나가면 막대를 돌려놓는다(위에 화면을 민 동안은 그대로 — 돌아올 때 깜빡이지 않게)
         .onChange(of: screen?.isVisible) { _, on in
-            if on == true { tuck(tucked) } else if FTNav.shared.root?.tabs.page?.info.id != "chat" { tuck(false) }
+            if on == true {
+                tuck(tucked)
+                // 시트에서 고친 것은 서버가 1.5초 뒤 캘린더에 맞춘다
+                if gone { gone = false; store.refreshLater([2.5]) }
+            } else if FTNav.shared.root?.tabs.page?.info.id != "chat" { tuck(false) }
         }
         .onChange(of: screen?.scrollToTop) { store.pick(store.today) }
         .onDisappear { tuck(false) }
@@ -148,6 +154,7 @@ struct CalScreen: View {
     /// 워크스페이스 구글 시트에서 온 일정 — 폼 대신 그 줄로. 닫으면 이 화면이 그대로 다시 나온다
     private func openRow(_ e: OfficeEvent) {
         guard let row = e.row else { ofToast("워크스페이스 시트에서 온 일정이에요"); return }
+        gone = true
         FTNav.shared.push(FTRoutes.path("/office/sheet/\(row.file)", ["sheet": row.sheet, "r": "\(row.r)", "back": "1"]))
     }
 

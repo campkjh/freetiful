@@ -190,15 +190,18 @@ struct WsFileScreen: View {
         }
     }
 
-    /// ← : 캘린더에서 왔으면 캘린더로
+    /// ← 와 밀어서 뒤로 — 물러나는 일은 공용이 하고, 캘린더에서 왔으면 밑에 깔린 칸만 캘린더로 맞춰 둔다
     private func leave() -> Bool {
-        if back { calendar() } else { nav.pop() }
+        if back { toCalendar() }
         return true
+    }
+    private func toCalendar() {
+        // 채팅 바로가기로 들어왔으면 밑에 워크스페이스가 깔려 있다
+        if ChatOffice.shared.section != .schedule { ChatOffice.shared.open(["office": "schedule"]) }
     }
     private func calendar() {
         back = false
-        // 채팅 바로가기로 들어왔으면 밑에 워크스페이스가 깔려 있다
-        if ChatOffice.shared.section != .schedule { ChatOffice.shared.open(["office": "schedule"]) }
+        toCalendar()
         nav.pop()
     }
 }
