@@ -166,6 +166,41 @@ texts.news = () => {
   })]);
 };
 
+/** 상담 채팅(웹 BizInquiryChat · BizInquiryPros) */
+texts.ask = () => {
+  const { S, TYPE_LABEL, prosDoneOf, prosAnswerOf, botTextOf } = web('components/biz/BizInquiryChat.tsx', ['S', 'TYPE_LABEL', 'prosDoneOf', 'prosAnswerOf', 'botTextOf']).top;
+  const P = web('components/biz/BizInquiryPros.tsx', ['L', 'careerOf', 'totalOf', 'profileAria', 'TAG_LABEL', 'TAG_PRIORITY']).top;
+  // PC 팝업에만 쓰는 말은 뺀다
+  const { close, pill, sub, ...chat } = S;
+  const { prev, next, ...row } = P.L;
+  save('Inquiry/BizAskCopy.swift', [
+    copy('BizAskCopy', '상담 채팅(웹 BizInquiryChat) — {n} · {names} 는 앱이 채운다', { ...chat, prosDone: prosDoneOf('{n}'), prosAnswer: prosAnswerOf('{names}') }),
+    copy('BizAskKindCopy', '문의유형 이름', { hall: TYPE_LABEL['wedding-hall'], enterprise: TYPE_LABEL.enterprise, festival: TYPE_LABEL.festival, wedding: TYPE_LABEL.wedding, partnership: TYPE_LABEL.partnership, other: TYPE_LABEL.other }),
+    copy('BizAskSayCopy', '상대(프리티풀 비즈) 말', {
+      greet: botTextOf('greet'), type: botTextOf('type'), pros: botTextOf('pros'), companyHall: botTextOf('company', 'wedding-hall'), companyMust: botTextOf('company', 'enterprise'), company: botTextOf('company', 'other'),
+      name: botTextOf('name'), phone: botTextOf('phone'), messageHall: botTextOf('message', 'wedding-hall'), messageEvent: botTextOf('message', 'enterprise'), messageWedding: botTextOf('message', 'wedding'), message: botTextOf('message', 'other'),
+      file: botTextOf('file'), fileTooBig: botTextOf('fileTooBig'), failedNet: botTextOf('failed', null, 'net'), failed: botTextOf('failed', null, 'server'), unsure: botTextOf('unsure'), done: botTextOf('done'),
+    }),
+    copy('BizAskProsCopy', '사회자 고르기 줄(웹 BizInquiryPros) — {n} · {name} 은 앱이 채운다', {
+      ...row, career: P.careerOf('{n}'), total: P.totalOf('{n}'), profileOf: P.profileAria('{name}'),
+      tags: Object.entries(P.TAG_LABEL).map(([key, label]) => ({ key, label })), enterprise: P.TAG_PRIORITY.enterprise, wedding: P.TAG_PRIORITY.wedding, festival: P.TAG_PRIORITY.festival,
+    }),
+  ]);
+};
+
+/** 상담 상대 프로필(프리티풀 f 마크) — 웹 BizBotAvatar 의 도형 그대로 */
+function mark() {
+  const src = fs.readFileSync(path.join(WEB, 'components/biz/BizInquiryChat.tsx'), 'utf8');
+  const part = src.slice(src.indexOf('function BizBotAvatar'), src.indexOf('function TintIcon'));
+  const [, x, y, w, h] = part.match(/viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/);
+  const paths = [...part.matchAll(/d="([^"]+)"\s+fill="([^"]+)"/g)].map(([, d, fill]) => `<path d="${d}" fill="${fill}"/>`);
+  if (paths.length !== 2) throw new Error('f 마크 도형을 못 찾음');
+  const dir = path.join(SETS, 'bizp-mark.imageset');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'mark.svg'), `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 ${w} ${h}" fill="none"><g transform="translate(${-x} ${-y})">${paths.join('')}</g></svg>\n`);
+  fs.writeFileSync(path.join(dir, 'Contents.json'), JSON.stringify({ images: [{ idiom: 'universal', filename: 'mark.svg' }], info, properties: { 'preserves-vector-representation': true } }, null, 2));
+}
+
 // ───────── 로고
 async function images() {
   const sharp = require('sharp');
@@ -197,5 +232,5 @@ if (require.main === module) (async () => {
   fs.mkdirSync(SETS, { recursive: true });
   fs.writeFileSync(path.join(SETS, 'Contents.json'), JSON.stringify({ info }, null, 2));
   if (!want.length || want.includes('text')) for (const f of Object.values(texts)) f();
-  if (!want.length || want.includes('images')) await images();
+  if (!want.length || want.includes('images')) { mark(); await images(); }
 })();

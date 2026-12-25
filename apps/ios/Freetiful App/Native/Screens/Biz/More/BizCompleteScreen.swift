@@ -17,7 +17,7 @@ struct BizCompleteScreen: View {
                     Text(BizCompleteCopy.title.now).ft(wide ? 36 : 28, .bold, .ftInk, lh: 1.35, ls: wide ? -1.2 : -0.8).multilineTextAlignment(.center).bizSubRise(18, 0.26).accessibilityAddTraits(.isHeader)
                     Text(BizCompleteCopy.lead.now).ft(wide ? 18 : 16, .medium, .ftInk3, lh: 1.6).multilineTextAlignment(.center).padding(.top, 10).bizSubRise(18, 0.34)
                     steps.padding(.top, wide ? 36 : 28).bizSubRise(24, 0.44)
-                    BizPairButtons(second: BizCompleteCopy.faq.now, first: BizCompleteCopy.home.now, onSecond: { nav.push("/biz/faq") }, onFirst: { nav.push("/biz") })
+                    BizPairButtons(second: BizCompleteCopy.faq.now, first: BizCompleteCopy.home.now, onSecond: { nav.push("/biz/faq") }, onFirst: { BizHome.open(nav) })
                         .padding(.top, 28).bizSubRise(24, 0.54)
                 }
                 .frame(maxWidth: 440)

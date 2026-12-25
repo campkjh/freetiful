@@ -11,6 +11,7 @@ enum BizRoutes {
         }
         FTRoutes.register("/biz/news/:id", full: true) { BizNewsArticle($0["id"]) }
         FTRoutes.register("/biz/ceo", full: true) { _ in BizTabsScreen("company") }
+        FTRoutes.register("/biz/inquiry", full: true) { _ in BizAskScreen() }
         // 읽는 화면
         FTRoutes.register("/biz/faq", full: true) { _ in BizFaqScreen() }
         FTRoutes.register("/biz/history", full: true) { _ in BizHistoryScreen() }
