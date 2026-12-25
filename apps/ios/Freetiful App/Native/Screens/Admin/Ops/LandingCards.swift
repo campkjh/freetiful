@@ -21,12 +21,21 @@ struct LandingCalendar: View {
         if p < 5 { return Text("지난달 같은 기간과 비슷해요") }
         return Text("지난달 같은 기간보다 방문이 ") + Text("\(p)%").foregroundStyle(a > b ? AdTone.green.fg : AdTone.red.fg) + Text(a > b ? " 늘었어요" : " 줄었어요")
     }
-    private func tip(_ d: String) -> String {
+    /// 그날의 방문 · 신청 / 하루 광고비로 나눈 비용(광고비가 있을 때만)
+    private func tip(_ d: String) -> [String] {
         let v = model.data?.days[d], daily = model.total.daily, conv = model.page.conv
-        var out = ["\(OpsText.md(d)) 방문 \((v?.visits ?? 0).comma)회", "\(conv) \((v?.conversions ?? 0).comma)건"]
-        if daily > 0, let v, v.visits > 0 { out.append("방문 1회당 \(OpsText.won(Double(daily) / Double(v.visits)))") }
-        if daily > 0, let v, v.conversions > 0 { out.append("\(conv) 1건당 \(OpsText.won(Double(daily) / Double(v.conversions)))") }
-        return out.joined(separator: " · ")
+        var cost: [String] = []
+        if daily > 0, let v, v.visits > 0 { cost.append("방문 1회당 \(OpsText.won(Double(daily) / Double(v.visits)))") }
+        if daily > 0, let v, v.conversions > 0 { cost.append("\(conv) 1건당 \(OpsText.won(Double(daily) / Double(v.conversions)))") }
+        return ["\(OpsText.md(d)) 방문 \((v?.visits ?? 0).comma)회 · \(conv) \((v?.conversions ?? 0).comma)건", cost.joined(separator: " · ")].filter { !$0.isEmpty }
+    }
+    private func tips(_ d: String) -> some View {
+        let lines = tip(d)
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(lines[0]).ft(15, .semibold, .ftInk2)
+            Text(lines.count > 1 ? lines[1] : " ").ft(13, .medium, .ftSub)
+        }
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
     }
 
     var body: some View {
@@ -39,7 +48,7 @@ struct LandingCalendar: View {
                     Picker("보는 모양", selection: $look.animation(.ftSpring)) { Text("달력").tag("cal"); Text("그래프").tag("chart") }.pickerStyle(.segmented).fixedSize()
                 }
                 if look == "cal" { grid(cur, today) } else { chart(cur.cells.filter { $0 >= cur.first && $0 <= min(cur.last, today) }) }
-                if let day = look == "cal" ? model.picked : nil, day >= cur.first, day <= cur.last { Text(tip(day)).ft(14, .medium, .ftSub, lh: 1.5) }
+                if let day = look == "cal" ? model.picked : nil, day >= cur.first, day <= cur.last { tips(day) }
                 HStack(spacing: 12) { Text("방문").ft(13, .semibold, .ftInk3); Text(model.page.conv).ft(13, .semibold, AdTone.green.fg) }
             }
         }
@@ -62,15 +71,16 @@ struct LandingCalendar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(FTPress(scale: 0.94)).disabled(off)
-                .accessibilityLabel(off ? OpsText.md(d) : tip(d)).accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityLabel(off ? OpsText.md(d) : tip(d).joined(separator: " · ")).accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }
 
     @ViewBuilder private func chart(_ days: [String]) -> some View {
         let now = chosen ?? model.picked.flatMap { days.contains($0) ? $0 : nil } ?? days.last, step = max(1, Int((Double(days.count) / 6).rounded(.up)))
+        let labels = Set(days.enumerated().filter { ($0.offset - days.count + 1) % step == 0 }.map(\.element))
         VStack(alignment: .leading, spacing: 10) {
-            if let now { Text(tip(now)).ft(14, .semibold, .ftInk2, lh: 1.5).frame(maxWidth: .infinity, minHeight: 42, alignment: .topLeading) }
+            if let now { tips(now) }
             Chart(days, id: \.self) { d in
                 let v = model.data?.days[d]
                 BarMark(x: .value("날", d), y: .value("방문", v?.visits ?? 0), width: .ratio(0.62), stacking: .unstacked)
@@ -79,8 +89,8 @@ struct LandingCalendar: View {
                     .foregroundStyle(good).clipShape(UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3, style: .continuous))
             }
             .chartYAxis(.hidden)
-            .chartXAxis { AxisMarks(values: days.enumerated().filter { ($0.offset - days.count + 1) % step == 0 }.map(\.element)) { v in AxisValueLabel { if let d = v.as(String.self) { Text(OpsText.dot(d)).ft(11, .medium, .ftHint).fixedSize() } } } }
-            .chartXSelection(value: Binding(get: { chosen }, set: { if let next = $0, next != chosen { FTHaptic.select(); chosen = next } }))
+            .chartXAxis { AxisMarks { v in AxisValueLabel(collisionResolution: .disabled) { if let d = v.as(String.self), labels.contains(d) { Text(OpsText.dot(d)).ft(11, .medium, .ftHint).fixedSize() } } } }
+            .opsScrub($chosen)
             .frame(height: 180)
         }
     }

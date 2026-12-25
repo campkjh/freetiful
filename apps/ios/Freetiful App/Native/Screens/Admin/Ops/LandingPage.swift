@@ -15,7 +15,7 @@ struct LandingPage: View {
         HStack(spacing: 0) {
             main
             if wide {
-                ScrollView { VisitLog(model: model, all: true).padding(.trailing, FT.gutter).padding(.top, 6).padding(.bottom, 28) }.frame(width: 356)
+                ScrollView { VisitLog(model: model, all: true).padding(.trailing, FT.gutter).padding(.top, 18).padding(.bottom, 28) }.frame(width: 356)
             }
         }
         .adTopBar { filters }

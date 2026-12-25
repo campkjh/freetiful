@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 // 운영 · 분석 화면이 함께 쓰는 조각 — 기간 · 고르기 칩 · 앞뒤 줄로 넘기기 · 꾹 누르기와 줄 밀기 · 반려 창
@@ -231,6 +232,26 @@ extension View {
     /// 위 줄 밀기가 통하는 자리(목록 화면 바깥에 한 번)
     @ViewBuilder func opsSwipes() -> some View {
         if #available(iOS 27.0, *) { swipeActionsContainer() } else { self }
+    }
+}
+
+// MARK: - 그래프
+
+extension View {
+    /// 막대를 누르거나 옆으로 끌면 그 막대를 고른다 — 시스템 고르기(chartXSelection)는 가볍게 누르거나 바로 끌면 잡히지 않아 직접 붙였다. 위아래로 밀면 화면이 그대로 움직인다
+    func opsScrub(_ chosen: Binding<String?>) -> some View {
+        chartOverlay { chart in
+            GeometryReader { box in
+                let pick: (CGFloat) -> Void = { x in
+                    guard let plot = chart.plotFrame, let id = chart.value(atX: x - box[plot].minX, as: String.self), id != chosen.wrappedValue else { return }
+                    FTHaptic.select()
+                    chosen.wrappedValue = id
+                }
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture(coordinateSpace: .local) { pick($0.x) }
+                    .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { g in if abs(g.translation.width) > abs(g.translation.height) { pick(g.location.x) } })
+            }
+        }
     }
 }
 

@@ -23,6 +23,11 @@ struct InsightsPage: View {
     private var period: String { range.isAll ? "전체 기간" : OpsRange.text(range, Self.presets) }
     private func count(_ tier: OpsTier) -> Int { all.rows.reduce(0) { $0 + ($1.tier == tier ? 1 : 0) } }
 
+    private var tiers: [OpsOption] {
+        func option(_ id: String, _ name: String, _ n: Int) -> OpsOption { OpsOption(id, name, sub: all.loaded ? "\(n.comma)곳" : nil) }
+        return [option("all", "방문 있는 화면", all.rows.count - count(.none))] + OpsTier.allCases.map { option($0.rawValue, $0.name, count($0)) }
+    }
+
     private func part() async throws -> AdPart<OpsPageRow> {
         let word = query.trimmingCharacters(in: .whitespaces).lowercased(), tier = tier, range = range
         return try await all.part(net: "\(range.from)|\(range.to)", view: "\(tier)|\(query)") {
@@ -41,7 +46,7 @@ struct InsightsPage: View {
                    empty: !query.isEmpty || tier != "all" ? "여기에 맞는 화면이 없어요" : range.day == AdText.ymd() ? "오늘 첫 방문을 기다리고 있어요" : "이 기간에는 방문이 없어요") {
             AdFilterBar {
                 OpsRangeChip(range: $range, presets: Self.presets, base: OpsRange.d7)
-                OpsChoices(options: [("all", "방문 있는 화면", all.loaded ? all.rows.count - count(.none) : nil)] + OpsTier.allCases.map { ($0.rawValue, $0.name, all.loaded ? count($0) : nil) }, value: $tier)
+                OpsMenuChip(title: "등급", value: $tier, options: tiers, always: true)
             }
         } summary: {
             VStack(spacing: 12) {
@@ -122,13 +127,13 @@ struct OpsBarChart: View {
     @Binding var chosen: String?
     var height: CGFloat = 160
     /// 아래 날짜는 대여섯 개만
-    private var labels: [String] {
+    private var ticks: Set<String> {
         let step = max(1, Int((Double(bars.count) / 6).rounded(.up)))
-        return bars.enumerated().filter { ($0.offset - bars.count + 1) % step == 0 }.map(\.element.id)
+        return Set(bars.enumerated().filter { ($0.offset - bars.count + 1) % step == 0 }.map(\.element.id))
     }
     var body: some View {
         let names = Dictionary(bars.map { ($0.id, $0.label) }, uniquingKeysWith: { a, _ in a })
-        let radius: CGFloat = bars.count > 40 ? 2 : 4
+        let radius: CGFloat = bars.count > 40 ? 2 : 4, labels = ticks
         Chart(bars) { bar in
             BarMark(x: .value("때", bar.id), y: .value("값", bar.value), width: .ratio(bars.count > 40 ? 0.72 : 0.62))
                 .foregroundStyle(bar.id == active ? Color.ftBlue : Color(ft: 0xC9DEFB))
@@ -136,8 +141,8 @@ struct OpsBarChart: View {
                 .accessibilityLabel(bar.tip).accessibilityValue(bar.value.comma)
         }
         .chartYAxis(.hidden)
-        .chartXAxis { AxisMarks(values: labels) { v in AxisValueLabel { if let id = v.as(String.self) { Text(names[id] ?? "").ft(11, .medium, .ftHint).fixedSize() } } } }
-        .chartXSelection(value: Binding(get: { chosen }, set: { if let next = $0, next != chosen { FTHaptic.select(); chosen = next } }))
+        .chartXAxis { AxisMarks { v in AxisValueLabel(collisionResolution: .disabled) { if let id = v.as(String.self), labels.contains(id) { Text(names[id] ?? "").ft(11, .medium, .ftHint).fixedSize() } } } }
+        .opsScrub($chosen)
         .frame(height: height)
         .animation(.ftSpring, value: bars)
     }
@@ -157,7 +162,7 @@ private struct PageRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) { Text(meta.name).ft(16, .semibold, .ftInk).lineLimit(1).layoutPriority(1); row.tag }
                     Text(meta.known ? meta.desc : "아직 이름을 붙이지 않은 화면이에요").ft(14, .medium, .ftSub, lh: 1.43).lineLimit(1)
-                    Text(meta.url).ft(13, .medium, .ftHint).lineLimit(1).truncationMode(.middle)
+                    Text(row.path).ft(13, .medium, .ftHint).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if row.tier != .none {

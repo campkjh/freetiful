@@ -97,25 +97,24 @@ private struct ReviewRow: View {
     let review: OpsReview
     var body: some View {
         let r = review
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "star.fill").font(.system(size: 12)).foregroundStyle(Color.ftStar)
-                        Text(String(format: "%.1f", r.rating)).ft(16, .semibold, .ftInk).monospacedDigit()
-                    }
-                    .accessibilityElement(children: .ignore).accessibilityLabel("평점 \(String(format: "%.1f", r.rating))")
-                    Text(r.who).ft(16, .semibold, .ftInk).lineLimit(1).layoutPriority(1)
-                    AdTag(r.byAdmin ? "관리자" : "회원", r.byAdmin ? .blue : .gray)
-                    if !r.visible { AdTag("숨김", .orange) }
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                HStack(spacing: 3) {
+                    Image(systemName: "star.fill").font(.system(size: 12)).foregroundStyle(Color.ftStar)
+                    Text(String(format: "%.1f", r.rating)).ft(16, .semibold, .ftInk).monospacedDigit()
                 }
-                Text(r.comment.isEmpty ? "내용이 없어요" : r.comment).ft(15, .medium, .ftSub, lh: 1.47).lineLimit(2)
-                Text([r.pro.isEmpty ? nil : "\(r.pro) 사회자", r.event, r.when.isEmpty ? nil : r.when].compactMap { $0 }.joined(separator: " · ")).ft(13, .medium, .ftHint, lh: 1.4).lineLimit(1)
+                .accessibilityElement(children: .ignore).accessibilityLabel("평점 \(String(format: "%.1f", r.rating))")
+                Text(r.who).ft(16, .semibold, .ftInk).lineLimit(1)
+                AdTag(r.byAdmin ? "관리자" : "회원", r.byAdmin ? .blue : .gray)
+                if !r.visible { AdTag("숨김", .orange) }
+                Spacer(minLength: 4)
+                Text(FTDate.text(r.written, "yy.MM.dd")).ft(13, .medium, .ftHint).monospacedDigit().fixedSize()
             }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(FTDate.text(r.written, "yy.MM.dd")).ft(13, .medium, .ftHint).monospacedDigit().padding(.top, 2)
+            Text(r.comment.isEmpty ? "내용이 없어요" : r.comment).ft(15, .medium, .ftSub, lh: 1.47).lineLimit(2)
+            Text([r.pro.isEmpty ? nil : "\(r.pro) 사회자", r.event, r.when.isEmpty ? nil : r.when].compactMap { $0 }.joined(separator: " · ")).ft(13, .medium, .ftHint, lh: 1.4).lineLimit(1)
         }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(r.visible ? 1 : 0.5)
     }
 }
@@ -161,10 +160,10 @@ private struct ReviewDetail: View {
 
     var body: some View {
         let row = list[at]
-        AdDetail("리뷰", items: OpsStep.items(list, $at), menu: row.map { r in
-            [FTMenuItem("리뷰 지우기", symbol: "trash", danger: true) { Task { if await list.drop(r) { if let pane { pane.close() } else { nav.pop() } } } }]
-        } ?? []) {
+        AdDetail("리뷰", items: OpsStep.items(list, $at)) {
             if let r = row { ReviewEdit(r: r, list: list) } else if list.loaded { FTEmpty("이 리뷰를 찾지 못했어요").frame(minHeight: 280) } else { AdDetailSkeleton() }
+        } foot: {
+            if let r = row { FTButton("리뷰 지우기", .secondary) { Task { if await list.drop(r) { if let pane { pane.close() } else { nav.pop() } } } } }
         }
         .id(at)
         .opsUndoHost()
