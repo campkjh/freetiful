@@ -43,7 +43,8 @@ struct BizHomePage: View {
     private func page(_ box: BizBox) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                ForEach(0..<ready, id: \.self) { i in scene(i).bizAnchor("#\(i)") }
+                // 웨딩홀 무대는 예약 장면 위에, 예약의 완료 알림은 행사 장면 위에 떠 있는다
+                ForEach(0..<ready, id: \.self) { i in scene(i).bizAnchor("#\(i)").zIndex(i == 3 ? 2 : i == 4 ? 1 : 0) }
             }
             .frame(maxWidth: .infinity)
             .coordinateSpace(.named(BizScroll.space))
@@ -63,6 +64,9 @@ struct BizHomePage: View {
         case 0: BizIntroScene()
         case 1: BizMatchScene()
         case 2: BizCareerScene()
+        case 3: BizDoorScene()
+        case 4: BizBookScene()
+        case 5: BizEventsScene()
         default: EmptyView()
         }
     }

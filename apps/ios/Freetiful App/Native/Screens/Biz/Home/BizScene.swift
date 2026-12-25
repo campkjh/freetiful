@@ -52,6 +52,11 @@ struct BizBox: Equatable {
     var rail: CGFloat = 0
     /// 웹 PC 배치(lg)로 보일 만큼 넓은가
     var wide: Bool { w >= 760 }
+    /// 바탕이 기둥 밑까지 이어지는 칸(ftUnderRail 과 같은 자리)
+    @MainActor var bleed: CGRect {
+        let l = FTLayout.shared, left = l.rail == .left && !l.isWide ? rail : 0, right = l.rail == .right ? rail : 0
+        return CGRect(x: -left, y: 0, width: w + left + right, height: h)
+    }
 }
 
 extension EnvironmentValues {
@@ -100,6 +105,12 @@ final class BizScroll {
     private var watches: [UUID: Watch] = [:]
     /// 스크롤 값을 그대로 받아 가는 곳(왼쪽 눈금)
     var onMove: ((CGFloat, CGFloat) -> Void)?
+    /// 눈금이 흰색이 되어야 하는 어두운 무대 — 장면이 제 자리(rel)로 답한다
+    fileprivate struct Shade { var frame: CGRect; var dark: (CGFloat) -> Bool }
+    private var shades: [String: Shade] = [:]
+    /// 화면 위에서 at 만큼 내려온 자리가 어두운가
+    func isDark(at: CGFloat) -> Bool { shades.values.contains { $0.frame.minY <= y + at && $0.frame.maxY > y + at && $0.dark(y - $0.frame.minY) } }
+    fileprivate func shade(_ id: String, _ s: Shade) { shades[id] = s }
 
     func move(y: CGFloat, view: CGFloat) {
         guard y != self.y || view != self.view else { return }
@@ -199,6 +210,16 @@ extension View {
     func bizSeen(_ line: CGFloat, whole: Bool = false, shift: CGFloat = 0, _ act: @escaping () -> Void) -> some View { modifier(BizWatchModifier(once: true, line: line, whole: whole, shift: shift) { _ in act() }) }
     /// 섹션 자리(눈금 · 자료실의 '이용가이드'가 찾아간다)
     func bizAnchor(_ id: String) -> some View { modifier(BizAnchorModifier(id: id)) }
+    /// 어두운 무대라고 눈금에 알리기
+    func bizShade(_ id: String, _ dark: @escaping (CGFloat) -> Bool = { _ in true }) -> some View { modifier(BizShadeModifier(id: id, dark: dark)) }
+}
+
+private struct BizShadeModifier: ViewModifier {
+    let id: String, dark: (CGFloat) -> Bool
+    @Environment(\.bizScroll) private var scroll
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BizScroll.space)) } action: { scroll.shade(id, .init(frame: $0, dark: dark)) }
+    }
 }
 
 private struct BizTrackModifier: ViewModifier {
@@ -223,6 +244,8 @@ struct BizPinned<Stage: View>: View {
     /// 바깥에서 재고 있으면 비운다
     var track: BizTrack?
     let height: CGFloat
+    /// 무대 아래로 넘쳐도 되는 길이(다음 장면 위로 떠나가는 것이 있을 때)
+    var spill: CGFloat = 0
     @ViewBuilder let stage: () -> Stage
     @Environment(\.bizBox) private var box
     var body: some View {
@@ -230,7 +253,8 @@ struct BizPinned<Stage: View>: View {
         Color.clear.frame(height: height)
             .overlay(alignment: .top) {
                 stage()
-                    .frame(maxWidth: .infinity).frame(height: h).clipped()
+                    .frame(maxWidth: .infinity).frame(height: h)
+                    .clipShape(BizRect(rect: CGRect(x: box.bleed.minX, y: 0, width: box.bleed.width, height: h + spill), radius: 0))
                     .visualEffect { view, g in view.offset(y: min(max(0, -g.frame(in: .scrollView(axis: .vertical)).minY), travel)) }
             }
             .modifier(BizTrackModifier(track: track))
@@ -247,8 +271,11 @@ struct BizPose {
 private struct BizScrubModifier: ViewModifier {
     let track: BizTrack
     let pose: (CGFloat) -> BizPose
+    func body(content: Content) -> some View { content.bizPose(pose(track.rel)) }
+}
+private struct BizPoseModifier: ViewModifier {
+    let p: BizPose
     func body(content: Content) -> some View {
-        let p = pose(track.rel)
         content
             .rotationEffect(.degrees(p.rotation), anchor: p.anchor)
             .scaleEffect(p.scale, anchor: p.anchor)
@@ -261,6 +288,7 @@ private struct BizScrubModifier: ViewModifier {
 extension View {
     /// 스크롤 자리(rel, px)에 따라 모양만 바꾼다 — 안쪽 내용은 다시 그려지지 않는다
     func bizScrub(_ track: BizTrack, _ pose: @escaping (CGFloat) -> BizPose) -> some View { modifier(BizScrubModifier(track: track, pose: pose)) }
+    func bizPose(_ p: BizPose) -> some View { modifier(BizPoseModifier(p: p)) }
 }
 
 /// 자리표를 읽어 값이 '바뀔 때만' 알려 준다(블록 차례 · 켜고 끄기) — 스크롤마다 본문을 다시 그리지 않으려고
