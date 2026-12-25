@@ -1,4 +1,3 @@
-import AVKit
 import Photos
 import SwiftUI
 import UIKit
@@ -270,53 +269,5 @@ private final class OtPicturePage: UIViewController, UIScrollViewDelegate {
         if scroll.zoomScale > 1.01 { scroll.setZoomScale(1, animated: true); return }
         let p = g.location(in: picture), w = scroll.bounds.width / 2.4, h = scroll.bounds.height / 2.4
         scroll.zoom(to: CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h), animated: true)
-    }
-}
-
-/// 동영상 — 시스템 재생기로. 못 틀면 새 주소로 한 번 더, 그래도 안 되면 받아 보게 한다
-@MainActor
-enum OtPlayer {
-    private static var watch: [NSKeyValueObservation] = []
-    static func open(_ m: OtMessage) {
-        guard let a = m.attachment, let top = FTNav.shared.top else { return }
-        FTHaptic.tap()
-        let c = Player()
-        c.modalPresentationStyle = .fullScreen
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        top.present(c, animated: true)
-        Task {
-            // 다 볼 때까지 주소가 살아 있어야 한다(길이 + 5분, 10~45분)
-            let need = min(45 * 60, max(10 * 60, (OtPoster.duration(a) ?? 0) + 5 * 60))
-            var url = OtSigned.url(a, m.attachmentURL, need: need)
-            if url == nil || url.map({ _ in OtSigned.left(a) < need }) == true { url = await OtSigned.renew(m) ?? url }
-            guard let url else { fail(c, m); return }
-            play(url, in: c, m, again: true)
-        }
-    }
-    private static func play(_ url: URL, in c: Player, _ m: OtMessage, again: Bool) {
-        let item = AVPlayerItem(url: url), player = c.player ?? AVPlayer()
-        player.replaceCurrentItem(with: item)
-        c.player = player
-        player.play()
-        watch = [item.observe(\.status) { item, _ in
-            guard item.status == .failed else { return }
-            Task { @MainActor in
-                if again, let fresh = await OtSigned.renew(m) { play(fresh, in: c, m, again: false) } else { fail(c, m) }
-            }
-        }]
-    }
-    private static func fail(_ c: Player, _ m: OtMessage) {
-        c.dismiss(animated: true) {
-            Task { if await FTDialog.ask("이 기기에서 재생할 수 없는 동영상이에요", "받아서 기기의 플레이어로 열어 주세요", ok: "받기", cancel: "닫기") { OtPreview.open(m) } }
-        }
-    }
-    private final class Player: AVPlayerViewController {
-        override func viewDidDisappear(_ animated: Bool) {
-            super.viewDidDisappear(animated)
-            guard isBeingDismissed || presentingViewController == nil else { return }
-            player?.pause()
-            OtPlayer.watch = []
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
     }
 }

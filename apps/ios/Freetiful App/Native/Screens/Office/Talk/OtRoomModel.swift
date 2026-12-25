@@ -87,7 +87,27 @@ final class OtRoomModel {
             talk.screens -= 1
         }
     }
+    /// 내가 누구인지 안다(물어봤다) — 그 전에는 글을 그리지 않는다. 모르는 채 그리면 내 글이 남의 글처럼 왼쪽에 선다
+    var knowsMe: Bool { ChatOffice.shared.isMember || meAsked }
+    @ObservationIgnored private var meAsked = false
+    @ObservationIgnored private var meAsking = false
+    /// 알림으로 막 켠 앱처럼 채팅 목록을 거치지 않고 방부터 열렸을 때
+    private func learnMe() async {
+        guard !ChatOffice.shared.isMember else { return }
+        if !meAsking {
+            meAsking = true
+            Task {
+                await ChatOffice.shared.refresh()
+                meAsked = true; meAsking = false
+                changed()
+            }
+        }
+        // 기억해 둔 나가 있으면 바로, 없으면 답이 올 때까지
+        while !knowsMe, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
+        stage?.changed()
+    }
     func poll() async {
+        await learnMe()
         let first = !opened
         await talk.poll(first: first)
         if talk.loaded { opened = true }
@@ -378,6 +398,6 @@ final class OtRoomModel {
     func open(_ m: OtMessage) {
         guard !m.pending, let a = m.attachment else { return }
         stage?.view.endEditing(true)
-        if m.isVideo { OtPlayer.open(m) } else if a.kind == .file { FTHaptic.tap(); OtPreview.open(m) } else if m.isViewable { OtViewer.open(m, in: self) }
+        if m.isVideo || a.kind == .file { FTHaptic.tap(); OtPreview.open(m) } else if m.isViewable { OtViewer.open(m, in: self) }
     }
 }

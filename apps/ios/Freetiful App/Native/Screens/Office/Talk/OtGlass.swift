@@ -55,9 +55,11 @@ final class OtGlass: UIVisualEffectView {
 
 /// 이 안의 유리들은 `spacing` 보다 가까워지면 물방울처럼 붙고, 멀어지면 갈라진다
 final class OtGlassGroup: UIVisualEffectView {
+    private let melt: UIVisualEffect?
+    /// 끄면 유리가 저마다 따로 그려진다(떨어져 있을 때의 모습은 같다)
+    var melts = true { didSet { if melts != oldValue { UIView.performWithoutAnimation { effect = melts ? melt : nil } } } }
     init(spacing: CGFloat) {
-        var melt: UIVisualEffect?
-        if #available(iOS 26.0, *) { let e = UIGlassContainerEffect(); e.spacing = spacing; melt = e }
+        if #available(iOS 26.0, *) { let e = UIGlassContainerEffect(); e.spacing = spacing; melt = e } else { melt = nil }
         super.init(effect: melt)
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
