@@ -50,6 +50,10 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
     @Environment(\.ftNav) private var nav
     @Environment(\.ftScreen) private var screen
     @State private var chosen: String?
+    /// 상세 안에서 앞뒤로 넘어가 지금 보고 있는 줄
+    @State private var marked: String?
+    @State private var turn = 0
+    private var current: String? { marked ?? chosen }
     @State private var searching = false
     @State private var picking = false
     @State private var working: String?
@@ -69,7 +73,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
         .adBar(title, items: barItems)
         .task(id: key) { await list.reload(fetch) }
         .onChange(of: screen?.isVisible ?? true, initial: true) { _, on in if on { openFirst() } }
-        .onChange(of: wide) { _, now in if !now, let id = chosen { chosen = nil; push(id) } }
+        .onChange(of: wide) { _, now in if !now, let id = current { chosen = nil; marked = nil; push(id) } }
     }
 
     // MARK: 머리 단추
@@ -114,6 +118,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
             .adBottomBar { if picking { pickBar.transition(.move(edge: .bottom).combined(with: .opacity)) } }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
             .onChange(of: key) { _, _ in reader.scrollTo("위", anchor: .top) }
+            .onChange(of: marked) { _, id in if let id { withAnimation(.easeOut(duration: 0.2)) { reader.scrollTo(id) } } }
         }
     }
 
@@ -149,7 +154,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
                 row(item).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 16).padding(.vertical, 13)
-            .background(wide && chosen == item.id && !picking ? Color.ftBlueSoft.opacity(0.7) : .clear)
+            .background(wide && current == item.id && !picking ? Color.ftBlueSoft.opacity(0.7) : .clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(FTRowPress())
@@ -157,7 +162,9 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
 
     private func tap(_ id: String) {
         if picking { FTHaptic.select(); if list.picked.contains(id) { list.picked.remove(id) } else { list.picked.insert(id) }; return }
-        if wide { withAnimation(.easeOut(duration: 0.18)) { chosen = id } } else { push(id) }
+        guard wide else { push(id); return }
+        guard current != id else { return }
+        withAnimation(.easeOut(duration: 0.18)) { chosen = id; marked = nil; turn += 1 }
     }
     private func push(_ id: String) {
         nav.push("/admin/detail/\(FTRoutes.escape(id))", seed: AdDetailSeed(view: AnyView(detail(id))))
@@ -174,8 +181,8 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
 
     @ViewBuilder private var side: some View {
         if let chosen {
-            detail(chosen).id(chosen)
-                .environment(\.adPane, AdPane { withAnimation(.easeOut(duration: 0.18)) { self.chosen = nil } })
+            detail(chosen).id("\(turn) \(chosen)")
+                .environment(\.adPane, AdPane(close: { withAnimation(.easeOut(duration: 0.18)) { self.chosen = nil; marked = nil } }, mark: { id in withAnimation(.easeOut(duration: 0.18)) { marked = id } }))
                 .background(Color.white)
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 .padding(.trailing, 12).padding(.vertical, 10)
@@ -241,12 +248,14 @@ struct AdDetail<Content: View, Foot: View>: View {
     let title: String
     var items: [FTBarItem]
     var menu: [FTMenuItem]
+    /// 상세 안에서 앞뒤 줄로 넘어가는 화면이면 지금 보는 줄
+    var follow: String
     let content: Content
     let foot: Foot
     @Environment(\.adPane) private var pane
 
-    init(_ title: String, items: [FTBarItem] = [], menu: [FTMenuItem] = [], @ViewBuilder content: () -> Content, @ViewBuilder foot: () -> Foot = { EmptyView() }) {
-        self.title = title; self.items = items; self.menu = menu; self.content = content(); self.foot = foot()
+    init(_ title: String, items: [FTBarItem] = [], menu: [FTMenuItem] = [], follow: String = "", @ViewBuilder content: () -> Content, @ViewBuilder foot: () -> Foot = { EmptyView() }) {
+        self.title = title; self.items = items; self.menu = menu; self.follow = follow; self.content = content(); self.foot = foot()
     }
     private var all: [FTBarItem] { menu.isEmpty ? items : items + [.more(menu)] }
 
@@ -261,6 +270,7 @@ struct AdDetail<Content: View, Foot: View>: View {
                 }
                 .padding(.leading, 22).padding(.trailing, 12).padding(.vertical, 10)
             }
+            .onChange(of: follow) { _, id in pane.mark(id) }
         } else {
             page.background(Color.white.ignoresSafeArea()).ftBar(title, items: all)
         }

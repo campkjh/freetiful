@@ -207,7 +207,7 @@ private struct PageDetail: View {
 
     var body: some View {
         let row = all[at]
-        AdDetail("화면", items: OpsStep.items(list, $at)) {
+        AdDetail("화면", items: OpsStep.items(list, $at), follow: at) {
             if let row {
                 let meta = row.meta
                 OpsHero(title: meta.name, sub: meta.desc, tag: row.tag)

@@ -162,7 +162,7 @@ private struct ReviewDetail: View {
 
     var body: some View {
         let row = list[at]
-        AdDetail("리뷰", items: OpsStep.items(list, $at)) {
+        AdDetail("리뷰", items: OpsStep.items(list, $at), follow: at) {
             if let r = row { ReviewEdit(r: r, list: list) } else if list.loaded { FTEmpty("이 리뷰를 찾지 못했어요").frame(minHeight: 280) } else { AdDetailSkeleton() }
         } foot: {
             if let r = row { FTButton("리뷰 지우기", .secondary) { Task { if await list.drop(r) { if let pane { pane.close() } else { nav.pop() } } } } }

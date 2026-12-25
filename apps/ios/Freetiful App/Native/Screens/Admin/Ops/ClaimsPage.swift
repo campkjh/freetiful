@@ -146,7 +146,7 @@ private struct ClaimDetail: View {
 
     var body: some View {
         let row = desk[at]
-        AdDetail("5,000원 신청", items: OpsStep.items(desk.list, $at)) {
+        AdDetail("5,000원 신청", items: OpsStep.items(desk.list, $at), follow: at) {
             if let c = row {
                 AdMoneyHero(amount: c.reward, sub: c.name, tag: c.tag)
                 if c.differs, c.status == "pending" { AdNote("회원 이름(\(c.userName ?? ""))과 예금주(\(c.holder))가 달라요", .orange) }

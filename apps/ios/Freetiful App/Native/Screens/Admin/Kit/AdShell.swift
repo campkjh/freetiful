@@ -129,7 +129,11 @@ extension EnvironmentValues {
 }
 
 /// 두 칸 배치의 오른쪽 상세 칸 손잡이
-struct AdPane { let close: () -> Void }
+struct AdPane {
+    let close: () -> Void
+    /// 상세가 스스로 앞뒤 줄로 넘어갔을 때 — 왼쪽 목록의 고른 표시도 따라간다
+    var mark: (String) -> Void = { _ in }
+}
 
 /// 화면 폭을 재서 adWide 를 알려 준다 — 어드민 화면 맨 바깥에 한 번
 private struct AdMeasure: ViewModifier {

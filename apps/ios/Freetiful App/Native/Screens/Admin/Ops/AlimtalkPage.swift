@@ -249,7 +249,7 @@ private struct AlimDetail: View {
 
     var body: some View {
         let row = list[at]
-        AdDetail("알림톡", items: OpsStep.items(list, $at)) {
+        AdDetail("알림톡", items: OpsStep.items(list, $at), follow: at) {
             if let a = row {
                 OpsHero(title: a.who, sub: a.label, tag: a.tag)
                 if a.result == "fail", let why = a.reason { OpsReason(title: why, text: OpsAlim.hint(why)) }

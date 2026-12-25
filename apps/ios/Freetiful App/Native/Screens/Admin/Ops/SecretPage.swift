@@ -133,7 +133,7 @@ private struct SecretDetail: View {
 
     var body: some View {
         let row = desk[at]
-        AdDetail("시크릿 미션 응모", items: OpsStep.items(desk.list, $at)) {
+        AdDetail("시크릿 미션 응모", items: OpsStep.items(desk.list, $at), follow: at) {
             if let e = row {
                 OpsHero(title: "@\(e.insta)", sub: e.name, tag: e.tag)
                 if e.status == "rejected", let note = e.note { OpsReason(title: "반려한 까닭", text: note, tone: .red) }
