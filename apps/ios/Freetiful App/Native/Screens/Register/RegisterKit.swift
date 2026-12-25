@@ -20,15 +20,16 @@ struct RegisterStep<Sub: View, Content: View, Bar: View>: View {
                     RegisterProgress(step: step)
                     if let onKeep { RegisterKeepButton(action: onKeep) }
                 }
-                if let eyebrow { Text(eyebrow).ft(15, .semibold, .ftBlue).padding(.top, 20).myTitleIn() }
-                Text(title).ft(24, .semibold, .ftInk, lh: 1.4, ls: -0.4).padding(.top, eyebrow == nil ? 20 : 6).myTitleIn().accessibilityAddTraits(.isHeader)
+                .frame(height: 32)   // 중간저장이 있든 없든 막대가 같은 자리 — 단계를 넘겨도 이어서 차오르게
+                if let eyebrow { Text(eyebrow).ft(15, .semibold, .ftBlue).padding(.top, 12).myTitleIn() }
+                Text(title).ft(24, .semibold, .ftInk, lh: 1.4, ls: -0.4).padding(.top, eyebrow == nil ? 12 : 6).myTitleIn().accessibilityAddTraits(.isHeader)
                 sub().padding(.top, 10).mySubIn()
                 content().padding(.top, 20)
             }
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 24)
-            .padding(.top, FTLayout.shared.hasRail ? 24 : 4)
+            .padding(.top, FTLayout.shared.hasRail ? 16 : 0)
             .padding(.bottom, 24)
             .registerTapAway()
         }

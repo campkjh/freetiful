@@ -67,6 +67,8 @@ struct ProEditScreen: View {
             .onScrollGeometryChange(for: Bool.self) { $0.visibleRect.maxY >= $0.contentSize.height - 4 } action: { _, on in atEnd = on; follow() }
             .onChange(of: screen?.scrollToTop) { withAnimation(.ftOut(0.5)) { proxy.scrollTo("pe-top", anchor: .top) } }
         }
+        // 보통 아이폰 — 붙은 칩 줄 위(시계 · 머리줄 자리)로 지나가는 본문이 비치지 않게
+        .overlay(alignment: .top) { if !FTLayout.shared.hasRail { Color.white.frame(height: 0).background(Color.white, ignoresSafeAreaEdges: .top) } }
         .background(Color.white.ignoresSafeArea())
         .registerBar { FTButton("저장하기", loading: model.saving, enabled: model.dirty && model.upload.progress == nil, action: save) }
         .ftBar("프로필 수정", style: FTLayout.shared.hasRail ? .hidden : .clear, onBack: leave)

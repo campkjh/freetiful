@@ -69,6 +69,8 @@ struct RegisterEditorKeys: View {
             .ftGlass(Capsule(), tint: .white.opacity(0.7), interactive: true)
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
+        // 듀오에서 '완료' 가 오른쪽 기둥의 뒤로 단추에 겹치지 않게
+        .padding(.trailing, FTLayout.shared.rail == .right ? FTLayout.shared.railWidth : 0)
         .animation(.mySoft(0.22), value: model.barGone)
         .environment(\.colorScheme, .light)
     }
