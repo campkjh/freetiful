@@ -65,9 +65,10 @@ final class RmVideoViewer: UIViewController {
         }
         Task {
             guard let a = m.attachment else { fail(); return }
-            // 보는 동안 끊기지 않게 길이보다 넉넉히 남은 주소로
-            var next = OtSigned.url(a, m.attachmentURL, need: (OtPoster.duration(a) ?? 0) + 180)
-            if next == nil { next = await OtSigned.renew(m) }
+            // 다 볼 때까지 주소가 살아 있어야 한다(길이 + 5분, 10~45분 — 웹 signNeedMs)
+            let need = min(45 * 60, max(10 * 60, (OtPoster.duration(a) ?? 0) + 5 * 60))
+            var next = OtSigned.url(a, m.attachmentURL, need: need)
+            if next == nil || OtSigned.left(a) < need { next = await OtSigned.renew(m) ?? next }
             guard let next else { fail(); return }
             play(next, from: nil)
         }

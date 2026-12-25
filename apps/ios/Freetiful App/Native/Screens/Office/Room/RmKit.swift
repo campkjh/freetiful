@@ -106,7 +106,7 @@ struct RmVideoThumb: View {
     @State private var frame: UIImage?
     var body: some View {
         Color(ft: 0x191F28)
-            .overlay { if let shown = frame ?? m.attachment.flatMap({ OtPoster.cached($0.path) }) { Image(uiImage: shown).resizable().scaledToFill().transition(.opacity) } }
+            .overlay { if let shown = frame ?? m.attachment.flatMap({ OtPoster.cached($0.path) }) { Image(uiImage: shown).resizable().scaledToFill().allowsHitTesting(false).transition(.opacity) } }
             .clipped()
             .overlay {
                 Image(systemName: "play.fill").font(.system(size: small ? 11 : 15, weight: .semibold)).foregroundStyle(.white).offset(x: small ? 0.5 : 1)

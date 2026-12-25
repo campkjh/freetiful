@@ -181,7 +181,7 @@ struct RmDrawerScreen: View {
                     if let pictures {
                         ForEach(pictures) { m in
                             Button { FTHaptic.tap(); OtPreview.open(m, among: pictures) } label: {
-                                RmThumb(m: m, side: 64, small: true).frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                RmThumb(m: m, side: 64, small: true).frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)).contentShape(Rectangle())
                                     .ftZoomSource("rm-\(m.id)", radius: 6)
                             }
                             .buttonStyle(FTPress(scale: 0.95)).accessibilityLabel(m.attachment?.name ?? "사진")
@@ -320,7 +320,8 @@ struct RmThumb: View {
     var body: some View {
         if m.isVideo { RmVideoThumb(m: m, small: small) } else {
             Color.ftFill
-                .overlay { if let shown = image ?? hit { Image(uiImage: shown).resizable().scaledToFill().transition(.opacity) } }
+                // 넘친 그림이 옆 칸의 누르기를 가로채지 않게(잘라도 누르는 자리는 안 잘린다)
+                .overlay { if let shown = image ?? hit { Image(uiImage: shown).resizable().scaledToFill().allowsHitTesting(false).transition(.opacity) } }
                 .clipped()
                 .task(id: m.id) {
                     guard hit == nil, let a = m.attachment else { return }

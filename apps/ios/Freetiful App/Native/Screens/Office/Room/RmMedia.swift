@@ -42,7 +42,7 @@ struct RmMediaScreen: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 2)], spacing: 2) {
                 ForEach(list) { m in
                     Button { FTHaptic.tap(); OtPreview.open(m, among: list.filter(\.isViewable)) } label: {
-                        Color.clear.aspectRatio(1, contentMode: .fit).overlay { RmThumb(m: m, side: 130) }.clipped().ftZoomSource("rm-\(m.id)", radius: 0)
+                        Color.clear.aspectRatio(1, contentMode: .fit).overlay { RmThumb(m: m, side: 130) }.clipped().contentShape(Rectangle()).ftZoomSource("rm-\(m.id)", radius: 0)
                     }
                     .buttonStyle(FTPress(scale: 0.97)).accessibilityLabel(m.isVideo ? "동영상 보기" : m.attachment?.name ?? "사진")
                 }
