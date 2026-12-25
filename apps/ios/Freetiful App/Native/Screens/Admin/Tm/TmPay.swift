@@ -92,7 +92,7 @@ private struct TmPaymentDetail: View {
     private var rows: [J] { feed.data?["rows"].arr ?? [] }
 
     var body: some View {
-        let p = rows.first { $0.id.str == moved ?? id }
+        let p = rows.money(moved ?? id)
         AdDetail("결제") {
             if let p {
                 VStack(alignment: .leading, spacing: 6) {
@@ -119,7 +119,8 @@ private struct TmPaymentDetail: View {
                                     "\(p["product"].str) · \(p.method.str)\n확인하면 예약이 확정되고 고객과 직원에게 알림이 가요.", ok: p.confirm.label.str) else { return }
             let had = Set(rows.map(\.id.str))
             guard await feed.act(["action": "payConfirm", "room": p.confirm.room.int, "ts": p.confirm.ts.raw ?? 0], ok: "\(p.customer.str)님 결제를 확인했어요") != nil else { return }
-            moved = rows.filter { $0.customer.str == p.customer.str && !had.contains($0.id.str) }.max { ($0.at.d ?? 0) < ($1.at.d ?? 0) }?.id.str
+            // 잔금 줄이 같이 생기므로 금액까지 같은 새 줄
+            moved = rows.filter { $0.customer.str == p.customer.str && $0.amount.int == p.amount.int && !had.contains($0.id.str) }.max { ($0.at.d ?? 0) < ($1.at.d ?? 0) }?.id.str
         }
     }
 }

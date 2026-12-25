@@ -159,7 +159,7 @@ private struct TmSettleDetail: View {
     let id: String
     let feed: TmFeed
     var body: some View {
-        let x = feed.data?["rows"].arr.first { $0.id.str == id }
+        let x = feed.data?["rows"].arr.money(id)
         AdDetail("정산") {
             if let x {
                 VStack(alignment: .leading, spacing: 6) {

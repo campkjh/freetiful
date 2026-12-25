@@ -16,6 +16,16 @@ extension View {
     func tmFresh(_ feed: TmFeed, _ list: AdList<TmRow>) -> some View { onChange(of: feed.stamp) { _, _ in if feed.data != nil { Task { await list.again() } } } }
 }
 
+extension [J] {
+    /// 결제 · 정산 한 줄 — 번호는 '시각-차례'라 다른 결제가 확정되면 차례가 밀린다. 그때는 같은 시각의 하나뿐인 줄이 그 줄이다
+    func money(_ id: String) -> J? {
+        if let hit = first(where: { $0.id.str == id }) { return hit }
+        func at(_ id: String) -> Substring { id.prefix { $0 != "-" } }
+        let same = filter { at($0.id.str) == at(id) }
+        return at(id) != "0" && same.count == 1 ? same[0] : nil
+    }
+}
+
 @MainActor
 enum TmGo {
     /// 상담 방으로
