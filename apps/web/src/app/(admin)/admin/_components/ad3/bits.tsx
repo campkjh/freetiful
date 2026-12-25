@@ -4,6 +4,7 @@ import {
   useCallback, useEffect, useId, useLayoutEffect, useRef, useState,
   type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes,
 } from 'react';
+import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { handleAppLinkClick } from '@/components/AppLinkSheet';
@@ -29,30 +30,34 @@ export function Help({ label, children }: { label: string; children: string }) {
 export type StatItem = {
   key?: string;
   label: string;
-  value: number;
+  /** null = 아직 모름(—) */
+  value: number | null;
   unit?: string;
   decimals?: number;
+  /** 누르면 그 화면으로 */
+  href?: string;
   /** 앞에 붙는 글자(₩ 등) */
   pre?: string;
   sub?: ReactNode;
   help?: string;
   tone?: 'blue' | 'red' | 'green' | 'orange';
 };
-/** 숫자 한 줄 — 박스 없이, 자리마다 굴러가 멈춘다 */
-export function Stats({ items, loading }: { items: StatItem[]; loading?: boolean }) {
+/** 숫자 한 줄 — 박스 없이, 자리마다 굴러가 멈춘다. grid = 여섯 칸을 줄 맞춰 */
+export function Stats({ items, loading, grid }: { items: StatItem[]; loading?: boolean; grid?: boolean }) {
   return (
-    <div className="ad3-stats" aria-busy={loading || undefined}>
-      {items.map((s) => (
-        <div key={s.key || s.label} className="ad3-stat">
-          <p className="ad3-stat-l">{s.label}{s.help && <Help label={s.label}>{s.help}</Help>}</p>
-          <p className={`ad3-stat-v ${s.tone || ''}`}>
-            {s.pre}
-            <RollingNumber value={s.value} decimals={s.decimals} />
-            {s.unit && <small>{s.unit}</small>}
-          </p>
-          {s.sub != null && s.sub !== '' && <p className="ad3-stat-s">{s.sub}</p>}
-        </div>
-      ))}
+    <div className={`ad3-stats ${grid ? 'grid' : ''}`} aria-busy={loading || undefined}>
+      {items.map((s) => {
+        const inside = (
+          <>
+            <p className="ad3-stat-l">{s.label}{s.help && <Help label={s.label}>{s.help}</Help>}</p>
+            <p className={`ad3-stat-v ${s.tone || ''}`}>
+              {s.value == null ? <span className="wait">—</span> : <>{s.pre}<RollingNumber value={s.value} decimals={s.decimals} />{s.unit && <small>{s.unit}</small>}</>}
+            </p>
+            {s.sub != null && s.sub !== '' && <p className="ad3-stat-s">{s.sub}</p>}
+          </>
+        );
+        return s.href ? <Link key={s.key || s.label} href={s.href} className="ad3-stat">{inside}</Link> : <div key={s.key || s.label} className="ad3-stat">{inside}</div>;
+      })}
     </div>
   );
 }

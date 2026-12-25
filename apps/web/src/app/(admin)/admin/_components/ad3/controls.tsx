@@ -214,6 +214,23 @@ export function CtlRange({ value, onChange, presets = LIST_PRESETS, withDates = 
   );
 }
 
+/* 기본 기간이 있는 화면(유입 분석) — 바로가기는 r=d30 으로, 직접 고른 날은 from · to 로 주소에 남긴다 */
+export const D90: Preset = { key: 'd90', label: '최근 90일', range: () => ({ from: ymd(back(89)), to: ymd(new Date()) }) };
+/** 하루만 고르면 그날 하루 */
+export const rangeOf = (u: { r: string; from: string; to: string }, presets: Preset[]): Range => (u.from || u.to ? { from: u.from || u.to, to: u.to || u.from } : (presets.find((p) => p.key === u.r) || presets[0]).range());
+export const rangePatch = (v: Range, presets: Preset[]) => {
+  const p = presets.find((x) => { const r = x.range(); return r.from === v.from && r.to === v.to; });
+  return p ? { r: p.key, from: '', to: '' } : { from: v.from, to: v.to };
+};
+/** 서버에 보낼 기간(한국 날짜 경계) — 오늘까지면 끝은 안 보낸다(지금까지) */
+export function rangeQuery(v: Range) {
+  const sp = new URLSearchParams();
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  if (v.from) sp.set('from', new Date(`${v.from}T00:00:00+09:00`).toISOString());
+  if (v.to && v.to < today) sp.set('to', new Date(`${v.to}T23:59:59.999+09:00`).toISOString());
+  return sp;
+}
+
 /** 달 고르기 — ‹ 2026년 12월 › (값 = 2026-12) */
 export const thisMonth = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7);
 export const monthText = (m: string) => `${Number(m.slice(0, 4))}년 ${Number(m.slice(5, 7))}월`;

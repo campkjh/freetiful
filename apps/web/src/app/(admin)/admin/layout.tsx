@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useAuthStore } from '@/lib/store/auth.store';
@@ -15,7 +15,7 @@ import { Help, PopMenu } from './_components/ad3/bits';
 import { HeadContext, type Crumb } from './_components/ad3/head';
 import { isTyping } from './_components/ad3/hooks';
 import { IcBell, IcChev, IcHome, IcMenu, IcSearch, IcUser, IcX } from './_components/ad3/icons';
-import { ALL_ITEMS, matchItem, NAV, whereAmI } from './_components/ad3/nav';
+import { activeTab, ALL_ITEMS, matchItem, NAV, whereAmI } from './_components/ad3/nav';
 import { Palette, rememberScreen } from './_components/ad3/palette';
 import './ad3.css';
 
@@ -67,7 +67,9 @@ function HeadTabs({ tabs, pathname }: { tabs: { href: string; label: string }[];
   const wrap = useRef<HTMLDivElement>(null);
   const [ind, setInd] = useState<{ x: number; w: number } | null>(null);
   const first = useRef(true);
-  const activeHref = tabs.find((t) => pathname === t.href)?.href;
+  // 로그인 확인이 끝난 뒤 브라우저에서만 그려져서 빌드 때 불릴 일이 없다
+  const search = useSearchParams();
+  const activeHref = activeTab(tabs, pathname, search as unknown as URLSearchParams);
   useLayoutEffect(() => {
     const el = wrap.current?.querySelector<HTMLElement>(`[data-tab="${activeHref}"]`);
     setInd(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);

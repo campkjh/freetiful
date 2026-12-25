@@ -75,7 +75,21 @@ export const TAB_GROUPS: { href: string; label: string; desc?: string }[][] = [
     { href: '/admin/welcome-mission', label: '5,000원 신청' },
     { href: '/admin/welcome-mission/secret', label: '시크릿 미션' },
   ],
+  // (261007 사장) 제목 자리 탭 — 인사이트가 첫 번째
+  [
+    { href: '/admin/landing-analytics', label: '페이지별 인사이트' },
+    { href: '/admin/landing-analytics?p=quick-match', label: '퀵매칭' },
+    { href: '/admin/landing-analytics?p=wedding-mc', label: '웨딩MC' },
+    { href: '/admin/landing-analytics?p=corporate-mc', label: '비즈MC' },
+  ],
 ];
+const pathOf = (href: string) => href.split('?')[0];
+/** 지금 켜진 탭 — 한 화면을 ?p= 로 나눈 탭(유입 분석)도 알아본다 */
+export function activeTab(tabs: { href: string }[], pathname: string, search: URLSearchParams | null) {
+  const here = tabs.filter((t) => pathOf(t.href) === pathname);
+  const deep = here.find((t) => { const q = t.href.split('?')[1]; return !!q && Array.from(new URLSearchParams(q)).every(([k, v]) => search?.get(k) === v); });
+  return (deep || here.find((t) => !t.href.includes('?')))?.href;
+}
 
 export const ALL_ITEMS = NAV.flatMap((s) => s.items);
 
@@ -88,9 +102,9 @@ export function matchItem(item: NavItem, pathname: string) {
 export function whereAmI(pathname: string) {
   const section = NAV.find((s) => s.items.some((it) => matchItem(it, pathname)));
   const item = section?.items.find((it) => matchItem(it, pathname)) || null;
-  const tabs = TAB_GROUPS.find((g) => g.some((t) => pathname === t.href)) || null;
+  const tabs = TAB_GROUPS.find((g) => g.some((t) => pathname === pathOf(t.href))) || null;
   // 상세 화면(/admin/pros/123/edit)이면 어느 탭 밑인지
-  const under = TAB_GROUPS.flat().filter((t) => pathname.startsWith(`${t.href}/`)).sort((a, b) => b.href.length - a.href.length)[0] || null;
+  const under = TAB_GROUPS.flat().filter((t) => !t.href.includes('?') && pathname.startsWith(`${t.href}/`)).sort((a, b) => b.href.length - a.href.length)[0] || null;
   return { section: section?.label || '', item, tabs, under: tabs ? null : under };
 }
 
