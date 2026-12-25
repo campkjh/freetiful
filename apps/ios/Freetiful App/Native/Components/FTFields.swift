@@ -1,5 +1,20 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// 쓰는 칸이 자판 · 아래 단추에 반쯤 가리지 않게 통째로 끌어 올리는 길(시트가 넣어 준다)
+    @Entry var ftReveal: ((_ field: UUID, _ typing: Bool) -> Void)?
+}
+private struct FTRevealing: ViewModifier {
+    let on: Bool
+    @State private var id = UUID()
+    @Environment(\.ftReveal) private var reveal
+    func body(content: Content) -> some View {
+        content
+            .padding(.vertical, 10).id(id).padding(.vertical, -10)   // 자리는 그대로, 끌어 올릴 때만 위아래 10 여유
+            .onChange(of: on) { _, now in reveal?(id, now) }
+    }
+}
+
 /// 입력칸 — 높이 52 · 모서리 14 · 테두리 1.5(쓰는 중 파랑 · 틀리면 빨강). 이름표가 있으면 위에 15
 struct FTField: View {
     var label: String?
@@ -54,6 +69,7 @@ struct FTField: View {
             .animation(.easeOut(duration: 0.15), value: focused)
             FTFieldNote(helper: helper, error: error)
         }
+        .modifier(FTRevealing(on: focused))
         .onChange(of: text) { _, next in if let limit, next.count > limit { text = String(next.prefix(limit)) } }
     }
     private var prompt: Text { Text(placeholder).font(.ft(17)).foregroundStyle(Color.ftMute) }
@@ -96,6 +112,7 @@ struct FTTextArea: View {
                 if let limit { Text("\(text.count)/\(limit)").ft(13, .regular, .ftHint, ls: 0) }
             }
         }
+        .modifier(FTRevealing(on: focused))
         .onChange(of: text) { _, next in if let limit, next.count > limit { text = String(next.prefix(limit)) } }
     }
 }

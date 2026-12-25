@@ -51,7 +51,7 @@ export function launchSendFlight({ text: raw, input, list }: { text: string; inp
   // 크기·색 재기 — 목록 안에서(채팅 맞춤 설정의 글꼴·크기·말풍선 색 변수가 먹는 자리)
   const probe = document.createElement('div')
   probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:inline-block;box-sizing:border-box;'
-    + 'max-width:min(286px, calc(100vw - 132px));padding:7px 11px;font-size:calc(15px * var(--k-msg-scale, 1));line-height:calc(20px * var(--k-msg-scale, 1));'
+    + 'max-width:min(var(--k-bubble-max, 286px), calc(100vw - 132px));padding:7px 11px;font-size:calc(15px * var(--k-msg-scale, 1));line-height:calc(20px * var(--k-msg-scale, 1));'
     + 'font-family:var(--k-msg-font);white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;background:var(--k-mine);color:var(--k-on-mine)'
   probe.textContent = text
   list.appendChild(probe)

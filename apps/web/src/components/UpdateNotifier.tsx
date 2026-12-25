@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
+import { isDeskPath } from '@/lib/desk/env';
 
 export default function UpdateNotifier() {
   const currentRef = useRef<string | null>(null);
@@ -26,6 +27,8 @@ export default function UpdateNotifier() {
         }
         if (buildId !== currentRef.current) {
           notifiedRef.current = true;
+          // PC 프로그램(/desk) — 토스트로 묻지 않고, 안 쓰는 동안 조용히 다시 읽는다(DeskRoot)
+          if (isDeskPath()) { window.dispatchEvent(new Event('ftdesk:stale')); return; }
           showUpdateToast();
         }
       } catch {}

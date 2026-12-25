@@ -1,1085 +1,395 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { useRouter, useParams } from 'next/navigation';
-import { ChevronLeft, ChevronDown, ChevronUp, Plus, X, Check, Star, AlertCircle } from '@/app/(admin)/admin/_components/admin-icons';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AdminSwitch } from '../../../_components/AdminSwitch';
-import { adminFetch, clearAdminFetchCache } from '../../../_components/adminFetch';
+import { matchesGender } from '@/components/pros/ProFeedCard';
 import { readImageAsCompressedDataUrl } from '@/lib/image-data-url';
 import { useAuthStore } from '@/lib/store/auth.store';
-import RichTextEditor, { type RichTextEditorHandle } from '@/components/admin/RichTextEditor';
 import { adminConfirm } from '../../../_components/adminDialog';
-import { AdminCollapse, AdminCollapseKeep } from '../../../_components/AdminCollapse';
-import { AdminSearchField } from '../../../_components/AdminSearchField';
+import { adminFetch, clearAdminFetchCache } from '../../../_components/adminFetch';
+import { ProDetailLook, ProListLook, youtubeId, type ProLook } from '../../../_components/proPreview';
+import { Area, DetailSkeleton, Empty, ErrorNote, failText, Field, Foot, Hb, Input, Modal, num, PopMenu, Select, Sk, Switch, Tag, toastUndo } from '../../../_components/ad3/bits';
+import { Ctl, CtlBox, CtlChecks, CtlSearch, CtlSeg, CtlSwitch, CtlWide } from '../../../_components/ad3/controls';
+import { RichEditor, type RichEditorHandle } from '../../../_components/ad3/editor';
+import { AdminHeadActions, useAdminCrumb, useLeaveGuard, useSaveKey } from '../../../_components/ad3/head';
+import { recountBadges, useAdOne } from '../../../_components/ad3/hooks';
+import { IcCheck, IcMore, IcX } from '../../../_components/ad3/icons';
+import { phoneDigits, typePhone } from '../../../_components/ad3/people';
+import { EditSplit, Phone } from '../../../_components/ad3/phone';
+import { Photos } from '../../../_components/ad3/photos';
+import { Relations, type RelData } from '../../../_components/ad3/relations';
 
-/* ─── Constants (pro-edit와 동일) ─── */
-const WEDDING_TAGS = ['결혼식', '돌잔치', '회갑/칠순', '상견례'];
-const EVENT_TAGS = ['기업행사', '컨퍼런스/세미나', '체육대회', '송년회/시무식', '레크리에이션', '팀빌딩', '라이브커머스', '기업PT', '축제/페스티벌', '공식행사'];
-const OTHER_TAGS = ['레슨/클래스', '쇼호스트', '축가/연주'];
-const ALL_CATEGORIES = [...WEDDING_TAGS, ...EVENT_TAGS, ...OTHER_TAGS];
+/* 사회자 편집 — 왼쪽에서 고치면 오른쪽 휴대폰(상세 · 목록 카드)이 바로 바뀐다. 본문은 오른쪽 편집기에서 쓴다.
+ * 저장은 바뀐 값만 보낸다. 상태는 아래 save() 의 주의를 볼 것. */
+
+const WEDDING = ['결혼식', '돌잔치', '회갑/칠순', '상견례'];
+const EVENT = ['기업행사', '컨퍼런스/세미나', '체육대회', '송년회/시무식', '레크리에이션', '팀빌딩', '라이브커머스', '기업PT', '축제/페스티벌', '공식행사'];
+const ETC = ['레슨/클래스', '쇼호스트', '축가/연주'];
+const FIELDS = [...WEDDING, ...EVENT, ...ETC];
 const REGIONS = ['전국가능', '수도권(서울/인천/경기)', '강원도', '충청권', '전라권', '경상권', '제주'];
-const LANGUAGES = ['영어', '일본어', '중국어', '스페인어', '프랑스어', '독일어', '러시아어', '아랍어', '베트남어', '태국어'];
-const CAREER_YEARS = Array.from({ length: 30 }, (_, i) => i + 1);
+const LANGS = ['영어', '일본어', '중국어', '스페인어', '프랑스어', '독일어', '러시아어', '아랍어', '베트남어', '태국어'];
+const KINDS = ['사회자', '쇼호스트', '축가/연주'];
+const STATUS = [{ value: 'draft', label: '임시' }, { value: 'pending', label: '대기' }, { value: 'approved', label: '승인' }, { value: 'rejected', label: '반려' }, { value: 'suspended', label: '중지' }];
+const MAX_PHOTO = 30;
+const MAX_VIDEO = 100 * 1024 * 1024;
 
-function normalizeRegionForUi(name: string) {
-  return name === '전국' ? '전국가능' : name;
+interface Plan { title: string; description: string; price: string }
+interface Form {
+  name: string; phone: string; gender: string; category: string; intro: string; careerYears: number; career: string; tags: string[]; regions: string[]; languages: string[];
+  photos: string[]; main: number; videos: string[]; plans: Plan[]; status: string; featured: boolean; logo: boolean; hidden: boolean;
+}
+interface ProDetail {
+  id: string; userId?: string; user?: { id?: string; name?: string | null; phone?: string | null; profileImageUrl?: string | null } | null;
+  gender?: string | null; shortIntro?: string | null; careerYears?: number | null; mainExperience?: string | null; detailHtml?: string | null; youtubeUrl?: string | null; tags?: string[] | null; status?: string;
+  isFeatured?: boolean; showPartnersLogo?: boolean; isProfileHidden?: boolean; avgRating?: number | string | null; reviewCount?: number | null;
+  images?: { imageUrl: string; isPrimary?: boolean }[]; languages?: { languageCode: string }[]; services?: { title?: string | null; description?: string | null; basePrice?: number | null }[];
+  categories?: { category?: { name?: string } | null }[]; regions?: { region?: { name?: string } | null }[]; adminRelations?: RelData | null;
+}
+type Pane = 'app' | 'list' | 'body' | 'rel';
+
+const digits = (v: string) => v.replace(/\D/g, '').slice(0, 9);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const uiRegion = (r: string) => (r === '전국' ? '전국가능' : r);
+const apiRegion = (r: string) => (r === '전국가능' ? '전국' : r);
+const formOf = (d: ProDetail): Form => {
+  const photos = (d.images || []).map((i) => i.imageUrl).filter(Boolean);
+  const g = d.gender || '';
+  return {
+    name: d.user?.name || '', phone: typePhone(d.user?.phone || ''), gender: matchesGender(g, 'male') ? 'male' : matchesGender(g, 'female') ? 'female' : '',
+    category: d.categories?.map((c) => c.category?.name).filter(Boolean)[0] || '', intro: d.shortIntro || '', careerYears: d.careerYears || 1, career: d.mainExperience || '',
+    tags: (d.tags || []).filter(Boolean), regions: (d.regions || []).map((r) => uiRegion(r.region?.name || '')).filter(Boolean), languages: (d.languages || []).map((l) => l.languageCode).filter(Boolean),
+    photos, main: Math.max(0, (d.images || []).findIndex((i) => i.isPrimary)), videos: String(d.youtubeUrl || '').split(/\n+/).map((s) => s.trim()).filter(Boolean),
+    plans: (d.services || []).map((s) => ({ title: s.title || '', description: s.description || '', price: s.basePrice ? String(s.basePrice) : '' })),
+    status: d.status || 'pending', featured: !!d.isFeatured, logo: !!d.showPartnersLogo, hidden: !!d.isProfileHidden,
+  };
+};
+/** 바뀐 값만 서버 이름으로 */
+function changes(f: Form, s: Form): Record<string, unknown> {
+  const b: Record<string, unknown> = {};
+  if (f.name.trim() !== s.name) b.name = f.name.trim();
+  if (f.phone !== s.phone) b.phone = phoneDigits(f.phone);
+  if (f.gender !== s.gender) b.gender = f.gender;
+  if (f.category !== s.category) b.category = f.category;
+  if (f.intro !== s.intro) b.shortIntro = f.intro;
+  if (f.careerYears !== s.careerYears) b.careerYears = f.careerYears;
+  if (f.career !== s.career) b.mainExperience = f.career;
+  if (!same(f.tags, s.tags)) b.tags = f.tags;
+  if (!same(f.regions, s.regions)) b.regions = f.regions.map(apiRegion);
+  if (!same(f.languages, s.languages)) b.languages = f.languages;
+  if (!same(f.photos, s.photos) || f.main !== s.main) { b.photos = f.photos; b.mainPhotoIndex = f.main; }
+  if (!same(f.videos, s.videos)) b.youtubeUrl = f.videos.join('\n');
+  if (!same(f.plans, s.plans)) b.services = f.plans.filter((p) => p.title.trim()).map((p) => ({ title: p.title.trim(), description: p.description.trim() || undefined, basePrice: Number(p.price || 0) }));
+  if (f.status !== s.status) b.status = f.status;
+  if (f.featured !== s.featured) b.isFeatured = f.featured;
+  if (f.logo !== s.logo) b.showPartnersLogo = f.logo;
+  if (f.hidden !== s.hidden) b.isProfileHidden = f.hidden;
+  return b;
 }
 
-function normalizeRegionForApi(name: string) {
-  return name === '전국가능' ? '전국' : name;
+/** 두 줄로 놓는 체크 목록 — 목록에 없는 값(예전에 적은 것)도 뒤에 붙여 뺄 수 있게 */
+function Checks({ label, all, values, onChange }: { label: string; all: string[]; values: string[]; onChange: (v: string[]) => void }) {
+  const opts = [...all, ...values.filter((v) => !all.includes(v))].map((v) => ({ value: v, label: v.replace('(서울/인천/경기)', '') }));
+  return <div className="ad3-two"><CtlChecks label={label} values={values} options={opts} onChange={onChange} /></div>;
 }
 
-function sameStringArray(a: string[], b: string[]) {
-  return a.length === b.length && a.every((value, index) => value === b[index]);
-}
-
-/* ─── Section wrapper (pro-edit 동일) ─── */
-function Section({
-  title,
-  defaultOpen = false,
-  keepMounted = false,
-  children,
-}: {
-  title: string;
-  defaultOpen?: boolean;
-  /** true 면 닫혀있어도 children 을 unmount 하지 않고 CSS 로 숨김. 무거운 컴포넌트(에디터 등)용 */
-  keepMounted?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
+type Channel = { id: string; title: string; description: string; thumbnail: string };
+type Clip = { id: string; title: string; thumbnail: string };
+/** 유튜브에서 찾기 — 채널을 고르고, 영상을 눌러 넣거나 뺀다 */
+function YoutubeFinder({ open, onClose, videos, onToggle }: { open: boolean; onClose: () => void; videos: string[]; onToggle: (id: string) => void }) {
+  const [channels, setChannels] = useState<Channel[] | null>(null);
+  const [channel, setChannel] = useState<Channel | null>(null);
+  const [clips, setClips] = useState<Clip[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState(false);
+  const picked = videos.map(youtubeId);
+  const ask = async <T,>(query: string, key: string): Promise<T[]> => {
+    setBusy(true);
+    setBad(false);
+    try { const r = await fetch(`/api/youtube?${query}`); if (!r.ok) throw new Error(); return (await r.json())[key] || []; } catch { setBad(true); return []; } finally { setBusy(false); }
+  };
+  const find = async (q: string) => { setChannel(null); setClips(null); setChannels(q ? await ask<Channel>(`action=searchChannels&q=${encodeURIComponent(q)}`, 'channels') : null); };
+  const enter = async (c: Channel) => { setChannel(c); setClips(null); setClips(await ask<Clip>(`action=channelVideos&channelId=${encodeURIComponent(c.id)}`, 'videos')); };
   return (
-    <div className="border-b border-gray-100">
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-5 py-4 active:bg-gray-50 transition-colors"
-      >
-        <span className="text-[15px] font-bold text-gray-900">{title}</span>
-        {open ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
-      </button>
-      {keepMounted ? (
-        <AdminCollapseKeep open={open}>
-          <div className="px-5 pb-5">{children}</div>
-        </AdminCollapseKeep>
-      ) : (
-        <AdminCollapse open={open}>
-          <div className="px-5 pb-5">{children}</div>
-        </AdminCollapse>
-      )}
-    </div>
-  );
-}
-
-/* ─── Tag chip ─── */
-function TagChip({ label, selected, onToggle }: { label: string; selected: boolean; onToggle: () => void }) {
-  return (
-    <button
-      onClick={onToggle}
-      className="px-3.5 py-2 rounded-full text-[13px] font-medium transition-colors"
-      style={{
-        backgroundColor: selected ? '#3180F7' : '#FFFFFF',
-        color: selected ? '#FFFFFF' : '#4B5563',
-        border: selected ? '1px solid #3180F7' : '1px solid #D1D5DB',
-      }}
-    >
-      {label}
-    </button>
-  );
-}
-
-export default function AdminProEditPage() {
-  const router = useRouter();
-  const params = useParams();
-  const proId = params?.id as string;
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const videoFileInputRef = useRef<HTMLInputElement>(null);
-  const initialPhotosRef = useRef<string[]>([]);
-  const initialMainPhotoIndexRef = useRef(0);
-  const editorRef = useRef<RichTextEditorHandle>(null);
-  // 초기 마운트 시점에 detailHtml 을 한 번만 RichTextEditor 에 주입 — 폼 전체 리렌더에 영향 없음
-  const initialDetailHtmlRef = useRef<string>('');
-
-  /* ── Loading / error ── */
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  /* ── State (pro-edit 동일 + 어드민 전용 필드) ── */
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [gender, setGender] = useState('');
-  const [category, setCategory] = useState('');
-  const [intro, setIntro] = useState('');
-  const [careerYears, setCareerYears] = useState(1);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedRegions, setSelectedRegions] = useState<string[]>([]);
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [mainPhotoIndex, setMainPhotoIndex] = useState(0);
-  const [languages, setLanguages] = useState<string[]>([]);
-  const [videos, setVideos] = useState<string[]>([]);
-  const [videoUploading, setVideoUploading] = useState(false);
-  const [videoUploadPct, setVideoUploadPct] = useState(0);
-  const [showYoutubeSearch, setShowYoutubeSearch] = useState(false);
-  const [ytChannelQuery, setYtChannelQuery] = useState('');
-  const [ytChannels, setYtChannels] = useState<Array<{ id: string; title: string; description: string; thumbnail: string }>>([]);
-  const [ytVideos, setYtVideos] = useState<Array<{ id: string; title: string; thumbnail: string }>>([]);
-  const [ytSelectedChannel, setYtSelectedChannel] = useState<string | null>(null);
-  const [ytLoading, setYtLoading] = useState(false);
-  const [services, setServices] = useState<{ title: string; description: string; basePrice: number }[]>([]);
-  const [mainExperience, setMainExperience] = useState('');
-  // detailHtml 은 RichTextEditor 내부에서 관리 (uncontrolled) — 부모 리렌더 폭주 방지
-
-  // 어드민 전용
-  const [status, setStatus] = useState<string>('pending');
-  const [isFeatured, setIsFeatured] = useState(false);
-  const [showPartnersLogo, setShowPartnersLogo] = useState(false);
-  const [isProfileHidden, setIsProfileHidden] = useState(false);
-  const [basePrice, setBasePrice] = useState(0);
-  const [adminRelations, setAdminRelations] = useState<any>(null);
-
-  const [showCategorySheet, setShowCategorySheet] = useState(false);
-  const [showCareerSheet, setShowCareerSheet] = useState(false);
-
-  /* ── Apply fetched detail to local state (재사용: 로드 / 저장 후 리프레시) ── */
-  const applyDetailToState = (d: any) => {
-    setName(d.user?.name || '');
-    setPhone(d.user?.phone || '');
-    setGender(d.gender || '');
-    setIntro(d.shortIntro || '');
-    setCareerYears(d.careerYears || 1);
-    setMainExperience(d.mainExperience || '');
-    initialDetailHtmlRef.current = d.detailHtml || '';
-    // 에디터가 이미 마운트되어 있으면 본문 강제 갱신 (저장 후 백엔드 응답 반영)
-    editorRef.current?.setHTML(d.detailHtml || '');
-    const imageUrls = (d.images || []).map((img: any) => img.imageUrl).filter(Boolean);
-    setPhotos(imageUrls);
-    initialPhotosRef.current = imageUrls;
-    const primaryIdx = (d.images || []).findIndex((img: any) => img.isPrimary);
-    const nextMainPhotoIndex = primaryIdx >= 0 ? primaryIdx : 0;
-    setMainPhotoIndex(nextMainPhotoIndex);
-    initialMainPhotoIndexRef.current = nextMainPhotoIndex;
-    setLanguages((d.languages || []).map((l: any) => l.languageCode));
-    setServices((d.services || []).map((s: any) => ({
-      title: s.title || '',
-      description: s.description || '',
-      basePrice: s.basePrice || 0,
-    })));
-    const categoryNames = (d.categories || []).map((c: any) => c.category?.name).filter(Boolean);
-    const profileTags = Array.isArray(d.tags) ? d.tags.filter(Boolean) : [];
-    const specialtyTags = profileTags.filter((tag: string) => ALL_CATEGORIES.includes(tag));
-    setSelectedCategories(specialtyTags.length > 0 ? specialtyTags : categoryNames.filter((tag: string) => ALL_CATEGORIES.includes(tag)));
-    setCategory(categoryNames[0] || '');
-    setSelectedRegions((d.regions || []).map((r: any) => normalizeRegionForUi(r.region?.name || '')).filter(Boolean));
-    setVideos(String(d.youtubeUrl || '').split(/\n+/).map((s: string) => s.trim()).filter(Boolean));
-    setStatus(d.status || 'pending');
-    setIsFeatured(!!d.isFeatured);
-    setShowPartnersLogo(!!d.showPartnersLogo);
-    setIsProfileHidden(!!d.isProfileHidden);
-    setBasePrice(d.services?.[0]?.basePrice || 0);
-    setAdminRelations(d.adminRelations || null);
-  };
-
-  /* ── Load from admin API ── */
-  useEffect(() => {
-    if (!proId) return;
-    (async () => {
-      setLoading(true);
-      setErr(null);
-      try {
-        const d = await adminFetch('GET', `/api/v1/admin/pros/${proId}`, undefined, { cache: false });
-        applyDetailToState(d);
-      } catch (e: any) {
-        setErr(e?.response?.data?.message || e?.message || '로드 실패');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [proId]);
-
-  /* ── Helpers (pro-edit 동일) ── */
-  const formatPhoneNumber = (value: string) => {
-    const numbers = value.replace(/[^\d]/g, '').slice(0, 11);
-    if (numbers.length <= 3) return numbers;
-    if (numbers.length <= 7) return `${numbers.slice(0, 3)}-${numbers.slice(3)}`;
-    return `${numbers.slice(0, 3)}-${numbers.slice(3, 7)}-${numbers.slice(7)}`;
-  };
-  const toggleCategory = (cat: string) =>
-    setSelectedCategories((prev) => (prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]));
-  const toggleRegion = (r: string) =>
-    setSelectedRegions((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]));
-  const toggleLanguage = (l: string) =>
-    setLanguages((prev) => (prev.includes(l) ? prev.filter((x) => x !== l) : [...prev, l]));
-
-  const handleAddPhoto = () => fileInputRef.current?.click();
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
-    const imageFiles = Array.from(files).filter((file) => file.type.startsWith('image/'));
-    try {
-      const compressed = await Promise.all(imageFiles.map((file) => readImageAsCompressedDataUrl(file)));
-      if (compressed.length > 0) setPhotos((prev) => [...prev, ...compressed]);
-    } catch {
-      toast.error('사진을 불러오지 못했습니다');
-    } finally {
-      e.target.value = '';
-    }
-  };
-  const handleRemovePhoto = (index: number) => {
-    setPhotos((prev) => prev.filter((_, i) => i !== index));
-    if (mainPhotoIndex === index) setMainPhotoIndex(0);
-    else if (mainPhotoIndex > index) setMainPhotoIndex((prev) => prev - 1);
-  };
-
-  /* ── YouTube search (pro-edit 동일) ── */
-  const searchYtChannels = async () => {
-    if (!ytChannelQuery.trim()) return;
-    setYtLoading(true);
-    setYtChannels([]);
-    setYtVideos([]);
-    setYtSelectedChannel(null);
-    try {
-      const res = await fetch(`/api/youtube?action=searchChannels&q=${encodeURIComponent(ytChannelQuery)}`);
-      const data = await res.json();
-      setYtChannels(data.channels || []);
-    } catch {} finally { setYtLoading(false); }
-  };
-  const loadYtVideos = async (channelId: string) => {
-    setYtSelectedChannel(channelId);
-    setYtLoading(true);
-    try {
-      const res = await fetch(`/api/youtube?action=channelVideos&channelId=${channelId}`);
-      const data = await res.json();
-      setYtVideos(data.videos || []);
-    } catch {} finally { setYtLoading(false); }
-  };
-  const addVideoUrl = (url: string) => {
-    if (!url.trim() || videos.includes(url)) return;
-    setVideos((prev) => [...prev, url]);
-  };
-  const removeVideo = (url: string) => setVideos((prev) => prev.filter((v) => v !== url));
-
-  /* ── 동영상 파일 업로드 (어드민 전용 엔드포인트, Railway 직행 — Vercel 프록시 502 회피) ── */
-  const handleVideoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('video/')) {
-      toast.error('동영상 파일만 업로드할 수 있습니다');
-      return;
-    }
-    if (file.size > 100 * 1024 * 1024) {
-      toast.error('100MB 이하 동영상만 업로드할 수 있습니다');
-      return;
-    }
-    setVideoUploading(true);
-    setVideoUploadPct(0);
-    try {
-      const form = new FormData();
-      form.append('file', file, file.name || 'video');
-      const token = useAuthStore.getState().accessToken;
-      const adminKey = typeof window !== 'undefined' ? localStorage.getItem('admin-key') || '' : '';
-      const DIRECT = process.env.NEXT_PUBLIC_DIRECT_API_URL || 'https://affectionate-smile-production-6535.up.railway.app';
-      const res = await axios.post<{ url: string }>(`${DIRECT}/api/v1/admin/upload/video`, form, {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(adminKey ? { 'x-admin-key': adminKey } : {}),
-        },
-        timeout: 300000,
-        onUploadProgress: (ev) => {
-          if (ev.total) setVideoUploadPct(Math.round((ev.loaded / ev.total) * 100));
-        },
-      });
-      const url = res.data?.url;
-      if (!url) throw new Error('서버가 영상 URL을 반환하지 않았습니다');
-      setVideos((prev) => (prev.includes(url) ? prev : [...prev, url]));
-      toast.success('영상 업로드 완료');
-    } catch (err: any) {
-      toast.error(`영상 업로드 실패: ${err?.response?.data?.message || err?.message || ''}`, { duration: 6000 });
-    } finally {
-      setVideoUploading(false);
-    }
-  };
-
-  /* ── Service ── */
-  const addService = () => setServices((prev) => [...prev, { title: '', description: '', basePrice: 0 }]);
-  const updateService = (i: number, patch: any) =>
-    setServices((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
-  const removeService = (i: number) => setServices((prev) => prev.filter((_, idx) => idx !== i));
-
-  const refreshRelations = async () => {
-    if (!proId) return;
-    const d = await adminFetch('GET', `/api/v1/admin/pros/${proId}`);
-    setAdminRelations(d.adminRelations || null);
-  };
-
-  const runAdminAction = async (label: string, method: string, path: string, body?: any, confirmText?: string) => {
-    if (confirmText && !(await adminConfirm(confirmText))) return;
-    try {
-      await adminFetch(method, path, body);
-      toast.success(label);
-      await refreshRelations();
-    } catch (e: any) {
-      toast.error(`${label} 실패: ${e?.response?.data?.message || e?.message || ''}`, { duration: 6000 });
-    }
-  };
-
-  /* ── Save ── */
-  const handleSave = async () => {
-    if (!proId || saving) return;
-    setSaving(true);
-    try {
-      const normalizedServices = services.filter((s) => s.title).map((s) => ({
-        title: s.title,
-        description: s.description || undefined,
-        basePrice: Number.isFinite(Number(s.basePrice)) ? Math.max(0, Number(s.basePrice)) : undefined,
-      }));
-      if (Number.isFinite(basePrice)) {
-        const normalizedBasePrice = Math.max(0, Number(basePrice));
-        if (normalizedServices.length > 0) normalizedServices[0] = { ...normalizedServices[0], basePrice: normalizedBasePrice };
-        else normalizedServices.push({ title: '기본 플랜', description: undefined, basePrice: normalizedBasePrice });
-      }
-      const photosChanged =
-        !sameStringArray(photos, initialPhotosRef.current) ||
-        mainPhotoIndex !== initialMainPhotoIndexRef.current;
-      const mergedTags = Array.from(new Set(selectedCategories.filter(Boolean)));
-      const payload = {
-        name: name.trim(),
-        phone,
-        gender,
-        shortIntro: intro,
-        mainExperience: mainExperience || undefined,
-        careerYears: careerYears || undefined,
-        youtubeUrl: videos.filter(Boolean).join('\n'),
-        detailHtml: editorRef.current?.getHTML() ?? initialDetailHtmlRef.current,
-        photos: photosChanged ? photos : undefined,
-        mainPhotoIndex: photosChanged ? mainPhotoIndex : undefined,
-        services: normalizedServices,
-        languages: languages.length > 0 ? languages : [],
-        category: category || selectedCategories[0] || undefined,
-        regions: selectedRegions.map(normalizeRegionForApi),
-        tags: mergedTags,
-        // 어드민 전용
-        status,
-        isFeatured,
-        showPartnersLogo,
-        isProfileHidden,
-        basePrice: Number.isFinite(basePrice) ? Math.max(0, Number(basePrice)) : undefined,
-      };
-      if (!payload.name) {
-        toast.error('이름은 필수입니다');
-        setSaving(false);
-        return;
-      }
-      const updated = await adminFetch('PATCH', `/api/v1/admin/pros/${proId}/full`, payload);
-      // 백엔드가 getProDetail 결과를 반환 — 폼에 즉시 반영해 무엇이 실제로 저장됐는지 보여줌
-      clearAdminFetchCache();
-      // 공개 페이지(상세/리스트/홈) 클라 캐시도 무효화 — 어드민이 바로 확인해도 새 데이터
-      try {
-        const { invalidateProCache } = await import('@/lib/api/discovery.api');
-        invalidateProCache(proId);
-        invalidateProCache();
-        localStorage.removeItem('freetiful-pros-cache-v6');
-      } catch {}
-      if (updated && typeof updated === 'object') {
-        applyDetailToState(updated);
-      } else {
-        const fresh = await adminFetch('GET', `/api/v1/admin/pros/${proId}`, undefined, { cache: false });
-        applyDetailToState(fresh);
-      }
-      toast.success('저장되었습니다', { duration: 2500 });
-    } catch (e: any) {
-      toast.error(`저장 실패: ${e?.response?.data?.message || e?.message || ''}`, { duration: 8000 });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-gray-200 border-t-primary-500 rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="bg-white min-h-screen -m-4 md:-mx-0 md:-my-6 md:mx-auto md:max-w-2xl md:my-4 md:rounded-[20px]" style={{ letterSpacing: '-0.02em' }}>
-      <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleFileChange} className="hidden" />
-      <input ref={videoFileInputRef} type="file" accept="video/*" onChange={handleVideoFileChange} className="hidden" />
-
-      {/* ─── Header ─── */}
-      <div className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-gray-100/60 md:rounded-t-2xl">
-        <div className="flex items-center gap-3 px-4 h-[52px]">
-          <button onClick={() => router.back()} className="p-1">
-            <ChevronLeft size={24} className="text-gray-700" />
-          </button>
-          <h1 className="text-[17px] font-bold text-gray-900">프로필 수정 (어드민)</h1>
-          <span className="ml-auto text-[11px] text-gray-400">{name}</span>
-        </div>
-      </div>
-
-      {err && (
-        <div className="m-4 bg-red-50 border border-red-200 rounded-xl p-3 flex items-start gap-2 text-sm">
-          <AlertCircle size={16} className="text-red-500 mt-0.5 shrink-0" />
-          <p className="text-red-600">{err}</p>
-        </div>
-      )}
-
-      {/* ─── 어드민 전용 ─── */}
-      <Section title="어드민 관리" defaultOpen={true}>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-[12px] font-bold text-gray-400 mb-1.5">상태</label>
-            <div className="grid grid-cols-5 gap-2">
-              {(['draft', 'pending', 'approved', 'rejected', 'suspended'] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setStatus(s)}
-                  className="py-2 rounded-lg text-[13px] font-bold transition-colors"
-                  style={{
-                    backgroundColor: status === s ? '#3180F7' : '#F3F4F6',
-                    color: status === s ? '#FFFFFF' : '#6B7280',
-                  }}
-                >
-                  {s === 'approved' ? '승인' : s === 'pending' ? '대기' : s === 'rejected' ? '반려' : s === 'suspended' ? '중지' : '임시'}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <AdminSwitch
-              checked={isFeatured}
-              onChange={setIsFeatured}
-              label="추천 노출"
-            />
-            <AdminSwitch
-              checked={showPartnersLogo}
-              onChange={setShowPartnersLogo}
-              label="파트너 로고 노출"
-            />
-            <AdminSwitch
-              checked={isProfileHidden}
-              onChange={setIsProfileHidden}
-              label="프로필 숨김"
-            />
-          </div>
-          <p className="rounded-xl bg-blue-50 px-3 py-2 text-[12px] font-semibold leading-5 text-[#3180F7]">
-            프로필 숨김을 켜면 홈, BEST 사회자, 사회자 리스트와 검색에서 즉시 제외됩니다.
-          </p>
-          <div>
-            <label className="block text-[12px] font-bold text-gray-400 mb-1.5">기본 가격 (basePrice)</label>
-            <input
-              type="number"
-              value={basePrice}
-              onChange={(e) => setBasePrice(Number(e.target.value))}
-              className="w-full h-11 border border-gray-200 rounded-xl px-4 text-[16px] text-gray-900 outline-none focus:border-[#3180F7]"
-            />
-          </div>
-        </div>
-      </Section>
-
-      <Section title="연동 데이터 / 인과관계">
-        <div className="space-y-5">
-          <AdminRelationSummary relations={adminRelations} />
-
-          <AdminRelationGroup title="채팅방" items={adminRelations?.chatRooms || []}>
-            {(room: any) => (
-              <AdminRelationRow
-                key={room.id}
-                title={room.user?.name || room.user?.email || room.id}
-                meta={`메시지 ${room._count?.messages || 0} · 견적 ${room._count?.quotations || 0} · ${room.lastMessageAt ? new Date(room.lastMessageAt).toLocaleDateString('ko-KR') : '대화 없음'}`}
-              >
-                <button onClick={() => runAdminAction('채팅방 숨김 완료', 'DELETE', `/api/v1/admin/chat-rooms/${room.id}`, undefined, '양쪽 채팅 목록에서 이 채팅방을 숨김 처리할까요?')} className="admin-danger-btn">숨김</button>
-              </AdminRelationRow>
-            )}
-          </AdminRelationGroup>
-
-          <AdminRelationGroup title="견적" items={adminRelations?.quotations || []}>
-            {(q: any) => (
-              <AdminRelationRow
-                key={q.id}
-                title={`${q.user?.name || '유저'} · ${Number(q.amount || 0).toLocaleString()}원`}
-                meta={`${q.title || '제목 없음'} · ${new Date(q.createdAt).toLocaleDateString('ko-KR')}`}
-              >
-                <AdminStatusSelect value={q.status} options={['pending', 'accepted', 'paid', 'cancelled', 'refunded', 'expired']} onChange={(status) => runAdminAction('견적 상태 변경 완료', 'PATCH', `/api/v1/admin/quotations/${q.id}`, { status })} />
-                <button onClick={() => runAdminAction('견적 삭제 완료', 'DELETE', `/api/v1/admin/quotations/${q.id}`, undefined, '견적을 삭제할까요?')} className="admin-danger-btn">삭제</button>
-              </AdminRelationRow>
-            )}
-          </AdminRelationGroup>
-
-          <AdminRelationGroup title="결제" items={adminRelations?.payments || []}>
-            {(p: any) => (
-              <AdminRelationRow
-                key={p.id}
-                title={`${p.user?.name || '유저'} · ${Number(p.amount || 0).toLocaleString()}원`}
-                meta={`${p.method || 'method 없음'} · ${new Date(p.createdAt).toLocaleDateString('ko-KR')}`}
-              >
-                <AdminStatusSelect value={p.status} options={['pending', 'completed', 'failed', 'refunded', 'escrowed', 'settled']} onChange={(status) => runAdminAction('결제 상태 변경 완료', 'PATCH', `/api/v1/admin/payments/${p.id}`, { status })} />
-                <button onClick={() => runAdminAction('결제 삭제 완료', 'DELETE', `/api/v1/admin/payments/${p.id}`, undefined, '결제와 연결 리뷰를 삭제할까요?')} className="admin-danger-btn">삭제</button>
-              </AdminRelationRow>
-            )}
-          </AdminRelationGroup>
-
-          <AdminRelationGroup title="매칭 전달" items={adminRelations?.matchDeliveries || []}>
-            {(d: any) => (
-              <AdminRelationRow
-                key={d.id}
-                title={`${d.matchRequest?.user?.name || '유저'} · ${d.matchRequest?.eventLocation || '장소 없음'}`}
-                meta={`${d.matchRequest?.category?.name || '카테고리'} · ${new Date(d.deliveredAt).toLocaleDateString('ko-KR')}`}
-              >
-                <AdminStatusSelect value={d.status} options={['pending', 'viewed', 'replied', 'declined', 'expired']} onChange={(status) => runAdminAction('매칭 전달 상태 변경 완료', 'PATCH', `/api/v1/admin/match-deliveries/${d.id}`, { status })} />
-                <button onClick={() => runAdminAction('매칭 전달 삭제 완료', 'DELETE', `/api/v1/admin/match-deliveries/${d.id}`, undefined, '이 사회자에게 전달된 매칭 데이터를 삭제할까요?')} className="admin-danger-btn">삭제</button>
-              </AdminRelationRow>
-            )}
-          </AdminRelationGroup>
-
-          <AdminRelationGroup title="리뷰" items={adminRelations?.reviews || []}>
-            {(r: any) => (
-              <AdminRelationRow
-                key={r.id}
-                title={`${r.reviewer?.name || '유저'} · ${Number(r.avgRating || 0).toFixed(1)}점`}
-                meta={`${r.comment || '내용 없음'} · ${new Date(r.createdAt).toLocaleDateString('ko-KR')}`}
-              >
-                <button onClick={() => runAdminAction('리뷰 삭제 완료', 'DELETE', `/api/v1/admin/reviews/${r.id}`, undefined, '리뷰를 삭제할까요?')} className="admin-danger-btn">삭제</button>
-              </AdminRelationRow>
-            )}
-          </AdminRelationGroup>
-
-          <AdminRelationGroup title="정산 로그" items={adminRelations?.settlementLogs || []}>
-            {(item: any) => (
-              <AdminRelationRow
-                key={item.id}
-                title={`${item.status} · ${Number(item.netAmount || 0).toLocaleString()}원`}
-                meta={new Date(item.createdAt).toLocaleDateString('ko-KR')}
-              />
-            )}
-          </AdminRelationGroup>
-        </div>
-        <style jsx>{`
-          .admin-danger-btn {
-            padding: 6px 10px;
-            border-radius: 8px;
-            background: #fef2f2;
-            color: #dc2626;
-            font-size: 12px;
-            font-weight: 800;
-          }
-        `}</style>
-      </Section>
-
-      {/* ─── 1. 기본 정보 ─── */}
-      <Section title="기본 정보" defaultOpen={true}>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-[12px] font-bold text-gray-400 mb-1.5">이름</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full h-11 border border-gray-200 rounded-xl px-4 text-[16px] text-gray-900 outline-none focus:border-[#3180F7]"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-bold text-gray-400 mb-1.5">전화번호</label>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(formatPhoneNumber(e.target.value))}
-              placeholder="010-1234-5678"
-              className="w-full h-11 border border-gray-200 rounded-xl px-4 text-[16px] text-gray-900 outline-none focus:border-[#3180F7]"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-bold text-gray-400 mb-1.5">성별</label>
-            <div className="grid grid-cols-2 gap-2">
-              {[{ k: 'male', l: '남성' }, { k: 'female', l: '여성' }].map((g) => (
-                <button
-                  key={g.k}
-                  onClick={() => setGender(g.k)}
-                  className="py-2.5 rounded-lg text-[14px] font-bold transition-colors"
-                  style={{
-                    backgroundColor: gender === g.k ? '#3180F7' : '#F3F4F6',
-                    color: gender === g.k ? '#FFFFFF' : '#6B7280',
-                  }}
-                >
-                  {g.l}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <label className="block text-[12px] font-bold text-gray-400 mb-1.5">사회자분류</label>
-            <button
-              onClick={() => setShowCategorySheet(true)}
-              className="w-full h-11 border border-gray-200 rounded-xl px-4 flex items-center justify-between text-[15px] active:bg-gray-50"
-            >
-              <span className={category ? 'text-gray-900' : 'text-gray-400'}>{category || '선택해주세요'}</span>
-              <ChevronDown size={18} className="text-gray-400" />
-            </button>
-          </div>
-        </div>
-      </Section>
-
-      {/* ─── 2. 한줄 소개 ─── */}
-      <Section title="한줄 소개" defaultOpen={true}>
-        <div>
-          <input
-            type="text"
-            value={intro}
-            onChange={(e) => e.target.value.length <= 50 && setIntro(e.target.value)}
-            maxLength={50}
-            placeholder="한줄로 자신을 소개해주세요"
-            className="w-full h-11 border border-gray-200 rounded-xl px-4 text-[16px] text-gray-900 outline-none focus:border-[#3180F7]"
-          />
-          <p className="text-right text-[11px] text-gray-400 mt-1">{intro.length}/50</p>
-        </div>
-      </Section>
-
-      {/* ─── 3. 경력 ─── */}
-      <Section title="경력">
-        <div>
-          <button
-            onClick={() => setShowCareerSheet(true)}
-            className="w-full h-11 border border-gray-200 rounded-xl px-4 flex items-center justify-between text-[15px]"
-          >
-            <span className="text-gray-900">{careerYears}년</span>
-            <ChevronDown size={18} className="text-gray-400" />
-          </button>
-          <div className="flex gap-1.5 mt-3 overflow-x-auto pb-1">
-            {[1, 3, 5, 7, 10, 15, 20, 25, 30].map((y) => (
-              <button
-                key={y}
-                onClick={() => setCareerYears(y)}
-                className="shrink-0 px-3 py-1.5 rounded-full text-[12px] font-bold transition-colors"
-                style={{
-                  backgroundColor: careerYears === y ? '#3180F7' : '#F3F4F6',
-                  color: careerYears === y ? '#FFFFFF' : '#6B7280',
-                }}
-              >
-                {y}년
-              </button>
-            ))}
-          </div>
-        </div>
-      </Section>
-
-      {/* ─── 4. 주요 경력 ─── */}
-      <Section title="주요 경력 (mainExperience)">
-        <textarea
-          value={mainExperience}
-          onChange={(e) => setMainExperience(e.target.value)}
-          placeholder="주요 경력을 입력해주세요"
-          rows={3}
-          className="w-full border border-gray-200 rounded-xl px-4 py-3 text-[15px] text-gray-900 outline-none focus:border-[#3180F7] resize-none"
-        />
-      </Section>
-
-      {/* ─── 5. 전문영역 ─── */}
-      <Section title="전문영역">
-        <div className="space-y-4">
-          <div>
-            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">웨딩 / 가족행사</p>
-            <div className="flex flex-wrap gap-2">
-              {WEDDING_TAGS.map((c) => <TagChip key={c} label={c} selected={selectedCategories.includes(c)} onToggle={() => toggleCategory(c)} />)}
-            </div>
-          </div>
-          <div>
-            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">기업 / 공식행사</p>
-            <div className="flex flex-wrap gap-2">
-              {EVENT_TAGS.map((c) => <TagChip key={c} label={c} selected={selectedCategories.includes(c)} onToggle={() => toggleCategory(c)} />)}
-            </div>
-          </div>
-          <div>
-            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">기타</p>
-            <div className="flex flex-wrap gap-2">
-              {OTHER_TAGS.map((c) => <TagChip key={c} label={c} selected={selectedCategories.includes(c)} onToggle={() => toggleCategory(c)} />)}
-            </div>
-          </div>
-        </div>
-      </Section>
-
-      {/* ─── 6. 행사 가능 지역 ─── */}
-      <Section title="행사 가능 지역">
-        <div className="space-y-2">
-          {REGIONS.map((r) => {
-            const selected = selectedRegions.includes(r);
-            return (
-              <button
-                key={r}
-                onClick={() => toggleRegion(r)}
-                className="w-full py-3 rounded-xl text-[14px] font-bold border-2 flex items-center justify-center gap-2 transition-colors"
-                style={{
-                  backgroundColor: selected ? '#EFF6FF' : '#FFFFFF',
-                  borderColor: selected ? '#3180F7' : '#E5E7EB',
-                  color: selected ? '#3180F7' : '#9CA3AF',
-                }}
-              >
-                {selected && <Check size={16} className="text-[#3180F7] stroke-[3]" />}
-                {r}
-              </button>
-            );
-          })}
-        </div>
-      </Section>
-
-      {/* ─── 7. 프로필 사진 ─── */}
-      <Section title="프로필 사진">
-        <div className="grid grid-cols-3 gap-2.5">
-          <button
-            onClick={handleAddPhoto}
-            className="aspect-square bg-gray-50 border-2 border-dashed border-gray-200 rounded-xl flex flex-col items-center justify-center gap-1 hover:border-[#3180F7]"
-          >
-            <Plus size={22} className="text-gray-400" />
-            <span className="text-[11px] text-gray-400 font-medium">{photos.length}장</span>
-          </button>
-          {photos.map((photo, index) => (
-            <div key={index} className="aspect-square relative rounded-xl overflow-hidden group">
-              {mainPhotoIndex === index && (
-                <div className="absolute top-1.5 left-1.5 bg-[#3180F7] text-white text-[10px] px-2 py-0.5 rounded-full z-10 font-bold flex items-center gap-0.5">
-                  <Star size={8} className="fill-white" /> 대표
-                </div>
-              )}
-              <img src={photo} alt="" className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-end justify-center pb-1.5 gap-1.5 opacity-0 group-hover:opacity-100">
-                <button onClick={() => setMainPhotoIndex(index)} className="px-2 py-1 bg-white/90 rounded-full text-[10px] font-bold text-gray-700">
-                  대표설정
-                </button>
-              </div>
-              <button onClick={() => handleRemovePhoto(index)} className="absolute top-1.5 right-1.5 w-6 h-6 bg-black/60 rounded-full flex items-center justify-center z-10">
-                <X size={12} className="text-white stroke-[2.5]" />
-              </button>
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      {/* ─── 8. 언어 ─── */}
-      <Section title="언어">
-        <div className="flex flex-wrap gap-2">
-          {LANGUAGES.map((l) => <TagChip key={l} label={l} selected={languages.includes(l)} onToggle={() => toggleLanguage(l)} />)}
-        </div>
-      </Section>
-
-      {/* ─── 9. 소개영상 ─── */}
-      <Section title="소개영상">
-        <div className="space-y-3">
-          {videos.map((url, i) => {
-            const isYoutube = /youtube\.com|youtu\.be/.test(url);
-            const embedSrc = url.replace('watch?v=', 'embed/').replace('youtu.be/', 'www.youtube.com/embed/');
-            return (
-              <div key={i} className="relative">
-                {isYoutube ? (
-                  <div className="rounded-xl overflow-hidden bg-gray-100 aspect-video">
-                    <iframe src={embedSrc} className="w-full h-full" allowFullScreen title={`영상 ${i + 1}`} />
+    <Modal open={open} onClose={onClose} size="lg" title="유튜브에서 찾기" foot={<Foot><button type="button" className="main" onClick={onClose}>다 골랐어요</button></Foot>}>
+      <CtlSearch value="" onSearch={(q) => void find(q)} placeholder="채널 이름" />
+      <div style={{ minHeight: 300, marginTop: 14 }}>
+        {busy ? <div style={{ display: 'grid', gap: 8 }}>{[0, 1, 2, 3].map((i) => <Sk key={i} h={56} style={{ borderRadius: 12 }} />)}</div>
+          : bad ? <Empty mini title="유튜브에서 답을 받지 못했어요" desc="잠시 뒤 다시 찾아 주세요" />
+            : channel ? (
+              <>
+                <div className="ad3-listtop"><p className="n"><b>{channel.title}</b></p><button type="button" className="ad3-link" onClick={() => { setChannel(null); setClips(null); }}>채널 다시 고르기</button></div>
+                {clips?.length ? (
+                  <div className="ad3-clips">
+                    {clips.map((c, i) => {
+                      const on = picked.includes(c.id);
+                      return (
+                        <button key={c.id} type="button" aria-pressed={on} className={on ? 'on' : ''} style={{ animationDelay: `${Math.min(i, 8) * 0.03}s` }} onClick={() => onToggle(c.id)}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <span className="pic"><img src={c.thumbnail} alt="" loading="lazy" />{on && <em><IcCheck size={14} /></em>}</span>
+                          <span className="t">{c.title}</span>
+                        </button>
+                      );
+                    })}
                   </div>
-                ) : (
-                  <video
-                    src={url + '#t=0.1'}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    className="w-full rounded-xl bg-black object-contain"
-                    style={{ maxHeight: '70vh' }}
-                  />
-                )}
-                <button onClick={() => removeVideo(url)} className="absolute top-2 right-2 w-8 h-8 bg-black/60 rounded-full flex items-center justify-center text-white">
-                  <X size={16} />
-                </button>
-              </div>
-            );
-          })}
-          <button
-            onClick={() => setShowYoutubeSearch(true)}
-            className="w-full h-12 border-2 border-dashed border-gray-200 rounded-xl flex items-center justify-center gap-2 text-[14px] font-medium text-gray-500 hover:border-[#3180F7] hover:text-[#3180F7]"
-          >
-            <Plus size={16} /> 영상 추가 (YouTube 검색)
-          </button>
-          <button
-            onClick={() => videoFileInputRef.current?.click()}
-            disabled={videoUploading}
-            className="w-full h-12 border-2 border-dashed border-gray-200 rounded-xl flex items-center justify-center gap-2 text-[14px] font-medium text-gray-500 hover:border-[#3180F7] hover:text-[#3180F7] disabled:opacity-60"
-          >
-            {videoUploading ? (
-              <>업로드 중... {videoUploadPct}%</>
-            ) : (
-              <><Plus size={16} /> 동영상 파일 업로드 (100MB 이하)</>
-            )}
-          </button>
-          <input
-            type="url"
-            placeholder="또는 YouTube 링크 직접 입력 (Enter)"
-            className="w-full h-11 border border-gray-200 rounded-xl px-4 text-[14px] text-gray-900 outline-none focus:border-[#3180F7]"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                const val = (e.target as HTMLInputElement).value;
-                if (val.trim()) { addVideoUrl(val.trim()); (e.target as HTMLInputElement).value = ''; }
-              }
-            }}
-          />
-        </div>
-      </Section>
-
-      {/* ─── 11. 서비스/플랜 ─── */}
-      <Section title="서비스 / 플랜">
-        <div className="space-y-3">
-          {services.map((s, i) => (
-            <div key={i} className="border border-gray-200 rounded-xl p-3 space-y-2 relative">
-              <button onClick={() => removeService(i)} className="absolute top-2 right-2 w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center">
-                <X size={12} className="text-gray-500" />
-              </button>
-              <input
-                type="text"
-                value={s.title}
-                onChange={(e) => updateService(i, { title: e.target.value })}
-                placeholder="플랜 이름 (예: 1부 예식)"
-                className="w-full text-[15px] font-bold text-gray-900 outline-none border-b border-gray-100 pb-2 pr-6"
-              />
-              <input
-                type="number"
-                value={s.basePrice}
-                onChange={(e) => updateService(i, { basePrice: Number(e.target.value) })}
-                placeholder="가격"
-                className="w-full text-[14px] text-gray-700 outline-none"
-              />
-              <textarea
-                value={s.description}
-                onChange={(e) => updateService(i, { description: e.target.value })}
-                placeholder="설명"
-                rows={2}
-                className="w-full text-[14px] text-gray-600 outline-none resize-none"
-              />
-            </div>
-          ))}
-          <button
-            onClick={addService}
-            className="w-full py-2.5 border-2 border-dashed border-gray-200 rounded-xl text-[13px] font-bold text-gray-500 flex items-center justify-center gap-1"
-          >
-            <Plus size={14} /> 플랜 추가
-          </button>
-        </div>
-      </Section>
-
-      {/* ─── 11. 상세 페이지 본문 (Rich HTML) ─── */}
-      {/* keepMounted: 아코디언 닫혀있어도 에디터 마운트 유지 — 펼칠 때 페이지 멈춤 방지 */}
-      <Section title="상세 페이지 본문" keepMounted>
-        <RichTextEditor
-          ref={editorRef}
-          defaultValue={initialDetailHtmlRef.current}
-          placeholder="사회자 상세페이지에 노출될 본문을 입력하세요. 제목·굵게·이미지·정렬 등 자유롭게 편집할 수 있습니다."
-          minHeight={360}
-        />
-      </Section>
-
-      {/* ─── Save Button ─── */}
-      <div className="p-5 pb-10">
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="w-full h-[52px] bg-[#3180F7] hover:bg-[#2668d8] text-white font-bold rounded-2xl text-[15px] transition-colors active:scale-[0.98] disabled:opacity-50"
-        >
-          {saving ? '저장 중...' : '저장하기'}
-        </button>
-      </div>
-
-      {/* ─── 사회자분류 바텀시트 ─── */}
-      {showCategorySheet && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={() => setShowCategorySheet(false)}>
-          <div className="bg-white rounded-t-3xl w-full max-w-lg mx-auto p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="w-12 h-1 bg-gray-300 rounded-full mx-auto mb-6" />
-            <h2 className="text-xl font-bold mb-2">사회자분류를 선택해주세요</h2>
-            {['사회자', '쇼호스트', '축가/연주'].map((item) => (
-              <button
-                key={item}
-                onClick={() => { setCategory(item); setShowCategorySheet(false); }}
-                className={`w-full py-4 rounded-2xl mb-3 text-[18px] font-bold transition-all ${
-                  category === item ? 'bg-blue-50 border-2 border-[#3180F7] text-[#3180F7]' : 'bg-white border-2 border-gray-200 text-gray-400'
-                }`}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ─── 경력 바텀시트 ─── */}
-      {showCareerSheet && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end" onClick={() => setShowCareerSheet(false)}>
-          <div className="bg-white rounded-t-3xl w-full max-w-lg mx-auto p-6 max-h-[60vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
-            <div className="w-12 h-1 bg-gray-300 rounded-full mx-auto mb-6" />
-            <h2 className="text-xl font-bold mb-4">경력을 선택해주세요</h2>
-            <div className="flex-1 overflow-y-auto space-y-2 pb-4">
-              {CAREER_YEARS.map((y) => (
-                <button
-                  key={y}
-                  onClick={() => { setCareerYears(y); setShowCareerSheet(false); }}
-                  className={`w-full py-3 rounded-xl text-[16px] font-bold transition-all ${
-                    careerYears === y ? 'bg-blue-50 border-2 border-[#3180F7] text-[#3180F7]' : 'bg-white border-2 border-gray-100 text-gray-500'
-                  }`}
-                >
-                  {y}년
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─── YouTube 검색 모달 ─── */}
-      {showYoutubeSearch && (
-        <div className="fixed inset-0 z-50 bg-white flex flex-col">
-          <div className="shrink-0 px-4 pt-4 pb-3 border-b border-gray-100">
-            <div className="flex items-center gap-3 mb-3">
-              <button onClick={() => { setShowYoutubeSearch(false); setYtChannels([]); setYtVideos([]); setYtSelectedChannel(null); setYtChannelQuery(''); }}>
-                <ChevronLeft size={24} className="text-gray-900" />
-              </button>
-              <h2 className="text-[18px] font-bold text-gray-900">YouTube 영상 검색</h2>
-            </div>
-            <div className="flex gap-2">
-              <AdminSearchField className="flex-1" value={ytChannelQuery} onChange={setYtChannelQuery} onSubmit={(v) => { if (v.trim()) searchYtChannels(); }} placeholder="채널명을 검색하세요" autoFocus />
-              <button onClick={searchYtChannels} className="h-11 px-4 bg-[#3180F7] text-white rounded-xl text-[14px] font-bold shrink-0">
-                검색
-              </button>
-            </div>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            {ytLoading && (
-              <div className="flex items-center justify-center py-12">
-                <div className="w-6 h-6 border-2 border-[#3180F7] border-t-transparent rounded-full animate-spin" />
-              </div>
-            )}
-            {!ytSelectedChannel && ytChannels.length > 0 && !ytLoading && (
-              <div className="p-4">
-                <p className="text-[12px] text-gray-400 font-bold uppercase mb-3">채널 선택</p>
-                <div className="space-y-2">
-                  {ytChannels.map((ch) => (
-                    <button
-                      key={ch.id}
-                      onClick={() => loadYtVideos(ch.id)}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:bg-gray-50 text-left"
-                    >
-                      <img src={ch.thumbnail} alt="" className="w-10 h-10 rounded-full object-cover bg-gray-200" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[15px] font-semibold text-gray-900 truncate">{ch.title}</p>
-                        <p className="text-[12px] text-gray-400 truncate">{ch.description}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {ytSelectedChannel && ytVideos.length > 0 && !ytLoading && (
-              <div className="p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-[12px] text-gray-400 font-bold uppercase">영상 선택</p>
-                  <button onClick={() => { setYtSelectedChannel(null); setYtVideos([]); }} className="text-[12px] text-[#3180F7] font-semibold">
-                    채널 다시 선택
+                ) : clips && <Empty mini title="이 채널에는 영상이 없어요" />}
+              </>
+            ) : channels?.length ? (
+              <div className="ad3-lines">
+                {channels.map((c) => (
+                  <button key={c.id} type="button" className="ad3-line" onClick={() => void enter(c)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.thumbnail} alt="" style={{ flex: 'none', width: 36, height: 36, borderRadius: 18, objectFit: 'cover' }} /><div><p className="ad3-c1">{c.title}</p><p className="ad3-c2">{c.description}</p></div>
                   </button>
-                </div>
-                <div className="space-y-3">
-                  {ytVideos.map((v) => {
-                    const url = `https://www.youtube.com/watch?v=${v.id}`;
-                    const already = videos.includes(url);
+                ))}
+              </div>
+            ) : <Empty mini title={channels ? '그런 이름의 채널이 없어요' : '채널 이름으로 찾아보세요'} desc={channels ? undefined : '채널을 고르면 올린 영상이 나와요'} />}
+      </div>
+    </Modal>
+  );
+}
+
+export default function AdminProEditPage({ params }: { params: { id: string } }) {
+  const path = `/api/v1/admin/pros/${params.id}`;
+  const pro = useAdOne<ProDetail>(params.id, () => adminFetch('GET', path, undefined, { cache: false }));
+  const d = pro.data;
+  const saved = useMemo(() => (d ? formOf(d) : null), [d]);
+  const [form, setForm] = useState<Form | null>(null);
+  /** 저장하려고 보낸 순간의 값 — 저장하는 동안 더 고친 칸은 지키려고 */
+  const sent = useRef<Form | null>(null);
+  useEffect(() => {
+    if (!saved) return;
+    const at = sent.current;
+    sent.current = null;
+    setForm((now) => (!now || !at ? saved : { ...saved, ...Object.fromEntries(Object.entries(now).filter(([k, v]) => !same(v, at[k as keyof Form]))) }));
+  }, [saved]);
+  /** 이어진 기록만 다시 받은 것(고치던 값은 그대로) */
+  const [rel, setRel] = useState<RelData | null>(null);
+  const relations = rel || d?.adminRelations;
+
+  const editor = useRef<RichEditorHandle>(null);
+  /** 고친 본문. null = 안 건드림 */
+  const [body, setBody] = useState<string | null>(null);
+  const [pane, setPane] = useState<Pane>('app');
+  const [part, setPart] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [pct, setPct] = useState<number | null>(null);
+  const [finder, setFinder] = useState(false);
+  const [url, setUrl] = useState('');
+  const videoFile = useRef<HTMLInputElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+
+  const diff = form && saved ? changes(form, saved) : {};
+  const dirty = Object.keys(diff).length > 0 || body != null;
+  useLeaveGuard(dirty);
+  useAdminCrumb(saved?.name || null);
+  const edit = (p: Partial<Form>) => setForm((f) => (f ? { ...f, ...p } : f));
+  /** 지금 고치는 것이 보이는 미리보기로 — 목록 카드에만 보이는 값이면 목록으로 */
+  const look = (where: Pane, at = '') => { setPane((now) => (now === 'body' && where === 'app' ? now : where)); setPart(at); };
+
+  // 고치는 곳이 휴대폰 안에서 보이게 스르르
+  useEffect(() => {
+    if (!part) return;
+    const t = window.setTimeout(() => {
+      const el = stage.current?.querySelector<HTMLElement>(`[data-part='${part}']`);
+      const box = el?.closest<HTMLElement>('.ad3-screen-in');
+      if (!el || !box) return;
+      const b = box.getBoundingClientRect();
+      const k = b.height / box.offsetHeight || 1;
+      box.scrollTo({ top: Math.max(0, box.scrollTop + (el.getBoundingClientRect().top - b.top) / k - 90), behavior: 'smooth' });
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [part, pane, form?.videos.length]);
+
+  const addPhotos = async (files: File[]) => {
+    setAdding(true);
+    try {
+      const next = await Promise.all(files.map((f) => readImageAsCompressedDataUrl(f)));
+      setForm((f) => (f ? { ...f, photos: [...f.photos, ...next.filter((x) => !f.photos.includes(x))].slice(0, MAX_PHOTO) } : f));
+    } catch { toast.error('사진을 읽지 못했어요. 다른 사진으로 해 보세요'); } finally { setAdding(false); }
+  };
+  const addVideo = (raw: string) => {
+    const v = raw.trim();
+    if (!v || !form) return;
+    if (!/^(https?:\/\/|\/uploads\/)/i.test(v)) { toast.error('https:// 로 시작하는 주소를 넣어 주세요'); return; }
+    if (form.videos.includes(v) || (youtubeId(v) && form.videos.some((x) => youtubeId(x) === youtubeId(v)))) { toast('이미 넣은 영상이에요'); setUrl(''); return; }
+    edit({ videos: [...form.videos, v] });
+    setUrl('');
+    look('app', 'videos');
+  };
+  const toggleYoutube = (id: string) => setForm((f) => (f ? { ...f, videos: f.videos.some((v) => youtubeId(v) === id) ? f.videos.filter((v) => youtubeId(v) !== id) : [...f.videos, `https://www.youtube.com/watch?v=${id}`] } : f));
+  /** 영상 파일 — 커서 웹 서버를 거치지 않고 API 서버로 바로 올린다 */
+  const uploadVideo = async (f?: File) => {
+    if (!f) return;
+    if (!f.type.startsWith('video/')) { toast.error('영상 파일만 올릴 수 있어요'); return; }
+    if (f.size > MAX_VIDEO) { toast.error('100MB 이하 영상만 올릴 수 있어요'); return; }
+    setPct(0);
+    try {
+      const data = new FormData();
+      data.append('file', f, f.name || 'video');
+      const token = useAuthStore.getState().accessToken;
+      const key = localStorage.getItem('admin-key') || '';
+      const direct = process.env.NEXT_PUBLIC_DIRECT_API_URL || 'https://affectionate-smile-production-6535.up.railway.app';
+      const res = await axios.post<{ url: string }>(`${direct}/api/v1/admin/upload/video`, data, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(key ? { 'x-admin-key': key } : {}) }, timeout: 300000, onUploadProgress: (e) => { if (e.total) setPct(Math.round((e.loaded / e.total) * 100)); } });
+      const src = res.data?.url;
+      if (!src) throw new Error('영상 주소를 받지 못했어요');
+      setForm((x) => (x && !x.videos.includes(src) ? { ...x, videos: [...x.videos, src] } : x));
+      look('app', 'videos');
+      toast.success('영상을 올렸어요. 저장하면 앱에 보여요');
+    } catch (e) { toast.error(failText(e, '영상을 올리지 못했어요'), { duration: 6000 }); } finally { setPct(null); }
+  };
+
+  /** 서버에 보내고, 받은 값으로 화면을 다시 채운다 */
+  const send = async (patch: Record<string, unknown>, status: string) => {
+    // ⚠ 서버는 상태를 안 보내면 임시 · 반려 사회자를 '대기'로 돌리고, 승인을 보내면 승인한 날을 오늘로 바꾼다
+    //   → 승인 · 중지는 바꿀 때만, 그 밖의 상태는 늘 같이 보낸다
+    const data = 'status' in patch || status === 'approved' || status === 'suspended' ? patch : { ...patch, status };
+    const typed = editor.current?.getHTML();
+    sent.current = form;
+    const res = await adminFetch('PATCH', `${path}/full`, data).catch((e) => { sent.current = null; throw e; });
+    const next: ProDetail = res && typeof res === 'object' && res.id ? res : await adminFetch('GET', path, undefined, { cache: false });
+    clearAdminFetchCache();
+    try {
+      const { invalidateProCache } = await import('@/lib/api/discovery.api');
+      invalidateProCache(params.id);
+      invalidateProCache();
+      localStorage.removeItem('freetiful-pros-cache-v6');
+    } catch { /* 손님 화면 캐시는 곧 저절로 바뀐다 */ }
+    setRel(null);
+    pro.put(next);
+    if (editor.current?.getHTML() === typed) { editor.current?.setHTML(next.detailHtml || ''); setBody(null); }
+    if ('status' in patch) recountBadges();
+  };
+  const save = async () => {
+    if (!form || !saved || !d || busy || !dirty) return;
+    if (!form.name.trim()) { toast.error('이름을 써 주세요'); return; }
+    if (form.plans.some((p) => !p.title.trim() && (p.price || p.description.trim()))) { toast.error('플랜 이름을 써 주세요'); return; }
+    if (form.status !== saved.status && form.status === 'suspended' && !(await adminConfirm({ title: `${saved.name} 사회자를 중지할까요?`, description: '앱 목록과 검색에서 빠지고, 다시 승인할 때까지 안 보여요.', confirmText: '중지하기' }))) return;
+    const patch = { ...diff, ...(body != null ? { detailHtml: editor.current?.getHTML() ?? body } : {}) };
+    // 되돌리기 = 같은 칸을 예전 값으로
+    const back: Record<string, unknown> = { ...changes(saved, form), ...(body != null ? { detailHtml: d.detailHtml || '' } : {}) };
+    const was = saved.status;
+    setBusy(true);
+    try {
+      await send(patch, form.status);
+      if ('status' in patch) toast.success('저장했어요');
+      else toastUndo('저장했어요', async () => { try { await send(back, was); toast.success('저장하기 전으로 되돌렸어요'); } catch (e) { toast.error(failText(e, '되돌리지 못했어요')); } });
+    } catch (e) { toast.error(failText(e, 'phone' in patch ? '저장하지 못했어요. 이 번호를 쓰는 회원이 이미 있는지 봐 주세요' : '저장하지 못했어요'), { duration: 8000 }); } finally { setBusy(false); }
+  };
+  useSaveKey(() => void save(), dirty);
+
+  const p: ProLook | null = form && {
+    name: form.name.trim(), category: form.category, intro: form.intro, careerYears: form.careerYears, career: form.career, tags: form.tags, regions: form.regions, languages: form.languages, gender: form.gender,
+    photos: form.photos.length ? [form.photos[form.main] || form.photos[0], ...form.photos.filter((_, i) => i !== form.main)] : [], videos: form.videos, prime: form.featured || form.logo,
+    html: body ?? d?.detailHtml ?? '', rating: Number(d?.avgRating || 0), reviews: d?.reviewCount || 0,
+  };
+  const unseen = !form ? '' : form.hidden ? '숨겨서 앱에는 안 보여요' : form.status !== 'approved' ? '승인 전이라 앱에는 안 보여요' : '';
+  const years = Array.from(new Set([...Array.from({ length: 30 }, (_, i) => i + 1), form?.careerYears || 1])).sort((a, b) => a - b);
+  const plan = (i: number, x: Partial<Plan>) => edit({ plans: (form?.plans || []).map((s, k) => (k === i ? { ...s, ...x } : s)) });
+  const relCount = Object.values(relations || {}).reduce((a, l) => a + (Array.isArray(l) ? l.length : 0), 0);
+
+  return (
+    <>
+      <AdminHeadActions>
+        {d && (
+          <PopMenu label="더 보기" items={[
+            { key: 'app', label: '앱 화면으로 보기', onClick: () => window.open(`/pros/${d.id}`, '_blank', 'noreferrer') },
+            dirty && { key: 'reset', label: '고친 것 모두 되돌리기', onClick: () => { setForm(saved); editor.current?.setHTML(d.detailHtml || ''); setBody(null); } },
+          ]}
+          ><IcMore size={18} /></PopMenu>
+        )}
+        <Link className="ad3-hb" href="/admin/pros">나가기</Link>
+        <Hb tone="dark" disabled={!dirty || pct != null} busy={busy} title="저장하기 ⌘S" onClick={() => void save()}>{busy ? '저장하는 중' : '저장하기'}</Hb>
+      </AdminHeadActions>
+      <EditSplit
+        controls={!form ? (pro.error ? <ErrorNote error={pro.error} what="사회자 정보를" onRetry={pro.reload} /> : <DetailSkeleton />) : (
+          <>
+            <Ctl title="앱에 보이기" help="여기서 상태를 바꾸면 사회자에게 알림이 가지 않아요. 알림과 함께 승인 · 반려하려면 사회자 목록에서 해 주세요.">
+              <CtlSeg label="상태" value={form.status} options={STATUS} onChange={(status) => edit({ status })} />
+              <div style={{ marginTop: 10 }}>
+                <CtlSwitch label="추천 노출"><Switch on={form.featured} label="추천 노출" onChange={(featured) => { edit({ featured }); look('app', 'name'); }} /></CtlSwitch>
+                <CtlSwitch label="파트너 로고"><Switch on={form.logo} label="파트너 로고" onChange={(logo) => { edit({ logo }); look('app', 'name'); }} /></CtlSwitch>
+                <CtlSwitch label="프로필 숨기기" help="켜면 홈, 베스트 사회자, 사회자 목록과 검색에서 바로 빠져요."><Switch on={form.hidden} label="프로필 숨기기" onChange={(hidden) => edit({ hidden })} /></CtlSwitch>
+              </div>
+            </Ctl>
+            <Ctl title="기본 정보">
+              <CtlBox>
+                <Field label="이름" required><Input value={form.name} maxLength={40} bad={!form.name.trim()} onFocus={() => look('app', 'name')} onChange={(e) => edit({ name: e.target.value })} /></Field>
+                <Field label="전화번호"><Input type="tel" inputMode="tel" value={form.phone} placeholder="010-0000-0000" onChange={(e) => edit({ phone: typePhone(e.target.value) })} /></Field>
+                <Field label="분류" as="div"><Select value={form.category} ariaLabel="분류" options={[...(form.category ? [] : [{ value: '', label: '고르기' }]), ...Array.from(new Set([...KINDS, form.category])).filter(Boolean).map((v) => ({ value: v, label: v }))]} onChange={(category) => { edit({ category }); look('app', 'name'); }} /></Field>
+                <Field label="경력" as="div"><Select value={String(form.careerYears)} ariaLabel="경력" options={years.map((y) => ({ value: String(y), label: `${y}년` }))} onChange={(v) => { edit({ careerYears: Number(v) }); look('list'); }} /></Field>
+              </CtlBox>
+              <div style={{ marginTop: 10 }}><CtlSeg label="성별" value={form.gender} options={[{ value: 'male', label: '남성' }, { value: 'female', label: '여성' }]} onChange={(gender) => edit({ gender })} /></div>
+            </Ctl>
+            <Ctl title="소개" help="한 줄 소개는 사회자 목록 카드에, 주요 경력은 상세 화면에 보여요. 경력은 줄마다 하나씩, 여섯 줄까지 보여요.">
+              <Field label="한 줄 소개" count={`${form.intro.length}/50`}><Input value={form.intro} maxLength={50} placeholder="예) 하객까지 편안한 예식을 만들어요" onFocus={() => look('list')} onChange={(e) => edit({ intro: e.target.value })} /></Field>
+              <Field label="주요 경력"><Area minRows={3} value={form.career} placeholder={'예) 지역 방송 아나운서 5년\n결혼식 사회 300회'} onFocus={() => look('app', 'career')} onChange={(e) => edit({ career: e.target.value })} /></Field>
+              <CtlWide onClick={() => setPane('body')}>상세 본문 고치기</CtlWide>
+            </Ctl>
+            <Ctl title="사진" help="누르면 대표 사진이 되고, 끌면 순서가 바뀌어요. 대표 사진은 프로필과 채팅에도 쓰여요. 파일을 끌어다 놓아도 올라가요.">
+              <Photos items={form.photos} max={MAX_PHOTO} busy={adding} main={form.main} onMain={(main) => { edit({ main }); look('app', 'photos'); }} onFiles={(f) => { void addPhotos(f); look('app', 'photos'); }} onChange={(photos) => { edit({ photos }); look('app', 'photos'); }} />
+            </Ctl>
+            <Ctl title="소개 영상">
+              {form.videos.length > 0 && (
+                <div className="ad3-vids">
+                  {form.videos.map((v) => {
+                    const id = youtubeId(v);
                     return (
-                      <button
-                        key={v.id}
-                        onClick={() => { if (!already) addVideoUrl(url); }}
-                        className={`w-full rounded-xl overflow-hidden border text-left ${already ? 'border-[#3180F7] bg-blue-50/30' : 'border-gray-100'}`}
-                      >
-                        <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
-                          <img src={v.thumbnail} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                          {already && (
-                            <div className="absolute top-2 right-2 w-7 h-7 bg-[#3180F7] rounded-full flex items-center justify-center">
-                              <Check size={16} className="text-white stroke-[3]" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="p-3">
-                          <p className="text-[14px] font-semibold text-gray-900 line-clamp-2">{v.title}</p>
-                        </div>
-                      </button>
+                      <div key={v} className="ad3-morph">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {id ? <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" /> : <video src={`${v}#t=0.1`} muted playsInline preload="metadata" />}
+                        <a href={v} target="_blank" rel="noopener noreferrer"><b>{id ? '유튜브' : '올린 영상'}</b><small>{v.replace(/^https?:\/\/(www\.)?/, '')}</small></a>
+                        <button type="button" aria-label="이 영상 빼기" title="빼기" onClick={() => edit({ videos: form.videos.filter((x) => x !== v) })}><IcX size={14} /></button>
+                      </div>
                     );
                   })}
                 </div>
+              )}
+              <CtlWide onClick={() => setFinder(true)}>유튜브에서 찾기</CtlWide>
+              <CtlWide disabled={pct != null} onClick={() => videoFile.current?.click()}>{pct == null ? '영상 파일 올리기' : pct < 100 ? `올리는 중 ${pct}%` : '마무리하는 중'}</CtlWide>
+              <div style={{ marginTop: 6 }}><Input type="text" inputMode="url" value={url} aria-label="영상 주소" placeholder="주소를 붙여 넣고 Enter" onFocus={() => look('app', 'videos')} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addVideo(url); } }} onBlur={() => { if (youtubeId(url)) addVideo(url); }} /></div>
+              <input ref={videoFile} type="file" accept="video/*" hidden onChange={(e) => { void uploadVideo(e.target.files?.[0]); e.target.value = ''; }} />
+            </Ctl>
+            <Ctl title="전문 영역" help="상세 화면에는 앞의 다섯 개가 보여요.">
+              {([['웨딩 · 가족 행사', WEDDING], ['기업 · 공식 행사', EVENT], ['그 밖에', ETC]] as const).map(([t, all]) => <div key={t} className="ad3-sub"><p>{t}</p><div className="ad3-two"><CtlChecks label={t} values={form.tags} options={all.map((v) => ({ value: v, label: v }))} onChange={(tags) => { edit({ tags }); look('app', 'tags'); }} /></div></div>)}
+              {form.tags.some((t) => !FIELDS.includes(t)) && <div className="ad3-sub"><p>사회자가 적은 태그</p><div className="ad3-two"><CtlChecks label="사회자가 적은 태그" values={form.tags} options={(saved?.tags || []).concat(form.tags).filter((t, i, a) => !FIELDS.includes(t) && a.indexOf(t) === i).map((v) => ({ value: v, label: v }))} onChange={(tags) => { edit({ tags }); look('app', 'tags'); }} /></div></div>}
+            </Ctl>
+            <Ctl title="갈 수 있는 지역"><Checks label="갈 수 있는 지역" all={REGIONS} values={form.regions} onChange={(regions) => { edit({ regions }); look('list'); }} /></Ctl>
+            <Ctl title="외국어"><Checks label="외국어" all={LANGS} values={form.languages} onChange={(languages) => { edit({ languages }); look('list'); }} /></Ctl>
+            <Ctl title="서비스 · 가격" help="맨 위 플랜의 가격이 이 사회자의 기본 가격이에요.">
+              {form.plans.map((s, i) => (
+                <div key={i} className="ad3-boxed ad3-plan ad3-morph">
+                  <Field label={i ? `플랜 ${i + 1}` : '플랜 1 · 기본 가격'} as="div"><Input value={s.title} maxLength={40} placeholder="예) 1부 예식" aria-label="플랜 이름" onChange={(e) => plan(i, { title: e.target.value })} /></Field>
+                  <Input unit="원" inputMode="numeric" value={s.price ? num(Number(s.price)) : ''} placeholder="0" aria-label="가격" onChange={(e) => plan(i, { price: digits(e.target.value) })} />
+                  <Area minRows={2} value={s.description} placeholder="무엇을 해 주는지" aria-label="설명" onChange={(e) => plan(i, { description: e.target.value })} />
+                  <button type="button" className="x" aria-label={`플랜 ${i + 1} 빼기`} title="빼기" onClick={() => edit({ plans: form.plans.filter((_, k) => k !== i) })}><IcX size={14} /></button>
+                </div>
+              ))}
+              <CtlWide onClick={() => edit({ plans: [...form.plans, { title: form.plans.length ? '' : '기본 플랜', description: '', price: '' }] })}>플랜 더하기</CtlWide>
+            </Ctl>
+          </>
+        )}
+        stage={!form || !p ? <Sk w={300} h={620} style={{ borderRadius: 34 }} /> : (
+          <div ref={stage} className="ad3-pane" data-pane={pane}>
+            <div className="ad3-panebar"><CtlSeg label="오른쪽에 볼 것" value={pane} options={[{ value: 'app', label: '상세 화면' }, { value: 'list', label: '목록 카드' }, { value: 'body', label: '본문 고치기' }, { value: 'rel', label: `기록 ${num(relCount)}` }]} onChange={(v) => { setPane(v as Pane); setPart(v === 'body' ? 'body' : ''); }} /></div>
+            <div className="ad3-pane-in">
+              <div className="edit" hidden={pane !== 'body'}>
+                <RichEditor ref={editor} defaultValue={d?.detailHtml || ''} placeholder="사회자 상세 화면에 보일 글이에요. 제목 · 사진 · 맞춤을 자유롭게 쓸 수 있어요" onChange={(html, changed) => { setBody(changed ? html : null); setPart('body'); }} />
               </div>
-            )}
-            {!ytLoading && !ytChannelQuery && ytChannels.length === 0 && (
-              <div className="flex flex-col items-center py-16">
-                <p className="text-[14px] text-gray-500 mt-4">채널명을 검색해주세요</p>
-              </div>
-            )}
-          </div>
-          {videos.length > 0 && (
-            <div className="shrink-0 p-4 pb-8 bg-white border-t border-gray-100">
-              <button
-                onClick={() => { setShowYoutubeSearch(false); setYtChannels([]); setYtVideos([]); setYtSelectedChannel(null); setYtChannelQuery(''); }}
-                className="w-full py-4 bg-[#3180F7] text-white rounded-2xl font-bold text-[16px]"
-              >
-                완료 ({videos.length}개 영상)
-              </button>
+              {pane === 'rel' ? <div className="rel"><Relations side="pro" relations={relations} onChanged={async () => setRel((await adminFetch('GET', path, undefined, { cache: false })).adminRelations || {})} /></div> : (
+                <div className="view">
+                  <Phone topKey={pane} right={unseen ? <Tag sm tone="orange">{unseen}</Tag> : undefined}>
+                    <div key={pane === 'list' ? 'list' : 'app'} className="ad3-morph">{pane === 'list' ? <ProListLook p={p} /> : <ProDetailLook p={p} />}</div>
+                  </Phone>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AdminRelationSummary({ relations }: { relations: any }) {
-  const entries = [
-    ['채팅', relations?.chatRooms?.length || 0],
-    ['견적', relations?.quotations?.length || 0],
-    ['결제', relations?.payments?.length || 0],
-    ['매칭', relations?.matchDeliveries?.length || 0],
-    ['리뷰', relations?.reviews?.length || 0],
-    ['정산', relations?.settlementLogs?.length || 0],
-  ];
-  return (
-    <div className="grid grid-cols-4 gap-2">
-      {entries.map(([label, value]) => (
-        <div key={label} className="rounded-xl bg-gray-50 border border-gray-100 p-3">
-          <p className="text-[10px] font-bold text-gray-400">{label}</p>
-          <p className="mt-1 text-[18px] font-extrabold text-gray-900">{value}</p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function AdminRelationGroup({ title, items, children }: { title: string; items: any[]; children: (item: any) => React.ReactNode }) {
-  return (
-    <div>
-      <p className="text-[12px] font-extrabold text-gray-400 mb-2">{title}</p>
-      {items.length === 0 ? (
-        <p className="rounded-xl bg-gray-50 border border-gray-100 px-3 py-3 text-[13px] text-gray-400">데이터가 없습니다</p>
-      ) : (
-        <div className="space-y-2">{items.slice(0, 20).map(children)}</div>
-      )}
-    </div>
-  );
-}
-
-function AdminRelationRow({ title, meta, children }: { title: string; meta?: string; children?: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 rounded-xl bg-gray-50 border border-gray-100 px-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-bold text-gray-900 truncate">{title}</p>
-        {meta && <p className="text-[11px] text-gray-500 truncate mt-0.5">{meta}</p>}
-      </div>
-      <div className="flex items-center gap-1.5 shrink-0">{children}</div>
-    </div>
-  );
-}
-
-function AdminStatusSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (value: string) => void }) {
-  return (
-    <select
-      value={value || ''}
-      onChange={(e) => onChange(e.target.value)}
-      className="h-8 rounded-lg border border-gray-200 px-2 text-[12px] font-bold text-gray-700 bg-white"
-    >
-      {options.map((option) => <option key={option} value={option}>{option}</option>)}
-    </select>
+          </div>
+        )}
+      />
+      <YoutubeFinder open={finder} onClose={() => { setFinder(false); look('app', 'videos'); }} videos={form?.videos || []} onToggle={toggleYoutube} />
+    </>
   );
 }

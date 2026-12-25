@@ -1,0 +1,21 @@
+{
+  "mac": {
+    "version": "1.0.0",
+    "url": "/download/FreetifulAdmin-mac-1.0.0.zip",
+    "sha256": "ff77f773a00a28018444d1cc6f08d2f7743bba103de9f90d542965899f2b510a",
+    "size": 871978,
+    "min": "14.0",
+    "dmg": {
+      "url": "/download/FreetifulAdmin-mac-1.0.0.dmg",
+      "sha256": "5177ced693d6b05e25596385b37d386248658d9c34ef72fb12f00d65fb6cb1c4",
+      "size": 881453
+    }
+  },
+  "windows": {
+    "version": "1.0.0",
+    "url": "/download/FreetifulAdmin-windows-1.0.0.exe",
+    "sha256": "35cecb85973e880b930fdf5d7d7a67759453ce780455d678267b1c9c7a5c129e",
+    "size": 2495935
+  },
+  "notes": ""
+}

@@ -22,6 +22,7 @@ import { officeCall } from '@/office/lib/office-chat/client'
 import type { OfficeMessage } from '@/office/lib/office-chat/contract'
 import { androidIntentUrl, externalUrlFor, PREVIEW_MAX_BYTES, safeBlobType, type AppShell } from '@/office/lib/office-chat/file-kind'
 import { nativeGlassAvailable } from '@/office/lib/native-glass/useNativeGlass'
+import { deskDownload, deskHost } from '@/lib/desk/env'
 
 /** inlineOpen = 서버가 저장소에 적힌 종류를 보고 '바로 보기 주소를 화면에 띄워도 됨'(inline_safe)이라 한 것 */
 export type FileLinks = { inline: string | null; download: string | null; inlineOpen: boolean; at: number }
@@ -172,7 +173,7 @@ export function useFileActions(employeeId: string, m: OfficeMessage, opts: { toa
     }
     const w = window.open(url, '_blank')
     if (w) { try { w.opener = null } catch { /* 다른 출처 */ } }
-    return !!w || shell === 'ios-app'
+    return !!w || shell === 'ios-app' || !!deskHost() // PC 프로그램도 기본 브라우저로 넘기고 창은 안 돌려준다
   }
 
   /** [공유 · 저장] — 손가락 기기면 공유 시트(파일 그대로) · PC 면 내려받기 · 앱인데 공유가 안 되면 사파리로 */
@@ -199,7 +200,7 @@ export function useFileActions(employeeId: string, m: OfficeMessage, opts: { toa
       }
       const l = fresh()
       if (!l) return
-      if (l.download) clickLink(l.download)
+      if (l.download) { if (!deskDownload(l.download)) clickLink(l.download) }
       else staleToast()
       return
     }

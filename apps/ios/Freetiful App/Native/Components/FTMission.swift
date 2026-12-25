@@ -94,7 +94,7 @@ enum FTMission {
         }
     }
 
-    private static func steps(_ st: FTMissionStatus?, focus: Kind?) -> [FTCheckinOverlay.Step] {
+    static func steps(_ st: FTMissionStatus?, focus: Kind?) -> [FTCheckinOverlay.Step] {
         let count = st?.attendance.count ?? 1, need = st?.attendance.required ?? 2
         let days = (0..<need).map { i in
             FTCheckinOverlay.Step(id: "d\(i)", title: "\(i + 1)일차", icon: "ms-IcCheck", isDay: true, now: focus == nil && i == count - 1, done: focus == nil ? i < count - 1 : i < count)
@@ -191,7 +191,8 @@ struct FTCheckinOverlay: View {
     let unit: String
     let sub: String
     let steps: [Step]
-    let go: String
+    /// 파란 단추 글(없으면 [확인했어요] 하나 — 미션 화면 판: 바탕을 통째로 덮고 숫자가 가운데)
+    var go: String?
     /// true = 진행상황 · false = 확인
     let onDone: (Bool) -> Void
 
@@ -202,7 +203,8 @@ struct FTCheckinOverlay: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            LinearGradient(stops: [.init(color: wash(0), location: 0), .init(color: wash(0.14), location: 0.22), .init(color: wash(0.38), location: 0.38), .init(color: wash(0.72), location: 0.5),
+            LinearGradient(stops: go == nil ? [.init(color: wash(1), location: 0), .init(color: wash(1), location: 1)] :
+                                  [.init(color: wash(0), location: 0), .init(color: wash(0.14), location: 0.22), .init(color: wash(0.38), location: 0.38), .init(color: wash(0.72), location: 0.5),
                                    .init(color: wash(0.94), location: 0.58), .init(color: wash(1), location: 0.63), .init(color: wash(1), location: 1)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
                 .opacity(shown && !out ? 1 : 0)
@@ -219,13 +221,16 @@ struct FTCheckinOverlay: View {
                 }
                 .offset(y: rolled || still ? 0 : 28)
                 .animation(still ? nil : .ftOut(0.55), value: rolled)
+                .frame(maxHeight: go == nil ? .infinity : nil)
                 HStack(spacing: FT.buttonGap) {
-                    FTButton("확인", .secondary) { finish(false) }
+                    FTButton(go == nil ? "확인했어요" : "확인", .secondary) { finish(false) }
                         .opacity(rolled ? 1 : 0).offset(y: rolled ? 0 : 26).animation(.ftOut(0.45).delay(0.35), value: rolled)
-                    FTButton(go) { finish(true) }
-                        .opacity(rolled ? 1 : 0).offset(y: rolled ? 0 : 26).animation(.ftOut(0.45).delay(0.42), value: rolled)
+                    if let go {
+                        FTButton(go) { finish(true) }
+                            .opacity(rolled ? 1 : 0).offset(y: rolled ? 0 : 26).animation(.ftOut(0.45).delay(0.42), value: rolled)
+                    }
                 }
-                .padding(.top, 47)
+                .padding(.top, go == nil ? 24 : 47)
                 .allowsHitTesting(rolled)
             }
             .frame(maxWidth: 440)
@@ -365,6 +370,7 @@ struct FTSecretReveal: View {
                     LinearGradient(stops: (0...8).map { i in .init(color: .white.opacity(pow(Double(i) / 8, 1.3)), location: Double(i) / 8) }, startPoint: .top, endPoint: .bottom).frame(height: 224)
                     Color.white.frame(height: box.size.height + 400)
                 }
+                .ftUnderRail()
                 .offset(y: -242)
                 .opacity(veil ? 1 : 0)
             }

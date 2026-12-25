@@ -12,6 +12,8 @@ struct FTPro: Identifiable, Equatable {
     let photo: String
     let images: [String]
     let intro: String
+    /// 대표 경력(검색에서만 쓴다)
+    let experience: String
     let categories: [String]
     let regions: [String]
     let languages: [String]
@@ -36,6 +38,7 @@ struct FTPro: Identifiable, Equatable {
         avatar = j.profileImageUrl.text ?? images.first ?? ""
         photo = images.first ?? j.profileImageUrl.text ?? ""
         intro = j.shortIntro.text ?? ""
+        experience = j.mainExperience.text ?? ""
         categories = j.categories.arr.compactMap { $0.text ?? $0.name.text ?? $0.category.name.text }
         regions = j.regions.arr.compactMap { $0.text ?? $0.name.text }
         languages = j.languages.arr.compactMap { $0.text ?? $0.name.text }

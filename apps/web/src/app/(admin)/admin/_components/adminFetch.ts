@@ -1,5 +1,10 @@
 import axios from 'axios';
 import { useAuthStore } from '@/lib/store/auth.store';
+import { isDesk } from '@/lib/desk/env';
+import { deskRefreshToken, installDeskSession } from '@/lib/desk/session';
+
+// PC 프로그램(창이 여럿)만 — 다른 창의 토큰 갱신을 따라간다
+installDeskSession();
 
 type AdminFetchOptions = {
   cache?: boolean;
@@ -39,6 +44,9 @@ function buildAdminHeaders() {
 }
 
 async function refreshAdminAccessToken() {
+  if (isDesk()) {
+    try { return await deskRefreshToken(useAuthStore.getState().accessToken); } catch { return null; }
+  }
   const store = useAuthStore.getState();
   const currentRefreshToken = store.refreshToken;
   if (!currentRefreshToken) return null;

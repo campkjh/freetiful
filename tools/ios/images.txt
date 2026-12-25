@@ -1,4 +1,6 @@
 web-CI
+web-article-request-hero-tall
+web-article-request-sample-mc
 web-banners-home-top-ceramique-bg
 web-banners-home-top-chouchoumonde-bg
 web-banners-home-top-mc-no1-8x3
@@ -47,9 +49,16 @@ web-home-shortcut-wedding-forest
 web-icons-biz-folder
 web-logo-freetiful-wordmark
 web-logo-prettyful
+web-mission-secret-mission
 web-partners-frame-1707490598
 web-partners-frame-1707490622
 web-popups-signup-5000
+web-referral-event-avatar-boy
+web-referral-event-avatar-boy-main
+web-referral-event-avatar-girl
+web-referral-event-avatar-girl-main
+web-referral-event-avatar-woman
+web-referral-event-hero-top
 web-trophy
 web-verified-pro
 web-wedding-mc-redesign-logos-jtbc

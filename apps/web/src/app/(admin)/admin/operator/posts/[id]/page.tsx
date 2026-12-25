@@ -1,400 +1,227 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { adminFetch } from '../../../_components/adminFetch';
-import { formatKstDateTime } from '../../../_components/adminEvent';
 import type { CGroup } from '../../../_components/communityAdmin';
-import {
-  OpAvatar,
-  REACTION_LABEL,
-  STATUS_LABEL,
-  STATUS_TONE,
-  isoToKstLocal,
-  kstLocalToIso,
-  uploadAdminImage,
-  useOperatorEnv,
-  type OperatorProfile,
-  type PostStatus,
-  type RealStats,
-} from '../../../_components/operatorAdmin';
+import { AdminDatePop } from '../../../_components/AdminDatePop';
 import { adminConfirm } from '../../../_components/adminDialog';
+import { formatKstDateTime } from '../../../_components/adminEvent';
+import { adminFetch } from '../../../_components/adminFetch';
+import { isoToKstLocal, kstLocalToIso, nextSlot, opStatus, reactions, REACTION_LABEL, uploadAdminImage, useOperatorEnv, type OperatorProfile, type PostStatus, type RealStats } from '../../../_components/operatorAdmin';
+import { Area, DetailSkeleton, ErrorNote, failText, Field, Hb, Info, Input, num, PopMenu, Select, Tag, toastUndo } from '../../../_components/ad3/bits';
+import { Ctl, CtlBox, CtlRows, CtlSeg, CtlWide } from '../../../_components/ad3/controls';
+import { AdminHeadActions, useAdminCrumb, useLeaveGuard, useSaveKey } from '../../../_components/ad3/head';
+import { useAdOne } from '../../../_components/ad3/hooks';
+import { IcBack, IcMore } from '../../../_components/ad3/icons';
+import { Photos } from '../../../_components/ad3/photos';
+import { EditSplit, Phone } from '../../../_components/ad3/phone';
+import { AppPost } from '../../../_components/ad3/post';
+
+/* 운영 글 쓰기 · 고치기 — /admin/operator/posts/new · /admin/operator/posts/:id
+ * 왼쪽에서 쓰는 대로 오른쪽 휴대폰(피드 · 글 상세)이 바로 바뀐다. */
 
 interface LoadedPost {
-  id: string;
-  profileId: string;
-  groupId: string;
-  title: string;
-  content: string;
-  imageUrls: string[];
-  status: PostStatus;
-  isActive: boolean;
-  publishAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  stats: RealStats;
-  test: { likes: number; views: number } | null;
+  id: string; profileId: string; groupId: string; title: string; content: string; imageUrls: string[]; status: PostStatus; isActive: boolean;
+  publishAt: string | null; createdAt: string; updatedAt: string; stats: RealStats; test: { likes: number; views: number } | null;
 }
-
 type Form = { profileId: string; groupId: string; title: string; content: string; imageUrls: string[] };
+type Mode = 'publish' | 'schedule' | 'draft';
+type Action = 'save' | 'publish' | 'schedule' | 'unschedule' | 'private';
 const EMPTY: Form = { profileId: '', groupId: '', title: '', content: '', imageUrls: [] };
-const MAX_IMAGES = 5;
+const MAX = 5;
+const formOf = (p: LoadedPost): Form => ({ profileId: p.profileId, groupId: p.groupId, title: p.title, content: p.content, imageUrls: p.imageUrls || [] });
+const DONE: Record<Action, string> = { save: '저장했어요', publish: '게시했어요', schedule: '예약했어요', unschedule: '예약을 취소했어요', private: '비공개로 바꿨어요' };
+const base = '/api/v1/admin/operator/posts';
 
-/** 다음 정각 + 1시간(KST) — 예약 기본값 */
-function defaultScheduleLocal() {
-  const t = new Date(Date.now() + 9 * 3600000);
-  t.setUTCMinutes(0, 0, 0);
-  t.setUTCHours(t.getUTCHours() + 2);
-  return t.toISOString().slice(0, 16);
+/** 예약 날짜 + 시각(한국 시간) */
+function When({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [date, time] = value.split('T');
+  return (
+    <div className="ad3-when">
+      <span className="ad3-date"><AdminDatePop value={date} onChange={(v) => { if (v) onChange(`${v}T${time}`); }} placeholder="날짜" ariaLabel="예약 날짜" /></span>
+      <Input type="time" value={time} aria-label="예약 시각" onChange={(e) => { if (e.target.value) onChange(`${date}T${e.target.value}`); }} />
+    </div>
+  );
 }
 
-/** 운영 글 쓰기·고치기 — /admin/operator/posts/new · /admin/operator/posts/:id */
 export default function AdminOperatorPostEditPage({ params }: { params: { id: string } }) {
   const isNew = params.id === 'new';
   const router = useRouter();
+  const from = useSearchParams()?.get('profile') || '';
   const env = useOperatorEnv();
-  const [profiles, setProfiles] = useState<OperatorProfile[]>([]);
-  const [groups, setGroups] = useState<CGroup[]>([]);
-  const [loaded, setLoaded] = useState<LoadedPost | null>(null);
-  const [form, setForm] = useState<Form>(EMPTY);
-  const [mode, setMode] = useState<'publish' | 'schedule' | 'draft'>('publish');
-  const [scheduleAt, setScheduleAt] = useState(defaultScheduleLocal());
+  const post = useAdOne<LoadedPost>(isNew ? null : params.id, (id) => adminFetch('GET', `${base}/${id}`, undefined, { cache: false }));
+  const profiles = useAdOne<OperatorProfile[]>('profiles', async () => (await adminFetch('GET', '/api/v1/admin/operator/profiles', undefined, { cache: false })).data || []);
+  const groups = useAdOne<CGroup[]>('groups', async () => (await adminFetch('GET', '/api/v1/admin/community/groups')).data || []);
+  const loaded = post.data;
+  const saved = useMemo(() => (loaded ? formOf(loaded) : null), [loaded]);
+  const [form, setForm] = useState<Form | null>(isNew ? EMPTY : null);
+  const [mode, setMode] = useState<Mode>('publish');
+  const [when, setWhen] = useState(nextSlot);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [loading, setLoading] = useState(!isNew);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [up, setUp] = useState(false);
+  const [look, setLook] = useState<'feed' | 'post'>('feed');
 
+  useEffect(() => { if (saved) setForm(saved); if (loaded?.publishAt) setWhen(isoToKstLocal(loaded.publishAt)); }, [saved, loaded]);
+  // 새 글은 첫 프로필(또는 넘어온 프로필)을 골라 둔다
+  const people = profiles.data;
   useEffect(() => {
-    adminFetch('GET', '/api/v1/admin/operator/profiles', undefined, { cache: false })
-      .then((d) => {
-        const list: OperatorProfile[] = d.data || [];
-        setProfiles(list);
-        if (isNew) setForm((f) => (f.profileId ? f : { ...f, profileId: list.find((p) => p.isActive)?.id || '' }));
-      })
-      .catch(() => toast.error('운영 프로필을 불러오지 못했어요'));
-    adminFetch('GET', '/api/v1/admin/community/groups')
-      .then((d) => setGroups(d.data || []))
-      .catch(() => toast.error('카테고리를 불러오지 못했어요'));
-    if (!isNew) {
-      adminFetch('GET', `/api/v1/admin/operator/posts/${params.id}`, undefined, { cache: false })
-        .then((p: LoadedPost) => {
-          setLoaded(p);
-          setForm({ profileId: p.profileId, groupId: p.groupId, title: p.title, content: p.content, imageUrls: p.imageUrls });
-          if (p.publishAt) setScheduleAt(isoToKstLocal(p.publishAt));
-        })
-        .catch((e) => toast.error(e?.response?.data?.message || '글을 불러오지 못했어요'))
-        .finally(() => setLoading(false));
-    }
-  }, [isNew, params.id]);
+    if (!isNew || !people) return;
+    setForm((f) => (f && !f.profileId ? { ...f, profileId: people.find((p) => p.isActive && p.id === from)?.id || people.find((p) => p.isActive)?.id || '' } : f));
+  }, [isNew, people, from]);
 
-  const dirty = useMemo(() => {
-    if (isNew) return !!(form.title || form.content || form.imageUrls.length);
-    if (!loaded) return false;
-    return (
-      form.profileId !== loaded.profileId ||
-      form.groupId !== loaded.groupId ||
-      form.title !== loaded.title ||
-      form.content !== loaded.content ||
-      JSON.stringify(form.imageUrls) !== JSON.stringify(loaded.imageUrls)
-    );
-  }, [form, loaded, isNew]);
-
-  // 저장 안 한 채 나가면 묻기
-  useEffect(() => {
-    const onBefore = (e: BeforeUnloadEvent) => {
-      if (!dirty) return;
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBefore);
-    return () => window.removeEventListener('beforeunload', onBefore);
-  }, [dirty]);
-
-  const profile = profiles.find((p) => p.id === form.profileId) || null;
-  const groupName = useMemo(() => {
-    for (const g of groups) for (const c of g.children) if (c.id === form.groupId) return c.name;
-    return '';
-  }, [groups, form.groupId]);
   const status = loaded?.status;
-  const locked = status === 'published' || status === 'private';
+  const waiting = status === 'draft' || status === 'scheduled';
+  const dirty = !!form && (isNew ? !!(form.title || form.content || form.imageUrls.length) : !!saved && JSON.stringify(form) !== JSON.stringify(saved));
+  const letGo = useLeaveGuard(dirty);
+  useAdminCrumb(isNew ? '새 글' : loaded?.title || null);
+  const edit = (p: Partial<Form>) => setForm((f) => (f ? { ...f, ...p } : f));
+  const profile = people?.find((p) => p.id === form?.profileId) || null;
+  const group = groups.data?.flatMap((g) => g.children).find((c) => c.id === form?.groupId)?.name;
 
-  const addImages = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const room = MAX_IMAGES - form.imageUrls.length;
-    if (room <= 0) { toast.error(`사진은 ${MAX_IMAGES}장까지예요`); return; }
-    setUploading(true);
+  const addPhotos = async (files: File[]) => {
+    if (!form) return;
+    const room = MAX - form.imageUrls.length;
+    if (files.length > room) toast(`사진은 ${MAX}장까지라 앞의 ${room}장만 올려요`);
+    setUp(true);
     try {
-      const urls: string[] = [];
-      for (const f of Array.from(files).slice(0, room)) urls.push(await uploadAdminImage(f));
-      setForm((prev) => ({ ...prev, imageUrls: [...prev.imageUrls, ...urls].slice(0, MAX_IMAGES) }));
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || e?.message || '사진을 올리지 못했어요');
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = '';
-    }
+      for (const f of files.slice(0, room)) { const src = await uploadAdminImage(f); setForm((x) => (x ? { ...x, imageUrls: [...x.imageUrls, src].slice(0, MAX) } : x)); }
+    } catch (e) { toast.error(failText(e, (e as Error)?.message || '사진을 올리지 못했어요')); } finally { setUp(false); }
   };
 
-  const check = () => {
-    if (!form.profileId) return '운영 프로필을 골라 주세요';
-    if (!form.groupId) return '카테고리를 골라 주세요';
-    if (!form.title.trim()) return '제목을 입력해 주세요';
-    if (!form.content.trim() && !form.imageUrls.length) return '본문이나 사진을 넣어 주세요';
-    return null;
-  };
+  const problem = !form ? '' : !form.profileId ? '운영 프로필을 골라 주세요' : !form.groupId ? '카테고리를 골라 주세요' : !form.title.trim() ? '제목을 써 주세요' : !form.content.trim() && !form.imageUrls.length ? '본문이나 사진을 넣어 주세요' : '';
+  const past = new Date(kstLocalToIso(when)).getTime() <= Date.now();
 
   const create = async () => {
-    const problem = check();
+    if (!form || busy || up) return;
     if (problem) { toast.error(problem); return; }
-    if (mode === 'publish' && !(await adminConfirm(`'${profile?.nickname}' 이름으로 지금 게시할까요?\n앱 웨딩숲 피드에 바로 올라가고 '운영팀' 표시가 붙어요.`))) return;
+    if (mode === 'schedule' && past) { toast.error('지금보다 뒤 시각을 골라 주세요'); return; }
+    if (mode === 'publish' && !(await adminConfirm({ title: '지금 게시할까요?', description: `‘${profile?.nickname}’ 이름으로 앱 웨딩숲 피드 맨 위에 바로 올라가요.`, confirmText: '게시하기' }))) return;
     setBusy(true);
     try {
-      const res = await adminFetch('POST', '/api/v1/admin/operator/posts', {
-        ...form,
-        mode,
-        publishAt: mode === 'schedule' ? kstLocalToIso(scheduleAt) : undefined,
-        reason: reason.trim() || undefined,
-      });
-      toast.success(mode === 'publish' ? '게시했어요' : mode === 'schedule' ? '예약했어요' : '임시저장했어요');
-      setForm(EMPTY);
+      const res = await adminFetch('POST', base, { ...form, mode, publishAt: mode === 'schedule' ? kstLocalToIso(when) : undefined, reason: reason.trim() || undefined });
+      toast.success(DONE[mode === 'draft' ? 'save' : mode]);
+      await letGo();
       router.replace(`/admin/operator/posts/${res.id}`);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || '저장하지 못했어요', { duration: 6000 });
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { toast.error(failText(e, '저장하지 못했어요'), { duration: 6000 }); } finally { setBusy(false); }
   };
 
-  const update = async (action: 'save' | 'publish' | 'schedule' | 'unschedule' | 'private') => {
-    if (!loaded) return;
-    const problem = check();
+  /** 상태를 바꿀 때 고치던 내용도 함께 저장된다 */
+  const update = async (action: Action, back = false) => {
+    if (!loaded || !form || !saved || busy || up) return;
     if (problem) { toast.error(problem); return; }
-    const ask: Record<string, string> = {
-      publish: status === 'private' ? '다시 공개할까요?' : '지금 게시할까요? 앱 피드에 바로 올라가요.',
-      private: '비공개로 바꿀까요? 앱에서 바로 빠져요(좋아요·댓글은 그대로 남아요).',
-      unschedule: '예약을 취소하고 임시저장으로 돌릴까요?',
-    };
-    if (ask[action] && !(await adminConfirm(ask[action]))) return;
+    if (action === 'schedule' && past) { toast.error('지금보다 뒤 시각을 골라 주세요'); return; }
+    if (action === 'publish' && waiting && !(await adminConfirm({ title: '지금 게시할까요?', description: '앱 웨딩숲 피드 맨 위에 바로 올라가요.', confirmText: '게시하기' }))) return;
     setBusy(true);
     try {
-      const body: any = { action, reason: reason.trim() || undefined };
-      if (form.title !== loaded.title) body.title = form.title;
-      if (form.content !== loaded.content) body.content = form.content;
-      if (form.groupId !== loaded.groupId) body.groupId = form.groupId;
-      if (form.profileId !== loaded.profileId) body.profileId = form.profileId;
-      if (JSON.stringify(form.imageUrls) !== JSON.stringify(loaded.imageUrls)) body.imageUrls = form.imageUrls;
-      if (action === 'schedule') body.publishAt = kstLocalToIso(scheduleAt);
-      const res = await adminFetch('PATCH', `/api/v1/admin/operator/posts/${loaded.id}`, body);
-      if (!res.changed?.length) toast('바뀐 내용이 없어요');
-      else toast.success(action === 'publish' ? '게시했어요' : action === 'schedule' ? '예약했어요' : action === 'unschedule' ? '예약을 취소했어요' : action === 'private' ? '비공개로 바꿨어요' : '저장했어요');
-      const fresh: LoadedPost = await adminFetch('GET', `/api/v1/admin/operator/posts/${loaded.id}`, undefined, { cache: false });
-      setLoaded(fresh);
-      setForm({ profileId: fresh.profileId, groupId: fresh.groupId, title: fresh.title, content: fresh.content, imageUrls: fresh.imageUrls });
+      const body: Record<string, unknown> = { action, reason: reason.trim() || undefined };
+      for (const k of ['title', 'content', 'groupId', 'profileId', 'imageUrls'] as const) if (JSON.stringify(form[k]) !== JSON.stringify(saved[k])) body[k] = form[k];
+      if (action === 'schedule') body.publishAt = kstLocalToIso(when);
+      await adminFetch('PATCH', `${base}/${loaded.id}`, body);
+      const shownAgain = action === 'publish' && !waiting;
+      if (back) toast.success('되돌렸어요');
+      else if (action === 'private') toastUndo(DONE.private, () => flip('publish'));
+      else if (shownAgain && status === 'private') toastUndo('다시 공개했어요', () => flip('private'));
+      else toast.success(shownAgain ? '다시 보이게 했어요' : DONE[action]);
+      post.put(await adminFetch('GET', `${base}/${loaded.id}`, undefined, { cache: false }));
       setReason('');
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || '저장하지 못했어요', { duration: 6000 });
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { toast.error(failText(e, '저장하지 못했어요'), { duration: 6000 }); } finally { setBusy(false); }
   };
-
+  /** 되돌리기 — 고치던 글은 건드리지 않고 상태만 */
+  const flip = async (action: Action) => {
+    try { await adminFetch('PATCH', `${base}/${params.id}`, { action }); await post.reload(); toast.success('되돌렸어요'); } catch (e) { toast.error(failText(e, '되돌리지 못했어요')); }
+  };
   const remove = async () => {
-    if (!loaded) return;
-    if (!(await adminConfirm('이 운영 글을 완전히 지울까요?\n댓글·좋아요까지 사라지고 되돌릴 수 없어요. 잠깐 내리려면 \'비공개\'를 쓰세요.'))) return;
+    if (!loaded || !(await adminConfirm({ title: '이 글을 완전히 지울까요?', description: '댓글과 좋아요까지 사라지고 되돌릴 수 없어요. 잠깐 내리려면 비공개로 바꾸세요.', confirmText: '완전히 지우기' }))) return;
     setBusy(true);
     try {
-      await adminFetch('DELETE', `/api/v1/admin/operator/posts/${loaded.id}${reason.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : ''}`);
+      await adminFetch('DELETE', `${base}/${loaded.id}${reason.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : ''}`);
+      await letGo();
       toast.success('지웠어요');
       router.replace('/admin/operator');
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || '지우지 못했어요');
-      setBusy(false);
-    }
+    } catch (e) { toast.error(failText(e, '지우지 못했어요')); setBusy(false); }
   };
+  useSaveKey(() => void (isNew ? create() : update('save')), dirty);
 
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="adm-skel h-[40px] w-1/3" />
-        <div className="adm-skel h-[420px]" />
-      </div>
-    );
-  }
+  const st = loaded && opStatus(loaded);
+  const live = status === 'published' && !!loaded?.isActive;
+  const post4 = { name: profile?.nickname || '운영 프로필', avatar: profile?.avatarUrl, role: '운영팀', bio: profile?.bio, when: loaded && !waiting ? formatKstDateTime(loaded.createdAt) : '방금', group: group || null, title: form?.title.trim(), content: form?.content, images: form?.imageUrls, likes: loaded?.stats.likes || 0, comments: loaded?.stats.comments || 0, views: loaded?.stats.views || 0 };
+  const mainText = busy ? '저장하는 중' : isNew ? { publish: '게시하기', schedule: '예약하기', draft: '임시저장' }[mode] : '저장하기';
 
   return (
-    <div className="space-y-5">
-      <div className="adm-op-top">
-        <Link href="/admin/operator" className="adm-op-back">‹ 운영 글</Link>
-        <h2 className="adm-op-title">{isNew ? '새 운영 글' : '운영 글 수정'}</h2>
-        {status && <span className={`adm-badge ${STATUS_TONE[status] || ''}`}>{status === 'published' && !loaded?.isActive ? '관리자 숨김' : STATUS_LABEL[status]}</span>}
-        {status === 'scheduled' && loaded?.publishAt && <span className="adm-op-when">{formatKstDateTime(loaded.publishAt)} 게시 예정</span>}
-        {dirty && <span className="adm-op-dirty">저장 안 한 변경 있음</span>}
-      </div>
-
-      <div className="adm-op-grid">
-        {/* 왼쪽 — 글 */}
-        <div className="adm-card adm-op-form">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="adm-label">운영 프로필</label>
-              <select
-                value={form.profileId}
-                onChange={(e) => setForm({ ...form, profileId: e.target.value })}
-                disabled={locked}
-                className="adm-input"
-                title={locked ? '이미 게시한 글은 쓴 프로필을 바꿀 수 없어요' : undefined}
-              >
-                <option value="">프로필 선택</option>
-                {profiles.filter((p) => p.isActive || p.id === form.profileId).map((p) => <option key={p.id} value={p.id}>{p.nickname}{p.isActive ? '' : ' (쉬는 중)'}</option>)}
-              </select>
-              {profiles.length === 0 && <p className="adm-op-hint">먼저 <Link href="/admin/operator/profiles" className="adm-inline-link">운영 프로필</Link>을 만들어 주세요</p>}
-            </div>
-            <div>
-              <label className="adm-label">카테고리</label>
-              <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })} className="adm-input">
-                <option value="">카테고리 선택</option>
-                {groups.map((g) => (
-                  <optgroup key={g.id} label={g.name}>
-                    {g.children.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="mt-4">
-            <label className="adm-label">제목 <span className="adm-op-count">{form.title.length}/120</span></label>
-            <input value={form.title} maxLength={120} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="제목" className="adm-input adm-op-title-input" />
-          </div>
-          <div className="mt-4">
-            <label className="adm-label">본문 <span className="adm-op-count">{form.content.length.toLocaleString()}/10,000</span></label>
-            <textarea
-              value={form.content}
-              maxLength={10000}
-              onChange={(e) => setForm({ ...form, content: e.target.value })}
-              placeholder="웨딩숲 회원에게 보일 본문"
-              rows={12}
-              className="adm-input adm-textarea adm-op-body"
-            />
-          </div>
-          <div className="mt-4">
-            <label className="adm-label">사진 <span className="adm-op-count">{form.imageUrls.length}/{MAX_IMAGES}</span></label>
-            <div className="adm-op-imgs">
-              {form.imageUrls.map((src, i) => (
-                <span key={src + i} className="adm-op-img">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt="" />
-                  <button type="button" aria-label="사진 빼기" onClick={() => setForm({ ...form, imageUrls: form.imageUrls.filter((_, k) => k !== i) })}>×</button>
-                </span>
-              ))}
-              {form.imageUrls.length < MAX_IMAGES && (
-                <button type="button" className="adm-op-img-add" onClick={() => fileRef.current?.click()} disabled={uploading}>
-                  {uploading ? '올리는 중…' : '+ 사진'}
-                </button>
-              )}
-              <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => addImages(e.target.files)} />
-            </div>
-          </div>
-        </div>
-
-        {/* 오른쪽 — 게시 · 미리보기 · 반응 */}
-        <div className="space-y-4">
-          <div className="adm-card">
-            <p className="adm-card-title">게시</p>
-            {isNew ? (
-              <>
-                <div className="adm-seg mt-3" role="tablist">
-                  {(['publish', 'schedule', 'draft'] as const).map((m) => (
-                    <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
-                      {m === 'publish' ? '지금 게시' : m === 'schedule' ? '예약' : '임시저장'}
-                    </button>
-                  ))}
+    <>
+      <AdminHeadActions>
+        {loaded && (
+          <PopMenu label="더 보기" items={[
+            live && { key: 'app', label: '앱 화면으로 보기', onClick: () => window.open(`/community/${loaded.id}`, '_blank', 'noreferrer') },
+            status === 'scheduled' && { key: 'un', label: '예약 취소하기', onClick: () => void update('unschedule') },
+            { key: 'del', label: '완전히 지우기', onClick: () => void remove() },
+          ]}
+          ><IcMore size={18} /></PopMenu>
+        )}
+        <Link className="ad3-hb" href="/admin/operator">나가기</Link>
+        <Hb tone="dark" disabled={!dirty || up} busy={busy} title={`${isNew ? '올리기' : '저장하기'} ⌘S`} onClick={() => void (isNew ? create() : update('save'))}>{mainText}</Hb>
+      </AdminHeadActions>
+      <EditSplit
+        controls={!form ? (post.error ? <ErrorNote error={post.error} what="글을" onRetry={post.reload} /> : <DetailSkeleton />) : (
+          <>
+            {loaded && st && (
+              <Ctl title="지금 상태">
+                <p className="ad3-state"><Tag tone={st[1]}>{st[0]}</Tag><span className="ad3-num">{status === 'scheduled' ? `${formatKstDateTime(loaded.publishAt)}에 올라가요` : status === 'draft' ? '앱에는 안 보여요' : `${formatKstDateTime(loaded.createdAt)} 게시`}</span></p>
+                {waiting && <When value={when} onChange={setWhen} />}
+                <div className="ad3-acts" style={{ marginTop: 10 }}>
+                  {waiting && <Hb tone="blue" disabled={busy || up} onClick={() => void update('publish')}>지금 게시하기</Hb>}
+                  {waiting && <Hb disabled={busy || up || past || (status === 'scheduled' && when === isoToKstLocal(loaded.publishAt))} onClick={() => void update('schedule')}>{status === 'scheduled' ? '예약 시각 바꾸기' : '이 시각에 예약하기'}</Hb>}
+                  {live && <Hb disabled={busy} onClick={() => void update('private')}>비공개로 바꾸기</Hb>}
+                  {!waiting && !live && <Hb tone="blue" disabled={busy} onClick={() => void update('publish')}>{status === 'private' ? '다시 공개하기' : '다시 보이게 하기'}</Hb>}
                 </div>
-                {mode === 'schedule' && (
-                  <div className="mt-3">
-                    <label className="adm-label">게시 시각(한국 시간)</label>
-                    <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="adm-input" />
-                  </div>
-                )}
-                <p className="adm-op-hint mt-3">
-                  {mode === 'publish' ? "누르면 바로 앱 피드 맨 위에 올라가요." : mode === 'schedule' ? '정한 시각부터 1분 안에 자동으로 올라가요. 그 전엔 앱에 안 보여요.' : '앱에 안 보이게 저장만 해요.'}
-                </p>
-              </>
-            ) : (
-              <p className="adm-op-hint mt-2">
-                {status === 'published' ? '앱에 보이는 중이에요. 고친 내용은 저장하면 바로 반영돼요.' : status === 'private' ? '비공개 — 앱에서 빠져 있어요.' : status === 'scheduled' ? '예약 — 시각이 되면 자동으로 올라가요.' : '임시저장 — 앱에 안 보여요.'}
-                {loaded && (status === 'published' || status === 'private') && <> · {formatKstDateTime(loaded.createdAt)} 게시</>}
-              </p>
+              </Ctl>
             )}
-            {!isNew && (status === 'draft' || status === 'scheduled') && (
-              <div className="mt-3">
-                <label className="adm-label">예약 시각(한국 시간)</label>
-                <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="adm-input" />
-              </div>
+            <Ctl title="누가 · 어디에" help={loaded && !waiting ? '이미 게시한 글은 쓴 프로필을 바꿀 수 없어요.' : undefined}>
+              <CtlBox>
+                <Field label="운영 프로필"><Select value={form.profileId} disabled={!!loaded && !waiting} ariaLabel="운영 프로필" options={[{ value: '', label: people && !people.length ? '먼저 프로필을 만들어 주세요' : '프로필 고르기' }, ...(people || []).filter((p) => p.isActive || p.id === form.profileId).map((p) => ({ value: p.id, label: `${p.nickname}${p.isActive ? '' : ' (쉬는 중)'}` }))]} onChange={(v) => edit({ profileId: v })} /></Field>
+                <Field label="카테고리"><Select value={form.groupId} ariaLabel="카테고리" options={[{ value: '', label: '카테고리 고르기' }, ...(groups.data || []).flatMap((g) => g.children.map((c) => ({ value: c.id, label: `${g.name} · ${c.name}` })))]} onChange={(v) => edit({ groupId: v })} /></Field>
+              </CtlBox>
+              {people && !people.length && <Link className="ad3-wide" style={{ marginTop: 8 }} href="/admin/operator/profiles?open=new">운영 프로필 만들기</Link>}
+            </Ctl>
+            <Ctl title="글">
+              <Field label="제목" count={`${form.title.length}/120`}><Input value={form.title} maxLength={120} placeholder="제목" onChange={(e) => edit({ title: e.target.value })} /></Field>
+              <Field label="본문" count={`${num(form.content.length)}/10,000`}><Area minRows={9} value={form.content} maxLength={10000} placeholder="웨딩숲 회원에게 보일 글" onChange={(e) => edit({ content: e.target.value })} /></Field>
+            </Ctl>
+            <Ctl title="사진" help="끌어서 순서를 바꾸고, 누르면 맨 앞으로 와요. 파일을 여기에 끌어다 놓아도 올라가요."><Photos items={form.imageUrls} max={MAX} busy={up} onFiles={(f) => void addPhotos(f)} onChange={(imageUrls) => edit({ imageUrls })} /></Ctl>
+            {isNew && (
+              <Ctl title="언제 올릴까요">
+                <CtlRows label="언제 올릴까요" value={mode} options={[{ value: 'publish', label: '지금 바로' }, { value: 'schedule', label: '시각을 정해서' }, { value: 'draft', label: '임시저장만' }]} onChange={(v) => setMode(v as Mode)} />
+                {mode === 'schedule' && <div className="ad3-morph" style={{ marginTop: 8 }}><When value={when} onChange={setWhen} /></div>}
+              </Ctl>
             )}
-            <div className="mt-3">
-              <label className="adm-label">메모 <span className="adm-op-count">변경 이력에 사유로 남아요(선택)</span></label>
-              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="예: 10월 웨딩홀 투어 안내" className="adm-input" />
+            <Ctl title="메모" help="변경 이력에만 남아요. 회원에게는 보이지 않아요."><Input value={reason} maxLength={200} placeholder="예: 웨딩홀 투어 안내" onChange={(e) => setReason(e.target.value)} /></Ctl>
+            {loaded && !waiting && (
+              <Ctl title="실제 반응">
+                <Info rows={[
+                  ['좋아요', `${num(loaded.stats.likes)}${reactions(loaded.stats.likesByType).length > 1 ? ` (${reactions(loaded.stats.likesByType).map(([t, n]) => `${REACTION_LABEL[t] || t} ${n}`).join(' · ')})` : ''}`],
+                  ['댓글', `${num(loaded.stats.comments)}${loaded.stats.replies ? ` (답글 ${num(loaded.stats.replies)})` : ''}`],
+                  ['조회', num(loaded.stats.views)],
+                  ['테스트 수치', env?.testMetricsEnabled && loaded.test && `좋아요 +${num(loaded.test.likes)} · 조회 +${num(loaded.test.views)}`],
+                ]}
+                />
+                <CtlWide onClick={() => router.push(`/admin/operator/metrics?open=${loaded.id}`)}>반응 수치에서 보기</CtlWide>
+              </Ctl>
+            )}
+          </>
+        )}
+        stage={
+          <Phone topKey={look} right={<span className="ad3-framepick"><CtlSeg label="미리볼 화면" value={look} options={[{ value: 'feed', label: '피드' }, { value: 'post', label: '글 상세' }]} onChange={(v) => setLook(v as 'feed' | 'post')} /></span>}>
+            <div className="ad3-appbar">{look === 'post' ? <><IcBack size={24} /><b>{group || '카테고리'}</b></> : <b className="big">웨딩숲</b>}</div>
+            <div key={look} className="ad3-apppad ad3-morph">
+              <AppPost hint feed={look === 'feed'} p={post4} />
+              {look === 'feed' && [0, 1].map((i) => <div key={i} className="ad3-ghostpost" aria-hidden="true"><i className="c" /><span><i style={{ width: '38%' }} /><i style={{ width: '22%' }} /><i style={{ width: '90%', marginTop: 14 }} /><i style={{ width: '64%' }} /></span></div>)}
             </div>
-            <div className="adm-op-actions">
-              {isNew ? (
-                <button type="button" className="adm-btn primary adm-op-main" disabled={busy || uploading} onClick={create}>
-                  {busy ? '저장 중' : mode === 'publish' ? '게시하기' : mode === 'schedule' ? '예약하기' : '임시저장'}
-                </button>
-              ) : (
-                <>
-                  <button type="button" className="adm-btn primary adm-op-main" disabled={busy || uploading || !dirty} onClick={() => update('save')}>{busy ? '저장 중' : '저장'}</button>
-                  {(status === 'draft' || status === 'scheduled') && <button type="button" className="adm-btn weak" disabled={busy} onClick={() => update('publish')}>지금 게시</button>}
-                  {(status === 'draft' || status === 'scheduled') && <button type="button" className="adm-btn" disabled={busy} onClick={() => update('schedule')}>{status === 'scheduled' ? '예약 시각 바꾸기' : '예약하기'}</button>}
-                  {status === 'scheduled' && <button type="button" className="adm-btn" disabled={busy} onClick={() => update('unschedule')}>예약 취소</button>}
-                  {status === 'published' && <button type="button" className="adm-btn" disabled={busy} onClick={() => update(loaded?.isActive ? 'private' : 'publish')}>{loaded?.isActive ? '비공개로' : '다시 보이게'}</button>}
-                  {status === 'private' && <button type="button" className="adm-btn weak" disabled={busy} onClick={() => update('publish')}>다시 공개</button>}
-                  <button type="button" className="adm-btn danger" disabled={busy} onClick={remove}>삭제</button>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* 앱에서 보이는 모습(작성자 줄) */}
-          <div className="adm-card">
-            <p className="adm-card-title">앱에서 이렇게 보여요</p>
-            <div className="adm-op-preview">
-              <div className="adm-op-preview-side">
-                <OpAvatar src={profile?.avatarUrl} name={profile?.nickname || '운영팀'} size={40} />
-                <span className="adm-op-preview-role">운영팀</span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="adm-op-preview-name">{profile?.nickname || '운영 프로필'}</p>
-                <p className="adm-op-preview-meta">{groupName || '카테고리'} · 방금</p>
-                <p className="adm-op-preview-title">{form.title || '제목'}</p>
-                <p className="adm-op-preview-body">{form.content || '본문'}</p>
-              </div>
-            </div>
-            {profile?.bio && <p className="adm-op-hint mt-2">글 상세에 소개도 보여요: “{profile.bio}”</p>}
-          </div>
-
-          {loaded && (status === 'published' || status === 'private') && (
-            <div className="adm-card">
-              <p className="adm-card-title">실제 반응</p>
-              <div className="adm-op-stats">
-                <span><b>{loaded.stats.likes.toLocaleString()}</b>좋아요</span>
-                <span><b>{loaded.stats.comments.toLocaleString()}</b>댓글</span>
-                <span><b>{loaded.stats.views.toLocaleString()}</b>조회</span>
-              </div>
-              {loaded.stats.likes > 0 && (
-                <p className="adm-op-hint mt-2">
-                  {Object.entries(loaded.stats.likesByType).filter(([, n]) => n > 0).map(([t, n]) => `${REACTION_LABEL[t] || t} ${n}`).join(' · ')}
-                  {loaded.stats.replies > 0 && ` · 답글 ${loaded.stats.replies}`}
-                </p>
-              )}
-              {env?.testMetricsEnabled && loaded.test && <p className="adm-op-hint mt-1">테스트 수치(이 서버에서만): 좋아요 +{loaded.test.likes} · 조회 +{loaded.test.views}</p>}
-              <p className="adm-op-hint mt-1"><Link href="/admin/operator/metrics" className="adm-inline-link">반응 수치에서 자세히 ›</Link></p>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+          </Phone>
+        }
+      />
+    </>
   );
 }

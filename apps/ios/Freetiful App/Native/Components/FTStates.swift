@@ -105,6 +105,8 @@ struct FTFlow: Layout {
     var gap: CGFloat = 8
     var lineGap: CGFloat = 8
     var maxLines: Int?
+    /// 줄마다 가운데로
+    var centered = false
 
     private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(Int, CGSize)]] {
         var rows: [[(Int, CGSize)]] = [[]]
@@ -132,7 +134,8 @@ struct FTFlow: Layout {
         var y = bounds.minY
         var placed = Set<Int>()
         for line in rows(bounds.width, subviews) {
-            var x = bounds.minX
+            let used = line.reduce(0) { $0 + $1.1.width } + CGFloat(max(0, line.count - 1)) * gap
+            var x = bounds.minX + (centered ? max(0, (bounds.width - used) / 2) : 0)
             let h = line.map(\.1.height).max() ?? 0
             for (i, size) in line {
                 subviews[i].place(at: CGPoint(x: x, y: y + (h - size.height) / 2), proposal: ProposedViewSize(size))

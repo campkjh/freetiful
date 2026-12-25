@@ -20,6 +20,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
+import { goOffice } from '@/lib/desk/env'
 import { wsApi, type WsCalTarget } from '@/office/lib/office-chat/workspace'
 import type { OfficeEvent } from '@/office/lib/office-chat/contract'
 import { kstYmd, officeCall } from '@/office/lib/office-chat/client'
@@ -300,7 +301,7 @@ export default function OfficeCalendarScreen({ session }: { session: EmployeeSes
     // 상세를 닫으면 캘린더로 돌아온다(ws_back · 261222 사장) — 보던 달·날·펼친 날 목록은 세션에 맡겨 두고 돌아와서 그대로
     try { window.sessionStorage.setItem(CAL_BACK_KEY, JSON.stringify({ month, selected, compact, at: Date.now() })) } catch { /* 못 맡겨도 그만 */ }
     const q = new URLSearchParams({ office: 'workspace', ws_file: ws.file_id, ws_sheet: ws.sheet, ws_r: String(ws.r), ws_back: '1' })
-    router.push(`/chat?${q.toString()}`)
+    goOffice(`/chat?${q.toString()}`, (p) => router.push(p))
   }
   const openEvent = (e: OfficeEvent) => {
     if (e.source === 'sheet') { openSheetRow(e); return }

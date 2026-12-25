@@ -83,7 +83,7 @@ ic-Store
 ic-Trophy
 ic-User
 ic-XCircle
-icon-brand-kakao-talk
+icon-brand-kakao-talk *
 icon-brand-naver-wordmark *
 icon-cg-admission *
 icon-cg-admission-on

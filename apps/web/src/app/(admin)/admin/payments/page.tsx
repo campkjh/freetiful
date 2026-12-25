@@ -1,38 +1,29 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import toast from 'react-hot-toast';
-import { AdminErrorPanel, extractAdminError, type AdminErrorInfo } from '../_components/ErrorPanel';
-import { AdminDateFilter, type AdminDateRange } from '../_components/AdminDateFilter';
-import { AdminExportButton, exportRowsToXls, fetchAllAdminRows, formatExportDate } from '../_components/AdminExportButton';
-import { AdminTerm } from '../_components/AdminHelpTooltip';
-import { AdminInfiniteScroll, appendUniqueById } from '../_components/AdminInfiniteScroll';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { adminFetch } from '../_components/adminFetch';
-import { useAdminRefresh } from '../_components/adminRefresh';
-import { AdminListCard, AdminTableScroll } from '../_components/AdminListCard';
-import { RollingNumber } from '../_components/AdminNumber';
 import { AdminMoneyCalendar, type MoneySummary } from '../_components/AdminMoneyCalendar';
-import { AdminRadioGroup } from '../_components/AdminRadioGroup';
-import { AdminSearchField } from '../_components/AdminSearchField';
-import { AdminSortMenu, AdminSortTh, type AdminPaySort } from '../_components/AdminSortMenu';
-import {
-  AdminEventCell,
-  AdminPartyCell,
-  daysBetween,
-  formatKstDateTime,
-  formatPhone,
-  formatYmd,
-  kstToday,
-  kstYmd,
-  type AdminEvent,
-} from '../_components/adminEvent';
+import { RollingNumber } from '../_components/AdminNumber';
+import { daysBetween, formatKstDateTime, formatPhone, formatYmd, kstToday, kstYmd, type AdminEvent } from '../_components/adminEvent';
+import { copyText, ErrorNote, Foot, Info, Sec, Tag, won, type Tone } from '../_components/ad3/bits';
+import { EventCell, EventInfo, PartyCell, PartyInfo } from '../_components/ad3/cells';
+import { Ctl, CtlExcel, CtlRange, CtlRows, CtlSearch, rangeText } from '../_components/ad3/controls';
+import { exportRowsToXls, fetchAllAdminRows, formatExportDate } from '../_components/ad3/excel';
+import { useAdList, useOpenRow, useUrlState } from '../_components/ad3/hooks';
+import { PAY_SORTS, sortHead } from '../_components/ad3/paySort';
+import { Detail, Split } from '../_components/ad3/split';
+import { More, Table, useCols } from '../_components/ad3/table';
+
+/* 결제 조회 — 왼쪽(상태 · 순서 · 기간)을 바꾸면 달력과 표가 바로 따라온다. 줄을 누르면 오른쪽에서 상세가 밀려 나온다.
+ * 칸은 정산 내역과 같다(261004 사장 '결제조회도 정산내역이랑 동일하게'). */
 
 /** 환불 가능 기간 — 서버가 cancelPayment 와 같은 함수(refund-policy.ts)로 계산해 준다(완료 결제만) */
 type RefundVerdict =
   | { ok: true; day: number; rate: 100 | 50; until: string }
   | { ok: false; day: number; reason: 'event_within_7' | 'expired' };
 
-interface PaymentItem {
+interface Payment {
   id: string;
   amount: number;
   status: string;
@@ -54,335 +45,243 @@ interface PaymentItem {
   settlement?: { status: 'pending' | 'settled' | 'cancelled'; settledAt: string | null } | null;
 }
 
-/** 상태 뱃지 색(adm-badge) */
-const statusColors: Record<string, string> = {
-  completed: 'green',
-  waiting_for_deposit: 'orange',
-  pending: 'orange',
-  failed: 'red',
-  refunded: '',
-  escrowed: 'blue',
-  settled: 'blue',
+const STATUS: Record<string, [string, Tone]> = {
+  completed: ['완료', 'green'],
+  waiting_for_deposit: ['입금 대기', 'orange'],
+  pending: ['대기', 'orange'],
+  failed: ['실패', 'red'],
+  refunded: ['환불', 'gray'],
+  escrowed: ['보관', 'blue'],
+  settled: ['정산됨', 'blue'],
 };
+const statusOf = (s: string): [string, Tone] => STATUS[s] || [s, 'gray'];
+const FILTERS = [{ value: 'all', label: '전체' }, ...['completed', 'waiting_for_deposit', 'pending', 'failed', 'refunded'].map((v) => ({ value: v, label: STATUS[v][0] }))];
+const SETTLE: Record<string, string> = { pending: '정산 대기', settled: '정산 완료', cancelled: '정산 취소' };
+const BLOCK: Record<string, string> = { expired: '입금 7일 지남', event_within_7: '행사가 입금 7일 이내' };
+const RULE = '플랫폼 환불 규정 제1조예요.\n입금한 날부터 4일 안이면 전액, 5~7일이면 50%, 그 뒤에는 환불할 수 없어요.\n행사일이 입금 7일 안이거나 사전 미팅을 했다면 환불할 수 없어요(사전 미팅은 시스템이 몰라요).';
 
-const statusLabels: Record<string, string> = {
-  completed: '완료',
-  waiting_for_deposit: '입금 대기',
-  pending: '대기',
-  failed: '실패',
-  refunded: '환불',
-  escrowed: '보관',
-  settled: '정산됨',
-};
-
-/** 상태 거르기 — 라디오 버튼(261005 사장 '탭 말고 라디오 버튼으로') */
-const STATUS_OPTIONS = [
-  { value: '전체', label: '전체' },
-  ...['completed', 'waiting_for_deposit', 'pending', 'failed', 'refunded'].map((st) => ({ value: st, label: statusLabels[st] || st })),
-];
-
-const SETTLE_LABELS: Record<string, string> = { pending: '정산 대기', settled: '정산 완료', cancelled: '정산 취소' };
-const BLOCK_LABELS: Record<string, string> = { expired: '입금 7일 지남', event_within_7: '행사가 입금 7일 이내' };
-
-const paidAtOf = (p: PaymentItem) => p.paidAt || p.createdAt;
+const paidAtOf = (p: Payment) => p.paidAt || p.createdAt;
 /** 입금일로부터 며칠 지났나 — 옛 서버면 결제 시각으로 계산 */
-const elapsedOf = (p: PaymentItem) => p.elapsedDays ?? daysBetween(kstYmd(paidAtOf(p)), kstToday());
-const elapsedLabel = (n: number) => (n <= 0 ? '오늘' : `${n}일 지남`);
+const elapsedOf = (p: Payment) => p.elapsedDays ?? daysBetween(kstYmd(paidAtOf(p)), kstToday());
+const elapsedText = (n: number) => (n <= 0 ? '오늘' : `${n}일 지남`);
 
-/** 환불 — 지금 고객이 취소하면 몇 %, 언제까지 / 이미 환불된 건 얼마·언제·왜 */
-function refundText(p: PaymentItem): { badge: string; tone: string; sub: string } | null {
+/** 환불 — 지금 고객이 취소하면 몇 %, 언제까지 / 이미 환불된 건 얼마 · 언제 */
+function refundOf(p: Payment): { label: string; tone: Tone; sub: string } | null {
   if (p.status === 'refunded') {
     const amt = p.refundAmount ?? p.amount;
     const rate = p.amount ? Math.round((amt / p.amount) * 100) : 0;
     const when = p.refundedAt ? ` · ${formatYmd(kstYmd(p.refundedAt))}` : '';
-    return { badge: '환불 완료', tone: '', sub: `₩${amt.toLocaleString()}${rate && rate !== 100 ? ` (${rate}%)` : ''}${when}` };
+    return { label: '환불 완료', tone: 'gray', sub: `${won(amt)}${rate && rate !== 100 ? ` (${rate}%)` : ''}${when}` };
   }
   const r = p.refund;
   if (!r) return null;
-  if ('reason' in r) return { badge: '환불 불가', tone: '', sub: BLOCK_LABELS[r.reason] || '' };
+  if ('reason' in r) return { label: '환불 불가', tone: 'gray', sub: BLOCK[r.reason] || '' };
   const left = daysBetween(kstToday(), r.until);
   return {
-    badge: r.rate === 100 ? '전액 환불 가능' : '50% 환불 가능',
+    label: r.rate === 100 ? '전액 환불 가능' : '50% 환불 가능',
     tone: r.rate === 100 ? 'green' : 'orange',
-    sub: left <= 0 ? '오늘까지' : `${formatYmd(r.until)}까지 · ${left}일 남음`,
+    sub: left <= 0 ? '오늘까지' : `${formatYmd(r.until).split(' ')[0]}까지 · ${left}일 남음`,
   };
 }
 
-/** 지금 목록 조건 — 상태 · 조회기간 · 돋보기 · 정렬(261026 운영팀 '검색 · 결제일/예식일 정렬') */
-interface PayQuery {
-  status: string;
-  range: AdminDateRange;
-  search: string;
-  sort: AdminPaySort;
-}
-
-/** 서버 쿼리(목록·엑셀 공용) */
-function payParams(q: PayQuery, p: number, limit: number): string {
-  const params: Record<string, string> = { page: String(p), limit: String(limit), sort: q.sort };
-  if (q.status !== '전체') params.status = q.status;
-  if (q.range.startDate) params.startDate = q.range.startDate;
-  if (q.range.endDate) params.endDate = q.range.endDate;
-  if (q.search) params.search = q.search;
-  return new URLSearchParams(params).toString();
-}
+const getId = (p: Payment) => p.id;
+const DEFAULTS = { status: 'all', q: '', sort: 'paid_desc', from: '', to: '', open: '' };
 
 export default function AdminPaymentsPage() {
-  const [payments, setPayments] = useState<PaymentItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [query, setQuery] = useState<PayQuery>({ status: '전체', range: { startDate: '', endDate: '' }, search: '', sort: 'paid_desc' });
-  /** 검색칸에 치는 중인 글자 — Enter 를 눌러야 query.search 로 */
-  const [searchInput, setSearchInput] = useState('');
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [lastError, setLastError] = useState<AdminErrorInfo | null>(null);
-  /** 위 달력(홈과 같은 날마다 결제 완료 — 서버 money-summary). 못 받으면 달력만 안 보인다 */
+  const link = useUrlState(DEFAULTS);
+  const [url, setUrl] = link;
+  const { status, q, sort, from, to } = url;
+  const range = { from, to };
+
+  const params = (page: number, limit: number) => {
+    const sp = new URLSearchParams({ page: String(page), limit: String(limit), sort });
+    if (status !== 'all') sp.set('status', status);
+    if (from) sp.set('startDate', from);
+    if (to) sp.set('endDate', to);
+    if (q) sp.set('search', q);
+    return sp.toString();
+  };
+  const key = [status, q, sort, from, to].join('|');
+  const list = useAdList<Payment>({
+    key,
+    getId,
+    load: async (page, limit) => {
+      const d = await adminFetch('GET', `/api/v1/admin/payments?${params(page, limit)}`);
+      return { rows: d.data || [], total: d.total || 0 };
+    },
+  });
+  const view = useOpenRow(list, getId, link);
+
+  /** 위 달력 — 홈과 같은 날마다 결제 완료(서버 money-summary). 못 받으면 달력만 안 보인다 */
   const [money, setMoney] = useState<MoneySummary | null | 'error'>(null);
-  /** 늦게 온 옛 응답이 새 검색 결과를 덮지 않게 — 마지막 요청만 반영 */
-  const reqSeq = useRef(0);
-  const LIMIT = 20;
+  useEffect(() => {
+    let alive = true;
+    adminFetch('GET', '/api/v1/admin/money-summary', undefined, { cache: false })
+      .then((d: any) => { if (alive) setMoney(Array.isArray(d?.daily) && d?.today ? d : 'error'); })
+      .catch(() => { if (alive) setMoney('error'); });
+    return () => { alive = false; };
+  }, []);
+  // 날짜를 누르면 그날 결제만, 고른 날을 다시 누르면 전체
+  const picked = from && from === to ? from : null;
+  const pickDay = (day: string) => setUrl(picked === day ? { from: '', to: '' } : { from: day, to: day });
+  const month = money && money !== 'error' ? { no: Number(money.thisMonth.split('-')[1]), sum: money.daily.filter((d) => d.date.startsWith(money.thisMonth)).reduce((a, d) => a + d.income, 0) } : null;
 
-  const fetchPayments = async (p: number, q: PayQuery, append = false) => {
-    const seq = ++reqSeq.current;
-    if (append) setLoadingMore(true);
-    else { setLoading(true); setLoadingMore(false); }
-    setLastError(null);
-    try {
-      const data = await adminFetch('GET', `/api/v1/admin/payments?${payParams(q, p, LIMIT)}`);
-      if (seq !== reqSeq.current) return;
-      const nextPayments = data.data || [];
-      setPayments((prev) => append ? appendUniqueById(prev, nextPayments) : nextPayments);
-      setTotal(data.total || 0);
-      setPage(p);
-    } catch (e: any) {
-      if (seq !== reqSeq.current) return;
-      const err = extractAdminError(e);
-      setLastError(err);
-      toast.error(`결제 목록 로드 실패${err.status ? ` (${err.status})` : ''}: ${err.message}`, { duration: 6000 });
-    } finally {
-      if (seq === reqSeq.current) {
-        if (append) setLoadingMore(false);
-        else setLoading(false);
-      }
-    }
+  const shown = list.rows.reduce((a, p) => a + (p.amount || 0), 0);
+  const filtered = status !== 'all' || !!from || !!to;
+
+  const { cols, control: colControl } = useCols<Payment>('payments', [
+    { key: 'who', head: '사회자 · 고객', sk: 'two', cell: (p) => <PartyCell pro={p.proName} customer={p.userName} phone={p.customerPhone} sm={`${won(p.amount)} · ${formatYmd(kstYmd(paidAtOf(p)))}`} /> },
+    { key: 'event', head: '행사', w: '23%', p: 3, sk: 'two', sort: sortHead('event', sort, (v) => setUrl({ sort: v })), cell: (p) => <EventCell ev={p.event} /> },
+    { key: 'amount', head: '금액', w: 104, p: 2, align: 'r', sk: 'two', cell: (p) => <><span className="ad3-c1 b ad3-num">{won(p.amount)}</span>{p.method && <span className="ad3-c2">{p.method}</span>}</> },
+    {
+      key: 'paid', head: '결제일', w: 108, p: 2, sk: 'two', sort: sortHead('paid', sort, (v) => setUrl({ sort: v })),
+      cell: (p) => { const when = formatKstDateTime(paidAtOf(p)); const cut = when.lastIndexOf(' '); return <><span className="ad3-c1 ad3-num">{when.slice(0, cut)}</span><span className="ad3-c2">{when.slice(cut + 1)} · {elapsedText(elapsedOf(p))}</span></>; },
+    },
+    {
+      key: 'refund', head: '환불', help: RULE, w: 152, p: 4, sk: 'two',
+      cell: (p) => { const r = refundOf(p); return r ? <><Tag sm tone={r.tone}>{r.label}</Tag><span className="ad3-c2" title={p.refundReason || undefined}>{[r.sub, p.status === 'refunded' && p.refundReason].filter(Boolean).join(' · ')}</span></> : <span className="ad3-c2" style={{ margin: 0 }}>—</span>; },
+    },
+    {
+      key: 'status', head: '상태', w: 88, align: 'r', sk: 'tag',
+      cell: (p) => { const [label, tone] = statusOf(p.status); return <><Tag tone={tone}>{label}</Tag>{p.settlement && p.status !== 'refunded' && <span className="ad3-c2">{SETTLE[p.settlement.status] || p.settlement.status}</span>}</>; },
+    },
+  ]);
+
+  const excel = async () => {
+    const rows = await fetchAllAdminRows<Payment>({
+      fetchPage: async (page, limit) => {
+        const d = await adminFetch('GET', `/api/v1/admin/payments?${params(page, limit)}`, undefined, { cache: false });
+        return { rows: d.data || [], total: d.total };
+      },
+    });
+    if (!rows.length) return 0;
+    exportRowsToXls('admin-payments', '결제 조회', rows, [
+      { header: '순번', value: (_, i) => i + 1 },
+      { header: '결제ID', value: (r) => r.id },
+      { header: '사회자', value: (r) => r.proName || '' },
+      { header: '고객', value: (r) => r.userName || '' },
+      { header: '고객연락처', value: (r) => formatPhone(r.customerPhone) },
+      { header: '행사', value: (r) => r.event?.title || '' },
+      { header: '행사 종류', value: (r) => r.event?.kind || '' },
+      { header: '행사일', value: (r) => formatExportDate(r.event?.date) },
+      { header: '행사 시간', value: (r) => r.event?.time || '' },
+      { header: '행사 장소', value: (r) => r.event?.location || '' },
+      { header: '금액', value: (r) => r.amount },
+      { header: '결제 수단', value: (r) => r.method || '' },
+      { header: '상태', value: (r) => statusOf(r.status)[0] },
+      { header: '결제일', value: (r) => formatExportDate(paidAtOf(r), true) },
+      { header: '경과일', value: (r) => elapsedOf(r) },
+      { header: '환불', value: (r) => refundOf(r)?.label || '' },
+      { header: '환불 기한·내역', value: (r) => refundOf(r)?.sub || '' },
+      { header: '환불 사유', value: (r) => r.refundReason || '' },
+      { header: '정산', value: (r) => (r.settlement ? SETTLE[r.settlement.status] || r.settlement.status : '') },
+    ]);
+    return rows.length;
   };
 
-  /** 조건 하나 바꾸고 첫 페이지부터 다시 — 검색칸에 쳐 둔 글자도 같이(Enter 를 안 눌렀어도 목록·건수·엑셀이 칸과 어긋나지 않게) */
-  const applyQuery = (patch: Partial<PayQuery>) => {
-    const next = { ...query, search: searchInput.trim(), ...patch };
-    if (next.search !== searchInput) setSearchInput(next.search);
-    setQuery(next);
-    setPage(1);
-    fetchPayments(1, next);
-  };
-
-  const fetchMoney = async () => {
-    try {
-      const d: any = await adminFetch('GET', '/api/v1/admin/money-summary', undefined, { cache: false });
-      setMoney(Array.isArray(d?.daily) && d?.today ? d : 'error');
-    } catch {
-      setMoney('error');
-    }
-  };
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fetchPayments(1, query); fetchMoney(); }, []);
-
-  // 달력 날짜 누름 = 그날 결제만(조회기간 그날~그날). 고른 날을 다시 누르면 전체로
-  const pickedDay = query.range.startDate && query.range.startDate === query.range.endDate ? query.range.startDate : null;
-  const pickDay = (day: string) => {
-    applyQuery({ range: pickedDay === day ? { startDate: '', endDate: '' } : { startDate: day, endDate: day } });
-  };
-  const monthIncome = money && money !== 'error' ? money.daily.filter((d) => d.date.startsWith(money.thisMonth)).reduce((a, d) => a + d.income, 0) : 0;
-  const monthNo = money && money !== 'error' ? Number(money.thisMonth.split('-')[1]) : null;
-
-  const handleExport = async () => {
-    setExporting(true);
-    try {
-      // 화면과 같은 조건·순서(검색·정렬 포함) — 검색칸에 쳐 두고 Enter 를 안 눌렀으면 목록도 그 검색으로 맞춘다
-      const q = { ...query, search: searchInput.trim() };
-      if (q.search !== query.search) applyQuery({});
-      const rows = await fetchAllAdminRows<PaymentItem>({
-        fetchPage: async (p, limit) => {
-          const data = await adminFetch('GET', `/api/v1/admin/payments?${payParams(q, p, limit)}`, undefined, { cache: false });
-          return { rows: data.data || [], total: data.total };
-        },
-      });
-
-      exportRowsToXls('admin-payments', '결제 조회', rows, [
-        { header: '순번', value: (_, index) => index + 1 },
-        { header: '결제ID', value: (row) => row.id },
-        { header: '사회자', value: (row) => row.proName || '' },
-        { header: '고객', value: (row) => row.userName || '' },
-        { header: '고객연락처', value: (row) => formatPhone(row.customerPhone) },
-        { header: '행사', value: (row) => row.event?.title || '' },
-        { header: '행사 종류', value: (row) => row.event?.kind || '' },
-        { header: '행사일', value: (row) => formatExportDate(row.event?.date) },
-        { header: '행사 시간', value: (row) => row.event?.time || '' },
-        { header: '행사 장소', value: (row) => row.event?.location || '' },
-        { header: '금액', value: (row) => row.amount },
-        { header: '결제 수단', value: (row) => row.method || '' },
-        { header: '상태', value: (row) => statusLabels[row.status] || row.status },
-        { header: '결제일', value: (row) => formatExportDate(paidAtOf(row), true) },
-        { header: '경과일', value: (row) => elapsedOf(row) },
-        { header: '환불', value: (row) => refundText(row)?.badge || '' },
-        { header: '환불 기한·내역', value: (row) => refundText(row)?.sub || '' },
-        { header: '환불 사유', value: (row) => row.refundReason || '' },
-        { header: '정산', value: (row) => (row.settlement ? SETTLE_LABELS[row.settlement.status] || row.settlement.status : '') },
-      ]);
-      toast.success(`${rows.length.toLocaleString()}건 엑셀 다운로드 완료`);
-    } catch (e: any) {
-      toast.error(`엑셀 다운로드 실패: ${e?.response?.data?.message || e?.message || ''}`);
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const hasMore = payments.length < total;
-  const visibleAmount = payments.reduce((sum, payment) => sum + (payment.amount || 0), 0);
-
-  // 머리 오른쪽 새로고침(종 옆)
-  useAdminRefresh(() => { fetchPayments(1, query); fetchMoney(); });
+  const p = view.row;
+  const refund = p ? refundOf(p) : null;
+  const back = (extra: string) => `${extra}${extra.includes('?') ? '&' : '?'}q=${encodeURIComponent(p?.userName || '')}`;
 
   return (
-    <div className="space-y-5">
-      {/* 위 달력 — 홈처럼 이번 주(⌄ 이번 달) 날마다 결제 완료 금액. 날짜를 누르면 아래 표가 그날 결제만(261005 사장 '결제 조회도 상단에 달력') */}
-      {money === null ? (
-        <div className="adm-paycal-skel" aria-hidden="true" />
-      ) : money !== 'error' ? (
-        <section className="adm-moneyblock adm-paycal" aria-label="날마다 결제 완료">
-          <div className="adm-paycal-head">
-            <div className="min-w-0">
-              <p className="adm-money-label">{monthNo}월 결제 완료</p>
-              <p className="adm-money-value"><RollingNumber value={monthIncome} />원</p>
+    <Split
+      viewKey={key}
+      count={list.total}
+      onReset={() => setUrl({ ...DEFAULTS, open: url.open })}
+      chips={[
+        status !== 'all' && { key: 'status', label: statusOf(status)[0], onClear: () => setUrl({ status: 'all' }) },
+        q && { key: 'q', label: `‘${q}’`, onClear: () => setUrl({ q: '' }) },
+        rangeText(range) && { key: 'range', label: rangeText(range), onClear: () => setUrl({ from: '', to: '' }) },
+        sort !== 'paid_desc' && { key: 'sort', label: PAY_SORTS.find((s) => s.value === sort)?.label, onClear: () => setUrl({ sort: 'paid_desc' }) },
+      ]}
+      controls={
+        <>
+          <Ctl title="찾기"><CtlSearch value={q} onSearch={(v) => setUrl({ q: v })} placeholder="이름 · 연락처 · 행사" /></Ctl>
+          <Ctl title="상태"><CtlRows label="결제 상태" value={status} options={FILTERS} onChange={(v) => setUrl({ status: v })} /></Ctl>
+          <Ctl title="순서"><CtlRows label="순서" value={sort} options={PAY_SORTS} onChange={(v) => setUrl({ sort: v })} /></Ctl>
+          <Ctl title="결제한 날"><CtlRange value={range} onChange={(r) => setUrl(r)} /></Ctl>
+          {colControl}
+          <Ctl title="내려받기" help="지금 거르기 그대로 모두 받아요."><CtlExcel run={excel} /></Ctl>
+        </>
+      }
+      detail={p && (
+        <Detail
+          id={p.id}
+          title="결제 상세"
+          onClose={view.close}
+          onPrev={view.onPrev}
+          onNext={view.onNext}
+          foot={
+            <Foot>
+              <Link href={back('/admin/chat-connections')}>대화 보기</Link>
+              {p.settlement && <Link href={back('/admin/settlements?status=all')}>정산 보기</Link>}
+            </Foot>
+          }
+        >
+          <div className="ad3-hero">
+            <div>
+              <p className="ad3-money">{p.amount.toLocaleString('ko-KR')}<small>원</small></p>
+              <p className="ad3-hero-s">{[p.method, formatKstDateTime(paidAtOf(p)), elapsedText(elapsedOf(p))].filter(Boolean).join(' · ')}</p>
             </div>
-            <p className={`adm-paycal-hint ${pickedDay ? 'on' : ''}`}>
-              {pickedDay
-                ? <>{Number(pickedDay.slice(5, 7))}월 {Number(pickedDay.slice(8, 10))}일 결제만 보는 중 · 다시 누르면 전체</>
-                : '날짜를 누르면 그날 결제만 봐요'}
+            <Tag tone={statusOf(p.status)[1]}>{statusOf(p.status)[0]}</Tag>
+          </div>
+          <Sec title="거래">
+            <PartyInfo
+              pro={p.proName}
+              customer={p.userName}
+              phone={p.customerPhone}
+              more={[
+                ['결제 수단', p.method],
+                ['결제 번호', <button key="id" type="button" className="ad3-link" onClick={() => void copyText(p.id, '결제 번호를 복사했어요')}>{p.id}</button>],
+              ]}
+            />
+          </Sec>
+          <Sec title="행사"><EventInfo ev={p.event} /></Sec>
+          {refund && (
+            <Sec title="환불" help={RULE}>
+              <Info rows={[['지금', <Tag key="t" tone={refund.tone}>{refund.label}</Tag>], [p.status === 'refunded' ? '금액' : '기한', refund.sub], ['까닭', p.refundReason]]} />
+            </Sec>
+          )}
+          {p.settlement && p.status !== 'refunded' && (
+            <Sec title="정산">
+              <Info rows={[['상태', <Tag key="t" tone={p.settlement.status === 'settled' ? 'green' : p.settlement.status === 'pending' ? 'orange' : 'gray'}>{SETTLE[p.settlement.status] || p.settlement.status}</Tag>], ['보낸 날', p.settlement.settledAt && formatKstDateTime(p.settlement.settledAt)]]} />
+            </Sec>
+          )}
+        </Detail>
+      )}
+    >
+      {/* 날마다 결제 완료 — 날짜를 누르면 아래 표가 그날 결제만(261005 사장 '결제 조회도 상단에 달력') */}
+      {money === null ? <div className="ad3-sk" style={{ height: 176, borderRadius: 20, marginBottom: 22 }} /> : month && money !== 'error' ? (
+        <section className="ad3-paycal" aria-label="날마다 결제 완료">
+          <div className="ad3-paycal-head">
+            <div>
+              <p className="ad3-stat-l">{month.no}월 결제 완료</p>
+              <p className="ad3-money"><RollingNumber value={month.sum} /><small>원</small></p>
+            </div>
+            <p className={`ad3-paycal-hint ${picked ? 'on' : ''}`}>
+              {picked ? `${Number(picked.slice(5, 7))}월 ${Number(picked.slice(8, 10))}일 결제만 보는 중이에요` : '날짜를 누르면 그날 결제만 봐요'}
             </p>
           </div>
-          <AdminMoneyCalendar data={money} selected={pickedDay} onPick={pickDay} />
+          <AdminMoneyCalendar data={money} selected={picked} onPick={pickDay} />
         </section>
       ) : null}
-
-      <AdminErrorPanel error={lastError} label="결제" />
-
-      {/* 거르기·조회기간 + 결제 표 = 한 카드(261005 사장 '테이블이랑 필터링 패널이랑 합쳐줘').
-          목록 = 정산 내역과 같은 칸(누가 · 어떤 행사를 언제 어디서) + 결제 며칠째 · 지금 환불되나(261004 사장) */}
-      <AdminListCard
-        filter={<>
-          {/* 돋보기 + 정렬(261026 운영팀 — 채팅 매칭에서 고객을 찾아 날짜를 알아낸 뒤 결제 조회에서 일일이 찾던 것) */}
-          <div className="adm-toolbar adm-toolbar-search">
-            <AdminSearchField
-              className="grow"
-              value={searchInput}
-              onChange={setSearchInput}
-              onSubmit={(v) => applyQuery({ search: v.trim() })}
-              placeholder="고객·사회자 이름, 연락처, 행사로 찾기"
-            />
-            <AdminSortMenu value={query.sort} onChange={(sort) => applyQuery({ sort })} />
-          </div>
-          <div className="adm-toolbar adm-toolbar-sub">
-            <AdminRadioGroup
-              value={query.status}
-              options={STATUS_OPTIONS}
-              ariaLabel="결제 상태"
-              onChange={(status) => applyQuery({ status })}
-            />
-            <span className="grow" />
-            <span className="adm-count">총 <b><RollingNumber value={total} /></b>건 · <b>₩<RollingNumber value={visibleAmount} /></b></span>
-            <AdminExportButton loading={exporting} onClick={handleExport} />
-          </div>
-          <AdminDateFilter value={query.range} onApply={(range) => applyQuery({ range })} />
-        </>}
-      >
-        <AdminTableScroll>
-          <table className="adm-table">
-            <thead>
-              <tr>
-                <th>사회자 · 고객</th>
-                <AdminSortTh field="event" value={query.sort} onChange={(sort) => applyQuery({ sort })}>행사</AdminSortTh>
-                <th className="r">결제 금액</th>
-                <AdminSortTh field="paid" value={query.sort} onChange={(sort) => applyQuery({ sort })}>결제일</AdminSortTh>
-                <th>환불</th>
-                <th className="c"><AdminTerm term="상태">상태</AdminTerm></th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                Array.from({ length: 6 }).map((_, i) => (
-                  <tr key={i}><td colSpan={6}><div className="adm-skel h-[44px]" /></td></tr>
-                ))
-              ) : payments.length === 0 ? (
-                <tr><td colSpan={6} className="adm-empty">
-                  {query.search ? `'${query.search}'에 맞는 결제가 없어요` : '결제 내역이 없어요'}
-                  {/* 상태·기간(달력 날짜 포함)에 걸려 비었으면 — 풀고 같은 검색어로 */}
-                  {query.search && (query.status !== '전체' || query.range.startDate || query.range.endDate) && (
-                    <button type="button" className="adm-btn sm adm-empty-act" onClick={() => applyQuery({ status: '전체', range: { startDate: '', endDate: '' } })}>
-                      전체에서 다시 찾기
-                    </button>
-                  )}
-                </td></tr>
-              ) : payments.map((payment) => {
-                const refund = refundText(payment);
-                return (
-                  <tr key={payment.id}>
-                    <td>
-                      <AdminPartyCell pro={payment.proName} customer={payment.userName} phone={payment.customerPhone} />
-                    </td>
-                    <td className="adm-ev">
-                      {payment.event ? <AdminEventCell ev={payment.event} /> : <span className="text-[#D1D6DB]">—</span>}
-                    </td>
-                    <td className="r">
-                      <b className="adm-money text-[16px] text-[#191F28]">₩{Number(payment.amount).toLocaleString()}</b>
-                      {payment.method && <span className="adm-cell-sub">{payment.method}</span>}
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <span className="adm-cell-main adm-paid-at">{formatKstDateTime(paidAtOf(payment))}</span>
-                      <span className="adm-cell-sub">{elapsedLabel(elapsedOf(payment))}</span>
-                    </td>
-                    <td className="adm-refund" title={payment.refundReason ? `환불 사유: ${payment.refundReason}` : undefined}>
-                      {refund ? (
-                        <>
-                          <span className={`adm-badge ${refund.tone}`}>{refund.badge}</span>
-                          {refund.sub && <span className="adm-cell-sub">{refund.sub}</span>}
-                          {payment.status === 'refunded' && payment.refundReason && <span className="adm-cell-sub">{payment.refundReason}</span>}
-                        </>
-                      ) : (
-                        <span className="text-[#D1D6DB]">—</span>
-                      )}
-                    </td>
-                    <td className="c" title={`결제 ID ${payment.id}`}>
-                      <span className={`adm-badge ${statusColors[payment.status] || ''}`}>
-                        {statusLabels[payment.status] || payment.status}
-                      </span>
-                      {payment.settlement && payment.status !== 'refunded' && (
-                        <span className="adm-cell-sub">{SETTLE_LABELS[payment.settlement.status] || payment.settlement.status}</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </AdminTableScroll>
-        <p className="adm-table-foot">
-          환불 = 플랫폼 환불 규정 제1조 · 입금일(당일 포함) 4일 이내 전액 · 5~7일 50% · 그 뒤엔 불가 · 행사일이 입금 7일 이내면 불가 · 사전미팅을 했으면 불가(시스템은 모름)
-        </p>
-
-        <AdminInfiniteScroll
-          hasMore={hasMore}
-          loading={loadingMore}
-          loaded={payments.length}
-          total={total}
-          onLoadMore={() => {
-            if (!hasMore || loading || loadingMore) return;
-            fetchPayments(page + 1, query, true);
-          }}
-        />
-      </AdminListCard>
-    </div>
+      <ErrorNote error={list.error} what="결제를" onRetry={list.reload} />
+      <div className="ad3-listtop">
+        <p className="n"><b>{list.total.toLocaleString('ko-KR')}</b>건</p>
+        {list.rows.length > 0 && <p className="r">{list.hasMore ? `펼친 ${list.rows.length.toLocaleString('ko-KR')}건` : '모두'} 합쳐 <b>{won(shown)}</b></p>}
+      </div>
+      <Table
+        list={list}
+        cols={cols}
+        getId={getId}
+        openId={view.id}
+        onOpen={view.open}
+        rowLabel={(r) => `${r.userName || '고객'} ${won(r.amount)} 결제`}
+        empty={q
+          ? { title: `‘${q}’에 맞는 결제가 없어요`, desc: filtered ? '상태와 기간을 풀고 다시 찾아볼까요?' : '이름이나 연락처를 다시 확인해 주세요', ...(filtered ? { action: '전체에서 다시 찾기', onAction: () => setUrl({ status: 'all', from: '', to: '' }) } : {}) }
+          : { title: '결제가 없어요', desc: filtered ? '다른 상태나 기간을 골라 보세요' : undefined, ...(filtered ? { action: '모두 보기', onAction: () => setUrl({ status: 'all', from: '', to: '' }) } : {}) }}
+      />
+      <More list={list} />
+    </Split>
   );
 }

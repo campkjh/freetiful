@@ -18,6 +18,9 @@ final class FTLayout {
     fileprivate(set) var width: CGFloat = 393
     fileprivate(set) var height: CGFloat = 760
     fileprivate(set) var isWide = false
+    /// 기둥에서 시계 · 카메라가 차지한 아래 끝(창 좌표). 기둥이 없으면 0 — 이보다 아래에서 시작하는 시트는 기둥 폭까지 써도 된다
+    private(set) var railClear: CGFloat = 0
+    func setRailClear(_ y: CGFloat) { if abs(railClear - y) > 0.5 { railClear = y } }
 
     var hasRail: Bool { rail != nil }
     var isRoomy: Bool { width >= 600 }
@@ -53,5 +56,13 @@ final class FTLayout {
         guard isWide != wide else { return false }
         isWide = wide
         return true
+    }
+}
+
+extension View {
+    /// 머리 그림 · 색 바탕을 듀오 기둥 밑까지 잇는다(글이 아니라 바탕에만 쓴다 — 기둥 단추는 유리라 그 위에 뜬다)
+    @MainActor func ftUnderRail() -> some View {
+        let l = FTLayout.shared
+        return padding(.trailing, l.rail == .right ? -l.railWidth : 0).padding(.leading, l.rail == .left && !l.isWide ? -l.railWidth : 0)
     }
 }

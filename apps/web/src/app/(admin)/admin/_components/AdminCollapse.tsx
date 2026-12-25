@@ -28,12 +28,3 @@ export function AdminCollapse({ open, children, className }: { open: boolean; ch
     </AnimatePresence>
   );
 }
-
-/** 접혀도 안 빠지는 판(입력 값 보존) — 높이를 grid 행(0fr ↔ 1fr)으로 부드럽게, 접힌 동안은 inert */
-export function AdminCollapseKeep({ open, children }: { open: boolean; children: ReactNode }) {
-  return (
-    <div className={`adm-collapse ${open ? 'on' : ''}`} aria-hidden={!open} {...(!open ? { inert: '' as unknown as boolean } : {})}>
-      <div className="adm-collapse-inner">{children}</div>
-    </div>
-  );
-}
