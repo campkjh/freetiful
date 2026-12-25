@@ -16,5 +16,6 @@ enum OfficeRoutes {
         FTRoutes.register("/office/sheet/:id", login: true, tab: "chat") { c in WsFileScreen(id: c["id"], query: c.query) }
         FTRoutes.register("/office/album/:id", login: true, tab: "chat") { c in WsAlbumScreen(id: c["id"], query: c.query, seed: c.seed as? J) }
         FTRoutes.register("/office/setup", login: true, tab: "chat") { c in WsSetupScreen(role: c.query["role"]) }
+        RoomRoutes.register()
     }
 }
