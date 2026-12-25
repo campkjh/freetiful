@@ -156,6 +156,7 @@ struct CommunityDetail: View {
             if !text.isEmpty {
                 FTLinkText(text, big ? 17 : 16.5, .regular, .ftInk, lh: 1.7)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .background { Color.white.padding(-10) }
                     .contentShape(Rectangle())
                     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous).inset(by: -10))
                     .contextMenu { CommunityMenu(items: [CommunityMenu.copy(text)]) }
@@ -319,10 +320,8 @@ struct CommunityCommentRow: View {
                 meta.padding(.top, 4)
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, 4)
-        .background(thread.flash == c.id ? Color.ftBlueSoft : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.horizontal, -8).padding(.vertical, -4)
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(thread.flash == c.id ? Color.ftBlueSoft : .white).padding(-8) }
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous).inset(by: -8))
         .contextMenu { CommunityMenu(items: thread.menu(c, detail: true)) }
     }
 
