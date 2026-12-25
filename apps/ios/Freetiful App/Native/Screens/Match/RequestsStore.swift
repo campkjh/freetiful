@@ -162,7 +162,7 @@ final class ProRequestStore {
             await load(force: true)
         } catch {
             withAnimation(.ftSpring) { items = before }
-            FTToast.show("\(archive ? "보관" : "거절") 실패: \(error.ftMessage ?? "")", error: true)
+            if let text = error.ftMessage { FTToast.show("\(archive ? "보관" : "거절") 실패: \(text)", error: true) }
         }
     }
 
@@ -176,7 +176,7 @@ final class ProRequestStore {
             guard let room = j.id.text ?? j.data.id.text else { FTToast.show("채팅방 생성에 실패했습니다", error: true); return nil }
             return room
         } catch {
-            FTToast.show("채팅 연결 실패: \(error.ftMessage ?? "")", error: true)
+            if let text = error.ftMessage { FTToast.show("채팅 연결 실패: \(text)", error: true) }
             return nil
         }
     }

@@ -244,7 +244,7 @@ final class MatchStore {
             await load(force: true)
         } catch {
             withAnimation(.ftSpring) { requests = before }
-            FTToast.show(error.ftMessage ?? "요청을 취소하지 못했어요", error: true)
+            if let text = error.ftMessage { FTToast.show(text, error: true) }
         }
     }
 
@@ -262,7 +262,7 @@ final class MatchStore {
             }
             return room
         } catch {
-            FTToast.show(error.ftMessage ?? "채팅방을 열지 못했어요", error: true)
+            if let text = error.ftMessage { FTToast.show(text, error: true) }
             return nil
         }
     }

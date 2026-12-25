@@ -63,7 +63,7 @@ final class AutoReplyStore {
                 _ = try await FTAPI.put("/pro-auto-replies/me/persona", persona)
             }
             FTToast.show("저장했어요")
-        } catch { FTToast.show(error.ftMessage ?? "저장에 실패했어요", error: true) }
+        } catch { if let text = error.ftMessage { FTToast.show(text, error: true) } }
     }
 
     /// 다듬은 문구는 칸에만 넣는다 — 눈으로 보고 저장을 눌러야 들어간다
@@ -76,7 +76,7 @@ final class AutoReplyStore {
             guard j.changed.bool, let next = j["text"].text else { FTToast.show(j.reason.text ?? "고칠 부분이 없었어요"); return }
             withAnimation(.ftSnappy) { greeting = next }
             FTToast.show("내 말투로 다듬었어요. 확인하고 저장해주세요")
-        } catch { FTToast.show("다듬기에 실패했어요", error: true) }
+        } catch { if error.ftMessage != nil { FTToast.show("다듬기에 실패했어요", error: true) } }
     }
 
     func useDefault() { withAnimation(.ftSnappy) { greeting = defaultGreeting } }
