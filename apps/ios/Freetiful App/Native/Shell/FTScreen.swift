@@ -144,6 +144,9 @@ final class FTScreenModel {
     var scrollToTop = 0
     /// 머리 단추가 듀오 기둥으로 가 있는가 — 머리줄을 직접 그리는 화면(style: .hidden)은 이때 자기 단추를 숨긴다
     fileprivate(set) var barInRail = false
+    /// 이 화면 묶음이 스스로 갖는 아래 탭(.ftDock)
+    @ObservationIgnored var dock: FTDock? { didSet { if dock != oldValue { DispatchQueue.main.async { FTNav.shared.root?.screenChanged() } } } }
+    @ObservationIgnored var dockAction: ((String) -> Void)?
 
     func run(_ id: String) { actions[id]?() }
     func runMenu(_ id: String, _ item: FTMenuItem) { menus[id]?.first { $0.id == item.id }?.action() }
