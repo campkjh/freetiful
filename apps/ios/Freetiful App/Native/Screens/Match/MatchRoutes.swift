@@ -4,5 +4,6 @@ import SwiftUI
 @MainActor
 enum MatchRoutes {
     static func register() {
+        FTRoutes.register("/inquiries", login: true, tab: "match") { _ in MatchScreen() }
     }
 }
