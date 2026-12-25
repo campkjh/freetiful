@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useAuthStore } from '@/lib/store/auth.store';
+import type { Tone } from './ad3/bits';
 import { adminFetch } from './adminFetch';
 
 /* ────────────────────────────────────────────────────────────
@@ -34,7 +35,11 @@ export interface RealStats {
 }
 
 export const STATUS_LABEL: Record<string, string> = { published: '게시됨', draft: '임시저장', scheduled: '예약', private: '비공개' };
-export const STATUS_TONE: Record<string, string> = { published: 'green', draft: '', scheduled: 'blue', private: 'orange' };
+const STATUS_TONE: Record<string, Tone> = { published: 'green', draft: 'gray', scheduled: 'blue', private: 'orange' };
+/** 글 상태 → [이름, 색] — 커뮤니티 관리에서 숨긴 글은 따로 부른다 */
+export const opStatus = (r: { status: string; isActive: boolean }): [string, Tone] => (r.status === 'published' && !r.isActive ? ['관리자가 숨김', 'orange'] : [STATUS_LABEL[r.status] || r.status, STATUS_TONE[r.status] || 'gray']);
+/** 반응 종류 — '좋아요 12 · 훈훈해요 3' */
+export const reactions = (by: Record<string, number>) => Object.entries(by || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
 
 /** 리액션 6종 — 앱과 같은 이름 */
 export const REACTION_LABEL: Record<string, string> = { heart: '좋아요', laugh: '웃겨요', smile: '훈훈해요', sad: '슬퍼요', devil: '화나요', skull: '헉' };
@@ -69,17 +74,7 @@ export async function uploadAdminImage(file: File): Promise<string> {
   return res.data.url;
 }
 
-/** 프로필 동그라미 */
-export function OpAvatar({ src, name, size = 32 }: { src?: string | null; name: string; size?: number }) {
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" className="adm-op-ava" style={{ width: size, height: size }} />
-  ) : (
-    <span className="adm-op-ava none" style={{ width: size, height: size }}>{(name || '운').slice(0, 1)}</span>
-  );
-}
-
-/** 'datetime-local'(KST 로 입력) ↔ ISO */
+/** 예약 시각(한국 시간 '2026-12-25T14:00') ↔ ISO */
 export function kstLocalToIso(v: string): string {
   if (!v) return '';
   return new Date(`${v}:00+09:00`).toISOString();
@@ -88,6 +83,14 @@ export function isoToKstLocal(iso?: string | null): string {
   if (!iso) return '';
   const t = new Date(iso).getTime() + 9 * 3600000;
   return new Date(t).toISOString().slice(0, 16);
+}
+
+/** 예약 첫 값 — 다음 정각에서 한 시간 뒤(한국 시간) */
+export function nextSlot() {
+  const t = new Date(Date.now() + 9 * 3600000);
+  t.setUTCMinutes(0, 0, 0);
+  t.setUTCHours(t.getUTCHours() + 2);
+  return t.toISOString().slice(0, 16);
 }
 
 /** 변경 이력 동작 이름 */
@@ -114,6 +117,9 @@ export const ACTION_LABEL: Record<string, string> = {
   'community.nickname_change': '웨딩숲 닉네임 변경',
   'community.nickname_reset': '웨딩숲 닉네임 원래대로',
   'pro.quick_match': '프라임 사회자 변경',
+  'game.wedding_run.score_hide': '웨딩런 판 숨김',
+  'game.wedding_run.score_unhide': '웨딩런 판 순위 반영',
+  'game.wedding_run.player_update': '웨딩런 플레이어 변경',
 };
 
 /** 변경 전후 값 보기용 — 키 이름 */
@@ -130,6 +136,8 @@ export const FIELD_LABEL: Record<string, string> = {
   publishAt: '예약 시각',
   profileId: '운영 프로필',
   views: '조회수',
+  hidden: '숨김',
+  hiddenAt: '숨긴 때',
   likes: '좋아요',
   publishedAt: '게시 시각',
   createdAt: '게시 시각',

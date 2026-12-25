@@ -349,6 +349,20 @@ export function useAdList<T, X = undefined>({ key, limit = 30, load, getId, enab
 }
 export type AdList<T, X = undefined> = ReturnType<typeof useAdList<T, X>>;
 
+/**
+ * 한 번에 다 받는 짧은 목록 — 거르기는 화면에서 바로 하고, key(거르기 묶음)가 바뀔 때마다 줄이 다시 떠오르게 한다.
+ * 돌려주는 값을 그대로 <Table list> · useOpenRow 에 넣는다.
+ */
+export function useAdView<T, X>(list: AdList<T, X>, key: string, keep: (row: T) => boolean) {
+  const turn = useRef({ key, n: 0 });
+  if (turn.current.key !== key) turn.current = { key, n: turn.current.n + 1 };
+  const rows = list.rows.filter(keep);
+  return { ...list, rows, total: rows.length, round: list.round * 1000 + turn.current.n };
+}
+
+/** 메뉴 뱃지(승인 n · 보류 n)를 바로 다시 세게 한다 */
+export const recountBadges = () => window.dispatchEvent(new Event('admin:recount'));
+
 /** 값이 멈춘 뒤 ms 지나면 따라가는 값(미리보기 칸 글자 등) */
 export function useDebounced<T>(value: T, ms = 300) {
   const [v, setV] = useState(value);
