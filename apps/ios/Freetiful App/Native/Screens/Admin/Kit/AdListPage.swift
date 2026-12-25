@@ -94,12 +94,14 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
     // MARK: 목록 칸
 
     private var column: some View {
-        ScrollViewReader { reader in
+        // 스크롤 안에서만 읽는 값은 바뀌어도 화면이 다시 그려지지 않는다 → 여기서 읽어 넘긴다
+        let now = current
+        return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 12) {
                     Color.clear.frame(height: 0).id("위")
                     if hasSummary, !wide { summary() }
-                    rows
+                    rows(now)
                 }
                 .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 28)
             }
@@ -118,11 +120,11 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
             .adBottomBar { if picking { pickBar.transition(.move(edge: .bottom).combined(with: .opacity)) } }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
             .onChange(of: key) { _, _ in reader.scrollTo("위", anchor: .top) }
-            .onChange(of: marked) { _, id in if let id { withAnimation(.easeOut(duration: 0.2)) { reader.scrollTo(id) } } }
+            .onChange(of: now) { _, id in if marked != nil, let id { withAnimation(.easeOut(duration: 0.2)) { reader.scrollTo(id) } } }
         }
     }
 
-    @ViewBuilder private var rows: some View {
+    @ViewBuilder private func rows(_ now: String?) -> some View {
         if list.showsSkeleton {
             VStack(spacing: 0) { ForEach(0..<7, id: \.self) { _ in AdRowSkeleton() } }.modifier(AdPanel())
         } else if let error = list.error, list.rows.isEmpty {
@@ -134,7 +136,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
                 HStack { Text("\(list.total.comma)\(unit)").ft(14, .semibold, .ftSub).contentTransition(.numericText()); Spacer() }.padding(.horizontal, 6)
                 LazyVStack(spacing: 0) {
                     ForEach(list.rows) { item in
-                        cell(item).onAppear { if item.id == list.rows.last?.id { Task { await list.more() } } }
+                        cell(item, on: wide && now == item.id).onAppear { if item.id == list.rows.last?.id { Task { await list.more() } } }
                     }
                     if list.hasMore { ProgressView().frame(maxWidth: .infinity).frame(height: 56) }
                 }
@@ -144,7 +146,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
         }
     }
 
-    private func cell(_ item: Row) -> some View {
+    private func cell(_ item: Row, on: Bool) -> some View {
         Button { tap(item.id) } label: {
             HStack(spacing: 12) {
                 if picking {
@@ -154,7 +156,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
                 row(item).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 16).padding(.vertical, 13)
-            .background(wide && current == item.id && !picking ? Color.ftBlueSoft.opacity(0.7) : .clear)
+            .background(on && !picking ? Color.ftBlueSoft.opacity(0.7) : .clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(FTRowPress())
