@@ -1,0 +1,114 @@
+import SwiftUI
+import UIKit
+
+/// 입력칸 손잡이 — 자판 띄우기 · 조합 중인 한글 마치기
+@MainActor
+final class TmBox {
+    weak var field: ChatField?
+    func focus() {
+        guard let field else { return }
+        field.becomeFirstResponder()
+        field.selectedRange = NSRange(location: field.text.utf16.count, length: 0)
+        // 긴 말은 칸이 다 자란 다음 끝줄 아래 여백까지 보이게
+        DispatchQueue.main.async { if field.isScrollEnabled { field.setContentOffset(CGPoint(x: 0, y: max(0, field.contentSize.height - field.bounds.height)), animated: false) } }
+    }
+    /// 조합 중인 마지막 글자까지 넣는다 — 안 그러면 보낸 뒤 그 글자가 칸에 남는다
+    func settle() { if field?.markedTextRange != nil { field?.unmarkText() } }
+}
+
+/// 아래 입력 막대 — 유리 셋이 한 묶음: 도우미 동그라미 · 글 알약 · 파란 보내기 동그라미.
+/// 글이 생기면 보내기가 알약에서 갈라져 나온다
+struct TmInputBar: View {
+    @Binding var text: String
+    let box: TmBox
+    /// 도우미 단추(오른쪽 칸이 이미 떠 있으면 없음)
+    var help: (() -> Void)?
+    let send: () -> Void
+    @Namespace private var glass
+    private var ready: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        group {
+            HStack(alignment: .bottom, spacing: 8) {
+                if let help {
+                    Button { FTHaptic.tap(); help() } label: { FTIcon("lu-Sparkles", 21, .ftInk).frame(width: 48, height: 48).contentShape(Circle()) }
+                        .buttonStyle(.plain).otGlass(Circle(), interactive: true).accessibilityLabel("멘트 도우미")
+                }
+                TmTextBox(text: $text, box: box)
+                    .padding(.horizontal, 18)
+                    .otGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: true)
+                    .modifier(TmGlassID(id: "글", space: glass))
+                if ready {
+                    Button { FTHaptic.tap(); box.settle(); send() } label: {
+                        Image(systemName: "arrow.up").font(.system(size: 19, weight: .bold)).foregroundStyle(.white).frame(width: 48, height: 48).contentShape(Circle())
+                    }
+                    .buttonStyle(.plain).modifier(TmSendGlass()).modifier(TmGlassID(id: "보내기", space: glass))
+                    .accessibilityLabel("보내기")
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+        }
+        .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 8)
+        .animation(.ftSnappy, value: ready)
+    }
+    @ViewBuilder private func group<V: View>(@ViewBuilder _ inner: () -> V) -> some View {
+        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: 7, content: inner) } else { inner() }
+    }
+}
+private struct TmGlassID: ViewModifier {
+    let id: String
+    let space: Namespace.ID
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) { content.glassEffectID(id, in: space) } else { content }
+    }
+}
+private struct TmSendGlass: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), !solid { content.glassEffect(.regular.tint(.ftPrimary).interactive(), in: Circle()) } else { content.background(Color.ftPrimary, in: Circle()) }
+    }
+}
+
+/// 여러 줄 글칸(앱 채팅과 같은 것) — 여섯 줄까지 늘고 그다음은 안에서 민다
+private struct TmTextBox: UIViewRepresentable {
+    @Binding var text: String
+    let box: TmBox
+    private static let tall: CGFloat = 146
+
+    func makeCoordinator() -> Pen { Pen() }
+    func makeUIView(context: Context) -> ChatField {
+        let v = ChatField(frame: .zero, textContainer: nil)
+        let pad = (48 - ceil(v.font!.lineHeight)) / 2
+        v.textContainerInset = UIEdgeInsets(top: pad, left: 0, bottom: pad, right: 0)
+        v.hint.text = "답변 입력"
+        v.hint.textColor = UIColor.black.withAlphaComponent(0.5)   // 유리 뒤에 무엇이 지나가도 읽히게
+        v.accessibilityLabel = "답변"
+        v.delegate = context.coordinator
+        v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        box.field = v
+        return v
+    }
+    func updateUIView(_ v: ChatField, context: Context) {
+        context.coordinator.change = { text = $0 }
+        if v.text != text {
+            if v.markedTextRange != nil { v.unmarkText() }
+            v.text = text
+            v.hint.isHidden = !text.isEmpty
+        }
+    }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView v: ChatField, context: Context) -> CGSize? {
+        guard let w = proposal.width, w.isFinite, w > 0 else { return nil }
+        let h = ceil(v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height)
+        if v.isScrollEnabled != (h > Self.tall) { v.isScrollEnabled = h > Self.tall }
+        return CGSize(width: w, height: min(max(48, h), Self.tall))
+    }
+    @MainActor final class Pen: NSObject, UITextViewDelegate {
+        var change: ((String) -> Void)?
+        func textViewDidChange(_ v: UITextView) {
+            // 서버가 받는 길이까지만
+            if v.markedTextRange == nil, v.text.count > 5000 { v.text = String(v.text.prefix(5000)) }
+            (v as? ChatField)?.hint.isHidden = !v.text.isEmpty
+            change?(v.text)
+        }
+    }
+}
