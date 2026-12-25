@@ -27,6 +27,8 @@ final class OtTalk {
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var onFresh: (([OtMessage]) -> Void)?
     @ObservationIgnored var onCommand: ((OtCommand) -> Void)?
+    /// 옛 글을 끼우기 전에 글자 자리를 조금씩 미리 잰다(화면이 건다)
+    @ObservationIgnored var warm: (([OtMessage]) async -> Void)?
     /// 방 화면이 뜨면 할 일
     @ObservationIgnored var waiting: [OtCommand] = []
 
@@ -42,6 +44,8 @@ final class OtTalk {
     /// 보내는 중 · 못 보낸 글의 원래 내용
     @ObservationIgnored private var outbox: [String: OtOutgoing] = [:]
     @ObservationIgnored private var line: Task<Void, Never>?
+    /// 쓰던 글 — 방을 나갔다 와도 남는다(기기에는 적지 않는다)
+    @ObservationIgnored var draft = ""
     /// 화면이 떠 있는 수
     @ObservationIgnored var screens = 0
 
@@ -125,8 +129,10 @@ final class OtTalk {
             if let c = j.cursor.text { cursor = c }
             if initial || (back != nil && covered) { rewind = nil }
             if let on = j.features.v2.b, on != v2 { v2 = on }
-            for (id, at) in OtRoom.reads(j.reads) where reads[id].map({ $0 < at }) ?? true { reads[id] = at }
+            var moved = initial || state != .ready || !j.issues.arr.isEmpty
+            for (id, at) in OtRoom.reads(j.reads) where reads[id].map({ $0 < at }) ?? true { reads[id] = at; moved = true }
             var incoming = j.messages.arr.map(OtMessage.init)
+            for m in incoming where m.deleted { seenMention(m.id) }
             if initial {
                 let add = j.mention_hits.arr.map { OtMentionHit(id: $0.id.str, at: $0.at.str) }.filter { h in !mentionHits.contains { $0.id == h.id } }
                 if !add.isEmpty { mentionHits += add }
@@ -147,7 +153,8 @@ final class OtTalk {
                 }
             }
             take(j.issues.arr)
-            onChange?()
+            // 달라진 것이 없는 폴은 화면을 건드리지 않는다
+            if moved || !incoming.isEmpty { onChange?() }
             if let last = messages.last(where: { !$0.pending && !$0.failed }), initial || !incoming.isEmpty { OtStore.shared.noteLast(last) }
             if initial || !incoming.isEmpty { save() }
             // 방 이름 · 공지 · 대화상대가 바뀌었다
@@ -173,8 +180,10 @@ final class OtTalk {
         defer { older = false }
         let e = epoch
         guard let j = await OfficeAPI.call("list", ["room_id": roomId, "before": first.createdAt], timeout: 15).j, e == epoch else { return false }
-        let list = j.messages.arr.map(OtMessage.init), have = Set(messages.map(\.id))
-        let more = list.contains { !have.contains($0.id) }
+        let list = j.messages.arr.map(OtMessage.init)
+        await warm?(list)
+        guard e == epoch else { return false }
+        let have = Set(messages.map(\.id)), more = list.contains { !have.contains($0.id) }
         still.formUnion(list.map(\.key))
         hasMore = list.count >= 60 && more
         if messages.contains(where: { $0.id == first.id }) { set(Self.merge(messages, list)) }
@@ -197,6 +206,9 @@ final class OtTalk {
             guard isCurrent() else { return .stale }
             guard let j = r.j, e == epoch else { return .error }
             let list = j.messages.arr.map(OtMessage.init)
+            await warm?(list)
+            guard isCurrent() else { return .stale }
+            guard e == epoch else { return .error }
             still.formUnion(list.map(\.key))
             if anchor == nil || messages.contains(where: { $0.id == anchor }) { set(Self.merge(messages, list)) }
             take(j.issues.arr)
@@ -209,7 +221,7 @@ final class OtTalk {
         return .far
     }
 
-    func seenMention(_ id: String) { mentionHits.removeAll { $0.id == id } }
+    func seenMention(_ id: String) { if mentionHits.contains(where: { $0.id == id }) { mentionHits.removeAll { $0.id == id } } }
     func addMentions(_ list: [OtMessage]) {
         let add = list.filter { m in OtMention.calls(m, me: me) && !mentionHits.contains { $0.id == m.id } }.map { OtMentionHit(id: $0.id, at: $0.createdAt) }
         if !add.isEmpty { mentionHits = (mentionHits + add).sorted { $0.at < $1.at } }

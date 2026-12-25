@@ -131,6 +131,8 @@ enum OtSigned {
         best[a.path] = (incoming, until)
         return URL(string: incoming)
     }
+    /// 지금 든 주소가 얼마나 더 사는지(초)
+    static func left(_ a: OtAttachment) -> TimeInterval { best[a.path]?.until.timeIntervalSinceNow ?? 0 }
     /// 주소에 적힌 끝 시각(e=초). 없으면 55분으로 본다
     private static func expiry(_ url: String) -> Date {
         if let e = URLComponents(string: url)?.queryItems?.first(where: { $0.name == "e" })?.value.flatMap(Double.init), e > 1_000_000_000 { return Date(timeIntervalSince1970: e) }

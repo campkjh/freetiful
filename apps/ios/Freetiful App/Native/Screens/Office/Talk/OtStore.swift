@@ -241,10 +241,10 @@ final class OtStore {
         details[roomId]?.detail = d
     }
 
-    /// 새 단체방 → 방 번호. 못 만들면 nil(알림은 부르는 쪽)
+    /// 새 단체방 → 방 번호. 못 만들면 알림을 띄우고 nil
     func createRoom(name: String) async -> String? {
         let r = await OfficeAPI.call("room_create", ["name": name], timeout: 15)
-        guard let id = r.j?.room_id.text else { return nil }
+        guard let id = r.j?.room_id.text else { ofToast(r.fail?.say("채팅방을 만들지 못했어요") ?? "채팅방을 만들지 못했어요", error: true); return nil }
         await refresh()
         return id
     }
@@ -272,19 +272,38 @@ final class OtStore {
 
     // MARK: 방 열기 · 시키기
 
+    private static func path(_ roomId: String) -> String { "/chat/office/" + roomId }
+    private static func isRoom(_ v: UIViewController?, _ roomId: String) -> Bool { (v as? FTScreenController)?.path.hasPrefix(path(roomId)) == true }
+
     /// 방 화면 열기. 다른 방을 보던 중이면 그 자리를 바꾼다(뒤로 = 목록)
     func open(_ roomId: String, _ command: OtCommand? = nil) {
         if let command { talk(roomId).waiting.append(command) }
-        let top = (FTNav.shared.top as? FTScreenController)?.path ?? ""
-        if top.hasPrefix("/chat/office/" + roomId) { talk(roomId).flush(); return }
-        FTNav.shared.push("/chat/office/" + roomId, replace: top.hasPrefix("/chat/office/"))
+        let root = FTNav.shared.root
+        let front = root?.main.viewControllers.count == 1 ? root?.tabs.page?.detail?.topViewController : root?.main.topViewController
+        if Self.isRoom(front, roomId), root?.presentedViewController == nil { talk(roomId).flush(); return }
+        FTNav.shared.push(Self.path(roomId), replace: Self.isRoom(front, ""))
     }
-    /// 방에 시키기 — 방이 떠 있으면 바로, 아니면 열면서
+    /// 방에 시키기 — 방이 떠 있으면 그 위의 화면 · 시트를 걷고 바로, 아니면 열면서
     func tell(_ roomId: String, _ command: OtCommand) {
         let t = talk(roomId)
-        guard t.onCommand != nil else { open(roomId, command); return }
+        guard t.onCommand != nil, reveal(roomId) else { open(roomId, command); return }
         t.waiting.append(command)
         t.flush()
+    }
+    private func reveal(_ roomId: String) -> Bool {
+        guard let root = FTNav.shared.root else { return false }
+        let nav: UINavigationController = (root.main.viewControllers.count == 1 ? root.tabs.page?.detail : nil) ?? root.main
+        guard let screen = nav.viewControllers.last(where: { Self.isRoom($0, roomId) }) else { return false }
+        if let sheet = root.presentedViewController, !sheet.isBeingDismissed { root.dismiss(animated: true) }
+        if nav.topViewController !== screen { nav.popToViewController(screen, animated: true) }
+        return true
+    }
+    /// 방 화면 닫기(나갔거나 지워진 방) — 두 칸이면 오른쪽을 비우고, 아니면 그 화면을 걷는다
+    func close(_ roomId: String) {
+        guard let root = FTNav.shared.root else { return }
+        if let page = root.tabs.page, page.detailScreens.contains(where: { Self.isRoom($0, roomId) }) { page.clearDetail(); root.screenChanged(); return }
+        let list = root.main.viewControllers
+        if let i = list.firstIndex(where: { Self.isRoom($0, roomId) }), i > 0 { root.main.popToViewController(list[i - 1], animated: true) }
     }
 
     /// 그 방의 글 — 최근에 본 방 여섯은 들고 있어 다시 열면 바로 보인다
