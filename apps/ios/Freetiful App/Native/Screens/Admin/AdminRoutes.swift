@@ -28,5 +28,6 @@ enum AdminRoutes {
         DealsPages.register()
         TmPages.register()
         OpsPages.register()
+        ContentPages.register()
     }
 }
