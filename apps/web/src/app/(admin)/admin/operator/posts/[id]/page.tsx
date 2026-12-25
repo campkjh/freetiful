@@ -103,7 +103,7 @@ export default function AdminOperatorPostEditPage({ params }: { params: { id: st
     try {
       const res = await adminFetch('POST', base, { ...form, mode, publishAt: mode === 'schedule' ? kstLocalToIso(when) : undefined, reason: reason.trim() || undefined });
       toast.success(DONE[mode === 'draft' ? 'save' : mode]);
-      letGo();
+      await letGo();
       router.replace(`/admin/operator/posts/${res.id}`);
     } catch (e) { toast.error(failText(e, '저장하지 못했어요'), { duration: 6000 }); } finally { setBusy(false); }
   };
@@ -138,7 +138,7 @@ export default function AdminOperatorPostEditPage({ params }: { params: { id: st
     setBusy(true);
     try {
       await adminFetch('DELETE', `${base}/${loaded.id}${reason.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : ''}`);
-      letGo();
+      await letGo();
       toast.success('지웠어요');
       router.replace('/admin/operator');
     } catch (e) { toast.error(failText(e, '지우지 못했어요')); setBusy(false); }

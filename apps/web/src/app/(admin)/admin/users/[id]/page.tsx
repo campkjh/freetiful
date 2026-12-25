@@ -98,18 +98,20 @@ export default function AdminUserDetailPage() {
   useSaveKey(() => void save(), dirty);
 
   const name = form?.name || '이름 없음';
+  /** 물음에는 저장된 이름 — 고치던 이름으로 묻지 않는다 */
+  const realName = saved?.name || '이름 없음';
   const archive = async () => {
-    if (!(await adminConfirm({ title: `${name}님 계정을 보관할까요?`, description: '로그인할 수 없게 되고 이메일 앞에 표시가 붙어요. 채팅·결제 기록은 그대로 남아요.', confirmText: '보관하기' }))) return;
+    if (!(await adminConfirm({ title: `${realName}님 계정을 보관할까요?`, description: '로그인할 수 없게 되고 이메일 앞에 표시가 붙어요. 채팅·결제 기록은 그대로 남아요.', confirmText: '보관하기' }))) return;
     try { await adminFetch('PATCH', `/api/v1/admin/users/${id}/archive`, {}); await reload(); toast.success('계정을 보관했어요'); } catch (e) { toast.error(failText(e, '보관하지 못했어요')); }
   };
   const drop = async () => {
-    if (!(await adminConfirm({ title: `${name}님을 완전히 지울까요?`, description: '채팅·견적·리뷰·매칭 기록까지 함께 지워지고 되돌릴 수 없어요.', confirmText: '완전히 지우기' }))) return;
+    if (!(await adminConfirm({ title: `${realName}님을 완전히 지울까요?`, description: '채팅·견적·리뷰·매칭 기록까지 함께 지워지고 되돌릴 수 없어요.', confirmText: '완전히 지우기' }))) return;
     try {
       await adminFetch('DELETE', `/api/v1/admin/users/${id}`);
-      letGo();
+      await letGo();
       clearAdminFetchCache();
       toast.success('지웠어요');
-      router.push('/admin/users');
+      router.replace('/admin/users');
     } catch (e) { toast.error(`${failText(e, '지우지 못했어요')} — 이어진 기록 때문에 막히면 ‘보관하기’를 써 주세요`, { duration: 8000 }); }
   };
 
@@ -199,7 +201,7 @@ export default function AdminUserDetailPage() {
                     </div>
                   </Sec>
                 )}
-                <Sec title="플래너 업체"><div style={{ maxWidth: 420 }}><PlannerAssignPanel userId={id} userName={name} onChanged={() => void reload()} /></div></Sec>
+                <Sec title="플래너 업체"><div style={{ maxWidth: 420 }}><PlannerAssignPanel userId={id} userName={realName} onChanged={() => void reload()} /></div></Sec>
                 <Sec title="이어진 기록"><Relations relations={rel} side="user" onChanged={reload} /></Sec>
               </>
             )}

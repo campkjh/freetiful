@@ -7,7 +7,7 @@ import { adminFetch } from '../adminFetch';
 import { formatPhone } from '../adminEvent';
 import { Avatar, num } from './bits';
 import { canLeave } from './head';
-import { jumpHere } from './hooks';
+import { jumpHere, useIsoLayoutEffect } from './hooks';
 import { IcSearch } from './icons';
 import { SCREENS } from './nav';
 
@@ -54,6 +54,9 @@ export function Palette({ open, seed = '', onClose }: { open: boolean; seed?: st
     const t = window.setTimeout(() => setAlive(false), 220);
     return () => window.clearTimeout(t);
   }, [open, seed]);
+
+  // 창이 그려지자마자 — ⌘K 바로 뒤에 친 첫 글자를 놓치지 않게
+  useIsoLayoutEffect(() => { if (alive && open) input.current?.focus({ preventScroll: true }); }, [alive, open]);
 
   const screens = useMemo<Hit[]>(() => {
     const key = squash(q);

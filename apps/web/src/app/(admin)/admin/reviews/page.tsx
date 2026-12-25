@@ -255,7 +255,7 @@ function NewReview({ onExit }: { onExit: () => void }) {
       const now = new Date(Date.now() + 9 * 3600000).toISOString().slice(11, 16);
       await adminFetch('POST', '/api/v1/admin/reviews', { ...rest, reviewCreatedAt: `${f.reviewCreatedAt}T${now}`, amount: Number(amount || 0), ratingSatisfaction: rating, ratingComposition: rating, ratingExperience: rating, ratingAppearance: rating, ratingVoice: rating, ratingWit: rating });
       clearAdminFetchCache('/admin/reviews');
-      letGo();
+      await letGo();
       toast.success(`${pro?.name || '사회자'}님 리뷰를 올렸어요`);
       onExit();
     } catch (e) { toast.error(failText(e, '리뷰를 올리지 못했어요')); } finally { setBusy(false); }
@@ -263,7 +263,7 @@ function NewReview({ onExit }: { onExit: () => void }) {
   useSaveKey(() => void save(), true);
   const leave = async () => {
     if (dirty && !(await adminConfirm({ title: '저장하지 않고 나갈까요?', description: '적은 내용이 사라져요.', confirmText: '나가기', cancelText: '계속 쓰기' }))) return;
-    letGo();
+    await letGo();
     onExit();
   };
 

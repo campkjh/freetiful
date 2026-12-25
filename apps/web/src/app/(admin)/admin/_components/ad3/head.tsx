@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { adminConfirm } from '../adminDialog';
@@ -45,17 +45,44 @@ const ask = () => adminConfirm({
   cancelText: '계속 고치기',
 });
 
+/** 끼워 둔 칸을 치운다 — 뒤로가기 한 번에 앞 화면으로 가게. 그 사이 바뀐 주소(고른 업체 등)는 지킨다 */
+function dropGuard() {
+  if (!window.history.state?.adGuard) return Promise.resolve();
+  const { href, pathname } = window.location;
+  return new Promise<void>((done) => {
+    const land = () => {
+      window.clearTimeout(late);
+      window.removeEventListener('popstate', land, true);
+      if (window.location.pathname === pathname && window.location.href !== href) rewriteUrl(href);
+      done();
+    };
+    const late = window.setTimeout(land, 600);
+    window.addEventListener('popstate', land, true);
+    window.history.back();
+  });
+}
+
 export function useLeaveGuard(dirty: boolean) {
   const router = useRouter();
+  /** 나가기로 정했다 — 떠나는 사이 다시 그려져도 붙잡지 않는다 */
+  const gone = useRef(false);
   const live = useRef(dirty);
-  live.current = dirty;
+  live.current = dirty && !gone.current;
+  /** 다음 이동은 묻지 않고 보낸다(저장·삭제를 마친 뒤 · 나가기를 고른 뒤). 끼워 둔 칸까지 치우고 끝난다 */
+  const letGo = useCallback(async () => {
+    gone.current = true;
+    live.current = false;
+    await dropGuard();
+  }, []);
 
   useEffect(() => {
     if (!dirty) return;
+    gone.current = false;
+    live.current = true;
     guard = async () => {
       if (!live.current) return true;
       const ok = await ask();
-      if (ok) live.current = false;
+      if (ok) await letGo();
       return ok;
     };
     const onUnload = (e: BeforeUnloadEvent) => { if (live.current) { e.preventDefault(); e.returnValue = ''; } };
@@ -67,7 +94,7 @@ export function useLeaveGuard(dirty: boolean) {
       if (a.pathname === window.location.pathname) return;
       e.preventDefault();
       e.stopPropagation();
-      void ask().then((ok) => { if (ok) { live.current = false; router.push(`${a.pathname}${a.search}`); } });
+      void ask().then(async (ok) => { if (ok) { await letGo(); router.push(`${a.pathname}${a.search}`); } });
     };
     // 뒤로가기 — 한 칸을 끼워 두고, 누르면 물어본 뒤 진짜로 되돌린다
     window.history.pushState({ adGuard: true }, '', window.location.href);
@@ -75,7 +102,7 @@ export function useLeaveGuard(dirty: boolean) {
       // 상세 판을 닫아 끼워 둔 칸으로 돌아온 것이면 아직 이 화면 안이다
       if (!live.current || window.history.state?.adGuard) return;
       window.history.pushState({ adGuard: true }, '', window.location.href);
-      void ask().then((ok) => { if (ok) { live.current = false; window.history.go(-2); } });
+      void ask().then((ok) => { if (ok) { gone.current = true; live.current = false; window.history.go(-2); } });
     };
     window.addEventListener('beforeunload', onUnload);
     document.addEventListener('click', onClick, true);
@@ -85,21 +112,12 @@ export function useLeaveGuard(dirty: boolean) {
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('popstate', onPop);
-      // 저장을 마쳐 지킬 게 없어졌으면 끼워 둔 칸도 치운다(뒤로가기 한 번에 앞 화면으로). 그 사이 바뀐 주소(고른 업체 등)는 지킨다
-      if (!live.current && window.history.state?.adGuard) {
-        const { href, pathname } = window.location;
-        const keep = () => {
-          window.removeEventListener('popstate', keep, true);
-          if (window.location.pathname === pathname && window.location.href !== href) rewriteUrl(href);
-        };
-        window.addEventListener('popstate', keep, true);
-        window.history.back();
-      }
+      // 저장을 마쳐 지킬 게 없어졌으면 끼워 둔 칸도 치운다
+      if (!live.current) void dropGuard();
     };
-  }, [dirty, router]);
+  }, [dirty, router, letGo]);
 
-  /** 다음 이동은 묻지 않고 보낸다(저장·삭제를 마친 뒤) */
-  return () => { live.current = false; };
+  return letGo;
 }
 
 /** ⌘S / Ctrl+S 로 저장 — 글자 칸 안에서도 듣는다 */
