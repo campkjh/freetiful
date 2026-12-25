@@ -270,6 +270,7 @@ final class QuickFlow {
             return
         }
         let body = QuickLead.body(self)
+        var closed = false
         do {
             let result: J
             do {
@@ -277,8 +278,10 @@ final class QuickFlow {
             } catch {
                 // 로그인이 끝나 있던 경우 — 실제 고객의 신청은 번호로 그대로 받고, 테스트 계정은 멈춘다
                 guard signed, FTSession.shared.user == nil else { throw error }
+                closed = true
                 if test {
                     testLocked = true
+                    await reopen()
                     _ = await FTDialog.ask("테스트 계정 로그인이 만료됐어요. 신청은 보내지 않았어요.", "다시 로그인한 뒤 신청해 주세요.", ok: "확인", cancel: nil)
                     return
                 }
@@ -293,12 +296,20 @@ final class QuickFlow {
             QuickLead.sheet(self, name: after?.name ?? before?.name, requestId: result.matchRequest.id.str)
             FTHaptic.success()
             go(.done)
+            if closed { await reopen() }
         } catch {
             guard let message = error.ftMessage else { return }
             FTHaptic.error()
             submitting = false
+            if closed { await reopen() }
             _ = await FTDialog.ask("신청에 실패했어요.", "잠시 후 다시 시도해 주세요. \(message)", ok: "확인", cancel: nil)
         }
+    }
+    /// 로그인이 풀리면 뿌리가 화면을 모두 닫고 로그인 창을 띄운다 — 여기는 로그인 없이도 되는 화면이라 답하던 그대로 다시 올린다
+    private func reopen() async {
+        try? await Task.sleep(for: .milliseconds(700))   // 로그인 창이 다 올라온 뒤에 내린다
+        FTNav.shared.push("/quick-match", seed: self)
+        try? await Task.sleep(for: .milliseconds(700))
     }
     func names() -> [String] {
         let byId = Dictionary((featured + rest).map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
