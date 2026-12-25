@@ -98,6 +98,7 @@ namespace FreetifulDesk
                 case "toast": Toasts.Click(); return "";
                 case "update": Updater.Check(false); await Task.Delay(1500); return Updater.Now.ToString() + " " + Updater.Text;
                 case "install": Updater.Install(); return Updater.Now.ToString();
+                case "version": return Updater.Now + " " + Updater.Text;
                 case "state":
                     return "메뉴 " + m.Section + " · 큰 창 " + (m.Visible ? m.WindowState.ToString() + (Form.ActiveForm == m ? " 앞" : "") : "숨김") + " · 방 창 [" + string.Join(", ", d.Rooms.Select(r => r.Text + (r.TopMost ? " 핀" : "") + (Form.ActiveForm == r ? " 앞" : "")))
                         + "] · 보는 방 " + (m.Viewing ?? "없음") + " · 로그인 " + d.SignedIn + " · 이름 " + d.UserName + " · 안 읽음 " + d.Unread + " · 알림 판 " + Toasts.Count + " · 메뉴들 " + string.Join(",", m.Menus) + " · 자동 시작 " + Prefs.AutoStart;

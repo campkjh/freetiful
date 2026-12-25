@@ -292,7 +292,9 @@ namespace FreetifulDesk
         {
             var u = Uri.TryCreate(e.DownloadOperation.Uri, UriKind.Absolute, out var x) ? x : null;
             if (u == null || u.Scheme != "https" && u.Scheme != "blob" && u.Scheme != "data" && !Sites.IsOurs(u)) { e.Cancel = true; return; }
-            var path = Files.Unique(Path.Combine(Files.Downloads, Files.SafeName(Path.GetFileName(e.ResultFilePath))));
+            var dir = Path.GetFullPath(Files.Downloads); // WebView2 는 '/' 가 섞인 경로를 거절한다
+            try { Directory.CreateDirectory(dir); } catch (Exception x2) { Debugging.Log("받을 폴더를 못 만듦 " + x2.Message); }
+            var path = Files.Unique(Path.Combine(dir, Files.SafeName(Path.GetFileName(e.ResultFilePath))));
             e.ResultFilePath = path;
             e.Handled = true; // 브라우저 받기 판 대신 우리 줄
             _bar.Track(e.DownloadOperation, path);

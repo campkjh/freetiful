@@ -1,5 +1,13 @@
 import AppKit
 
+/// 화면이 뜨기 전에는 웹이 Esc 를 못 받는다 — 그동안은 창이 직접 닫는다(뜬 뒤에는 웹이 메뉴 → 시트 → 방 순서로 닫음)
+final class RoomPanel: DeskWindow {
+    var early: () -> Bool = { false }
+    override func sendEvent(_ e: NSEvent) {
+        if e.type == .keyDown, e.keyCode == 53, early() { close() } else { super.sendEvent(e) }
+    }
+}
+
 /// 방 하나를 띄운 창 — 여러 개를 따로 · 늘 위에 두기 · 자리 기억
 final class RoomWindow: NSObject, NSWindowDelegate {
     let id: String
@@ -14,8 +22,10 @@ final class RoomWindow: NSObject, NSWindowDelegate {
         self.id = id
         self.desk = desk
         pane = WebPane(.room(id))
-        window = DeskWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let panel = RoomPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window = panel
         super.init()
+        panel.early = { [weak pane] in pane?.ready == false }
         pane.owner = desk
         bar = Bar("bar-room", [.flexibleSpace, .pin, .search, .drawer]) { [weak self] in
             switch $0 {

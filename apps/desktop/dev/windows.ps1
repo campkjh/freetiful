@@ -43,7 +43,12 @@ powershell -NoProfile -Command 'Set-DisplayResolution -Width 1600 -Height 1000 -
 powershell -NoProfile -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' 2>&1 | Out-Null
 Say "화면 $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds) · $((Get-CimInstance Win32_OperatingSystem).Caption)"
 $edge = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue
-Say "WebView2 $($edge.pv)"
+Say "WebView2 $($edge.pv) · 맑은 고딕 $(Test-Path C:/Windows/Fonts/malgun.ttf)"
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Sys { [DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint action, int p, IntPtr v, uint f); }'
+# 보통 PC 처럼 글자 다듬기(ClearType)를 켠다 — 러너는 꺼져 있다
+[Sys]::SystemParametersInfo(0x4B, 1, [IntPtr]::Zero, 3) | Out-Null; [Sys]::SystemParametersInfo(0x200B, 0, [IntPtr]2, 3) | Out-Null
+# 화면 배율(0 = 100%, 1 = 125%, 2 = 150%)
+function Zoom($i) { Say "배율 바꾸기 $i → $([Sys]::SystemParametersInfo(0x9F, $i, [IntPtr]::Zero, 1))"; Start-Sleep 3 }
 
 # ── 개발 서버 ──
 $setup = Get-ChildItem $Out -Filter 'FreetifulAdmin-windows-*.exe' | Select-Object -First 1
@@ -51,11 +56,10 @@ $env:NEXT_PUBLIC_API_URL = 'http://127.0.0.1:47920'; $env:NEXT_TELEMETRY_DISABLE
 $mock = Start-Process node -ArgumentList "`"$root/apps/desktop/dev/mock.mjs`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Out/mock.txt" -RedirectStandardError "$Out/mock-err.txt"
 $pub = "$root/apps/web/public/download"
 New-Item -ItemType Directory -Force $pub | Out-Null
-if ($setup) {
-  # 업데이트 시험용 — 9.9.9 라고 적힌 안내(파일은 방금 만든 진짜 설치 파일)
-  Copy-Item $setup.FullName "$pub/test-update.exe"
-  @{ windows = @{ version = '9.9.9'; url = '/download/test-update.exe'; sha256 = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower(); size = $setup.Length }; notes = '시험용' } | ConvertTo-Json | Set-Content "$pub/version.json" -Encoding utf8
-}
+# 업데이트 시험용 안내(파일은 방금 만든 진짜 설치 파일) — 처음엔 '최신', 시험할 때 9.9.x 로 바꾼다
+if ($setup) { Copy-Item $setup.FullName "$pub/test-update.exe" }
+function Release($v, $sha) { @{ windows = @{ version = $v; url = '/download/test-update.exe'; sha256 = $sha; size = $setup.Length }; notes = '시험용' } | ConvertTo-Json | Set-Content "$pub/version.json" -Encoding utf8 }
+if ($setup) { Release '1.0.0' ('0' * 64) }
 $next = Start-Process node -ArgumentList "`"$root/node_modules/next/dist/bin/next`"", 'dev', '-p', '3350' -WorkingDirectory "$root/apps/web" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Out/next.txt" -RedirectStandardError "$Out/next-err.txt"
 foreach ($p in '/desk', '/desk/room/none', '/desk/calendar', '/desk/workspace', '/admin', '/download/version.json') {
   $code = 0
@@ -91,6 +95,7 @@ if (Test-Path $exe) {
   # 스크린샷 붙여넣기(진짜 클립보드 + 진짜 Ctrl+V) → 보내기(Enter)
   $bmp = New-Object System.Drawing.Bitmap 600, 380; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::FromArgb(220, 233, 255)); $g.FillRectangle([System.Drawing.Brushes]::DodgerBlue, 60, 60, 220, 40); $g.Dispose()
   [System.Windows.Forms.Clipboard]::SetImage($bmp)
+  Say (Do-App 'rooms', "open $dm", 'wait 5000')
   Say (Do-App 'front 5555', 'wait 400', 'js win:5555 document.querySelector("textarea").focus(); return document.activeElement.tagName', 'send ^v', 'wait 2500', 'shot 10-paste', 'send {ENTER}', 'wait 4000')
   $r = Do-App 'js win:5555 return document.body.innerText.includes("보낼까요") + " " + document.querySelectorAll("[data-desk-log] img").length', 'state'; Say $r; Check '붙여넣은 그림 보내기' ($r -match 'false [1-9]')
   # 글 쓰고 Enter
@@ -138,9 +143,21 @@ if (Test-Path $exe) {
   $r = Do-App 'popup', 'shot 21-autostart', 'state'; Say $r; Check '창 없이 켜진 채 새 글 알림' ($r -match '큰 창 숨김' -and $r -match 'popup → 알림 판 [1-9]')
   Keep
 
-  # 새 버전: 개발 서버의 9.9.9 를 보고 → 받아서 확인하고 → 조용히 깔고 → 깔린 것이 켜진다
+  # 고해상도 화면: 켜진 채 150% 로 바뀌었을 때 → 150% 에서 새로 켰을 때
+  Say (Do-App 'show', "notice $main", 'wait 1500'); Zoom 2
+  Say (Do-App 'wait 2500', 'state', 'shot 24-zoom-live', 'quit'); Start-Sleep 4
+  Start-Process $exe -ArgumentList $argv; Start-Sleep 14
+  Say (Do-App "open $dm", 'wait 5000', 'shot 25-zoom-room', 'rooms', 'settings', 'wait 1500'); Tell $tf 'u-ceo' '150% 화면에서 온 알림이에요'
+  Say (Do-App 'popup', 'shot 26-zoom-settings', 'key Control+W', 'wait 300'); Zoom 0
+  $r = Do-App 'wait 2500', 'state', 'shot 27-zoom-back'; Say $r
+  Keep
+
+  # 새 버전: 확인값이 틀린 파일은 안 깐다 → 맞는 9.9.9 는 받아서 확인하고 · 조용히 깔고 · 깔린 것이 켜진다
   if ($setup) {
-    Say (Do-App 'show', 'update', 'settings', 'wait 1500', 'shot 22-update', 'install', 'wait 300' 40)
+    Release '9.9.8' ('0' * 64)
+    $r = Do-App 'show', 'update', 'install', 'wait 5000', 'version'; Say $r; Check '확인값이 틀린 새 버전은 안 깖' ($r -match 'version → Failed' -and (Alive) -eq 1)
+    Release '9.9.9' (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+    Say (Do-App 'update', 'settings', 'wait 1500', 'shot 22-update', 'install', 'wait 300' 40)
     Start-Sleep 25; Shot '23-updated'
     $p = Get-Process FreetifulAdmin -ErrorAction SilentlyContinue
     Check "업데이트 뒤 깔린 프로그램이 켜짐: $($p.Path -join ', ')" ("$($p.Path)" -match 'Programs')

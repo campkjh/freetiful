@@ -311,6 +311,8 @@ namespace FreetifulDesk
                 case Keys.OemMinus: case Keys.Subtract: SetZoom(Prefs.Zoom - 0.1); return true;
                 case Keys.D0: case Keys.NumPad0: SetZoom(1); return true;
             }
+            // 화면이 뜨기 전에는 웹이 Esc 를 못 받는다 — 그동안은 창이 직접 닫는다
+            if (k == Keys.Escape && f is RoomForm early && !early.Pane.Ready) { early.Close(); return true; }
             if (k == Keys.F5) { f?.Reload(); return true; }
             if (k == (Keys.Alt | Keys.Left) || k == Keys.BrowserBack) return f?.Step(-1) ?? false;
             if (k == (Keys.Alt | Keys.Right) || k == Keys.BrowserForward) return f?.Step(1) ?? false;

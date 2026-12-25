@@ -95,6 +95,12 @@ enum Debug {
             desk.refreshActive()
             NSApp.windows.forEach { $0.contentView?.superview?.needsDisplay = true }
             done(keyWindow?.title ?? "없음")
+        case "esc": // esc win:1111 — 그 창에 진짜 키 신호로 Esc
+            let w = pane(arg)?.view.window
+            for t in [NSEvent.EventType.keyDown, .keyUp] {
+                if let w, let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) { w.sendEvent(e) }
+            }
+            done(w == nil ? "창 없음" : "준비 \(pane(arg)?.ready == true)")
         case "say": Notifier.shared.show(NewMessage(roomId: "11111111-1111-4111-8111-111111111111", room: "프리티풀 사내", sender: "한지훈", body: arg, count: 1, mention: false)); done("")
         case "tap": done(Popups.shared.tapFirst())
         case "go": if let s = Section(rawValue: arg) { desk.main.go(s) }; done(desk.main.section.rawValue)
