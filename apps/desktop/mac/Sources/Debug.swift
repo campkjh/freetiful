@@ -95,6 +95,14 @@ enum Debug {
             desk.refreshActive()
             NSApp.windows.forEach { $0.contentView?.superview?.needsDisplay = true }
             done(keyWindow?.title ?? "없음")
+        case "frames": // frames room — 칸 · 웹뷰의 틀과 위쪽 여백
+            guard let v = pane(arg) else { return done("없음") }
+            var t = "칸 \(NSStringFromRect(v.view.frame)) 여백 \(v.view.safeAreaInsets.top) · 웹 \(NSStringFromRect(v.webView.frame)) 여백 \(v.webView.safeAreaInsets.top)"
+            if #available(macOS 26.0, *) { t += " · 가려진 여백 \(v.webView.obscuredContentInsets.top)" }
+            t += " · 창 \(NSStringFromRect(v.view.window?.contentLayoutRect ?? .zero)) · 레이어 \(NSStringFromRect(v.webView.layer?.frame ?? .zero)) · 틀에 맞춤 \(v.view.hasAmbiguousLayout)"
+            var up = v.view.superview
+            while let u = up { t += "\n    \(type(of: u)) \(NSStringFromRect(u.frame)) 여백 \(u.safeAreaInsets.top)"; up = u.superview }
+            done(t)
         case "layers": // layers room 6 — 그 칸의 레이어 크기(깊이까지)
             let a = arg.split(separator: " ").map(String.init)
             var out: [String] = []

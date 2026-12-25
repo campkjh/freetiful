@@ -174,8 +174,12 @@ if (Test-Path $exe) {
 # Start-Process -Wait 는 설치 뒤 켜진 프로그램까지 기다린다 → 그 프로세스만 기다린다
 function Run-Setup($file, [string[]]$a) { $p = Start-Process $file -ArgumentList $a -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(120000)) { Say '설치가 안 끝남'; return -1 }; return $p.ExitCode }
 if ($setup) {
+  # 사람이 하듯이: 열기 → [다음] → 끝 화면 → [종료] → 저절로 켜짐
   Start-Process $setup.FullName; Start-Sleep 5; Shot '30-setup'
-  Get-Process | Where-Object { $_.Name -like 'FreetifulAdmin-windows*' } | Stop-Process -Force; Start-Sleep 1
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 12; Shot '30-setup-done'
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 9; Shot '30-setup-opened'
+  Check '설치 화면을 눌러 깔기 → 저절로 켜짐' ((Alive) -eq 1)
+  Get-Process | Where-Object { $_.Name -like 'FreetifulAdmin*' } | Stop-Process -Force; Start-Sleep 1
   $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
   $code = Run-Setup $setup.FullName ($quiet + "/LOG=`"$Out/setup-log.txt`"")
   Check "조용히 깔기(끝 $code)" ($code -eq 0)

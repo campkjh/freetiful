@@ -82,14 +82,7 @@ final class WebPane: NSViewController {
 
     override func loadView() {
         let host = PaneView()
-        webView.translatesAutoresizingMaskIntoConstraints = false
-        host.addSubview(webView)
-        NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: host.bottomAnchor),
-            webView.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-        ])
+        host.fill(webView)
         view = host
     }
 
@@ -162,12 +155,8 @@ final class WebPane: NSViewController {
             guard let self else { return }
             self.load(self.lastURL ?? self.home)
         })
-        v.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(v)
-        NSLayoutConstraint.activate([
-            v.topAnchor.constraint(equalTo: webView.topAnchor), v.bottomAnchor.constraint(equalTo: webView.bottomAnchor),
-            v.leadingAnchor.constraint(equalTo: webView.leadingAnchor), v.trailingAnchor.constraint(equalTo: webView.trailingAnchor),
-        ])
+        v.sizingOptions = [] // 크기는 칸이 정한다
+        (view as? PaneView)?.fill(v)
         offline = v
         retry?.invalidate()
         retry = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -322,9 +311,34 @@ private final class Relay: NSObject, WKScriptMessageHandler {
     }
 }
 
+/// 웹뷰를 창 머리(툴바) 바로 아래부터 맨 밑까지 채운다. 자동 배치의 '안전 영역' 기준선은 창 크기가 바뀔 때 늦게 따라와서
+/// 웹뷰가 머리 밑까지 올라간 채 굳고, 그만큼 아래가 잘려 보였다(macOS 27) → 놓일 때마다 직접 계산한다.
 private final class PaneView: NSView {
+    private static let filling = NSUserInterfaceItemIdentifier("fill")
+    private var watch: NSKeyValueObservation?
+
     override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true; layer?.backgroundColor = NSColor.white.cgColor }
     required init?(coder: NSCoder) { fatalError() }
+
+    func fill(_ v: NSView) {
+        v.identifier = Self.filling
+        v.translatesAutoresizingMaskIntoConstraints = true
+        v.autoresizingMask = []
+        addSubview(v)
+        needsLayout = true
+    }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // 전체 화면에 들어가고 나올 때는 창 크기와 따로 머리 높이만 바뀌기도 한다
+        watch = window?.observe(\.contentLayoutRect) { [weak self] _, _ in DispatchQueue.main.async { self?.needsLayout = true } }
+        needsLayout = true
+    }
+    override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); needsLayout = true }
+    override func layout() {
+        super.layout()
+        let f = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - safeAreaInsets.top))
+        for v in subviews where v.identifier == Self.filling && v.frame != f { v.frame = f }
+    }
 }
 
 final class DeskWebView: WKWebView {
