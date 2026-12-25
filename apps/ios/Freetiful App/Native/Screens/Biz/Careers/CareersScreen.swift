@@ -157,6 +157,7 @@ private struct CareersHero: View {
                 RadialGradient(colors: [Color(ft: 0xEDE9FE, 0.45), Color(ft: 0xEDE9FE, 0)], center: UnitPoint(x: 0.5, y: 0.5), startRadius: 0, endRadius: 380)
                 LinearGradient(colors: [.white.opacity(0), .white.opacity(0), .white], startPoint: .top, endPoint: .bottom)
             }
+            .ftUnderRail()
         }
     }
 }
