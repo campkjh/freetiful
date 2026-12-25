@@ -91,6 +91,7 @@ private struct BizEventsPhone: View {
 /// 끝없이 흐르는 카드 줄 — 움직임 줄이기면 손으로 넘기는 줄
 struct BizStrip<Content: View>: View {
     let loop: CGFloat, time: Double, live: Bool
+    var reverse = false
     var lead: CGFloat = 0
     @ViewBuilder let content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var still
@@ -98,7 +99,7 @@ struct BizStrip<Content: View>: View {
         if still {
             ScrollView(.horizontal, showsIndicators: false) { content().padding(.leading, lead) }.scrollClipDisabled()
         } else {
-            BizTicker(loop: loop, time: time, live: live, content: content).padding(.leading, lead)
+            BizTicker(loop: loop, time: time, reverse: reverse, live: live, content: content).padding(.leading, lead)
         }
     }
 }
