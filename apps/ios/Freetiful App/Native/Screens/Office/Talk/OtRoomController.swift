@@ -9,12 +9,12 @@ final class OtRoomController: UIViewController {
     let bar = OtInputBar(frame: .zero)
     let titleView = OtTitleView()
     /// 머리 아래 공지 띠가 차지하는 만큼
-    var head: CGFloat = 0 { didSet { if abs(head - oldValue) > 0.1 { relayout(0.24) } } }
+    var head: CGFloat = 0 { didSet { if abs(head - oldValue) > 0.1 { relayout() } } }
     /// 방금 보냈다 — 다음에 줄이 붙으면 맨 아래로
     var sending = false
 
     private let dock = OtPassView()
-    private let roof = OtFadeView([(0.98, 0), (0.95, 0.74), (0, 1)]), floor = OtFadeView([(0, 0), (1, 0.4), (1, 1)])
+    private let roof = OtFadeView([(0.98, 0), (0.95, 0.74), (0, 1)]), floor = OtFadeView([(0, 0), (0.6, 1)])
     private lazy var foot = UIHostingController(rootView: OtFoot(model: model))
     private lazy var names = UIHostingController(rootView: OtMentionList(model: model))
     private let mention = OtMentionPill(), fresh = OtFreshPill(), down = OtDownPill()
@@ -87,14 +87,14 @@ final class OtRoomController: UIViewController {
         feed.onScroll = { [weak self] gap in model.scrolled(gap); self?.look() }
         feed.onSettled = { [weak self] in self?.look(force: true) }
         feed.issues.changed = { Task { await model.talk.poll() } }
-        mention.addAction(UIAction { _ in FTHaptic.tap(); model.nextMention() }, for: .touchUpInside)
-        for v in [fresh, down] as [UIControl] { v.addAction(UIAction { _ in FTHaptic.tap(); model.toBottom() }, for: .touchUpInside) }
+        mention.onTap = { model.nextMention() }
+        for v in [fresh, down] as [OtGlassPill] { v.onTap = { model.toBottom() } }
 
         titleView.field.addAction(UIAction { [weak self] _ in model.search(self?.titleView.field.text ?? "") }, for: .editingChanged)
         titleView.field.addAction(UIAction { _ in model.step(1) }, for: .primaryActionTriggered)
 
         bar.text = model.talk.draft
-        bar.onHeight = { [weak self] in self?.relayout(0.22) }
+        bar.onHeight = { [weak self] in self?.relayout() }
         bar.onChange = { model.typed($0, query: $1) }
         bar.onFocus = { [weak self] on in
             guard let self else { return }
@@ -148,12 +148,12 @@ final class OtRoomController: UIViewController {
 
         let line = dock.frame.minY + OtInputBar.top   // 입력 알약의 윗변
         roof.frame = CGRect(x: 0, y: 0, width: size.width, height: safe.top + 28)
-        floor.frame = CGRect(x: 0, y: line - 24, width: size.width, height: size.height - line + 24)
+        floor.frame = CGRect(x: 0, y: line - 16, width: size.width, height: size.height - line + 16)
         let room = size.width - safe.left - safe.right - 32, middle = safe.left + 16 + room / 2
         var y = line - 10
         let new = fresh.fit(room), call = mention.fit
         place(fresh, CGPoint(x: middle, y: y - 22), new)
-        place(down, CGPoint(x: size.width - safe.right - 16 - 20, y: y - 20), CGSize(width: 40, height: 40))
+        place(down, CGPoint(x: size.width - safe.right - 16 - 24, y: y - 20), CGSize(width: 40, height: 40))
         if fresh.shown { y -= 52 }
         place(mention, CGPoint(x: middle, y: y - 20), call)
         if !names.view.isHidden || !model.mentions.isEmpty {
@@ -180,19 +180,20 @@ final class OtRoomController: UIViewController {
         func set(_ c: NSLayoutConstraint, _ v: CGFloat) { if abs(c.constant - v) > 0.5 { c.constant = v } }
         set(dockHeight, standing ? OtFoot.height : bar.fit)
         set(dockFloor, -max(safe.bottom - 6, 10))
-        set(dockKeys, standing ? -8 : bar.toolsOn ? 0 : -6)
+        set(dockKeys, standing ? -8 : -6)
         // 판 — 맞춤법 · 번역은 자판만큼, GIPHY 는 화면의 58%까지(머리와 대화 몇 줄은 남긴다)
         let base = max(280, min(380, keyboard > 0 ? keyboard : 300))
         let tall = model.panel == .gif || (model.panel == nil && board.isGif) ? max(base, min(620, (view.bounds.height * 0.58).rounded(), view.bounds.height - safe.top - 234)) : base
         set(boardHeight, tall)
         set(boardTop, model.panel == nil ? 0 : -tall)
     }
-    private func relayout(_ time: Double) {
-        guard isViewLoaded else { return }
+    /// 유리가 붙고 갈라지는 것과 막대 · 글 목록이 오르내리는 것을 한 움직임으로
+    private func relayout() {
+        guard isViewLoaded else { bar.arrange(); return }
         fit()
         view.setNeedsLayout()
-        guard view.window != nil, entered else { return }
-        UIView.animate(withDuration: time, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]) { self.bar.setNeedsLayout(); self.view.layoutIfNeeded() }
+        guard view.window != nil, entered else { bar.arrange(); return }
+        UIView.animate(springDuration: 0.34, bounce: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.bar.arrange(); self.view.layoutIfNeeded() }
     }
 
     // MARK: 값이 바뀌면
@@ -231,7 +232,7 @@ final class OtRoomController: UIViewController {
             UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.names.view.alpha = list ? 1 : 0 } completion: { _ in if self.names.view.alpha == 0 { self.names.view.isHidden = true } }
             names.view.isUserInteractionEnabled = list
         }
-        if chip != wasChip || pill != wasPill || list { relayout(0.24) }
+        if chip != wasChip || pill != wasPill || list { relayout() }
     }
     private func dress() { feed.builder.room = OtRowBuilder.Room(model.room) }
     func rebuild() {
@@ -288,7 +289,8 @@ final class OtRoomController: UIViewController {
         floats()
         UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]) { [self] in
             foot.view.alpha = on ? 1 : 0
-            bar.alpha = on ? 0 : 1
+            bar.away = on
+            bar.arrange()
             fit()
             view.setNeedsLayout()
             view.layoutIfNeeded()

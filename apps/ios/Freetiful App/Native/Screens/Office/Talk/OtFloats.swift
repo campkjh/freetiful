@@ -1,39 +1,40 @@
 import SwiftUI
 import UIKit
 
-/// 유리 알약 단추 — 나타날 때 톡 튀어나온다
-class OtGlassPill: UIControl {
-    let glass: ChatGlass
+/// 유리 알약 단추 — 나타날 때 유리가 맺히며 톡 튀어나온다
+class OtGlassPill: UIView {
+    let glass: OtGlass
+    var onTap: (() -> Void)?
     private(set) var shown = false
+    /// 유리 안에 있어야 누를 때 유리가 함께 반응한다
+    private let button = UIControl()
     init(radius: CGFloat) {
-        glass = ChatGlass(radius: radius, interactive: true)
+        glass = OtGlass(radius: radius, on: false)
         super.init(frame: .zero)
-        glass.isUserInteractionEnabled = false
         addSubview(glass)
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.1; layer.shadowRadius = 9; layer.shadowOffset = CGSize(width: 0, height: 4)
-        alpha = 0
+        glass.contentView.addSubview(button)
+        glass.contentView.alpha = 0
+        button.addAction(UIAction { [weak self] _ in self?.press() }, for: .touchUpInside)
+        if #unavailable(iOS 26.0) { layer.shadowColor = UIColor.black.cgColor; layer.shadowOpacity = 0.1; layer.shadowRadius = 9; layer.shadowOffset = CGSize(width: 0, height: 4) }
         isUserInteractionEnabled = false
         isAccessibilityElement = true
         accessibilityTraits = .button
+        accessibilityElementsHidden = true
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-    override func layoutSubviews() { super.layoutSubviews(); glass.frame = bounds }
+    private func press() { FTHaptic.tap(); onTap?() }
+    override func accessibilityActivate() -> Bool { press(); return true }
+    override func layoutSubviews() { super.layoutSubviews(); glass.frame = bounds; button.frame = bounds }
     func show(_ on: Bool) {
         guard on != shown else { return }
         shown = on
         isUserInteractionEnabled = on
         accessibilityElementsHidden = !on
-        if on, alpha == 0 { transform = CGAffineTransform(scaleX: 0.7, y: 0.7) }
+        if on { transform = CGAffineTransform(scaleX: 0.7, y: 0.7) }
         UIView.animate(springDuration: 0.32, bounce: on ? 0.24 : 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-            self.alpha = on ? 1 : 0
+            self.glass.show(on)
+            self.glass.contentView.alpha = on ? 1 : 0
             self.transform = on ? .identity : CGAffineTransform(scaleX: 0.82, y: 0.82)
-        }
-    }
-    override var isHighlighted: Bool {
-        didSet {
-            guard shown else { return }
-            UIView.animate(springDuration: 0.3, bounce: 0.2, options: [.beginFromCurrentState, .allowUserInteraction]) { self.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.95, y: 0.95) : .identity }
         }
     }
 }
@@ -205,12 +206,12 @@ struct OtFoot: View {
                 Button { FTHaptic.tap(); model.stage?.view.endEditing(true); OtRoomSheets.days(model) } label: { OfIcon("calendar31", 19).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(FTPress(scale: 0.88)).accessibilityLabel("날짜로 이동")
             }
-            .padding(.leading, 16).padding(.trailing, 4).frame(height: 44).ftGlass(Capsule())
+            .padding(.leading, 16).padding(.trailing, 4).frame(height: 44).otGlass(Capsule(), interactive: true)
             HStack(spacing: 0) {
                 arrow("이전 결과", up: true, on: model.hitIndex < model.hits.count - 1) { model.step(1) }
                 arrow("다음 결과", up: false, on: model.hitIndex > 0) { model.step(-1) }
             }
-            .padding(.horizontal, 2).frame(height: 44).ftGlass(Capsule())
+            .padding(.horizontal, 2).frame(height: 44).otGlass(Capsule(), interactive: true)
         }
         .padding(.horizontal, 20)
     }
@@ -241,7 +242,7 @@ struct OtMentionList: View {
             }
         }
         .padding(6)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white).shadow(color: .black.opacity(0.14), radius: 18, y: 8))
+        .otGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain).accessibilityLabel("멘션할 대화상대")
     }

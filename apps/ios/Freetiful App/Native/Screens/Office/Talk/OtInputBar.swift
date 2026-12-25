@@ -1,24 +1,29 @@
 import UIKit
 
-/// 아래 입력 막대 — 유리 알약 하나에 [+] 글 [☺][# ↔ ↑]. 답장이면 위로 커지며 + 와 # 이 빠지고, 쓰는 동안 아래에 도구 줄이 붙는다
+/// 아래 입력 막대 — 유리 셋이 한 묶음이다: [+] 동그라미 · 글 알약(☺ #) · 파란 보내기 동그라미.
+/// 글이 생기면 알약이 물러나며 보내기가 갈라져 나오고, 답장 · 잠금이면 [+] 가 알약에 녹아든다. 쓰는 동안 아래로 도구 줄이 흘러나온다
 @MainActor
 final class OtInputBar: UIView, UITextViewDelegate {
     let field = ChatField(frame: .zero, textContainer: nil)
     let tools = OtToolRow(frame: .zero)
-    private let pill = ChatGlass(radius: 24)
+    private let group = OtGlassGroup(spacing: 7)
+    private let pill = OtGlass(radius: 24), plusGlass = OtGlass(radius: 24), sendGlass = OtGlass(radius: 24, tint: OtColor.mine, on: false), toolGlass = OtGlass(radius: 20, on: false)
     private var plus: ChatIconButton!, emoji: ChatIconButton!, send: ChatIconButton!
     private let sorter = OtMenuButton()
     private let banner = OtReplyBar(frame: .zero), lock = OtLockRow()
     private(set) var reply: OtReply?
     private(set) var locked = false
     private(set) var toolsOn = false
-    private var sendShown = false
+    private var sendOn = false
+    /// 검색 · 캡처 줄이 대신 서 있다 — 유리가 모두 녹는다
+    var away = false
 
     var onSend: ((String) -> Void)?
     var onPlus: (() -> Void)?
     var onEmoji: (() -> Void)?
     var onUnlock: (() -> Void)?
     var onCancelReply: (() -> Void)?
+    /// 모양이나 높이가 바뀐다 — 방이 한 움직임 안에서 arrange 를 부른다
     var onHeight: (() -> Void)?
     /// 글 · 커서 앞의 '@이름'
     var onChange: ((String, String?) -> Void)?
@@ -27,105 +32,99 @@ final class OtInputBar: UIView, UITextViewDelegate {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        plus = ChatIconButton(ChatGlyph.image("of-plus", 21, OtColor.ink), label: "더하기") { [weak self] in FTHaptic.tap(); self?.onPlus?() }
+        plus = ChatIconButton(ChatGlyph.image("of-plus", 22, OtColor.ink), label: "더하기") { [weak self] in FTHaptic.tap(); self?.onPlus?() }
         emoji = ChatIconButton(Self.face("of-emoji", 17), label: "이모티콘") { [weak self] in FTHaptic.tap(); self?.onEmoji?() }
-        send = ChatIconButton(Self.arrow, label: "보내기") { [weak self] in self?.submit() }
-        send.alpha = 0
-        send.transform = CGAffineTransform(scaleX: 0.3, y: 0.3)
+        send = ChatIconButton(ChatGlyph.image("of-arrowUp", 22, .white), label: "보내기") { [weak self] in self?.submit() }
         sorter.setImage(ChatGlyph.image("of-hashtag", 20, OtColor.ink), for: .normal)
         sorter.accessibilityLabel = "카테고리"
-        banner.alpha = 0
         banner.onClose = { [weak self] in self?.onCancelReply?() }
-        lock.isHidden = true
         lock.addAction(UIAction { [weak self] _ in FTHaptic.tap(); self?.onUnlock?() }, for: .touchUpInside)
-        [banner, plus, field, emoji, sorter, send, lock].forEach(pill.contentView.addSubview)
-        addSubview(pill)
-        tools.alpha = 0
-        addSubview(tools)
+        addSubview(group)
+        [toolGlass, plusGlass, sendGlass, pill].forEach(group.contentView.addSubview)
+        [banner, field, emoji, sorter, lock].forEach(pill.contentView.addSubview)
+        plusGlass.contentView.addSubview(plus)
+        sendGlass.contentView.addSubview(send)
+        toolGlass.contentView.addSubview(tools)
         field.hint.text = "메시지 입력"
         field.textColor = OtColor.ink
-        field.hint.textColor = OtColor.ph
-        let pad = (48 - ceil(field.font!.lineHeight)) / 2
+        field.hint.textColor = OtColor.ink3
+        let pad = (Self.round - ceil(field.font!.lineHeight)) / 2
         field.textContainerInset = UIEdgeInsets(top: pad, left: 0, bottom: pad, right: 0)
         field.delegate = self
-        sync(animated: false)
+        arrange()
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     private static func face(_ icon: String, _ size: CGFloat) -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: 26, height: 26)).image { _ in
-            UIColor(ft: 0xE3E4E8).setFill()
+            UIColor.black.withAlphaComponent(0.1).setFill()
             UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 26, height: 26)).fill()
             ChatGlyph.image(icon, size, OtColor.ink)?.draw(at: CGPoint(x: (26 - size) / 2, y: (26 - size) / 2))
         }
     }
-    private static let arrow = UIGraphicsImageRenderer(size: CGSize(width: 36, height: 36)).image { _ in
-        OtColor.mine.setFill()
-        UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 36, height: 36)).fill()
-        ChatGlyph.image("of-arrowUp", 19, .white)?.draw(at: CGPoint(x: 8.5, y: 8.5))
-    }
 
-    // MARK: 높이
+    // MARK: 자리
 
     static let top: CGFloat = 6
-    private var pillWidth: CGFloat { max(100, bounds.width - safe.left - safe.right - 40) }
-    private var textLeft: CGFloat { reply == nil ? 50 : 18 }
-    private var textWidth: CGFloat { max(60, pillWidth - textLeft - (reply == nil ? 82 : sendShown ? 80 : 42)) }
+    private static let round: CGFloat = 48, gap: CGFloat = 8, side: CGFloat = 16
+    private var plusOn: Bool { reply == nil && !locked }
+    private var sorting: Bool { plusOn && !sendOn }
+    private var pillWidth: CGFloat { max(100, bounds.width - safe.left - safe.right - Self.side * 2 - (plusOn ? Self.round + Self.gap : 0) - (sendOn ? Self.round + Self.gap : 0)) }
+    private var textWidth: CGFloat { max(60, pillWidth - 18 - (sorting ? 82 : 42)) }
     private var textHeight: CGFloat {
         let h = ceil(field.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude)).height)
-        return min(max(48, h), 146)
+        return min(max(Self.round, h), 146)
     }
-    private var pillHeight: CGFloat { locked ? 48 : textHeight + (reply == nil ? 0 : OtReplyBar.height) }
-    var fit: CGFloat { bounds.width < 100 ? 54 : Self.top + pillHeight + (toolsOn ? 6 + OtToolRow.height : 0) }
+    private var pillHeight: CGFloat { locked ? Self.round : textHeight + (reply == nil ? 0 : OtReplyBar.height) }
+    var fit: CGFloat { bounds.width < 100 ? 54 : Self.top + pillHeight + (toolsOn ? Self.gap + OtToolRow.height : 0) }
+
+    /// 유리와 그 안의 것을 지금 상태로 — 움직임 블록 안에서 부르면 붙고 갈라지는 것이 이어진다
+    func arrange() {
+        pill.show(!away); plusGlass.show(plusOn && !away); sendGlass.show(sendOn && !away); toolGlass.show(toolsOn && !away)
+        func set(_ v: UIView, _ on: Bool) { v.alpha = on ? 1 : 0; v.isUserInteractionEnabled = on }
+        set(plus, plusOn && !away); set(send, sendOn && !away); set(tools, toolsOn && !away)
+        set(pill.contentView, !away)
+        set(field, !locked); set(emoji, !locked); set(sorter, sorting); set(banner, reply != nil && !locked); set(lock, locked)
+        send.transform = sendOn ? .identity : CGAffineTransform(scaleX: 0.5, y: 0.5)
+        sorter.transform = sorting ? .identity : CGAffineTransform(scaleX: 0.5, y: 0.5)
+        setNeedsLayout()
+        layoutIfNeeded()
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let h = pillHeight, w = pillWidth
-        pill.frame = CGRect(x: safe.left + 20, y: Self.top, width: w, height: h)
-        tools.frame = CGRect(x: safe.left, y: Self.top + h + 6, width: bounds.width - safe.left - safe.right, height: OtToolRow.height)
-        lock.frame = pill.bounds
+        group.frame = bounds
+        let r = Self.round, h = pillHeight, w = pillWidth, left = safe.left + Self.side, right = bounds.width - safe.right - Self.side, floor = Self.top + h
+        plusGlass.frame = CGRect(x: left, y: floor - r, width: r, height: r)
+        sendGlass.frame = CGRect(x: right - r, y: floor - r, width: r, height: r)
+        pill.frame = CGRect(x: left + (plusOn ? r + Self.gap : 0), y: Self.top, width: w, height: h)
+        // 쉴 때는 알약 뒤에 숨어 있다가 아래로 갈라져 나온다
+        toolGlass.frame = CGRect(x: left, y: toolsOn ? floor + Self.gap : floor - OtToolRow.height - 4, width: right - left, height: OtToolRow.height)
+        for (v, box) in [(plus!, plusGlass), (send!, sendGlass), (tools, toolGlass)] as [(UIView, OtGlass)] { v.bounds = CGRect(origin: .zero, size: box.bounds.size); v.center = CGPoint(x: box.bounds.midX, y: box.bounds.midY) }
+        lock.frame = CGRect(x: 0, y: 0, width: w, height: h)
         banner.frame = CGRect(x: 0, y: 0, width: w, height: OtReplyBar.height)
-        let head = reply == nil ? 0 : OtReplyBar.height, base = h - 48
-        plus.frame = CGRect(x: 6, y: base, width: 40, height: 48)
-        field.frame = CGRect(x: textLeft, y: head, width: textWidth, height: h - head)
-        let tail = w - 4 - 40
-        sorter.bounds = CGRect(x: 0, y: 0, width: 40, height: 40); sorter.center = CGPoint(x: tail + 20, y: base + 24)
-        send.bounds = CGRect(x: 0, y: 0, width: 40, height: 40); send.center = CGPoint(x: tail + 20, y: base + 24)
-        emoji.frame = CGRect(x: reply != nil && !sendShown ? w - 6 - 34 : tail - 2 - 34, y: base, width: 34, height: 48)
+        let head = reply == nil || locked ? 0 : OtReplyBar.height, base = h - r
+        field.frame = CGRect(x: 18, y: head, width: textWidth, height: h - head)
+        sorter.bounds = CGRect(x: 0, y: 0, width: 40, height: 40); sorter.center = CGPoint(x: w - 24, y: base + r / 2)
+        emoji.frame = CGRect(x: sorting ? w - 80 : w - 41, y: base, width: 34, height: r)
         let scrolls = textHeight >= 146
         if field.isScrollEnabled != scrolls { field.isScrollEnabled = scrolls }
     }
     // 유리 밖 빈 곳은 뒤의 대화가 눌리게
-    override func point(inside p: CGPoint, with event: UIEvent?) -> Bool { pill.frame.insetBy(dx: 0, dy: -4).contains(p) || (toolsOn && tools.frame.contains(p)) }
+    override func point(inside p: CGPoint, with event: UIEvent?) -> Bool { [pill, plusGlass, sendGlass, toolGlass].contains { $0.isOn && $0.frame.insetBy(dx: -2, dy: -4).contains(p) } }
 
     // MARK: 글
 
     var text: String { get { field.text } set { field.text = newValue; changed() } }
     private var ready: Bool { !field.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    /// # ↔ 보내기 — 같은 자리에서 튀어나오며 바뀐다
-    private func sync(animated: Bool = true) {
-        field.hint.isHidden = !field.text.isEmpty
-        let on = ready
-        let work = { [self] in
-            sorter.alpha = on || reply != nil ? 0 : 1
-            sorter.transform = on ? CGAffineTransform(scaleX: 0.4, y: 0.4) : .identity
-            send.alpha = on ? 1 : 0
-            send.transform = on ? .identity : CGAffineTransform(scaleX: 0.3, y: 0.3)
-            if reply != nil { setNeedsLayout(); layoutIfNeeded() }
-        }
-        sorter.isUserInteractionEnabled = !on && reply == nil
-        send.isUserInteractionEnabled = on
-        send.isAccessibilityElement = on
-        guard on != sendShown || !animated else { work(); return }
-        sendShown = on
-        if animated, window != nil { UIView.animate(springDuration: 0.32, bounce: 0.28, options: [.allowUserInteraction, .beginFromCurrentState], animations: work) } else { work() }
-    }
     private func changed() {
-        sync()
-        onHeight?()
+        field.hint.isHidden = !field.text.isEmpty
+        sendOn = ready && !locked
+        reshape()
         onChange?(field.text, mentionQuery)
     }
+    private func reshape() { if let onHeight { onHeight() } else { arrange() } }
     func textViewDidChange(_ v: UITextView) {
         if v.markedTextRange == nil, v.text.utf16.count > OtLimit.text { v.text = (v.text as NSString).substring(to: OtLimit.text) }
         changed()
@@ -149,36 +148,25 @@ final class OtInputBar: UIView, UITextViewDelegate {
 
     func show(reply next: OtReply?) {
         guard next != reply else { return }
-        let had = reply != nil
-        if let next { banner.show(OtReplyHead.title(next), OtReplyHead.words(next)) }
+        if let next {
+            banner.show(OtReplyHead.title(next), OtReplyHead.words(next))
+            if reply == nil { UIView.performWithoutAnimation { banner.layoutIfNeeded() } }
+        }
         reply = next
         field.hint.text = next == nil ? "메시지 입력" : "답장 메시지 입력"
-        plus.isUserInteractionEnabled = next == nil
-        if !had, next != nil { layoutBanner() }
-        sync(animated: false)
-        onHeight?()
-        UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]) { [self] in
-            banner.alpha = next == nil ? 0 : 1
-            plus.alpha = next == nil ? 1 : 0
-            setNeedsLayout()
-            layoutIfNeeded()
-        }
+        reshape()
     }
-    private func layoutBanner() { UIView.performWithoutAnimation { banner.frame = CGRect(x: 0, y: 0, width: pillWidth, height: OtReplyBar.height); banner.layoutIfNeeded() } }
-
     func show(locked next: Bool) {
         guard next != locked else { return }
         locked = next
         if next { field.resignFirstResponder() }
-        lock.isHidden = !next
-        for v in [plus, field, emoji, sorter, send, banner] as [UIView] { v.isHidden = next }
-        onHeight?()
+        sendOn = ready && !next
+        reshape()
     }
     func show(tools next: Bool) {
         guard next != toolsOn else { return }
         toolsOn = next
-        onHeight?()
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.tools.alpha = next ? 1 : 0 }
+        reshape()
     }
     /// GIPHY 판이 떠 있으면 ☺ 자리가 글자판 단추가 된다
     func show(panel on: Bool) {
@@ -274,7 +262,7 @@ final class OtLockRow: UIControl {
     override var isHighlighted: Bool { didSet { UIView.animate(withDuration: 0.12) { self.alpha = self.isHighlighted ? 0.55 : 1 } } }
 }
 
-/// 자판 위 도구 줄 — 맞춤법 · 번역 · AI 정리 · AI 분류 · 더 보기
+/// 자판 위 도구 줄(유리 캡슐 안) — 맞춤법 · 번역 · AI 정리 · AI 분류 · 더 보기
 final class OtToolRow: UIView {
     static let height: CGFloat = 40
     enum Tool { case spell, translate, summary, more }
@@ -289,6 +277,7 @@ final class OtToolRow: UIView {
         super.init(frame: frame)
         scroll.showsHorizontalScrollIndicator = false
         scroll.contentInsetAdjustmentBehavior = .never
+        scroll.layer.cornerRadius = 20
         if #available(iOS 26.0, *) { for e in [scroll.leftEdgeEffect, scroll.rightEdgeEffect, scroll.topEdgeEffect, scroll.bottomEdgeEffect] { e.isHidden = true } }
         addSubview(scroll)
         items = [button("of-spell", "맞춤법", .spell), button("of-translate", "번역", .translate), button("of-robot", "AI 정리", .summary), sort]
@@ -318,20 +307,20 @@ final class OtToolRow: UIView {
         sorted = "\(c)\(ai)"
         var look = Self.look(ai ? "of-twinkle" : "of-hashtag", ai ? 11 : 12, "AI 분류 · \(c.label)", 12.5, .semibold, c == .free ? OtColor.ink : c.ink)
         look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
-        look.background.backgroundColor = OtColor.field
+        look.background.backgroundColor = UIColor.black.withAlphaComponent(0.06)
         look.background.cornerRadius = 14
         sort.configuration = look
         setNeedsLayout()
     }
     override func layoutSubviews() {
         super.layoutSubviews()
-        more.frame = CGRect(x: bounds.width - 8 - 36, y: 0, width: 36, height: 40)
-        scroll.frame = CGRect(x: 0, y: 0, width: bounds.width - 46, height: 40)
-        var x: CGFloat = 12
+        more.frame = CGRect(x: bounds.width - 6 - 36, y: 0, width: 36, height: 40)
+        scroll.frame = CGRect(x: 0, y: 0, width: bounds.width - 44, height: 40)
+        var x: CGFloat = 10
         for v in items {
             let h: CGFloat = v === sort ? 28 : 32, w = ceil(v.intrinsicContentSize.width)
             v.frame = CGRect(x: x, y: (40 - h) / 2, width: w, height: h)
-            x += w + 10
+            x += w + 8
         }
         scroll.contentSize = CGSize(width: x, height: 40)
     }
