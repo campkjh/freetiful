@@ -44,7 +44,7 @@ struct RmDrawerScreen: View {
         .ftSheet(isPresented: $creating, large: store.dm && store.v2) { OtNewChatSheet() }
         .onChange(of: store.room(roomId), initial: true) { _, next in if let next { last = next } }
         .task {
-            guard await store.loadDetail(roomId) else { ofToast("없어진 채팅방이에요"); RmNav.leave(roomId); return }
+            guard await store.loadDetail(roomId) else { ofToast("없어진 채팅방이에요"); OtStore.shared.close(roomId); return }
         }
         .task {
             let r = await OfficeAPI.call("media", ["room_id": roomId, "kind": "image", "video": true], timeout: 15)
@@ -235,13 +235,13 @@ struct RmDrawerScreen: View {
     /// 올려 둔 공지가 있으면 그 글로, 없으면 공지 글 모음
     private func notice(_ room: OtRoom) {
         guard let n = room.notice else { panel("notice"); return }
-        RmNav.back(roomId, .jump(id: n.id, at: n.createdAt))
+        OtStore.shared.open(roomId, .jump(id: n.id, at: n.createdAt))
     }
     private func remove(_ room: OtRoom) {
         Task {
             guard await FTDialog.ask("채팅방을 지울까요?", room.isMemo ? "나와의 채팅 글이 모두 사라져요." : "모든 대화상대에게서 이 방이 사라져요.\n되돌릴 수 없어요.", ok: "지우기"),
                   await store.delete(roomId: roomId) else { return }
-            RmNav.leave(roomId)
+            OtStore.shared.close(roomId)
         }
     }
 }
@@ -255,7 +255,7 @@ enum RmLeave {
             let text = reject ? "이 방은 다시 보이지 않아요.\n새 글이 와도 알려 주지 않아요."
                 : room.isDm ? "목록에서 사라져요.\n\(room.title)님이 새 메시지를 보내면 다시 보여요." : "목록에서 사라져요.\n새 글이 오면 다시 보여요."
             guard await FTDialog.ask(title, text, ok: "나가기"), await OtStore.shared.prefs(roomId: room.id, left: reject ? "reject" : "leave") else { return }
-            RmNav.leave(room.id)
+            OtStore.shared.close(room.id)
         }
     }
 }
@@ -301,7 +301,7 @@ private struct RmPeopleCard: View {
             .buttonStyle(FTRowPress()).disabled(!profile).accessibilityLabel(profile ? "\(m.name) 프로필" : m.name)
             if me || room.isDm { RmLogin(text: m.login).padding(.trailing, 14) }
             else if !room.isMemo {
-                Button { FTHaptic.tap(); RmNav.back(room.id, .mention(m)) } label: {
+                Button { FTHaptic.tap(); OtStore.shared.open(room.id, .mention(m)) } label: {
                     OfIcon("userPlus", 16, .ftInk3).frame(width: 32, height: 28).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .padding(.trailing, 14).frame(height: 50).contentShape(Rectangle())
                 }

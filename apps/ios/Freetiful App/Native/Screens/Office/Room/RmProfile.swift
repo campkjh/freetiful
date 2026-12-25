@@ -79,7 +79,7 @@ private struct RmProfileView: View {
             HStack(spacing: 0) {
                 if dm { action("1:1 채팅", "chat", busy: opening, openDm) }
                 if dm, canMention { Color.white.opacity(0.4).frame(width: 1, height: 26) }
-                if canMention, let roomId { action("멘션", "userPlus") { close { RmNav.back(roomId, .mention(member)) } } }
+                if canMention, let roomId { action("멘션", "userPlus") { close { OtStore.shared.open(roomId, .mention(member)) } } }
             }
             .frame(height: 46)
             .background(.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -101,7 +101,7 @@ private struct RmProfileView: View {
         Task {
             let id = await store.openDm(memberId: member.id)
             opening = false
-            if let id, !closing { close { RmNav.open(id) } }
+            if let id, !closing { close { OtStore.shared.open(id) } }
         }
     }
     private func close(_ then: @escaping () -> Void = {}) {

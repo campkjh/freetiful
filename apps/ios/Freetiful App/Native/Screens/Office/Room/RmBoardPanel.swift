@@ -158,7 +158,7 @@ struct RmBoardScreen: View {
                 let list = model.recent[c] ?? []
                 if list.isEmpty { OfEmpty("chat", "\(c.label) 글이 없어요").obCard(top: 0) }
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, m in
-                    RmTalkCard(m: m) { RmNav.back(model.roomId, .jump(id: m.id, at: m.createdAt)) }.padding(.horizontal, 16).ftRise(rise(i), distance: 8)
+                    RmTalkCard(m: m) { OtStore.shared.open(model.roomId, .jump(id: m.id, at: m.createdAt)) }.padding(.horizontal, 16).ftRise(rise(i), distance: 8)
                 }
             }
         }

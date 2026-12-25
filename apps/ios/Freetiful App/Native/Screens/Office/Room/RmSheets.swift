@@ -6,13 +6,13 @@ enum OtSheets {
     static func ask(_ m: OtMessage) { FTDialog.present { close in RmAskSheet(m: m) { close(nil) } } }
     static func summary(roomId: String) {
         FTDialog.present { close in
-            RmSummarySheet(roomId: roomId) { text in close { RmNav.back(roomId, .send(text)) } }
+            RmSummarySheet(roomId: roomId) { text in close { OtStore.shared.open(roomId, .send(text)) } }
         }
     }
     static func reactors(_ m: OtMessage) { FTDialog.present { _ in RmReactorsSheet(m: m) } }
     static func bookmarks(roomId: String) {
         FTDialog.present { close in
-            RmBookmarksSheet(roomId: roomId) { m in close { RmNav.back(roomId, .jump(id: m.id, at: m.createdAt)) } }
+            RmBookmarksSheet(roomId: roomId) { m in close { OtStore.shared.open(roomId, .jump(id: m.id, at: m.createdAt)) } }
         }
     }
 
