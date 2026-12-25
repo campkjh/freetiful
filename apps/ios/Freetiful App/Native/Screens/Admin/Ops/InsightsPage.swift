@@ -52,7 +52,7 @@ struct InsightsPage: View {
             VStack(spacing: 12) {
                 if list.error != nil, all.loaded { OpsRetry(what: "방문 기록을") { await list.again() } }
                 AdCard { InsightNumbers(d: all.loaded ? all.extra : nil, period: period) }
-                if all.loaded { FlowCard(d: all.extra, by: $by) } else { FTSkeleton(nil, 250, radius: 22) }
+                if all.loaded { FlowCard(d: all.extra, by: $by) } else { AdCardSkeleton(250) }
             }
         } row: { row in PageRow(row: row, most: most) } detail: { id in PageDetail(id, list: list, all: all) }
     }

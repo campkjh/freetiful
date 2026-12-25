@@ -305,6 +305,16 @@ struct AdTopRows: View {
         .contentShape(Rectangle())
     }
 }
+/// 회색 바탕에 놓이는 카드 자리 — 뼈대만 두면 바탕과 같은 색이라 빈자리처럼 보인다
+struct AdCardSkeleton: View {
+    let height: CGFloat
+    init(_ height: CGFloat) { self.height = height }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) { FTSkeleton(118, 18); FTSkeleton(nil, max(20, height - 68), radius: 14) }
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
 struct AdTopSkeleton: View {
     var n = 5
     var body: some View {

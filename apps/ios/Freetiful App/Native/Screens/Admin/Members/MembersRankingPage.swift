@@ -60,7 +60,7 @@ struct MbRankingPage: View {
         ScrollViewReader { reader in
             Group {
                 if saved == nil, let error { FTErrorView(message: error) { Task { await load() } }.frame(maxHeight: .infinity) }
-                else if saved == nil { VStack(spacing: 0) { ForEach(0..<7, id: \.self) { _ in AdRowSkeleton() } }.modifier(AdPanel()).padding(FT.gutter).frame(maxHeight: .infinity, alignment: .top) }
+                else if saved == nil { ScrollView { VStack(spacing: 0) { ForEach(0..<7, id: \.self) { _ in AdRowSkeleton() } }.modifier(AdPanel()).padding(FT.gutter) }.scrollDisabled(true) }
                 else if list.isEmpty { FTEmpty("순서를 정할 사회자가 없어요", "승인된 사회자가 생기면 여기에 나와요").frame(maxWidth: .infinity, maxHeight: .infinity) }
                 else { rows }
             }

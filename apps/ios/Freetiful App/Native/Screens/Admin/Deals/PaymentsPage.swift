@@ -110,7 +110,7 @@ struct PaymentsPage: View {
                         sum
                     }
                 }
-            } else if noMoney { if !list.rows.isEmpty { AdCard { sum } } } else { FTSkeleton(nil, 190, radius: 22) }
+            } else if noMoney { if !list.rows.isEmpty { AdCard { sum } } } else { AdCardSkeleton(190) }
         } row: { p in
             PaymentRow(p: p).dealActs([DealAct("대화 보기", "bubble.left.and.bubble.right") { nav.push("/admin/chat-connections?q=\(DealText.q(p.customer))") }]
                                       + (p.settle != nil ? [DealAct("정산 보기", "wonsign.circle", tint: .ftSub) { nav.push("/admin/settlements?status=all&q=\(DealText.q(p.customer))") }] : []))

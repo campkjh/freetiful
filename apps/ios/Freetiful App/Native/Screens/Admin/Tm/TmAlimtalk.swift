@@ -101,7 +101,7 @@ private struct TmSent: View {
             if wide { HStack(alignment: .top, spacing: 12) { kinds(d); reasons(d) } } else { kinds(d); reasons(d) }
             log(d).id("기록")
             mails(d)
-        } else { FTSkeleton(nil, 220, radius: 22); FTSkeleton(nil, 300, radius: 22) }
+        } else { AdCardSkeleton(220); AdCardSkeleton(300) }
     }
 
     private func kinds(_ d: J) -> some View {

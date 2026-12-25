@@ -70,7 +70,7 @@ struct AdHomePage: View {
                     AdMoneyCalendar(data: data) { day in if let day { nav.push("/admin/payments?from=\(day)&to=\(day)") } }
                 }
             }
-        } else if !model.moneyDone { FTSkeleton(nil, 220, radius: 22) }
+        } else if !model.moneyDone { AdCardSkeleton(220) }
     }
 
     private var todo: some View {
@@ -100,7 +100,7 @@ struct AdHomePage: View {
     @ViewBuilder private var trend: some View {
         if let points = model.points {
             if points.isEmpty { AdCard("최근 14일") { Text("아직 기록이 없어요").ft(15, .medium, .ftHint) } } else { AdTrendCard(points: points, metric: $pref.metric) }
-        } else { FTSkeleton(nil, 300, radius: 22) }
+        } else { AdCardSkeleton(300) }
     }
 
     private var ranking: some View {
@@ -374,7 +374,7 @@ struct AdFunnelCard: View {
             } else if failed {
                 Button(action: retry) { Text("퍼널을 불러오지 못했어요 · 다시 불러오기").ft(15, .semibold, .ftSub).padding(.horizontal, 18).frame(height: 44) }.buttonStyle(FTPress())
             } else {
-                HStack(spacing: 10) { ForEach(0..<3, id: \.self) { _ in FTSkeleton(196, 147, radius: 20) } }.padding(.horizontal, 18).frame(maxWidth: .infinity, alignment: .leading).clipped()
+                HStack(spacing: 10) { ForEach(0..<3, id: \.self) { _ in FTSkeleton(196, 147, radius: 20) } }.padding(.horizontal, 18).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped()
             }
         }
     }

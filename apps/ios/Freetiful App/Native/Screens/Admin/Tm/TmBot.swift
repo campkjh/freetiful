@@ -13,7 +13,7 @@ struct TmBotPage: View {
                     VStack(spacing: 12) {
                         TmFail(feed: feed, what: "챗봇 설정을").id("위")
                         if let d = feed.data { levels(d); time(d); steps(d) } else if feed.error == nil {
-                            FTSkeleton(nil, 260, radius: 22); FTSkeleton(nil, 110, radius: 22); FTSkeleton(nil, 300, radius: 22)
+                            AdCardSkeleton(260); AdCardSkeleton(110); AdCardSkeleton(300)
                         }
                     }
                     .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 32)
