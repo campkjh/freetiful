@@ -3,6 +3,8 @@ import SwiftUI
 /// 피드 카드 — 토스식(프로필 · 이름 · 배지 · 팔로우 / 본문 / 투표 · 사진 / 분야 · 태그 / 액션)
 struct CommunityCard: View {
     let post: CommunityPost
+    /// 펼친 듀오: 옆 칸에서 읽고 있는 글
+    var reading = false
     let onOpen: () -> Void
     let onComments: () -> Void
     private var big: Bool { FTLayout.shared.isRoomy }
@@ -25,8 +27,9 @@ struct CommunityCard: View {
         .padding(.horizontal, big ? 4 : 2)
         .padding(.top, big ? 22 : 18)
         .padding(.bottom, big ? 14 : 10)
-        .background(Color.white)
+        .background { RoundedRectangle(cornerRadius: reading ? 18 : 0, style: .continuous).fill(reading ? Color.ftFill : .white).padding(.horizontal, -10) }
         .contentShape(Rectangle())
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 20, style: .continuous).inset(by: -10))
         .onTapGesture(perform: onOpen)
         .contextMenu {
             CommunityMenu(items: [

@@ -6,6 +6,8 @@ struct PartnerLanding: View {
     let spot: PartnerDetailStore.Spot
     /// 이 칸의 폭(펼친 듀오는 왼쪽 칸)
     let width: CGFloat
+    /// 오른쪽에 붙박이 칸이 나란히 있나
+    var beside = false
     /// 문의 시트를 연다(질문을 눌렀으면 그 질문을 채워서)
     let onAsk: (String?) -> Void
     let onLocate: () -> Void
@@ -26,7 +28,8 @@ struct PartnerLanding: View {
             PartnerFaqs(name: f.short, faqs: f.faqs).padding(.horizontal, 20).padding(.top, 76).padding(.bottom, 28)
         }
         .frame(width: width)
-        .clipped()
+        // 폰 · 접은 듀오는 색 바탕이 기둥 밑까지 이어지게 두고, 옆 칸이 있을 때만 칸 폭에서 자른다
+        .padding(.horizontal, beside ? 0 : 120).clipped().padding(.horizontal, beside ? 0 : -120)
     }
 
     private func open(_ index: Int) {

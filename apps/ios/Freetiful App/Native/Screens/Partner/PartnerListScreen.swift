@@ -47,13 +47,18 @@ struct PartnerListScreen: View {
     // MARK: 목록
 
     private func list(_ found: [FTPartner]?) -> some View {
-        ScrollViewReader { proxy in
+        let card = FTLayout.shared.hasRail
+        return ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: 0).id("top")
                     if wide { wideHead(found) }
                     if category == "웨딩홀", !wide, room > 200 {
-                        PartnerVilladegd(height: room).padding(.bottom, 12).transition(.opacity)
+                        // 듀오는 옆 기둥 때문에 화면 폭을 못 채우니 아래 카드들과 같은 모양으로
+                        PartnerVilladegd(height: room)
+                            .clipShape(RoundedRectangle(cornerRadius: card ? 20 : 0, style: .continuous))
+                            .padding(.horizontal, card ? FT.gutter : 0).padding(.top, card ? 4 : 0).padding(.bottom, 12)
+                            .transition(.opacity)
                     }
                     if !store.banners.isEmpty {
                         PartnerBannerView(items: store.banners).frame(maxWidth: 1170)
@@ -64,7 +69,7 @@ struct PartnerListScreen: View {
                 }
                 .padding(.bottom, 32)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { room = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await store.load(category, fresh: 0); await store.loadBanners() }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 700 } action: { _, next in withAnimation(.ftSnappy) { far = next } }

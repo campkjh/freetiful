@@ -60,7 +60,7 @@ struct PartnerDetailScreen: View {
         ScrollViewReader { proxy in
             ScrollView { if wide { wideBody(proxy) } else { phoneBody(proxy) } }
                 .ignoresSafeArea(edges: wide ? [] : .top)
-                .overlay(alignment: .topTrailing) { if wide { panel.padding(.top, 24).padding(.trailing, 24) } }
+                .overlay(alignment: .topTrailing) { if wide { panel.padding(.vertical, 24).padding(.trailing, 24) } }
                 .modifier(PartnerBottomBar(shown: !wide) { FTButton("문의하기", enabled: view != nil) { ask() } })
                 .onChange(of: screen?.scrollToTop) { _, _ in withAnimation(.ftOut(0.5)) { proxy.scrollTo("top", anchor: .top) } }
         }
@@ -107,19 +107,18 @@ struct PartnerDetailScreen: View {
 
     private var panel: some View {
         FTToned(images.first, .scene) { tone, learn in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    PartnerNameBlock(partner: view, seed: seed, tone: tone)
-                    PartnerQuickRow(items: Array(quick.dropFirst()), fill: .white.opacity(0.7)).padding(.top, 20)
-                    FTButton("문의하기", enabled: view != nil) { ask() }.padding(.top, 18)
-                }
-                .padding(20)
+            let inside = VStack(alignment: .leading, spacing: 0) {
+                PartnerNameBlock(partner: view, seed: seed, tone: tone)
+                PartnerQuickRow(items: Array(quick.dropFirst()), fill: .white.opacity(0.7)).padding(.top, 20)
+                FTButton("문의하기", enabled: view != nil) { ask() }.padding(.top, 18)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.hidden)
-            .fixedSize(horizontal: false, vertical: true)
+            .padding(20)
+            // 내용만큼만 — 소개가 길어 화면을 넘으면 칸 안에서 굴린다
+            ViewThatFits(in: .vertical) {
+                inside
+                ScrollView { inside }.scrollIndicators(.hidden)
+            }
             .frame(width: panelWidth)
-            .frame(maxHeight: max(200, size.height - 48), alignment: .top)
             .background(tone.bgColor, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(tone.lineColor))
             .background { FTImage(images.first, side: 340, placeholder: .clear, onLoad: learn).frame(width: 1, height: 1).opacity(0.01) }
@@ -129,7 +128,7 @@ struct PartnerDetailScreen: View {
     // MARK: 같이 쓰는 것
 
     private func landing(_ view: PartnerView, _ proxy: ScrollViewProxy, _ width: CGFloat) -> some View {
-        PartnerLanding(partner: view, spot: store.spot, width: width) { ask($0) } onLocate: {
+        PartnerLanding(partner: view, spot: store.spot, width: width, beside: wide) { ask($0) } onLocate: {
             withAnimation(.ftOut(0.7)) { proxy.scrollTo("location", anchor: UnitPoint(x: 0.5, y: wide ? 0 : min(0.3, (top + 4) / max(400, size.height)))) }
         }
     }
@@ -163,7 +162,20 @@ struct PartnerDetailScreen: View {
 private struct PartnerBottomBar<Bar: View>: ViewModifier {
     let shown: Bool
     @ViewBuilder let bar: () -> Bar
-    func body(content: Content) -> some View { if shown { content.ftBottomBar(bar) } else { content } }
+    func body(content: Content) -> some View { if shown { content.ftBottomBar { bar().background { strip } } } else { content } }
+
+    /// 듀오: 색 바탕이 기둥 밑까지 이어지니 단추 뒤 흰 바탕도 기둥 밑까지 잇는다(이음새가 보이지 않게)
+    @ViewBuilder private var strip: some View {
+        let l = FTLayout.shared
+        if l.hasRail {
+            GeometryReader { box in
+                VStack(spacing: 0) { LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14); Color.white }
+                    .frame(width: l.railWidth, height: box.size.height + 110)
+                    .offset(x: l.rail == .left ? -FT.gutter - l.railWidth : box.size.width + FT.gutter, y: -14)
+            }
+            .allowsHitTesting(false)
+        }
+    }
 }
 
 // MARK: - 사진

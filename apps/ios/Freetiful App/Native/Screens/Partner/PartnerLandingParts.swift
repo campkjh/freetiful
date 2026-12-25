@@ -112,6 +112,7 @@ struct PartnerRail<Item: Identifiable, Card: View>: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+            .modifier(PartnerRailEdge())
             .onScrollGeometryChange(for: PartnerMeter.Value.self) { [step = cardWidth + 12, count = items.count] g in
                 let whole = max(1, g.contentSize.width + g.contentInsets.leading + g.contentInsets.trailing), room = whole - g.containerSize.width
                 let x = g.contentOffset.x + g.contentInsets.leading
@@ -123,6 +124,21 @@ struct PartnerRail<Item: Identifiable, Card: View>: View {
             }
             PartnerMeterBar(meter: meter)
         }
+    }
+}
+
+/// 듀오: 옆 카드가 기둥(펼치면 붙박이 칸) 앞에서 잘린 듯 끊기지 않고 스르르 사라진다. 나머지 세 변은 그림자 자리만큼 넉넉히
+private struct PartnerRailEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        let l = FTLayout.shared
+        if l.hasRail {
+            content.mask { HStack(spacing: 0) { side(.leading, l.rail == .left); Color.black; side(.trailing, l.rail == .right || l.isWide) }.padding(.vertical, -40) }
+        } else { content }
+    }
+    private func side(_ edge: Edge.Set, _ fades: Bool) -> some View {
+        let out: UnitPoint = edge == .leading ? .leading : .trailing, inner: UnitPoint = edge == .leading ? .trailing : .leading
+        return LinearGradient(colors: [fades ? .clear : .black, .black], startPoint: out, endPoint: inner)
+            .frame(width: fades ? 26 : 66).padding(edge, fades ? 0 : -40)
     }
 }
 
@@ -152,6 +168,14 @@ struct PartnerLink: View {
         }
         .buttonStyle(FTPress())
         .padding(.vertical, -8)
+    }
+}
+
+extension View {
+    /// 색 바탕 · 그림을 접은 듀오의 기둥 밑까지 잇는다(펼치면 옆에 붙박이 칸이 있어 그대로 둔다). 글에는 쓰지 않는다
+    @MainActor func partnerUnderRail() -> some View {
+        let l = FTLayout.shared, w = l.isWide ? 0 : -l.railWidth
+        return padding(.trailing, l.rail == .right ? w : 0).padding(.leading, l.rail == .left ? w : 0)
     }
 }
 

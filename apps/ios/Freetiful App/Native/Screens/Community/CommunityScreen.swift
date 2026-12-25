@@ -221,8 +221,7 @@ struct CommunityScreen: View {
                 FTEmpty(feed.emptyText, image: "icon-toss-sleeping").padding(.vertical, 90)
             } else {
                 ForEach(Array(posts.enumerated()), id: \.element.id) { i, post in
-                    CommunityCard(post: post, onOpen: { open(post) }, onComments: { comments = post })
-                        .background { if wide, feed.reading === post { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.ftFillSoft).padding(.horizontal, -10).transition(.opacity) } }
+                    CommunityCard(post: post, reading: wide && feed.reading === post, onOpen: { open(post) }, onComments: { comments = post })
                         .ftZoomSource(post.zoomId, radius: 20)
                         .overlay(alignment: .bottom) { Color.ftFill.frame(height: 1) }
                         .communityEnter(entrance, 0.42 + Double(min(i, 5)) * 0.06, x: 22)

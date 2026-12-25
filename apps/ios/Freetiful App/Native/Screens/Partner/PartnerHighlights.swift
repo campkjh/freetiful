@@ -117,12 +117,19 @@ struct PartnerManagerBand: View {
 
     var body: some View {
         let h = max(250, width * 2 / 3)
-        FTImage("/images/partner/manager-band.webp", side: 520, anchor: UnitPoint(x: 0.78, y: 0.5), placeholder: .clear)
-            .frame(width: width, height: h)
-            .visualEffect { [still] content, box in
-                let page = box.bounds(of: .scrollView(axis: .vertical))?.height ?? 800, f = box.frame(in: .scrollView(axis: .vertical))
-                let p = still ? 0 : max(-1, min(1, (page / 2 - f.midY) / (page / 2 + f.height / 2)))
-                return content.scaleEffect(1.06).offset(y: -10 * p)
+        Color.clear.frame(width: width, height: h)
+            .background {
+                Color(ft: 0xF4F5FE)
+                    .overlay {
+                        FTImage("/images/partner/manager-band.webp", side: 520, anchor: UnitPoint(x: 0.78, y: 0.5), placeholder: .clear)
+                            .visualEffect { [still] content, box in
+                                let page = box.bounds(of: .scrollView(axis: .vertical))?.height ?? 800, f = box.frame(in: .scrollView(axis: .vertical))
+                                let p = still ? 0 : max(-1, min(1, (page / 2 - f.midY) / (page / 2 + f.height / 2)))
+                                return content.scaleEffect(1.06).offset(y: -10 * p)
+                            }
+                    }
+                    .clipped()
+                    .partnerUnderRail()
             }
             .overlay(alignment: .leading) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -140,8 +147,5 @@ struct PartnerManagerBand: View {
                 .partnerRise()
                 .padding(.leading, width * 0.07)
             }
-            .frame(width: width, height: h)
-            .background(Color(ft: 0xF4F5FE))
-            .clipped()
     }
 }

@@ -34,7 +34,7 @@ struct PartnerSteps: View {
             .padding(.top, 28)
         }
         .padding(.horizontal, 20).padding(.vertical, 64)
-        .background(Color(ft: 0xF4F6F9))
+        .background { Color(ft: 0xF4F6F9).partnerUnderRail() }
     }
 
     @ViewBuilder private var map: some View {
