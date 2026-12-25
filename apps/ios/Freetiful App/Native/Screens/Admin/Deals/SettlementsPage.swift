@@ -4,6 +4,7 @@ import SwiftUI
 struct DealSettle: Identifiable {
     let id: String
     let payId: String
+    let proId: String
     let pro: String?
     let proEmail: String?
     let customer: String?
@@ -27,7 +28,7 @@ struct DealSettle: Identifiable {
     init?(_ j: J) {
         guard let id = j.id.text else { return nil }
         let pay = j.payment, quote = pay.quotations[0]
-        self.id = id; payId = j.paymentId.text ?? pay.id.str; pro = j.proProfile.user.name.text; proEmail = j.proProfile.user.email.text
+        self.id = id; payId = j.paymentId.text ?? pay.id.str; proId = j.proProfileId.text ?? j.proProfile.id.text ?? id; pro = j.proProfile.user.name.text; proEmail = j.proProfile.user.email.text
         customer = pay.user.name.text; phone = pay.customerPhone.text ?? pay.user.phone.text; method = pay.method.text
         paidAt = pay.paidAt.date ?? pay.createdAt.date
         // 새 서버는 event 를 주고, 옛 서버면 견적 제목 · 날짜로
@@ -91,7 +92,7 @@ final class DealSettling {
         let rows = ids.compactMap { list[$0] }.filter(\.canSettle)
         guard !rows.isEmpty else { FTToast.show("정산할 수 있는 것이 없어요", error: true); return }
         let sum = rows.reduce(0) { $0 + $1.net }
-        guard await FTDialog.ask("정산을 마쳤나요?", "사회자 \(Set(rows.map(\.name)).count)명에게 \(rows.count)건 · \(AdText.won(sum))을 보냈다고 표시하고, 알림도 보내요.", ok: "정산 완료") else { return }
+        guard await FTDialog.ask("정산을 마쳤나요?", "사회자 \(Set(rows.map(\.proId)).count)명에게 \(rows.count)건 · \(AdText.won(sum))을 보냈다고 표시하고, 알림도 보내요.", ok: "정산 완료") else { return }
         var done = 0, why: String?
         for row in rows {
             do { _ = try await AdAPI.post("/settlements/\(FTRoutes.escape(row.id))/settle"); done += 1 } catch { why = DealText.fail(error, "정산 완료로 바꾸지 못했어요") }
