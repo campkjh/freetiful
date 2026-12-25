@@ -175,6 +175,7 @@ final class SalesDesk {
             if orders[id] == nil, DealOrder(j) == nil, DealOrder(j.order) == nil, let old = kept[id],
                let fresh = try? await Self.fetchOrders(partner: old.partnerId, planner: old.plannerId, search: old.customer).rows.first(where: { $0.id == id }) { kept[id] = fresh }
             await changed?()
+            DealUndo.shared.close()   // 앞 일의 '되돌리기' 띠는 다음 일을 하면 거둔다(새 띠는 이 뒤에 뜬다)
             if let done { FTHaptic.success(); FTToast.show(done) }
             return true
         } catch {

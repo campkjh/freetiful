@@ -93,6 +93,7 @@ struct CommunityCard: View {
 /// FTMenuItem 묶음을 길게 누르기 · Menu 안에 그린다
 struct CommunityMenu: View {
     let items: [FTMenuItem]
+    private let fresh = FTFresh()
     /// 글자는 골라지지 않는다 — 복사는 길게 눌러서
     @MainActor static func copy(_ text: String) -> FTMenuItem {
         FTMenuItem("복사하기", symbol: "doc.on.doc") { UIPasteboard.general.string = text; FTHaptic.success(); FTToast.show("복사했어요") }

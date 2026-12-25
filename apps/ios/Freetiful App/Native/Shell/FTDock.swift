@@ -27,6 +27,7 @@ extension View {
 
 private struct FTDockModifier: ViewModifier {
     let dock: FTDock
+    let fresh = FTFresh()
     @Environment(\.ftScreen) private var screen
     @Environment(\.ftNav) private var nav
 

@@ -272,7 +272,8 @@ struct AdDetail<Content: View, Foot: View>: View {
                 }
                 .padding(.leading, 22).padding(.trailing, 12).padding(.vertical, 10)
             }
-            .onChange(of: follow) { _, id in pane.mark(id) }
+            // 줄마다 새 화면으로 바뀌는 상세(.id)도 있어 처음 뜰 때도 알린다
+            .onChange(of: follow, initial: true) { _, id in if !id.isEmpty { pane.mark(id) } }
         } else {
             page.background(Color.white.ignoresSafeArea()).ftBar(title, items: all)
         }
@@ -291,6 +292,7 @@ struct AdDetail<Content: View, Foot: View>: View {
 /// 두 칸 배치에서 머리줄 대신 쓰는 동그란 유리 단추(메뉴면 시스템 메뉴)
 struct AdGlassButton: View {
     let item: FTBarItem
+    private let fresh = FTFresh()
     init(_ item: FTBarItem) { self.item = item }
     var body: some View {
         Group {

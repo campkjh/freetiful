@@ -149,6 +149,7 @@ private struct AdBarModifier: ViewModifier {
     let title: String
     let items: [FTBarItem]
     let onBack: (() -> Bool)?
+    let fresh = FTFresh()   // 단추가 늘 마지막 그림의 동작을 쓰게
     @Environment(\.ftScreen) private var screen
     @Environment(\.adActive) private var active
 

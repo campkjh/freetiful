@@ -271,9 +271,13 @@ extension EnvironmentValues {
     @Entry var ftScreen: FTScreenModel?
 }
 
+/// 그릴 때마다 새것 — 단추는 모양만 견주므로(==) 이게 없으면 SwiftUI 가 '같다'고 보고 옛 값을 쥔 동작을 그대로 쓴다
+final class FTFresh {}
+
 private struct FTBarModifier: ViewModifier {
     let bar: FTBar
     let onBack: (() -> Bool)?
+    let fresh = FTFresh()
     @Environment(\.ftScreen) private var screen
 
     func body(content: Content) -> some View {
