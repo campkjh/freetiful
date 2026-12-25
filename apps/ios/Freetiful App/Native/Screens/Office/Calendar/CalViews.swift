@@ -24,7 +24,7 @@ private struct CalStrip<Page: View>: View {
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $at)
         .scrollIndicators(.hidden)
-        .clipped()   // 옆 장이 듀오 기둥 밑으로 비치지 않게
+        .clipShape(CalSides())
         .onChange(of: at) { _, next in if let next, next != index { FTHaptic.select(); turn(next) } }
         .onChange(of: index) { old, next in
             guard next != at else { return }
@@ -32,6 +32,11 @@ private struct CalStrip<Page: View>: View {
             if abs(next - middle) > span - 2 { middle = next; at = next } else if abs(next - old) <= 1 { withAnimation(.ftSlide()) { at = next } } else { at = next }
         }
     }
+}
+
+/// 양옆만 자른다 — 옆 장이 듀오 기둥 밑으로 비치지 않게(아래는 화면 끝까지)
+private struct CalSides: Shape {
+    func path(in r: CGRect) -> Path { Path(CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height + 200)) }
 }
 
 /// 요일 + 날짜 띠
@@ -200,7 +205,7 @@ struct CalDayView: View {
                 .frame(height: min(200, CGFloat(whole.count) * 68))
                 .overlay(alignment: .bottom) { Color(ft: 0xF0F1F3).frame(height: 1) }
             }
-            CalHours(hour: hour, start: CGFloat(first) / 60 * hour - 80, now: day == store.today ? 48 : nil) {
+            CalHours(hour: hour, start: CGFloat(first) / 60 * hour - 80, now: day == store.today ? 52 : nil) {
                 GeometryReader { geo in
                     let w = geo.size.width - 62
                     ForEach(placed) { p in

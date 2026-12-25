@@ -101,13 +101,17 @@ struct CalScreen: View {
     }
 
     private var floating: some View {
-        ZStack(alignment: .bottom) {
+        // 두 칸이면 '오늘'은 달력 일정을 가리지 않게 날 목록 칸 가운데에 선다
+        let split = wide && store.mode == .month
+        return ZStack(alignment: .bottom) {
             Button { FTHaptic.tap(); withAnimation(.ftSnappy) { store.pick(store.today) } } label: {
                 Text("오늘").ft(14, .semibold, .ftInk2, ls: -0.3).padding(.horizontal, 15).frame(height: 32).ftGlass(Capsule(), interactive: true)
             }
             .buttonStyle(FTPress(scale: 0.92))
             .accessibilityLabel("오늘로")
             .padding(.bottom, 26)
+            .frame(width: split ? CalMonthController.side(FTLayout.shared.width) : nil)
+            .frame(maxWidth: .infinity, alignment: split ? .trailing : .center)
             Button { FTHaptic.tap(); openDial() } label: {
                 OfIcon("plus", 26).frame(width: 52, height: 52).ftGlass(Circle(), interactive: true).contentShape(Circle())
             }

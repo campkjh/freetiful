@@ -36,6 +36,8 @@ final class CalStore {
 
     @ObservationIgnored private var cache: [CalMonth: [OfficeEvent]] = [:]
     @ObservationIgnored private var user = ""
+    /// 쓰기를 시작하고 끝낼 때마다 하나씩 — 그 사이에 떠난 읽기는 옛 내용이라 버린다(체크가 잠깐 풀려 보이지 않게)
+    @ObservationIgnored private var writes = 0
 
     /// 달 보기면 보이는 달, 아니면 고른 날의 달
     var anchor: CalMonth { mode == .month ? month : selected.month }
@@ -110,10 +112,10 @@ final class CalStore {
         for next in [m + 1, m + -1] where cache[next] == nil { await fetch(next) }
     }
     private func fetch(_ m: CalMonth) async {
-        let r = Self.range(m), who = user
+        let r = Self.range(m), who = user, at = writes
         switch await OfficeAPI.call("events", ["from": r.from.ymd, "to": r.to.ymd, "open_todos": true]) {
         case .success(let j):
-            guard who == user else { return }
+            guard who == user, at == writes else { return }
             notReady = false
             let list = j.events.arr.compactMap(OfficeEvent.init)
             cache[m] = list
@@ -141,6 +143,12 @@ final class CalStore {
         rebuild()
     }
 
+    private func write(_ action: String, _ body: [String: Any]) async -> Result<J, OfficeAPI.Fail> {
+        writes += 1
+        defer { writes += 1 }
+        return await OfficeAPI.call(action, body)
+    }
+
     func toggleTodo(_ it: CalItem) async {
         guard let e = it.ev, it.kind == .todo else { return }
         let done = !it.done, rep = e.rule != .none
@@ -153,7 +161,7 @@ final class CalStore {
         withAnimation(.ftSnappy) { mark(done) }
         var body: [String: Any] = ["id": e.id, "done": done]
         if rep { body["date"] = it.start.ymd }
-        let r = await OfficeAPI.call("todo_done", body)
+        let r = await write("todo_done", body)
         if let f = r.fail {
             withAnimation(.ftSnappy) { mark(!done) }
             FTHaptic.error()
@@ -168,7 +176,7 @@ final class CalStore {
         var shown = e
         if new { shown.id = temp }
         withAnimation(.ftSnappy) { patch { list in if let i = list.firstIndex(where: { $0.id == shown.id }) { list[i] = shown } else { list.append(shown) } } }
-        switch await OfficeAPI.call("event_save", ["event": e.payload]) {
+        switch await write("event_save", ["event": e.payload]) {
         case .success(let j):
             if let real = OfficeEvent(j.event) { patch { list in if let i = list.firstIndex(where: { $0.id == shown.id }) { list[i] = real } } }
             FTHaptic.success()
@@ -188,7 +196,7 @@ final class CalStore {
 
     func delete(_ e: OfficeEvent) async {
         withAnimation(.ftSnappy) { patch { $0.removeAll { $0.id == e.id } } }
-        if let f = await OfficeAPI.call("event_delete", ["id": e.id]).fail {
+        if let f = await write("event_delete", ["id": e.id]).fail {
             withAnimation(.ftSnappy) { patch { if !$0.contains(where: { $0.id == e.id }) { $0.append(e) } } }
             FTHaptic.error()
             ofToast(f.say("지우지 못했어요"), error: true)

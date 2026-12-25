@@ -113,7 +113,9 @@ final class CalMonthController: UIViewController, UIGestureRecognizerDelegate {
     // MARK: 크기
 
     private var monthW: CGFloat { wideNow ? size.width - listW : size.width }
-    private var listW: CGFloat { wideNow ? min(384, max(300, (size.width * 0.4).rounded())) : size.width }
+    private var listW: CGFloat { wideNow ? Self.side(size.width) : size.width }
+    /// 펼침 두 칸에서 날 목록 칸의 폭
+    static func side(_ width: CGFloat) -> CGFloat { min(384, max(300, (width * 0.4).rounded())) }
     private var gridH: CGFloat { max(1, size.height - Self.dowH - restBottom) }
     private var compactH: CGFloat { CGFloat(pages[1].rows) * CalMonthPage.compactRow + Self.gap }
     private var travel: CGFloat { max(80, gridH - compactH) }
