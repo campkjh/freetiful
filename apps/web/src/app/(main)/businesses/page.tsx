@@ -18,51 +18,11 @@ import { apiClient } from '@/lib/api/client';
 import { WEDDING_PARTNER_CATEGORY_ICONS, WEDDING_PARTNER_CATEGORY_TABS, type WeddingPartnerCategory } from '@/lib/business-categories';
 import { SortArrowsIcon } from '@/components/community/TossIcons';
 import { popItemDelay } from '@/lib/pop-menu';
-import {
-  isPopularBusinessPartner,
-  sortPopularPartnersFirst,
-} from '@/lib/business-popularity';
-import {
-  getRelevantBusinessCategories,
-  isBusinessRelevantToAnyCategory,
-  isBusinessRelevantToCategory,
-  sanitizeBusinessImageUrls,
-} from '@/lib/business-quality';
-import { deriveBusinessTagSuggestions, extractBusinessTagsFromHtml, normalizeBusinessTags } from '@/lib/business-tags';
 import VilladegdHero from '@/components/VilladegdHero';
 import PartnerToneCard, { type PartnerToneCardData } from '@/components/business/PartnerToneCard';
-import {
-  getWeddingPartnerImageSet,
-  getWeddingPartnerSectionCategories,
-  mergeWeddingPartnerImages,
-} from '@/lib/wedding-partner-images';
+import { prepareBusinessItems, type RankItem } from '@/lib/business/partner-list';
 
 // ─── Types ─────────────────────────────────────────────────
-interface RankItem {
-  id: string;
-  rank: number;
-  category: string;
-  title: string;
-  region: string;
-  clinic: string;
-  rating: number;
-  reviewCount: number;
-  originalPrice?: number;
-  discountPercent?: number;
-  finalPrice: number;
-  hasAppPay: boolean;
-  hasAppBooking: boolean;
-  image: string;
-  imageFallback: string;
-  /** 웨딩숲 카드 사진 모음(앞 4장) — 옛 캐시엔 없을 수 있다 */
-  images?: string[];
-  /** 사진 총 장수 */
-  photoCount?: number;
-  tags: string[];
-  verifiedBadge?: string;
-  isPopular?: boolean;
-}
-
 interface ListBanner {
   id: string;
   title?: string;
@@ -178,102 +138,6 @@ function getBusinessListParams(category: string, page: number, limit: number) {
     limit,
     _v: BUSINESS_REQUEST_VERSION,
     ...(category !== '전체' ? { category } : {}),
-  };
-}
-
-function rerankBusinessItems(items: RankItem[], rankOffset = 0) {
-  return sortPopularPartnersFirst(items).map((item, index) => ({
-    ...item,
-    rank: rankOffset + index + 1,
-  }));
-}
-
-function mapBusinessToRankItem(b: any, index: number, rankOffset = 0): RankItem {
-  const categories = getRelevantBusinessCategories(b);
-  const businessName = b.title || b.name || b.businessName || '';
-  const partnerImageSet = getWeddingPartnerImageSet(businessName, b.businessName, b.name, b.title);
-  const apiImages = Array.isArray(b.images)
-    ? b.images.map((image: any) => image?.imageUrl).filter(Boolean)
-    : [];
-  const displayCategories = Array.from(new Set([
-    ...categories,
-    ...getWeddingPartnerSectionCategories(partnerImageSet),
-  ]));
-  const displayCategory = displayCategories[0] || b.businessType || '전체';
-  const mergedImages = sanitizeBusinessImageUrls(mergeWeddingPartnerImages(
-    partnerImageSet?.images,
-    [b.image, b.imageUrl],
-    apiImages,
-  ));
-  const address = b.address || '';
-  const markerTags = extractBusinessTagsFromHtml(b.descriptionHtml);
-  const isPopular = isPopularBusinessPartner(b, categories);
-  const tags = normalizeBusinessTags(
-    Array.isArray(b.tags) && b.tags.length > 0
-      ? b.tags
-      : markerTags.length > 0
-        ? markerTags
-        : deriveBusinessTagSuggestions({
-          businessName,
-          businessType: b.businessType,
-          address,
-          categoryNames: displayCategories,
-        }),
-    5,
-  );
-  const region = address.split(' ')[0] || displayCategory || '';
-
-  return {
-    id: b.id || String(rankOffset + index),
-    rank: b.rank || rankOffset + index + 1,
-    category: displayCategory,
-    title: businessName,
-    region: b.region || region,
-    clinic: b.clinic || displayCategories.join(' · ') || region || b.businessType || '',
-    rating: b.rating ?? 0,
-    reviewCount: b.reviewCount ?? 0,
-    originalPrice: b.originalPrice,
-    discountPercent: b.discountPercent,
-    finalPrice: b.finalPrice ?? b.price ?? 0,
-    hasAppPay: b.hasAppPay ?? false,
-    hasAppBooking: b.hasAppBooking ?? false,
-    image: mergedImages[0] || '',
-    imageFallback: '',
-    images: mergedImages.slice(0, 4),
-    photoCount: mergedImages.length,
-    tags,
-    verifiedBadge: b.verifiedBadge,
-    isPopular,
-  };
-}
-
-function mapBusinesses(items: any[], rankOffset = 0) {
-  return rerankBusinessItems(
-    items
-      .map((business, index) => mapBusinessToRankItem(business, index, rankOffset))
-      .filter((item) => Boolean(item.image)),
-    rankOffset,
-  );
-}
-
-function matchesBusinessCategory(item: RankItem, category: string) {
-  if (category === '전체') return true;
-  return item.category === category || item.clinic.includes(category) || item.tags.some((tag) => tag.includes(category));
-}
-
-function prepareBusinessItems(rawItems: any[], category: string, rankOffset = 0) {
-  const filtered = rawItems.filter((item) => {
-    if (!isBusinessRelevantToAnyCategory(item)) return false;
-    if (category === '전체') return true;
-    return isBusinessRelevantToCategory(item, category);
-  });
-  const mapped = mapBusinesses(filtered, rankOffset);
-  if (category === '전체') return { items: mapped, backendScoped: true };
-
-  const scopedItems = mapped.filter((item) => matchesBusinessCategory(item, category));
-  return {
-    items: scopedItems.length === mapped.length ? mapped : scopedItems,
-    backendScoped: mapped.length === 0 || scopedItems.length === mapped.length,
   };
 }
 
