@@ -27,6 +27,8 @@ final class OtFeed: UIView, UICollectionViewDataSource, UICollectionViewDelegate
     /// 맨 아래에서 떨어진 만큼
     var onScroll: ((CGFloat) -> Void)?
     var onSettled: (() -> Void)?
+    /// 화면 읽기로 고른 할 일
+    var onAct: ((OtBubbleCell.Part, OtBubbleCell) -> Void)?
 
     init(_ talk: OtTalk) {
         self.talk = talk
@@ -236,6 +238,7 @@ final class OtFeed: UIView, UICollectionViewDataSource, UICollectionViewDelegate
     private func fill(_ cell: OtBubbleCell, _ line: OtLine) {
         guard let b = line.box else { return }
         cell.onSized = { [weak self] in self?.rebuild(arrived: false) }
+        cell.onAct = { [weak self, weak cell] part in if let cell { self?.onAct?(part, cell) } }
         cell.show(line, b, width: list.bounds.width, upload: talk.upload(b.message), picking: picked.map { $0.contains(line.id) })
     }
     private func fill(_ cell: OtIssueCell, _ line: OtLine) {

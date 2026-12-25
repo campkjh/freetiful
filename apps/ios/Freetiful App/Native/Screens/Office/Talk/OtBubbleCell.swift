@@ -12,6 +12,7 @@ final class OtBubbleCell: UICollectionViewCell {
     private(set) var rowId = ""
     private(set) var stamp = 0
     var onSized: (() -> Void)?
+    var onAct: ((Part) -> Void)?
 
     private let flash = UIView()
     private var tint: OtMentionTint?
@@ -220,6 +221,25 @@ final class OtBubbleCell: UICollectionViewCell {
         for r in b.reactions { words.append("\(OtEmoji.name(r.emoji)) \(r.count)개") }
         if m.failed { words.append("보내지 못함") }
         accessibilityLabel = words.joined(separator: ", ")
+    }
+
+    /// 셀 하나가 통째로 읽히므로 안에 있는 단추 · 링크는 할 일로 꺼내 준다
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get {
+            guard let b = box else { return nil }
+            var list: [(String, Part)] = []
+            if b.message.failed { list += [("다시 보내기", .retry), ("보내지 않기", .discard)] }
+            if b.reply != nil { list.append(("답장한 글로 가기", .reply)) }
+            if b.media != nil { list.append(("크게 보기", .media)) }
+            if b.file != nil { list.append(("파일 열기", .file)) }
+            if b.go != nil { list.append(("바로가기", .go)) } else { list += OtText.links(b.message.body).compactMap(URL.init(string:)).map { ("링크 열기, \($0.host ?? "")", .link($0)) } }
+            if b.card != nil { list.append(("링크 공유", .share)) }
+            list += b.reactions.map { ("공감 \(OtEmoji.name($0.emoji)) \($0.mine ? "취소" : "남기기")", .react($0.emoji)) }
+            if b.addReaction != nil { list.append(("다른 공감", .reactAdd)) }
+            if !face.isHidden { list.append(("프로필 보기", .face)) }
+            return list.map { title, part in UIAccessibilityCustomAction(name: title) { [weak self] _ in self?.onAct?(part); return self != nil } }
+        }
+        set {}
     }
 
     // MARK: 누른 곳

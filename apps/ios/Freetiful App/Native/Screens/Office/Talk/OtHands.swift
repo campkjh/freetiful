@@ -36,6 +36,7 @@ final class OtHands: NSObject, UIGestureRecognizerDelegate {
         self.feed = feed
         [tap, hold, pan, touch].forEach(feed.list.addGestureRecognizer)
         feed.list.panGestureRecognizer.require(toFail: pan)
+        feed.onAct = { [weak self] part, cell in self?.run(part, cell) }
     }
 
     private func cell(_ g: UIGestureRecognizer) -> OtBubbleCell? { feed.flatMap { $0.cell(at: g.location(in: $0)) as? OtBubbleCell } }
@@ -75,8 +76,11 @@ final class OtHands: NSObject, UIGestureRecognizerDelegate {
             return
         }
         guard let cell = hit as? OtBubbleCell, let m = cell.box?.message else { return rest() }
-        if model.picked != nil { model.toggle(m); return }
-        switch cell.part(at: tap.location(in: cell.contentView)) {
+        if model.picked != nil { model.toggle(m) } else { run(cell.part(at: tap.location(in: cell.contentView)), cell) }
+    }
+    private func run(_ part: OtBubbleCell.Part, _ cell: OtBubbleCell) {
+        guard let m = cell.box?.message else { return }
+        switch part {
         case .none, .body: rest()
         case .face: model.openProfile(m)
         case .retry: FTHaptic.tap(); model.talk.retry(m)
