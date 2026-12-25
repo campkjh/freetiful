@@ -7,7 +7,7 @@ import { adminFetch, clearAdminFetchCache } from '../_components/adminFetch';
 import { adminConfirm } from '../_components/adminDialog';
 import { formatKstDateTime, formatPhone, formatYmd, kstYmd } from '../_components/adminEvent';
 import { PlannerAssignModal, PlannerAssignPanel } from '../_components/plannerPartnersAdmin';
-import { Avatar, copyText, DetailSkeleton, ErrorNote, failText, Foot, Hb, Info, num, PopMenu, Sec, Select, Tag, Tel, toastUndo, Who, won } from '../_components/ad3/bits';
+import { copyText, DetailSkeleton, ErrorNote, failText, Foot, Hb, Info, num, PopMenu, ro, Sec, Select, Tag, Tel, toastUndo, Who, won } from '../_components/ad3/bits';
 import { Ctl, CtlExcel, CtlRange, CtlSearch, rangeText } from '../_components/ad3/controls';
 import { exportRowsToXls, fetchAllAdminRows, formatExportDate } from '../_components/ad3/excel';
 import { useAdList, useAdOne, useOpenRow, useUrlState } from '../_components/ad3/hooks';
@@ -15,7 +15,9 @@ import { IcMore } from '../_components/ad3/icons';
 import { deviceOf, proStatus, providerName, roleName, ROLES } from '../_components/ad3/people';
 import type { RelData } from '../_components/ad3/relations';
 import { Detail, Split } from '../_components/ad3/split';
+import { openPalette } from '../_components/ad3/palette';
 import { More, PickBar, Table, useCols, type Col } from '../_components/ad3/table';
+import { FaceZoom } from '../_components/ad3/viewer';
 
 /* 회원 관리 · 유저 — 왼쪽에서 찾기·가입한 날을 바꾸면 표가 바로 따라온다. 줄을 누르면 오른쪽에서 회원 요약이 밀려 나온다.
  * 권한은 줄에서 바로 고른다(261215 사장 '회원관리에서 셀렉해서 배정') — 플래너를 고르면 업체를 묻는다.
@@ -97,7 +99,7 @@ export default function AdminUsersPage() {
     if (role === 'planner') { setPlannerPick({ id: u.id, name }); return; }
     if (u.plannerPartner) {
       // 플래너였던 계정 — 업체 배정도 같이 푼다(쓴 견적서·판매 기록은 그대로)
-      if (!(await adminConfirm({ title: `${name}님의 ${u.plannerPartner.partnerName} 플래너 배정도 풀까요?`, description: `권한을 ${roleName(role)}(으)로 바꾸면 견적서 화면을 못 써요. 쓴 견적서와 판매 기록은 그대로예요.`, confirmText: '바꾸기' }))) return;
+      if (!(await adminConfirm({ title: `${name}님의 ${u.plannerPartner.partnerName} 플래너 배정도 풀까요?`, description: `권한을 ${ro(roleName(role))} 바꾸면 견적서 화면을 못 써요. 쓴 견적서와 판매 기록은 그대로예요.`, confirmText: '바꾸기' }))) return;
       try {
         await adminFetch('POST', `/api/v1/admin/planner-sales/users/${u.id}/unassign`, {});
         await putRole(u.id, role);
@@ -109,7 +111,7 @@ export default function AdminUsersPage() {
     const heavy = role === 'pro' || role === 'admin' || u.role === 'admin' || u.role === 'pro';
     if (heavy) {
       const ok = await adminConfirm({
-        title: `${name}님을 ${roleName(role)}(으)로 바꿀까요?`,
+        title: `${name}님을 ${ro(roleName(role))} 바꿀까요?`,
         description: role === 'pro'
           ? '사회자 프로필이 없으면 승인된 프로필이 저절로 만들어져요.'
           : role === 'admin' ? '모든 관리자 화면을 쓸 수 있게 돼요.' : `지금은 ${roleName(u.role)}예요.`,
@@ -120,8 +122,8 @@ export default function AdminUsersPage() {
     const was = u.role;
     try {
       await putRole(u.id, role);
-      if (heavy) toast.success(`${name}님을 ${roleName(role)}(으)로 바꿨어요`);
-      else toastUndo(`${name}님을 ${roleName(role)}(으)로 바꿨어요`, async () => { try { await putRole(u.id, was); } catch (e) { toast.error(failText(e, '되돌리지 못했어요')); } });
+      if (heavy) toast.success(`${name}님을 ${ro(roleName(role))} 바꿨어요`);
+      else toastUndo(`${name}님을 ${ro(roleName(role))} 바꿨어요`, async () => { try { await putRole(u.id, was); } catch (e) { toast.error(failText(e, '되돌리지 못했어요')); } });
     } catch (e) { toast.error(failText(e, '권한을 바꾸지 못했어요')); }
   };
   const roleSelect = (u: UserItem) => (
@@ -263,7 +265,7 @@ export default function AdminUsersPage() {
             {!u ? (one.error ? null : <DetailSkeleton />) : (
               <>
                 <div className="ad3-hero">
-                  <Avatar src={u.profileImageUrl} name={u.name} size="lg" />
+                  <FaceZoom src={u.profileImageUrl} name={u.name} />
                   <div>
                     <p className="ad3-hero-t">{nameOf(u)}</p>
                     <p className="ad3-hero-s">{u.email || '이메일 없음'}</p>
@@ -323,7 +325,7 @@ export default function AdminUsersPage() {
           picks={{ ids: picks, onChange: (n) => { if (!wipe) setPicks(n); }, label: (id) => `${nameOf(list.rows.find((r) => r.id === id))} 고르기` }}
           rowLabel={(r) => `${nameOf(r)} ${roleName(r.role)}`}
           empty={q
-            ? { title: `‘${q}’에 맞는 회원이 없어요`, desc: digits ? '휴대폰 번호는 전체 찾기(⌘K)에서 찾을 수 있어요' : from || to ? '가입한 날을 풀고 다시 찾아볼까요?' : '이름이나 이메일을 다시 확인해 주세요', ...(from || to ? { action: '전체에서 다시 찾기', onAction: () => setUrl({ from: '', to: '' }) } : {}) }
+            ? { title: `‘${q}’에 맞는 회원이 없어요`, desc: digits ? '이 목록은 이름과 이메일만 찾아요' : from || to ? '가입한 날을 풀고 다시 찾아볼까요?' : '이름이나 이메일을 다시 확인해 주세요', ...(digits ? { action: '번호로 찾기', onAction: () => openPalette(q) } : from || to ? { action: '전체에서 다시 찾기', onAction: () => setUrl({ from: '', to: '' }) } : {}) }
             : { title: '이 기간에 가입한 회원이 없어요', ...(from || to ? { action: '모두 보기', onAction: () => setUrl({ from: '', to: '' }) } : {}) }}
         />
         <More list={list} unit="명" />

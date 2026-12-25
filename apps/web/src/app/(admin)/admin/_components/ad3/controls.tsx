@@ -206,8 +206,8 @@ export function CtlRange({ value, onChange, presets = LIST_PRESETS, withDates = 
       </div>
       {withDates && (
         <div className="ad3-range">
-          <AdminDatePop value={value.from} onChange={(v) => put({ ...value, from: v })} placeholder="시작일" ariaLabel="시작일" rangeStart={value.from} rangeEnd={value.to} />
-          <AdminDatePop value={value.to} onChange={(v) => put({ ...value, to: v })} placeholder="종료일" ariaLabel="종료일" rangeStart={value.from} rangeEnd={value.to} />
+          <AdminDatePop value={value.from} onChange={(v) => put({ ...value, from: v })} placeholder="시작일" short ariaLabel="시작일" rangeStart={value.from} rangeEnd={value.to} />
+          <AdminDatePop value={value.to} onChange={(v) => put({ ...value, to: v })} placeholder="종료일" short ariaLabel="종료일" rangeStart={value.from} rangeEnd={value.to} />
         </div>
       )}
     </>

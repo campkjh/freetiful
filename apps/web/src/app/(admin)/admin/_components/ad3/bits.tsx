@@ -11,7 +11,7 @@ import { handleAppLinkClick } from '@/components/AppLinkSheet';
 import { AdminHelpTooltip } from '../AdminHelpTooltip';
 import { RollingNumber } from '../AdminNumber';
 import { formatPhone } from '../adminEvent';
-import type { AdminErrorInfo } from '../ErrorPanel';
+import type { AdminErrorInfo } from '../adminError';
 import { IcX } from './icons';
 
 /* ── 이름표 · 숫자 · 빈 칸 ───────────────────────────────── */
@@ -87,7 +87,7 @@ export function ErrorNote({ error, what, onRetry }: { error: AdminErrorInfo | nu
     ? '로그인이 끝났어요. 다시 로그인하면 이어서 볼 수 있어요.'
     : error.status === 403
       ? '이 화면을 볼 권한이 없는 계정이에요. 관리자 계정으로 다시 로그인해 주세요.'
-      : error.message || '잠시 뒤 다시 시도해 주세요.';
+      : /[가-힣]/.test(error.message || '') ? error.message : '잠시 뒤 다시 시도해 주세요.';
   return (
     <div className="ad3-err" role="alert">
       <b>{what} 불러오지 못했어요{error.status ? ` (${error.status})` : ''}</b>
@@ -321,7 +321,7 @@ export function Modal({ open, onClose, title, sub, foot, children, size, busy }:
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       // 위에 알림창·달력이 떠 있으면 그쪽이 먼저
-      if (document.querySelector('.ad3-dlg-root, .adm-datepop')) return;
+      if (document.querySelector('.ad3-dlg-root, .ad3-datepop')) return;
       e.preventDefault();
       if (!busyRef.current) closeRef.current();
     };
@@ -438,10 +438,17 @@ export function toastUndo(message: string, undo: () => void | Promise<void>) {
 }
 
 /** 서버가 준 까닭이 있으면 그대로, 없으면 우리 말로 */
+/** 받침에 맞는 '으로 · 로' — 고객으로 · 사회자로 */
+export function ro(word: string) {
+  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  const end = c >= 0 && c <= 11171 ? c % 28 : 0;
+  return `${word}${end && end !== 8 ? '으로' : '로'}`;
+}
+
 export function failText(e: unknown, fallback: string) {
   const m = (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
-  if (Array.isArray(m)) return String(m[0] || fallback);
-  return typeof m === 'string' && m ? m : fallback;
+  const said = String((Array.isArray(m) ? m[0] : m) || '');
+  return /[가-힣]/.test(said) ? said : fallback; // 'Internal server error' 같은 영어 까닭은 보여 주지 않는다
 }
 
 export async function copyText(text: string, done = '복사했어요') {

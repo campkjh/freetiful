@@ -7,13 +7,14 @@ import { adminConfirm } from '../../_components/adminDialog';
 import { formatKstDateTime } from '../../_components/adminEvent';
 import { adminFetch } from '../../_components/adminFetch';
 import { uploadAdminImage, type OperatorProfile } from '../../_components/operatorAdmin';
-import { Area, Avatar, Cell, ErrorNote, failText, Field, Foot, Hb, Info, Input, num, Sec, Switch, Tag, toastUndo, Who } from '../../_components/ad3/bits';
+import { Area, Cell, ErrorNote, failText, Field, Foot, Hb, Info, Input, num, Sec, Switch, Tag, toastUndo, Who } from '../../_components/ad3/bits';
 import { Ctl, CtlRows, CtlSearch } from '../../_components/ad3/controls';
 import { AdminHeadActions, useLeaveGuard, useSaveKey } from '../../_components/ad3/head';
 import { useAdList, useAdView, useOpenRow, useUrlState } from '../../_components/ad3/hooks';
 import { AppPost } from '../../_components/ad3/post';
 import { Detail, Split } from '../../_components/ad3/split';
 import { Table, useCols, type Col } from '../../_components/ad3/table';
+import { FaceZoom } from '../../_components/ad3/viewer';
 
 /** 운영 콘텐츠 · 운영 프로필 — 회원 계정을 빌리지 않는 운영팀 전용 이름. 줄을 누르면 오른쪽에서 고치고 앱 모양이 바로 바뀐다 */
 type Draft = { nickname: string; avatarUrl: string | null; bio: string };
@@ -74,7 +75,7 @@ function ProfileDetail({ row, onClose, onPrev, onNext, onSaved, onToggle }: { ro
       <div className="ad3-app-box"><AppPost blank p={{ name: d.nickname || '운영 프로필 이름', avatar: d.avatarUrl, role: '운영팀', bio: d.bio || null }} /></div>
       <Field as="div" label="사진">
         <span className="ad3-acts" style={{ alignItems: 'center' }}>
-          <Avatar src={d.avatarUrl} name={d.nickname || '운'} size="lg" />
+          <FaceZoom src={d.avatarUrl} name={d.nickname || '운'} />
           <Hb busy={up} onClick={() => file.current?.click()}>{d.avatarUrl ? '사진 바꾸기' : '사진 올리기'}</Hb>
           {d.avatarUrl && <Hb tone="line" onClick={() => setD({ ...d, avatarUrl: null })}>빼기</Hb>}
           <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />

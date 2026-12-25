@@ -72,7 +72,7 @@ export function FunnelCards({ data }: { data: FunnelData }) {
               <span className="veil" aria-hidden="true" style={{ background: `linear-gradient(to bottom, rgba(${tint}, 0) 0%, rgba(${tint}, .5) 48%, rgba(${tint}, .72) 100%)` }} />
               <span className="txt" aria-hidden="true">
                 <span className="m"><span className="nm">{name}</span>{rate && <span className="rt" title={r != null && p ? `앞 단계(${NAME[p.key] || p.label})의 ${rate}` : '방문 기록이 이 기간 중간부터 시작됐어요'}>{rate}</span>}</span>
-                <span className="v" style={full[i] ? undefined : { visibility: 'hidden' }}>{full[i] ? <RollingNumber value={s.value} /> : <span className="adm-roll">{s.value.toLocaleString('ko-KR')}</span>}<small>{s.unit}</small></span>
+                <span className="v" style={full[i] ? undefined : { visibility: 'hidden' }}>{full[i] ? <RollingNumber value={s.value} /> : <span className="ad3-roll">{s.value.toLocaleString('ko-KR')}</span>}<small>{s.unit}</small></span>
               </span>
             </span>
           </div>

@@ -13,7 +13,7 @@ import { exportRowsToXls, fetchAllAdminRows, formatExportDate } from '../_compon
 import { useAdList, useOpenRow, useUrlState } from '../_components/ad3/hooks';
 import { PAY_SORTS, sortHead } from '../_components/ad3/paySort';
 import { Detail, Split } from '../_components/ad3/split';
-import { More, Table, type Col } from '../_components/ad3/table';
+import { More, Table, useCols } from '../_components/ad3/table';
 
 /* 결제 조회 — 왼쪽(상태 · 순서 · 기간)을 바꾸면 달력과 표가 바로 따라온다. 줄을 누르면 오른쪽에서 상세가 밀려 나온다.
  * 칸은 정산 내역과 같다(261004 사장 '결제조회도 정산내역이랑 동일하게'). */
@@ -129,7 +129,7 @@ export default function AdminPaymentsPage() {
   const shown = list.rows.reduce((a, p) => a + (p.amount || 0), 0);
   const filtered = status !== 'all' || !!from || !!to;
 
-  const cols: Col<Payment>[] = [
+  const { cols, control: colControl } = useCols<Payment>('payments', [
     { key: 'who', head: '사회자 · 고객', sk: 'two', cell: (p) => <PartyCell pro={p.proName} customer={p.userName} phone={p.customerPhone} sm={`${won(p.amount)} · ${formatYmd(kstYmd(paidAtOf(p)))}`} /> },
     { key: 'event', head: '행사', w: '27%', p: 3, sk: 'two', sort: sortHead('event', sort, (v) => setUrl({ sort: v })), cell: (p) => <EventCell ev={p.event} /> },
     { key: 'amount', head: '금액', w: 104, p: 2, align: 'r', sk: 'two', cell: (p) => <><span className="ad3-c1 b ad3-num">{won(p.amount)}</span>{p.method && <span className="ad3-c2">{p.method}</span>}</> },
@@ -145,7 +145,7 @@ export default function AdminPaymentsPage() {
       key: 'status', head: '상태', w: 88, align: 'r', sk: 'tag',
       cell: (p) => { const [label, tone] = statusOf(p.status); return <><Tag tone={tone}>{label}</Tag>{p.settlement && p.status !== 'refunded' && <span className="ad3-c2">{SETTLE[p.settlement.status] || p.settlement.status}</span>}</>; },
     },
-  ];
+  ]);
 
   const excel = async () => {
     const rows = await fetchAllAdminRows<Payment>({
@@ -200,6 +200,7 @@ export default function AdminPaymentsPage() {
           <Ctl title="상태"><CtlRows label="결제 상태" value={status} options={FILTERS} onChange={(v) => setUrl({ status: v })} /></Ctl>
           <Ctl title="순서"><CtlRows label="순서" value={sort} options={PAY_SORTS} onChange={(v) => setUrl({ sort: v })} /></Ctl>
           <Ctl title="결제한 날"><CtlRange value={range} onChange={(r) => setUrl(r)} /></Ctl>
+          {colControl}
           <Ctl title="내려받기" help="지금 거르기 그대로 모두 받아요."><CtlExcel run={excel} /></Ctl>
         </>
       }

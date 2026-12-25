@@ -78,7 +78,7 @@ function MetricDetail({ r, env, onClose, onPrev, onNext, onDone }: { r: MetricRo
       </Sec>
       {env?.testMetricsEnabled && (
         <Sec title="테스트 수치" help={`${ENV_LABEL[env.appEnv] || env.appEnv} 서버에서만 쓸 수 있어요. 실제 수치는 그대로 두고 이 서버의 앱 화면 숫자에만 더해져요. 인기순과 통계에는 안 들어가요.`}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <div className="ad3-form two">
             <Field label="좋아요"><Input inputMode="numeric" value={test.likes} placeholder="0" onChange={(e) => setTest({ ...test, likes: digits(e.target.value) })} /></Field>
             <Field label="조회"><Input inputMode="numeric" value={test.views} placeholder="0" onChange={(e) => setTest({ ...test, views: digits(e.target.value) })} /></Field>
           </div>

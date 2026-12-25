@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { X } from './admin-icons';
+import { IcX } from './ad3/icons';
 import { adminFetch } from './adminFetch';
 import { QuickMatchBubbleGlass } from '@/components/home/TossBubble';
 
@@ -38,7 +38,7 @@ export interface RevenueTooltipTarget {
 function RevenueAvatar({ pro }: { pro: RevenuePro }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return (
-    <span className="adm-revenue-avatar" aria-hidden="true">
+    <span className="ad3-rev-avatar" aria-hidden="true">
       {pro.imageUrl && pro.imageUrl !== failedUrl
         ? <img src={pro.imageUrl} alt="" width={40} height={40} loading="lazy" onError={() => setFailedUrl(pro.imageUrl)} />
         : pro.name.trim().slice(0, 1) || '?'}
@@ -169,7 +169,7 @@ export function AdminRevenueTooltip({
           aria-labelledby={`${id}-title`}
           aria-busy={loading && !day}
           tabIndex={-1}
-          className="adm-revenue-tip"
+          className="ad3-rev-tip"
           data-side={position?.side}
           style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden', '--revenue-arrow': `${position?.arrow ?? 20}px` } as CSSProperties}
           initial={reducedMotion ? false : { scaleX: 0.53, scaleY: 0.16, y: -10 * direction }}
@@ -183,39 +183,39 @@ export function AdminRevenueTooltip({
             if (!event.currentTarget.contains(event.relatedTarget as Node | null) && !target.anchor.contains(event.relatedTarget as Node | null)) onScheduleClose();
           }}
         >
-          <span className="adm-revenue-shadow" aria-hidden="true" />
-          <span className="adm-revenue-glass" aria-hidden="true"><QuickMatchBubbleGlass tailX={position?.arrow ?? 40} /></span>
-          <div className="adm-revenue-content">
-          <div className="adm-revenue-head">
+          <span className="ad3-rev-shadow" aria-hidden="true" />
+          <span className="ad3-rev-glass" aria-hidden="true"><QuickMatchBubbleGlass tailX={position?.arrow ?? 40} /></span>
+          <div className="ad3-rev-content">
+          <div className="ad3-rev-head">
             <div>
-              <p id={`${id}-title`} className="adm-revenue-date">{dateLabel} 매출</p>
-              <p className="adm-revenue-total">{(day?.amount ?? target.amount).toLocaleString('ko-KR')}<span>원</span></p>
-              {day && <p className="adm-revenue-count">결제 완료 {day.paymentCount.toLocaleString('ko-KR')}건 · 사회자 {day.pros.length.toLocaleString('ko-KR')}명</p>}
+              <p id={`${id}-title`} className="ad3-rev-date">{dateLabel} 매출</p>
+              <p className="ad3-rev-total">{(day?.amount ?? target.amount).toLocaleString('ko-KR')}<span>원</span></p>
+              {day && <p className="ad3-rev-count">결제 완료 {day.paymentCount.toLocaleString('ko-KR')}건 · 사회자 {day.pros.length.toLocaleString('ko-KR')}명</p>}
             </div>
-            <button type="button" className="adm-revenue-close" aria-label="매출 상세 닫기" onClick={() => onClose(true)}><X size={18} /></button>
+            <button type="button" className="ad3-rev-close" aria-label="매출 상세 닫기" onClick={() => onClose(true)}><IcX size={16} /></button>
           </div>
-          <div className="adm-revenue-body">
+          <div className="ad3-rev-body">
             {day ? (
               day.pros.length ? (
-                <ul key={day.date} className="adm-revenue-list">
+                <ul key={day.date} className="ad3-rev-list">
                   {day.pros.map((pro, index) => (
-                    <li key={pro.id} className="adm-revenue-row" style={{ animationDelay: `${Math.min(index, 6) * 0.02}s` }}>
+                    <li key={pro.id} className="ad3-rev-row" style={{ animationDelay: `${Math.min(index, 6) * 0.02}s` }}>
                       <RevenueAvatar pro={pro} />
-                      <div className="adm-revenue-person"><span title={pro.name}>{pro.name}</span><small>결제 {pro.paymentCount.toLocaleString('ko-KR')}건</small></div>
-                      <b className="adm-revenue-amount">{pro.amount.toLocaleString('ko-KR')}원</b>
+                      <div className="ad3-rev-person"><span title={pro.name}>{pro.name}</span><small>결제 {pro.paymentCount.toLocaleString('ko-KR')}건</small></div>
+                      <b className="ad3-rev-amount">{pro.amount.toLocaleString('ko-KR')}원</b>
                     </li>
                   ))}
                 </ul>
-              ) : <p className="adm-revenue-empty">완료된 결제가 없어요</p>
+              ) : <p className="ad3-rev-empty">완료된 결제가 없어요</p>
             ) : error ? (
-              <div className="adm-revenue-empty"><p>결제 내역을 불러오지 못했어요</p><button type="button" onClick={() => void load(true)} disabled={loading}>다시 불러오기</button></div>
+              <div className="ad3-rev-empty"><p>결제 내역을 불러오지 못했어요</p><button type="button" onClick={() => void load(true)} disabled={loading}>다시 불러오기</button></div>
             ) : (
-              <div className="adm-revenue-skeleton" aria-label="결제 내역 불러오는 중">
+              <div className="ad3-rev-skeleton" aria-label="결제 내역 불러오는 중">
                 {[0, 1, 2].map((index) => <div key={index}><span /><span /><span /></div>)}
               </div>
             )}
           </div>
-          {day && error && <button type="button" className="adm-revenue-retry" onClick={() => void load(true)} disabled={loading}>최신 내역 다시 불러오기</button>}
+          {day && error && <button type="button" className="ad3-rev-retry" onClick={() => void load(true)} disabled={loading}>최신 내역 다시 불러오기</button>}
           </div>
         </motion.div>
       )}

@@ -20,10 +20,14 @@ export const deviceOf = (p?: string | null): [string, Tone] => DEVICE[p || 'web'
 const PROVIDER: Record<string, string> = { kakao: '카카오', naver: '네이버', apple: '애플', google: '구글', email: '이메일' };
 export const providerName = (p?: string | null) => PROVIDER[p || ''] || p || '';
 
-/** 저장은 숫자만이거나 하이픈 — 치는 동안 하이픈을 넣어 준다 */
+/** 저장하는 모양 — 서비스 전체가 숫자만 쓴다(01012345678). 하이픈이 섞이면 같은 번호 검사와 찾기가 어긋난다 */
+export const phoneDigits = (value: string) => value.replace(/\D/g, '').replace(/^82(?=\d{9})0?/, '0').slice(0, 11);
+/** 치는 동안 하이픈을 넣어 준다 — 010 은 3-4-4, 서울(02)은 2-4-4, 그 밖의 10자리는 3-3-4 */
 export function typePhone(value: string) {
-  const n = value.replace(/[^\d]/g, '').slice(0, 11);
-  if (n.length <= 3) return n;
-  if (n.length <= 7) return `${n.slice(0, 3)}-${n.slice(3)}`;
-  return `${n.slice(0, 3)}-${n.slice(3, 7)}-${n.slice(7)}`;
+  const n = phoneDigits(value);
+  const a = n.startsWith('02') ? 2 : 3;
+  if (n.length <= a) return n;
+  const b = n.length === a + 7 && !n.startsWith('010') ? 3 : 4;
+  if (n.length <= a + b) return `${n.slice(0, a)}-${n.slice(a)}`;
+  return `${n.slice(0, a)}-${n.slice(a, a + b)}-${n.slice(a + b)}`;
 }

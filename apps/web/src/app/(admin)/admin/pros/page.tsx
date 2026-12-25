@@ -6,15 +6,16 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { adminFetch } from '../_components/adminFetch';
 import { adminConfirm } from '../_components/adminDialog';
-import { Area, Avatar, DetailSkeleton, ErrorNote, failText, Field, Foot, Hb, Info, Modal, num, Sec, Switch, Tag, Tel, toastUndo, Who, won } from '../_components/ad3/bits';
+import { Area, DetailSkeleton, ErrorNote, failText, Field, Foot, Hb, Info, Modal, num, Sec, Switch, Tag, Tel, toastUndo, Who, won } from '../_components/ad3/bits';
 import { Ctl, CtlExcel, CtlRange, CtlRows, CtlSearch, CtlSwitch, rangeText } from '../_components/ad3/controls';
 import { exportRowsToXls, fetchAllAdminRows } from '../_components/ad3/excel';
-import { useAdList, useAdOne, useOpenRow, useUrlState } from '../_components/ad3/hooks';
+import { recountBadges, useAdList, useAdOne, useOpenRow, useUrlState } from '../_components/ad3/hooks';
 import { IcStar } from '../_components/ad3/icons';
 import { proStatus } from '../_components/ad3/people';
 import type { RelData } from '../_components/ad3/relations';
 import { Detail, Split } from '../_components/ad3/split';
 import { More, Table, useCols, type Col } from '../_components/ad3/table';
+import { FaceZoom, PhotoZoom } from '../_components/ad3/viewer';
 
 /* 회원 관리 · 사회자 — 왼쪽(상태 · 프라임 · 등록한 날)을 바꾸면 표가 바로 따라온다. 줄을 누르면 프로필 요약과 보이기 스위치.
  * 프라임 사회자 = 퀵매칭 지정(261005 사장 '퀵매칭에 노출시킬 사회자 토글' · 261204 '프라임 사회자로 분류'). */
@@ -179,6 +180,7 @@ export default function AdminProsPage() {
     try {
       await adminFetch('PATCH', `/api/v1/admin/pros/${p.id}/approve`);
       list.patch(p.id, { status: 'approved' });
+      recountBadges();
       toast.success(`${p.name}님을 승인했어요`);
     } catch (e) { toast.error(failText(e, '승인하지 못했어요')); } finally { setBusy(false); }
   };
@@ -188,6 +190,7 @@ export default function AdminProsPage() {
     try {
       await adminFetch('PATCH', `/api/v1/admin/pros/${reject.id}/reject`, { reason: reason.trim() || undefined });
       list.patch(reject.id, { status: 'rejected' });
+      recountBadges();
       toast.success(`${reject.name}님을 반려했어요`);
       setReject(null);
     } catch (e) { toast.error(failText(e, '반려하지 못했어요')); } finally { setBusy(false); }
@@ -279,7 +282,7 @@ export default function AdminProsPage() {
             {!p && !d ? (one.error ? null : <DetailSkeleton />) : (
               <>
                 <div className="ad3-hero">
-                  <Avatar src={p?.image || d?.images?.find((i) => i.isPrimary)?.imageUrl || d?.images?.[0]?.imageUrl} name={name} size="lg" />
+                  <FaceZoom src={p?.image || d?.images?.find((i) => i.isPrimary)?.imageUrl || d?.images?.[0]?.imageUrl} name={name} />
                   <div>
                     <p className="ad3-hero-t">{name}</p>
                     <p className="ad3-hero-s">{p?.email || d?.user?.email || '이메일 없음'}</p>
@@ -320,8 +323,12 @@ export default function AdminProsPage() {
                     </Sec>
                     {!!d.images?.length && (
                       <Sec title="사진" n={d.images.length}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <div className="ad3-pics">{d.images.slice(0, 6).map((im, i) => <img key={i} src={im.imageUrl} alt="" loading="lazy" />)}</div>
+                        <div className="ad3-pics">
+                          {d.images.slice(0, 6).map((im, i) => (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <PhotoZoom key={i} photos={d.images!.map((x) => x.imageUrl)} at={i} name={name}><img src={im.imageUrl} alt="" loading="lazy" /></PhotoZoom>
+                          ))}
+                        </div>
                       </Sec>
                     )}
                     {rel && (

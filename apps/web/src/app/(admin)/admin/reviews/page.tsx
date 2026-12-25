@@ -194,7 +194,7 @@ function EditReview({ r, onSave }: { r: ReviewItem; onSave: (field: 'reviewerNam
       </div>
       <div className="ad3-rv-box"><ReviewCard name={name} anonymous={r.isAnonymous} rating={Number(r.avgRating)} date={day} comment={comment} /></div>
       <Sec title="고치기" help="칸을 벗어나면 저절로 저장돼요.">
-        <div style={{ display: 'grid', gap: 14 }}>
+        <div className="ad3-form">
           <Field label="작성자"><Input value={name} maxLength={30} placeholder={r.isAnonymous ? '익명' : '이름'} onChange={(e) => setName(e.target.value)} onBlur={() => onSave('reviewerName', name.trim())} /></Field>
           <Field label="내용" count={`${comment.length}자`}><Area minRows={4} value={comment} onChange={(e) => setComment(e.target.value)} onBlur={() => onSave('comment', comment)} /></Field>
           <Field label="작성한 날" as="div"><AdminDatePop value={day} onChange={(v) => { if (v) onSave('createdAt', v); }} ariaLabel="작성한 날" placeholder="날짜" /></Field>

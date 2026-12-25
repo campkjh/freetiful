@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { extractAdminError, type AdminErrorInfo } from '../ErrorPanel';
+import { extractAdminError, type AdminErrorInfo } from '../adminError';
 
 /* ─────────────────────────────────────────────────────────────
  * 어드민 3.0 공용 훅
@@ -199,7 +199,7 @@ export function useWidth(): AdWidth {
 
 /** 창·시트·찾기·알림창이 떠 있나 — 떠 있으면 목록 단축키를 쉰다 */
 export const adBusyOverlay = () =>
-  !!document.querySelector('.ad3-modal-root, .adm-modal-root, .ad3-dlg-root, .ad3-pal-root, .ad3-sheet-root.on, .ad3-drawer-root.on, .adm-photo-viewer, .ad3-pop, .adm-datepop, .adm-pi-zoom');
+  !!document.querySelector('.ad3-modal-root, .ad3-dlg-root, .ad3-pal-root, .ad3-sheet-root.on, .ad3-drawer-root.on, .ad3-viewer, .ad3-pop, .ad3-datepop');
 
 export function isTyping(t: EventTarget | null) {
   const el = t as HTMLElement | null;

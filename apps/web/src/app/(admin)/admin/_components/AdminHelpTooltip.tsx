@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 const TIP_W = 248;
@@ -63,16 +63,6 @@ export function AdminHelpTooltip({ label, description, className = '' }: { label
         </span>,
         document.body,
       )}
-    </span>
-  );
-}
-
-/** 옛 화면의 용어 + ⓘ (옮기는 동안만) */
-export function AdminTerm({ term, children, description, className = '' }: { term: string; children?: ReactNode; description?: string; className?: string }) {
-  return (
-    <span className={`inline-flex items-center gap-1 align-middle ${className}`}>
-      <span>{children ?? term}</span>
-      {description && <AdminHelpTooltip label={term} description={description} />}
     </span>
   );
 }

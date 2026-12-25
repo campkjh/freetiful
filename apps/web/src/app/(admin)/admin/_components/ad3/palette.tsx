@@ -13,6 +13,8 @@ import { SCREENS } from './nav';
 /* ─────────────────────────────────────────────────────────────
  * ⌘K 전체 찾기 — 화면 이름 · 회원 이름/번호 · 사회자 · 결제 를 한 칸에서.
  *  이미 있는 목록 API 의 search 만 쓴다(새 서버 길 없음). ↑↓ 옮기기 · Enter 열기 · Esc 닫기.
+ *  · 회원 목록 API 는 이름 · 이메일만 찾는다 → 번호(숫자 4자리부터)는 플래너 배정이 쓰는 계정 찾기 API 로.
+ *  · 다른 화면에서 openPalette('찾을 말') 로 열 수 있다.
  * ──────────────────────────────────────────────────────────── */
 
 type Hit = { key: string; group: string; href: string; title: ReactNode; sub?: ReactNode; right?: ReactNode; photo?: string | null; name?: string; plain?: boolean };
@@ -26,7 +28,10 @@ export function rememberScreen(href: string) {
 const PAY_STATUS: Record<string, string> = { completed: '입금 완료', waiting_for_deposit: '입금 대기', pending: '진행 중', failed: '실패', refunded: '환불', escrowed: '보관 중', settled: '정산 완료' };
 const squash = (s: string) => s.replace(/\s+/g, '').toLowerCase();
 
-export function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** 전체 찾기 열기 — 찾을 말을 미리 넣어 둘 수 있다 */
+export const openPalette = (q = '') => window.dispatchEvent(new CustomEvent('admin:palette', { detail: q }));
+
+export function Palette({ open, seed = '', onClose }: { open: boolean; seed?: string; onClose: () => void }) {
   const router = useRouter();
   const [alive, setAlive] = useState(false);
   const [on, setOn] = useState(false);
@@ -40,14 +45,14 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
 
   useEffect(() => {
     if (open) {
-      setQ(''); setHits([]); setCur(0); setBusy(false); setAlive(true);
+      setQ(seed); setHits([]); setCur(0); setBusy(false); setAlive(true);
       const raf = requestAnimationFrame(() => requestAnimationFrame(() => { setOn(true); input.current?.focus(); }));
       return () => cancelAnimationFrame(raf);
     }
     setOn(false);
     const t = window.setTimeout(() => setAlive(false), 220);
     return () => window.clearTimeout(t);
-  }, [open]);
+  }, [open, seed]);
 
   const screens = useMemo<Hit[]>(() => {
     const key = squash(q);
@@ -70,14 +75,17 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
     if (term.length < 2) { setHits([]); setBusy(false); return; }
     setBusy(true);
     const t = window.setTimeout(async () => {
-      const enc = encodeURIComponent(term);
+      // 번호처럼 생겼으면(숫자 · - · 빈칸만) 저장된 모양대로 숫자만 보낸다
+      const digits = /^[\d\s+-]+$/.test(term) ? term.replace(/\D/g, '') : '';
+      const isPhone = digits.length >= 4;
+      const enc = encodeURIComponent(isPhone ? digits : term);
       const [users, pros, pays] = await Promise.allSettled([
-        adminFetch('GET', `/api/v1/admin/users?page=1&limit=6&search=${enc}`),
+        isPhone ? adminFetch('GET', `/api/v1/admin/planner-sales/users?q=${enc}`) : adminFetch('GET', `/api/v1/admin/users?page=1&limit=6&search=${enc}`),
         adminFetch('GET', `/api/v1/admin/pros?page=1&limit=4&search=${enc}`),
         adminFetch('GET', `/api/v1/admin/payments?page=1&limit=5&search=${enc}`),
       ]);
       if (my !== seq.current) return;
-      const list = (r: PromiseSettledResult<any>) => (r.status === 'fulfilled' ? (r.value?.data || []) as any[] : []);
+      const list = (r: PromiseSettledResult<any>) => (r.status === 'fulfilled' ? (r.value?.data || (r.value?.users || []).slice(0, 6)) as any[] : []);
       setHits([
         ...list(users).map((u): Hit => ({ key: `u:${u.id}`, group: '회원', href: `/admin/users?open=${u.id}`, title: u.name || '이름 없음', sub: [formatPhone(u.phone), u.email].filter(Boolean).join(' · '), photo: u.profileImageUrl, name: u.name || '?' })),
         ...list(pros).map((p): Hit => ({ key: `p:${p.id}`, group: '사회자', href: `/admin/pros?open=${p.id}`, title: p.name || '이름 없음', sub: p.email, photo: p.image, name: p.name || '?' })),
@@ -141,7 +149,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
               </div>
             );
           })}
-          {!all.length && !busy && <div className="ad3-empty mini"><b>찾은 게 없어요</b><p>이름이나 전화번호 일부만 적어도 찾을 수 있어요</p></div>}
+          {!all.length && !busy && <div className="ad3-empty mini"><b>찾은 게 없어요</b><p>이름은 두 글자, 전화번호는 네 자리부터 찾아요</p></div>}
           {!all.length && busy && <div className="ad3-empty mini"><p>찾고 있어요</p></div>}
         </div>
         <div className="ad3-pal-foot"><span><kbd>↑↓</kbd>옮기기</span><span><kbd>Enter</kbd>열기</span><span><kbd>Esc</kbd>닫기</span></div>

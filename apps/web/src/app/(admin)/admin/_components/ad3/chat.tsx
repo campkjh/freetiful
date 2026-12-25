@@ -6,6 +6,7 @@
 import { Fragment } from 'react';
 import BubbleTail, { TAIL_CORNER_CLASS } from '@/components/chat/BubbleTail';
 import { Empty, Sk } from './bits';
+import { PhotoZoom } from './viewer';
 
 export type ChatMsg = { id: string; fromPro: boolean; type: string; content: string | null; fileName: string | null; createdAt: string };
 
@@ -54,10 +55,10 @@ export function ChatLog({ msgs, customer, pro }: { msgs: ChatMsg[] | null; custo
                 : <span className="face" aria-hidden="true" />)}
               <div className="w">
                 {photo ? (
-                  <a className="photo" href={m.content || ''} target="_blank" rel="noreferrer">
+                  <PhotoZoom className="photo" photos={[m.content || '']} name={mine ? pro : customer}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={m.content || ''} alt="보낸 사진" loading="lazy" />
-                  </a>
+                  </PhotoZoom>
                 ) : (
                   <div className={`t ${tail ? (mine ? TAIL_CORNER_CLASS.mine : TAIL_CORNER_CLASS.other) : ''}`}>
                     {m.type === 'text' ? m.content : <b>{KIND[m.type] || m.type}{m.fileName ? ` ${m.fileName}` : ''}</b>}

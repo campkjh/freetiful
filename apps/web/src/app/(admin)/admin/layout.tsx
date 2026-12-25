@@ -103,6 +103,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [badge, setBadge] = useState<Badge>({ todayUsers: 0, pendingPros: 0, wrHeld: 0 });
   const [drawer, setDrawer] = useState<'closed' | 'closing' | 'open'>('closed');
   const [palette, setPalette] = useState(false);
+  const [seed, setSeed] = useState('');
   // 운영 이슈 서랍(종) — 숫자 = 서랍을 마지막으로 닫은 뒤 새로 생긴 이슈
   const [issueOpen, setIssueOpen] = useState(false);
   const [issueCount, setIssueCount] = useState(0);
@@ -151,11 +152,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!checked || isLoginPage) return;
     const on = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((v) => !v); }
-      else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)) { e.preventDefault(); setPalette(true); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSeed(''); setPalette((v) => !v); }
+      else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)) { e.preventDefault(); setSeed(''); setPalette(true); }
     };
+    const ask = (e: Event) => { setSeed(String((e as CustomEvent).detail || '')); setPalette(true); };
     window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
+    window.addEventListener('admin:palette', ask);
+    return () => { window.removeEventListener('keydown', on); window.removeEventListener('admin:palette', ask); };
   }, [checked, isLoginPage]);
 
   // 메뉴 숫자 — 오늘 신규 / 승인 대기 사회자 / 웨딩런 자동 보류
@@ -216,7 +219,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const tools = (
     <>
-      <button type="button" className="ad3-ib" aria-label="전체 찾기" title="전체 찾기 ⌘K" onClick={() => setPalette(true)}><IcSearch size={18} /></button>
+      <button type="button" className="ad3-ib" aria-label="전체 찾기" title="전체 찾기 ⌘K" onClick={() => { setSeed(''); setPalette(true); }}><IcSearch size={18} /></button>
       <button type="button" className="ad3-ib" aria-label={`운영 이슈${issueCount ? ` 새 이슈 ${issueCount}건` : ''}`} title="운영 이슈" onClick={() => setIssueOpen(true)}>
         <IcBell size={19} />
         {issueCount > 0 && <span className="ad3-ib-n">{issueCount > 99 ? '99+' : issueCount}</span>}
@@ -297,7 +300,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
       <AdminIssuePanel open={issueOpen} onClose={closeIssues} onUnseen={setIssueCount} />
       <AdminDailyBriefing hidden={issueOpen || drawer === 'open' || palette} />
-      <Palette open={palette} onClose={closePalette} />
+      <Palette open={palette} seed={seed} onClose={closePalette} />
       <AdminDialogHost />
     </HeadContext.Provider>
   );

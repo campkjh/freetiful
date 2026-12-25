@@ -109,7 +109,7 @@ function Money({ data }: { data: MoneySummary }) {
 function Trend({ points, metric }: { points: DailyPoint[]; metric: Metric }) {
   const m = METRICS.find((x) => x.value === metric) || METRICS[0];
   const money = metric === 'revenue';
-  const bars: Bar[] = points.map((p) => ({ key: p.dateKey, label: p.date, tip: `${p.date} ${m.label}`, v: n0(p[metric]) }));
+  const bars: Bar[] = points.map((p, i) => ({ key: p.dateKey, label: i && !p.dateKey.endsWith('-01') ? String(Number(p.dateKey.slice(8))) : `${Number(p.dateKey.slice(5, 7))}.${Number(p.dateKey.slice(8))}`, tip: `${p.date} ${m.label}`, v: n0(p[metric]) }));
   const [hover, setHover] = useState<number | null>(null);
   const [tip, setTip] = useState<RevenueTooltipTarget | null>(null);
   const id = useId();
@@ -136,7 +136,7 @@ function Trend({ points, metric }: { points: DailyPoint[]; metric: Metric }) {
   const total = bars.reduce((a, b) => a + b.v, 0);
   return (
     <section className="ad3-block">
-      <h2 className="ad3-block-t">최근 14일 {m.label}<span className="n">합계 {num(total)}{m.unit}</span>{bars[active] && <span className="r ad3-c1">{bars[active].label} <b className="ad3-blue">{num(bars[active].v)}{m.unit}</b></span>}</h2>
+      <h2 className="ad3-block-t">최근 14일 {m.label}<span className="n">합계 {num(total)}{m.unit}</span>{bars[active] && <span className="r ad3-c1">{points[active].date} <b className="ad3-blue">{num(bars[active].v)}{m.unit}</b></span>}</h2>
       <Bars
         key={metric}
         bars={bars}

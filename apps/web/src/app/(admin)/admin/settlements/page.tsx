@@ -14,7 +14,7 @@ import { exportRowsToXls, fetchAllAdminRows, formatExportDate } from '../_compon
 import { useAdList, useOpenRow, useUrlState } from '../_components/ad3/hooks';
 import { PAY_SORTS, sortHead } from '../_components/ad3/paySort';
 import { Detail, Split } from '../_components/ad3/split';
-import { More, Table, type Col } from '../_components/ad3/table';
+import { More, Table, useCols } from '../_components/ad3/table';
 
 /* 정산 내역 — 기본은 '정산 대기'. 정산하기 → 사회자 알림 → 빌지(명세서) 창이 바로 뜬다(261005 사장). */
 
@@ -135,7 +135,7 @@ export default function AdminSettlementsPage() {
   // 환불된 결제는 정산하기 없음(서버도 막는다) · 취소된 줄은 되돌리기 없음
   const canSettle = (it: Row) => it.status === 'pending' && !refunded(it);
 
-  const cols: Col<Row>[] = [
+  const { cols, control: colControl } = useCols<Row>('settlements', [
     { key: 'who', head: '사회자 · 고객', sk: 'two', cell: (it) => <PartyCell pro={it.proProfile?.user?.name} customer={it.payment?.user?.name} phone={phoneOf(it)} sm={`정산액 ${won(it.netAmount)}`} /> },
     { key: 'event', head: '행사', w: '25%', p: 3, sk: 'two', sort: sortHead('event', sort, (v) => setUrl({ sort: v })), cell: (it) => <EventCell ev={eventOf(it)} /> },
     {
@@ -155,7 +155,7 @@ export default function AdminSettlementsPage() {
       cell: (it) => { const [label, tone] = statusOf(it.status); return <><Tag tone={tone}>{label}</Tag>{refunded(it) ? <span className="ad3-c2" style={{ color: 'var(--a-red)' }} title={refundLine(it)}>결제 환불됨</span> : it.settledAt && <span className="ad3-c2 ad3-num">{formatYmd(kstYmd(it.settledAt))}</span>}</>; },
     },
     {
-      key: 'act', w: 138, align: 'r', sk: 'tag',
+      key: 'act', name: '빌지 · 정산하기', w: 138, align: 'r', sk: 'tag',
       cell: (it) => (
         <span className="ad3-acts r">
           <Hb size="sm" tone="line" title="정산 명세서 · 카카오톡으로 이미지 보내기" onClick={() => setBill({ id: it.id, fresh: false })}>빌지</Hb>
@@ -164,7 +164,7 @@ export default function AdminSettlementsPage() {
         </span>
       ),
     },
-  ];
+  ]);
 
   const excel = async () => {
     const rows = await fetchAllAdminRows<Row>({
@@ -234,6 +234,7 @@ export default function AdminSettlementsPage() {
             </Ctl>
             <Ctl title="순서"><CtlRows label="순서" value={sort} options={PAY_SORTS} onChange={(v) => setUrl({ sort: v })} /></Ctl>
             <Ctl title="결제한 날"><CtlRange value={range} onChange={(r) => setUrl(r)} /></Ctl>
+            {colControl}
             <Ctl title="내려받기" help="지금 거르기 그대로 모두 받아요."><CtlExcel run={excel} /></Ctl>
           </>
         }

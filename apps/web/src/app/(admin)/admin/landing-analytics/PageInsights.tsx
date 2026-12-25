@@ -142,7 +142,7 @@ export default function PageInsights() {
   };
 
   const { cols, control: colControl } = useCols<Ranked>('page-insights', [
-    { key: 'page', head: '화면', sk: 'two', cell: (x) => <div className="ad3-pagecell"><span className={`no ${x.tier === 'main' ? 'top' : ''}`}>{x.rank || '—'}</span><Cell bold main={<>{pageMeta(x.path).name} <Tag sm tone={TIER[x.tier][1]}>{TIER[x.tier][0]}</Tag></>} sub={pageMeta(x.path).known ? pageMeta(x.path).desc : '아직 이름을 붙이지 않은 화면이에요'} sm={`${num(x.visitors)}명 · 평균 ${x.timed ? dur(x.avgMs) : '—'}`} /></div> },
+    { key: 'page', head: '화면', sk: 'two', cell: (x) => <div className="ad3-pagecell"><span className={`no ${x.tier === 'main' ? 'top' : ''}`}>{x.rank || '—'}</span><div><p className="t"><b>{pageMeta(x.path).name}</b><Tag sm tone={TIER[x.tier][1]}>{TIER[x.tier][0]}</Tag></p><p className="ad3-c2">{pageMeta(x.path).known ? pageMeta(x.path).desc : '아직 이름을 붙이지 않은 화면이에요'}</p><p className="u">{displayUrl(x.path)}</p><div className="ad3-only"><p className="ad3-c2">{num(x.visitors)}명 · 평균 {x.timed ? dur(x.avgMs) : '—'}</p></div></div></div> },
     { key: 'visitors', head: '방문자', w: 150, p: 2, align: 'r', help: '같은 기기는 기간 안에 여러 번 와도 1명이에요.', cell: (x) => (x.tier === 'none' ? '—' : <><Cell bold main={<span className="ad3-num">{num(x.visitors)}명</span>} sub={<>{pct(x.share)} <Trend cur={x.visitors} prev={x.prevVisitors} /></>} /><span className="ad3-minibar"><i style={{ width: `${(x.visitors / max) * 100}%` }} /></span></>) },
     { key: 'views', head: '페이지뷰', w: 104, p: 4, align: 'r', cell: (x) => (x.visitors ? <Cell main={<span className="ad3-num">{num(x.views)}회</span>} sub={`1명이 ${(x.views / x.visitors).toFixed(1)}회`} /> : '—') },
     { key: 'stay', head: '평균 체류', w: 110, p: 3, align: 'r', help: '화면이 실제로 보이던 시간이에요. 다른 앱이나 탭으로 가면 멈추고, 30분까지만 세요.', cell: (x) => (x.timed ? <Cell main={dur(x.avgMs)} sub={`중간값 ${dur(x.medianMs)}`} /> : '—') },
@@ -209,7 +209,7 @@ export default function PageInsights() {
         items={[
           { key: 'v', label: `${period} 방문자`, value: t ? t.visitors : null, unit: '명', sub: t && (d?.prev ? <>앞 기간보다 <Trend cur={t.visitors} prev={d.prev.visitors} /></> : d?.since ? `${md(kst(d.since).slice(0, 10))}부터 기록` : undefined), help: '같은 기기는 기간 안에 여러 번 와도 1명이에요.' },
           { key: 'p', label: '페이지뷰', value: t ? t.views : null, unit: '회', sub: t?.visitors ? `1명이 ${(t.views / t.visitors).toFixed(1)}페이지` : undefined },
-          { key: 's', label: '평균 체류시간', value: t ? Math.round(t.avgMs / 1000) : null, unit: '초', tone: 'blue', sub: t && t.avgMs > 0 ? <>{t.avgMs >= 60000 ? `${dur(t.avgMs)} ` : ''}{d?.prev?.avgMs ? <>앞 기간보다 <Trend cur={t.avgMs} prev={d.prev.avgMs} /></> : null}</> : undefined, help: '화면이 실제로 보이던 시간이에요.' },
+          { key: 's', label: '평균 체류시간', value: t ? Math.round(t.avgMs / 1000) : null, unit: '초', tone: 'blue', sub: t && t.avgMs > 0 ? <>{t.avgMs >= 60000 ? `${dur(t.avgMs)}${d?.prev?.avgMs ? ' · ' : ''}` : ''}{d?.prev?.avgMs ? <>앞 기간보다 <Trend cur={t.avgMs} prev={d.prev.avgMs} /></> : null}</> : undefined, help: '화면이 실제로 보이던 시간이에요.' },
           { key: 'b', label: '바로 나감', value: t?.sessions ? Math.round(t.bounceRate * 100) : null, unit: '%', help: '첫 화면만 보고 나간 비율이에요.' },
           { key: 'a', label: '앱에서 본 비율', value: t?.views ? Math.round((t.app / t.views) * 100) : null, unit: '%', help: '아이폰 · 안드로이드 앱으로 본 비율이에요.' },
           { key: 'm', label: '모바일 비율', value: t?.views ? Math.round((t.mobile / t.views) * 100) : null, unit: '%', sub: t?.views ? `PC ${100 - Math.round((t.mobile / t.views) * 100)}%` : undefined },

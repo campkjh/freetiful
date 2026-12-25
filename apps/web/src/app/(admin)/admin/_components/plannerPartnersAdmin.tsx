@@ -17,7 +17,7 @@ import { tierOf } from '@/lib/api/sales.api';
 import { adminFetch } from './adminFetch';
 import { adminConfirm } from './adminDialog';
 import { formatPhone, formatYmd, kstYmd } from './adminEvent';
-import { copyText, Empty, ErrorNote, failText, Field, Foot, Hb, Info, Input, Modal, num, Sec, Select, Sk, Stats, Switch, Tag, Tel, won } from './ad3/bits';
+import { copyText, Empty, ErrorNote, failText, Field, Foot, Hb, Info, Input, Modal, num, ro, Sec, Select, Sk, Stats, Switch, Tag, Tel, won } from './ad3/bits';
 import { Ctl, CtlBox, CtlRows, CtlSearch, CtlSwitch, CtlWide } from './ad3/controls';
 import { AdminHeadActions, useLeaveGuard, useSaveKey } from './ad3/head';
 import { useAdOne, useUrlState } from './ad3/hooks';
@@ -356,7 +356,7 @@ function PlannerAddModal({ open, partner, onClose, onAssign }: { open: boolean; 
   useEffect(() => { if (open) setQ(''); }, [open]);
   const { data, loading } = useAdOne<FoundUser[]>(open && q.length >= 2 ? q : null, async (term) => (await adminFetch('GET', `${API}/users?q=${encodeURIComponent(term)}`, undefined, { cache: false })).users);
   const pick = async (u: FoundUser) => {
-    if (u.salesPlanner && !(await adminConfirm({ title: `${u.name}님은 이미 플래너예요`, description: `${partner.name}(으)로 옮길까요? 그동안 쓴 견적서와 판매 기록은 원래 업체에 그대로 남아요.`, confirmText: '옮기기' }))) return;
+    if (u.salesPlanner && !(await adminConfirm({ title: `${u.name}님은 이미 플래너예요`, description: `${ro(partner.name)} 옮길까요? 그동안 쓴 견적서와 판매 기록은 원래 업체에 그대로 남아요.`, confirmText: '옮기기' }))) return;
     await onAssign(u);
   };
   return (

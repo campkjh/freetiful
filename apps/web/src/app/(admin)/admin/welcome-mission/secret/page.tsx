@@ -14,6 +14,7 @@ import { Ctl, CtlRows, CtlSearch } from '../../_components/ad3/controls';
 import { useAdList, useAdView, useOpenRow, useUrlState } from '../../_components/ad3/hooks';
 import { Detail, Split } from '../../_components/ad3/split';
 import { Table, useCols, type Col } from '../../_components/ad3/table';
+import { PhotoZoom } from '../../_components/ad3/viewer';
 
 type Status = 'entered' | 'won' | 'rejected';
 interface Entry {
@@ -116,7 +117,7 @@ export default function SecretMissionAdminPage() {
           {(c.thumbUrl || c.imageUrl) && (
             <Sec title="보낸 사진">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <a href={c.imageUrl || c.thumbUrl || ''} target="_blank" rel="noreferrer"><img src={c.thumbUrl || c.imageUrl || ''} alt="보낸 사진" style={{ width: '100%', borderRadius: 16 }} /></a>
+              <PhotoZoom photos={[c.imageUrl || c.thumbUrl || '']} name={`@${c.instagramId}`} className="wide"><img src={c.thumbUrl || c.imageUrl || ''} alt="보낸 사진" /></PhotoZoom>
             </Sec>
           )}
           <Sec title="응모한 회원" right={c.user && <Link className="ad3-hb sm" href={`/admin/users?open=${c.user.id}`}>회원 보기</Link>}>

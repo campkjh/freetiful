@@ -8,14 +8,15 @@ import { adminFetch, clearAdminFetchCache } from '../../_components/adminFetch';
 import { adminConfirm } from '../../_components/adminDialog';
 import { formatKstDateTime } from '../../_components/adminEvent';
 import { PlannerAssignPanel } from '../../_components/plannerPartnersAdmin';
-import { Area, Avatar, copyText, DetailSkeleton, ErrorNote, failText, Field, Hb, Info, Input, PopMenu, Sec, Stats, Switch, Tag } from '../../_components/ad3/bits';
+import { Area, copyText, DetailSkeleton, ErrorNote, failText, Field, Hb, Info, Input, PopMenu, Sec, Stats, Switch, Tag } from '../../_components/ad3/bits';
 import { Ctl, CtlBox, CtlChecks, CtlRows, CtlSwitch } from '../../_components/ad3/controls';
 import { AdminHeadActions, useAdminCrumb, useLeaveGuard, useSaveKey } from '../../_components/ad3/head';
 import { useAdOne } from '../../_components/ad3/hooks';
 import { IcMore } from '../../_components/ad3/icons';
-import { proStatus, providerName, roleName, ROLES } from '../../_components/ad3/people';
+import { phoneDigits, proStatus, providerName, roleName, ROLES, typePhone } from '../../_components/ad3/people';
 import { EditSplit } from '../../_components/ad3/phone';
 import { Relations, type RelData } from '../../_components/ad3/relations';
+import { FaceZoom } from '../../_components/ad3/viewer';
 
 /* 회원 상세 — 왼쪽에서 이름·권한·알림을 고치고, 오른쪽에서 이어진 기록을 본다.
  * 저장은 바뀐 값만 보낸다 — 서버는 권한 '사회자'가 오면 프로필을 승인 상태로 돌려놓기 때문에(ensureApprovedProProfile),
@@ -49,7 +50,7 @@ const NOTI = [
 
 type Form = { name: string; email: string; phone: string; role: string; profileImageUrl: string; isActive: boolean; isBanned: boolean; banReason: string; referralCode: string; noti: string[] };
 const formOf = (u: Payload['user']): Form => ({
-  name: u.name || '', email: u.email || '', phone: u.phone || '', role: u.role === 'user' ? 'general' : u.role || 'general', profileImageUrl: u.profileImageUrl || '',
+  name: u.name || '', email: u.email || '', phone: typePhone(u.phone || ''), role: u.role === 'user' ? 'general' : u.role || 'general', profileImageUrl: u.profileImageUrl || '',
   isActive: !!u.isActive, isBanned: !!u.isBanned, banReason: u.banReason || '', referralCode: u.referralCode || '',
   noti: NOTI.map(([k]) => k).filter((k) => u.notificationSettings?.[k]),
 });
@@ -79,6 +80,7 @@ export default function AdminUserDetailPage() {
     if (badEmail) { toast.error('이메일을 다시 확인해 주세요'); return; }
     const body: Record<string, unknown> = {};
     for (const k of ['name', 'email', 'phone', 'role', 'profileImageUrl', 'isActive', 'isBanned', 'banReason', 'referralCode'] as const) if (form[k] !== saved[k]) body[k] = typeof form[k] === 'string' ? (form[k] as string).trim() : form[k];
+    if ('phone' in body) body.phone = phoneDigits(form.phone);
     if (JSON.stringify(form.noti) !== JSON.stringify(saved.noti)) body.notificationSettings = Object.fromEntries(NOTI.map(([k]) => [k, form.noti.includes(k)]));
     if (body.role === 'pro' && !(await adminConfirm({ title: '사회자로 바꿀까요?', description: '사회자 프로필이 없으면 승인된 프로필이 저절로 만들어져요.', confirmText: '바꾸기' }))) return;
     if (body.role === 'admin' && !(await adminConfirm({ title: '관리자로 바꿀까요?', description: '모든 관리자 화면을 쓸 수 있게 돼요.', confirmText: '바꾸기' }))) return;
@@ -88,7 +90,7 @@ export default function AdminUserDetailPage() {
       clearAdminFetchCache();
       toast.success('저장했어요');
     } catch (e) {
-      toast.error(failText(e, '저장하지 못했어요'));
+      toast.error(failText(e, 'phone' in body || 'email' in body ? '저장하지 못했어요. 같은 번호나 이메일을 쓰는 회원이 있는지 봐 주세요' : '저장하지 못했어요'), { duration: 7000 });
     } finally {
       setBusy(false);
     }
@@ -138,7 +140,7 @@ export default function AdminUserDetailPage() {
               <CtlBox>
                 <Field label="이름"><Input value={form.name} maxLength={40} onChange={(e) => edit({ name: e.target.value })} /></Field>
                 <Field label="이메일"><Input type="email" value={form.email} bad={badEmail} onChange={(e) => edit({ email: e.target.value })} /></Field>
-                <Field label="연락처"><Input type="tel" inputMode="tel" value={form.phone} onChange={(e) => edit({ phone: e.target.value })} /></Field>
+                <Field label="연락처"><Input type="tel" inputMode="tel" value={form.phone} placeholder="010-0000-0000" onChange={(e) => edit({ phone: typePhone(e.target.value) })} /></Field>
                 <Field label="프로필 사진 주소"><Input value={form.profileImageUrl} placeholder="https://" onChange={(e) => edit({ profileImageUrl: e.target.value })} /></Field>
                 <Field label="추천 코드"><Input value={form.referralCode} onChange={(e) => edit({ referralCode: e.target.value })} /></Field>
               </CtlBox>
@@ -162,7 +164,7 @@ export default function AdminUserDetailPage() {
             {!user || !form ? (error ? null : <DetailSkeleton />) : (
               <>
                 <div className="ad3-hero">
-                  <Avatar src={form.profileImageUrl} name={form.name} size="lg" />
+                  <FaceZoom src={form.profileImageUrl} name={form.name} />
                   <div>
                     <p className="ad3-hero-t">{name}</p>
                     <p className="ad3-hero-s">{form.email || '이메일 없음'}</p>
@@ -189,7 +191,7 @@ export default function AdminUserDetailPage() {
                 {user.proProfile && (
                   <Sec title="사회자 프로필" right={<span className="ad3-acts"><Link className="ad3-hb blue sm" href={`/admin/pros/${user.proProfile.id}/edit`}>사회자 고치기</Link><a className="ad3-hb sm" href={`/pros/${user.proProfile.id}`} target="_blank" rel="noreferrer">공개 페이지</a></span>}>
                     <div className="ad3-line">
-                      <Avatar src={user.proProfile.images?.[0]?.imageUrl || user.profileImageUrl} name={user.name} size="lg" />
+                      <FaceZoom src={user.proProfile.images?.[0]?.imageUrl || user.profileImageUrl} name={user.name} />
                       <div>
                         <span className="ad3-c1"><Tag sm tone={proStatus(user.proProfile.status)[1]}>{proStatus(user.proProfile.status)[0]}</Tag> 리뷰 {user.proProfile._count?.reviews || 0} · 견적 {user.proProfile._count?.quotations || 0} · 채팅 {user.proProfile._count?.chatRooms || 0}</span>
                         <span className="ad3-c2 wrap2">{user.proProfile.shortIntro || '한 줄 소개가 없어요'}</span>

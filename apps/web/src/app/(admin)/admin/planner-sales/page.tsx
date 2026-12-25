@@ -394,7 +394,7 @@ function PaidModal({ o, open, busy, onClose, onSubmit }: { o: Order | null; open
       sub="현장이나 계좌로 받은 결제만 확인해 주세요. 결제 링크로 낸 건 저절로 바뀌어요"
       foot={<Foot><button type="button" disabled={busy} onClick={onClose}>닫기</button><button type="button" className="main" disabled={busy || n < 10000} onClick={() => void submit()}>{busy ? '확인하는 중' : '결제 확인'}</button></Foot>}
     >
-      <div style={{ display: 'grid', gap: 14 }}>
+      <div className="ad3-form">
         <Field label="받은 금액"><Input unit="원" inputMode="numeric" data-autofocus="" value={comma(f.amount)} onChange={(e) => setF({ ...f, amount: digits(e.target.value) })} /></Field>
         <Field label="받은 날"><Input type="date" value={f.date} max={today} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         <Field label="결제 수단" as="div"><Select value={f.method} ariaLabel="결제 수단" options={['법인계좌 입금', '현장 결제', '기타'].map((v) => ({ value: v, label: v }))} onChange={(v) => setF({ ...f, method: v })} /></Field>
@@ -430,7 +430,7 @@ function RefundModal({ o, open, busy, onClose, onSubmit }: { o: Order | null; op
       sub={o?.tossPaid ? '토스 결제가 바로 취소돼요' : '토스 밖 결제라 기록만 남아요'}
       foot={<Foot><button type="button" disabled={busy} onClick={onClose}>닫기</button><button type="button" className="main" disabled={busy || !ready} onClick={() => void submit()}>{busy ? '환불하는 중' : '환불하기'}</button></Foot>}
     >
-      <div style={{ display: 'grid', gap: 14 }}>
+      <div className="ad3-form">
         <Field label="환불할 금액" count={`${won(left)}까지`}><Input unit="원" inputMode="numeric" bad={n > left} value={comma(amount)} onChange={(e) => setAmount(digits(e.target.value))} /></Field>
         <Field label="환불하는 까닭" required><Area minRows={2} maxLength={200} value={reason} data-autofocus="" placeholder="예) 예식 날짜가 바뀌었어요" onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
