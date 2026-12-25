@@ -11,13 +11,15 @@ struct CareersScreen: View {
     @State private var picked: CareersRole?
     /// 창 높이 — 자판이 올라와도 그대로
     @State private var tall: CGFloat = 760
+    /// 상태 표시줄 높이 — 첫 화면은 그 밑까지 깔리므로 글이 머리줄에 닿지 않게 뺀다
+    @State private var roof: CGFloat = 0
     @State private var tops = Tops()
     private final class Tops { var y: [Spot: CGFloat] = [:] }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                CareersHero(tall: tall, go: go)
+                CareersHero(tall: tall, roof: roof, go: go)
                 section(.culture, .white) { CareersValues() }
                 section(.positions, .ftFillSoft) { CareersPositions { role in picked = role; go(.apply) } }
                 section(.benefits, .white) { CareersBenefits() }
@@ -32,6 +34,7 @@ struct CareersScreen: View {
         .ignoresSafeArea(.container, edges: .top)
         .overlay(alignment: .top) { CareersHeader(small: small, go: go) }
         .background {
+            Color.white.onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { roof = $0 }
             Color.white.ignoresSafeArea().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
         }
         .onChange(of: screen?.scrollToTop) { withAnimation(.ftOut(0.6)) { position.scrollTo(edge: .top) } }
@@ -93,7 +96,7 @@ private struct CareersHeader: View {
             } label: {
                 HStack(spacing: 6) {
                     FTIcon("lu-Globe", 15, .ftInk2)
-                    Text(language.now.short).ft(12, .bold, .ftInk2)
+                    Text(language.now.short).ft(12, .bold, .ftInk2).fixedSize()
                 }
                 .padding(.horizontal, 12).frame(height: 42).contentShape(.rect)
             }
@@ -121,6 +124,7 @@ private struct CareersHeader: View {
 
 private struct CareersHero: View {
     let tall: CGFloat
+    let roof: CGFloat
     let go: (CareersScreen.Spot) -> Void
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -143,7 +147,7 @@ private struct CareersHero: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 24)
-        .padding(.top, 60)
+        .padding(.top, roof + 72).padding(.bottom, 88)
         .frame(maxWidth: .infinity)
         .frame(minHeight: max(560, tall))
         .overlay(alignment: .bottom) {
