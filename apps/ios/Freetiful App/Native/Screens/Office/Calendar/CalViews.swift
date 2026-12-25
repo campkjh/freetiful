@@ -24,6 +24,7 @@ private struct CalStrip<Page: View>: View {
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $at)
         .scrollIndicators(.hidden)
+        .clipped()   // 옆 장이 듀오 기둥 밑으로 비치지 않게
         .onChange(of: at) { _, next in if let next, next != index { FTHaptic.select(); turn(next) } }
         .onChange(of: index) { old, next in
             guard next != at else { return }
@@ -112,9 +113,9 @@ private struct CalHours<Blocks: View>: View {
                 VStack(spacing: 0) {
                     ForEach(0..<24, id: \.self) { h in
                         ZStack(alignment: .topLeading) {
-                            Color(ft: 0xF0F1F3).frame(height: 1).padding(.leading, 52)
+                            Color(ft: 0xF0F1F3).frame(height: 1).padding(.leading, columns ?? 52)
                             Text(h == 0 ? "" : h < 12 ? "오전 \(h)시" : h == 12 ? "오후 12시" : "오후 \(h - 12)시")
-                                .ft(10, .regular, .ftHint, ls: -0.3).lineLimit(1).fixedSize().frame(width: 44, alignment: .trailing).offset(x: 2, y: -6)
+                                .ft(10, .regular, .ftHint, ls: -0.3).lineLimit(1).fixedSize().frame(width: columns.map { $0 - 4 } ?? 46, alignment: .trailing).offset(y: -6)
                         }
                         .frame(height: hour, alignment: .top)
                     }
@@ -294,7 +295,8 @@ struct CalListView: View {
                     LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
                         ForEach(days, id: \.day) { g in
                             Section {
-                                ForEach(Array(g.list.enumerated()), id: \.element.id) { i, it in CalRow(item: it, index: i, open: open, toggle: toggle) }
+                                // 여러 날 이어지는 일정은 날마다 나오므로 날까지 붙여 구분한다
+                                ForEach(g.list.enumerated().map { (key: "\(g.day.n)-\($1.id)", i: $0, item: $1) }, id: \.key) { CalRow(item: $0.item, index: $0.i, open: open, toggle: toggle) }
                             } header: { head(g.day) }
                             .id(g.day)
                         }

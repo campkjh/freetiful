@@ -13,13 +13,17 @@ struct CalForm: View {
     @State private var place: String
     @State private var more: Bool
 
+    /// 열 때의 종일 · 시작 · 끝(고쳤는지 견줄 때)
+    private let first: (allDay: Bool, from: String, to: String)
+
     init(_ e: OfficeEvent, done: @escaping (Act) -> Void) {
         origin = e; self.done = done
         let start = e.startTime ?? "09:00"
+        first = (!e.isTodo && e.startTime == nil, start, e.endTime ?? CalTime.hm(min(CalTime.min(start) + 60, 23 * 60 + 55)))
         _e = State(initialValue: e)
-        _allDay = State(initialValue: !e.isTodo && e.startTime == nil)
-        _from = State(initialValue: start)
-        _to = State(initialValue: e.endTime ?? CalTime.hm(min(CalTime.min(start) + 60, 23 * 60 + 55)))
+        _allDay = State(initialValue: first.allDay)
+        _from = State(initialValue: first.from)
+        _to = State(initialValue: first.to)
         _place = State(initialValue: e.location ?? "")
         _more = State(initialValue: !e.id.isEmpty && (e.approximate || e.rule != .none))
     }
@@ -28,6 +32,7 @@ struct CalForm: View {
     private var what: String { origin.isTodo ? "할 일" : "일정" }
     /// 같은 날 끝이 시작보다 앞
     private var timeBad: Bool { !allDay && e.start == e.end && to < from }
+    private var touched: Bool { e != origin || place != (origin.location ?? "") || (allDay, from, to) != first }
     private var ready: Bool { !e.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (e.isTodo || (e.end >= e.start && !timeBad)) }
 
     var body: some View {
@@ -41,7 +46,7 @@ struct CalForm: View {
             }
         }
         // 쓰던 것이 있을 때 쓸어내려 잃지 않게
-        .interactiveDismissDisabled(e != origin || place != (origin.location ?? ""))
+        .interactiveDismissDisabled(touched)
     }
 
     private func save() {

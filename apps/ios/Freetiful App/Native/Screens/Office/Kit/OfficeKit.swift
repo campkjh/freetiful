@@ -155,9 +155,13 @@ struct OfNotReady: View {
 struct OfficeChipBar: View {
     var body: some View {
         let office = ChatOffice.shared
-        ChatSectionChips(items: office.items(chatUnread: ChatStore.shared.rooms.reduce(0) { $0 + $1.unread }),
-                         selection: Binding { office.section } set: { office.pick($0) })
-            .padding(.top, 8).padding(.bottom, 2)
+        ScrollViewReader { reader in
+            ChatSectionChips(items: office.items(chatUnread: ChatStore.shared.rooms.reduce(0) { $0 + $1.unread }),
+                             selection: Binding { office.section } set: { office.pick($0) })
+                // 폭이 좁으면 고른 칩이 화면 밖으로 잘린다 — 다 보이게 살짝 민다
+                .onAppear { DispatchQueue.main.async { withAnimation(.ftSnappy) { reader.scrollTo(office.section.rawValue, anchor: UnitPoint(x: 0.92, y: 0.5)) } } }
+        }
+        .padding(.top, 8).padding(.bottom, 2)
     }
 }
 

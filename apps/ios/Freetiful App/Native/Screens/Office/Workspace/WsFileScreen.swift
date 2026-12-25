@@ -31,7 +31,7 @@ struct WsFileScreen: View {
                     if table { tools(sheet).padding(.horizontal, 16).padding(.top, 12); grid(sheet) } else { cards(sheet) }
                 } else { waiting }
             }
-            .onChange(of: model.view == nil, initial: true) { _, empty in if !empty { arrive(reader) } }
+            .onChange(of: model.view == nil ? 0 : model.fresh ? 2 : 1, initial: true) { arrive(reader) }
             .onChange(of: model.tab) { reader.scrollTo("top", anchor: .top) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -156,20 +156,28 @@ struct WsFileScreen: View {
 
     /// 가리킨 줄로 가서 고치기 창을 연다(한 번만)
     private func arrive(_ reader: ScrollViewProxy) {
-        guard let focus, !found, let sheet = model.sheet else { return }
+        guard let focus, !found, model.view != nil else { return }
+        guard let row = target else {
+            // 보관해 둔 내용에 없으면 새로 읽은 다음에 다시 본다
+            if model.fresh { found = true; lost() }
+            return
+        }
         found = true
-        guard sheet.name == focus.sheet, let row = sheet.rows.first(where: { $0.r == focus.r }) else { ofToast("그 줄을 찾지 못했어요 — 줄이 옮겨졌을 수 있어요"); return }
         // 끝난 줄을 숨겨 두었어도 가리킨 줄은 보인다
         if !model.rows.contains(where: { $0.r == row.r }) { model.showDone = true }
         Task {
             try? await Task.sleep(for: .milliseconds(60))
             reader.scrollTo(row.r, anchor: .center)
-            // 화면이 다 밀려 들어온 다음에 창을 올린다
-            try? await Task.sleep(for: .milliseconds(380))
             model.shine(row.r)
-            edit(model.sheet?.rows.first { $0.r == row.r } ?? row, sheet)
+            // 화면이 다 밀려 들어오고 새로 읽은 다음에 창을 올린다(답이 늦으면 보관해 둔 내용으로)
+            for _ in 0..<50 where screen?.isVisible == false || !model.fresh { try? await Task.sleep(for: .milliseconds(50)) }
+            try? await Task.sleep(for: .milliseconds(140))
+            guard let sheet = model.sheet, sheet.name == focus.sheet else { return }
+            if let now = target { edit(now, sheet) } else { lost() }
         }
     }
+    private var target: WsRow? { model.sheet.flatMap { s in s.name == focus?.sheet ? s.rows.first { $0.r == focus?.r } : nil } }
+    private func lost() { ofToast("그 줄을 찾지 못했어요 — 줄이 옮겨졌을 수 있어요") }
     private func edit(_ row: WsRow, _ sheet: WsSheet, at col: Int? = nil) {
         guard screen?.isVisible != false, let file = model.view?.file else { return }
         let home = back && row.r == focus?.r && sheet.name == focus?.sheet

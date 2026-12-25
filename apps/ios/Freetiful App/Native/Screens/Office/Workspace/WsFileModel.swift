@@ -11,6 +11,8 @@ final class WsFileModel {
     let id: String
     private(set) var view: WsFileView?
     private(set) var error: String?
+    /// 이번에 새로 읽었는지(아니면 앞서 보관해 둔 내용이다)
+    private(set) var fresh = false
     /// 찾기 · 상태 · 끝난 줄 거르기를 거친 줄
     private(set) var rows: [WsRow] = []
     private(set) var doneCount = 0
@@ -20,12 +22,15 @@ final class WsFileModel {
     var showDone = FTStore.string("office.ws.done") != "0" { didSet { FTStore.set("office.ws.done", showDone ? "1" : "0"); filter() } }
     /// 방금 고쳤거나 찾아온 줄 — 테두리가 잠깐 빛난다
     private(set) var flash: Int?
+    /// 주소가 가리킨 탭 — 보관본에 아직 없으면 새로 읽은 다음에 고른다
+    @ObservationIgnored private var want: String?
     @ObservationIgnored private var poll: Task<Void, Never>?
     @ObservationIgnored private var glow: Task<Void, Never>?
 
     init(_ id: String, tab: String?) {
         self.id = id
         self.tab = tab
+        want = tab
         let user = FTSession.shared.user?.id ?? ""
         if Self.kept.user != user { Self.kept = (user, [:]) }
         if let old = Self.kept.files[id] { set(old) }
@@ -46,6 +51,8 @@ final class WsFileModel {
         error = nil
         let next = WsFileView(j)
         if tries == 0 || view == nil || view?.file.fetched != next.file.fetched { withAnimation(view == nil ? .ftOut(0.3) : nil) { set(next) } }
+        want = nil
+        fresh = true
         guard next.checking, tries < 6 else { return }
         poll = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
@@ -58,7 +65,7 @@ final class WsFileModel {
     private func set(_ next: WsFileView) {
         view = next
         Self.kept.files[id] = next
-        if !next.sheets.contains(where: { $0.name == tab }) { tab = next.sheets.first?.name }
+        if let want, next.sheets.contains(where: { $0.name == want }) { tab = want } else if !next.sheets.contains(where: { $0.name == tab }) { tab = next.sheets.first?.name }
         filter()
     }
     private func filter() {
