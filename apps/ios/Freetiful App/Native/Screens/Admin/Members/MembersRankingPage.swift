@@ -101,6 +101,8 @@ struct MbRankingPage: View {
         }
         .environment(\.editMode, .constant(.active))
         .listStyle(.insetGrouped).scrollContentBackground(.hidden).contentMargins(.top, 6, for: .scrollContent)
+        // 오른쪽 막대 자리에 닿으면 시스템이 여백을 잘못 재 모서리가 잘린다 → 1만큼 떼어 둔다
+        .contentMargins(.horizontal, FT.gutter, for: .scrollContent).padding(.trailing, 1)
         .scrollDismissesKeyboard(.immediately)
         .refreshable { if !dirty { await load() } }
     }
@@ -151,10 +153,10 @@ struct MbRankingPage: View {
                     .frame(height: 48).ftGlass(Capsule(), interactive: true)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                FTButton("순서 저장", loading: busy, enabled: dirty) { Task { await save() } }
+                if dirty { FTButton("순서 저장", loading: busy) { Task { await save() } }.transition(.move(edge: .bottom).combined(with: .opacity)) }
             }
             .padding(.horizontal, FT.gutter).padding(.bottom, 8)
-            .animation(.ftSpring, value: mark == nil)
+            .animation(.ftSpring, value: mark == nil).animation(.ftSpring, value: dirty)
         }
     }
     private func step(_ name: String, _ symbol: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {

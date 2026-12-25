@@ -160,7 +160,7 @@ struct UsersPage: View {
                     MbSwipeAction("대화", "bubble.left") { nav.push("/admin/chat-connections?q=\(FTRoutes.escape(u.name ?? ""))") },
                     MbSwipeAction("보관", "archivebox", strong: true) { Task { await users.archive(u) } },
                 ])
-                .contextMenu { MbUserMenu(user: u, users: users) }
+                .contextMenu { MbUserMenu(user: u, users: users) } preview: { MbUserRow(user: u).padding(16).frame(width: 340, alignment: .leading).background(Color.white) }
         } detail: { id in UserDetail(id: id, users: users) }
     }
 

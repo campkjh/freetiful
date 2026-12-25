@@ -68,9 +68,16 @@ private struct MbProEditPage: View {
         }
         .pickerStyle(.segmented).frame(maxWidth: 520).padding(.horizontal, FT.gutter)
     }
-    private var tools: some View { MbEditorTools(model: edit.editor).padding(.bottom, edit.editor.focused || wide ? 10 : 0) }
+    private var tools: some View { MbEditorTools(model: edit.editor).padding(.bottom, edit.editor.focused || wide || !edit.dirty ? 10 : 0) }
+    /// 고친 것이 있을 때만 올라온다
     private var saveBar: some View {
-        FTButton("저장하기", loading: edit.busy, enabled: edit.dirty && edit.sending == nil) { ftHideKeyboard(); Task { await edit.save() } }
+        ZStack {
+            if edit.dirty || edit.busy { saveButton.transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.ftSpring, value: edit.dirty || edit.busy)
+    }
+    private var saveButton: some View {
+        FTButton("저장하기", loading: edit.busy, enabled: edit.sending == nil) { ftHideKeyboard(); Task { await edit.save() } }
             .frame(maxWidth: 640).frame(maxWidth: .infinity)
             .padding(.horizontal, FT.gutter).padding(.top, 14).padding(.bottom, 10)
             .background { LinearGradient(stops: [.init(color: base.opacity(0), location: 0), .init(color: base, location: 0.2)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: [.bottom, .horizontal]) }

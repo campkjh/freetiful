@@ -41,7 +41,13 @@ struct MbPhotoGrid: View {
         .buttonStyle(FTPress())
         .contentShape(.dragPreview, shape)
         .opacity(held == src ? 0.35 : 1)
-        .onDrag { held = src; FTHaptic.press(); return NSItemProvider(object: src as NSString) }
+        .onDrag {
+            held = src
+            FTHaptic.press()
+            let bag = Carried(object: src as NSString)
+            bag.ended = { withAnimation(.easeOut(duration: 0.15)) { held = nil } }
+            return bag
+        }
         .onDrop(of: [.text], delegate: Move(src: src, held: $held) { from in
             guard let to = form.photos.firstIndex(of: src) else { return }
             FTHaptic.select()
@@ -59,6 +65,11 @@ struct MbPhotoGrid: View {
         .transition(.scale(scale: 0.9).combined(with: .opacity))
     }
 
+    /// 칸 밖에 놓거나 끌기가 취소돼도 흐린 채로 남지 않게 — 짐이 버려질 때 끝난 것으로 본다
+    private final class Carried: NSItemProvider, @unchecked Sendable {
+        var ended: (() -> Void)?
+        deinit { if let ended { DispatchQueue.main.async(execute: ended) } }
+    }
     /// 끌고 지나가는 칸으로 바로 옮긴다
     private struct Move: DropDelegate {
         let src: String
@@ -138,6 +149,8 @@ private struct MbYouTubeSheet: View {
         init?(_ j: J) { guard let id = j.id.text else { return nil }; self.id = id; title = j.title.str; desc = j.description.str; thumb = j.thumbnail.str } }
     let edit: MbProEdit
     @State private var query = ""
+    /// 마지막으로 찾은 말
+    @State private var asked = ""
     @State private var channels: [Item]?
     @State private var channel: Item?
     @State private var clips: [Item]?
@@ -162,8 +175,10 @@ private struct MbYouTubeSheet: View {
                 .transition(.opacity)
             }
         } footer: { FTButton("다 골랐어요") { dismiss() } }
+        // 치고 잠깐 쉬면 찾는다
+        .task(id: query) { try? await Task.sleep(for: .milliseconds(450)); if !Task.isCancelled { await find() } }
     }
-    private func note(_ title: String, _ desc: String?) -> some View { FTEmpty(title, desc).frame(maxWidth: .infinity, minHeight: 260) }
+    private func note(_ title: String, _ desc: String?) -> some View { FTEmpty(title, desc).frame(maxWidth: .infinity, minHeight: 200) }
 
     private func row(_ c: Item) -> some View {
         Button { Task { await enter(c) } } label: {
@@ -211,12 +226,19 @@ private struct MbYouTubeSheet: View {
     private func ask(_ q: FTAPI.Query, _ key: String) async -> [Item] {
         withAnimation(.easeOut(duration: 0.15)) { busy = true; bad = false }
         defer { withAnimation(.easeOut(duration: 0.2)) { busy = false } }
-        do { return try await FTAPI.get("/api/youtube", q)[key].arr.compactMap(Item.init) } catch { bad = true; return [] }
+        do { return try await FTAPI.get("/api/youtube", q)[key].arr.compactMap(Item.init) } catch {
+            // 다시 찾을 수 있게 비워 둔다. 더 치느라 끊긴 것은 실패가 아니다
+            asked = ""
+            if !Task.isCancelled { bad = true }
+            return []
+        }
     }
     private func find() async {
         let q = query.mbTrim
-        channel = nil; clips = nil
-        channels = q.isEmpty ? nil : await ask(["action": "searchChannels", "q": q], "channels")
+        guard q != asked else { return }
+        asked = q; channel = nil; clips = nil
+        let got = q.isEmpty ? nil : await ask(["action": "searchChannels", "q": q], "channels")
+        if asked == q { channels = got }
     }
     private func enter(_ c: Item) async {
         ftHideKeyboard()

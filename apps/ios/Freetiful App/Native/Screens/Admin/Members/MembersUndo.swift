@@ -73,7 +73,7 @@ private struct MbUndoBand: View {
         HStack(spacing: 14) {
             Text(text).ft(14, .bold, .ftInk2, lh: 1.4).fixedSize(horizontal: false, vertical: true)
             Button(action: undo) {
-                Text("되돌리기").ft(14, .bold, .ftBlueDeep).padding(.horizontal, 12).frame(height: 32)
+                Text("되돌리기").ft(14, .bold, .ftBlueDeep).fixedSize().padding(.horizontal, 12).frame(height: 32)
                     .background(Color.ftBlueSoft, in: Capsule()).contentShape(Capsule())
             }
             .buttonStyle(FTPress())

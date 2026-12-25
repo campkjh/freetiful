@@ -42,7 +42,7 @@ struct MbProsPage: View {
             // '프라임만' 보는 중에 끈 줄은 다음에 받을 때까지 그 자리에 옅게 둔다
             MbProRow(pro: p, off: prime && p.prime != true)
                 .mbSwipe(p.id, swipes(p))
-                .contextMenu { MbProMenu(pro: p, pros: pros) }
+                .contextMenu { MbProMenu(pro: p, pros: pros) } preview: { MbProRow(pro: p, off: false).padding(16).frame(width: 340, alignment: .leading).background(Color.white) }
         } detail: { id in MbProDetail(id: id, pros: pros) }
     }
 
@@ -63,7 +63,7 @@ struct MbProsPage: View {
             .init("파트너로고 노출") { yes($0.element.logo) }, .init("추천 노출") { yes($0.element.featured) }, .init("프로필 숨김") { yes($0.element.hidden) }, .init("프라임 사회자") { yes($0.element.prime == true) },
         ])
     }
-    private func yes(_ on: Bool) -> String { on ? "예" : "아니오" }
+    private func yes(_ on: Bool) -> String { on ? "Y" : "N" }
 }
 
 private struct MbProRow: View {
