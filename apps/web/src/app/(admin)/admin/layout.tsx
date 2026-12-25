@@ -174,7 +174,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     };
     void load();
     const t = setInterval(load, 60_000);
-    return () => { stop = true; clearInterval(t); };
+    // 승인 · 보류를 처리하면 화면이 바로 다시 세라고 알린다(recountBadges)
+    window.addEventListener('admin:recount', load);
+    return () => { stop = true; clearInterval(t); window.removeEventListener('admin:recount', load); };
   }, [checked, isLoginPage]);
 
   // AI(Gemini) 상태 — 크레딧 소진이면 모든 어드민 화면 위에 경고(261006 사장 '크레딧 떨어지면 어드민에서 확인, 유저는 못 보게')

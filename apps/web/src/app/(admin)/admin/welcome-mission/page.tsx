@@ -1,224 +1,164 @@
 'use client';
 
 /* 신규 가입 5,000원 미션 신청(261110) — 미션(출석 2번 · 웨딩숲 글 · 견적)을 마치고 계좌를 낸 사람.
- *  · 돈은 운영팀이 직접 보낸 뒤 [보냈어요] → 사용자에게 알림. [반려]는 사유를 적어 보내면 사용자가 미션 화면에서 다시 신청할 수 있다.
- *  · 같은 연락처·계좌로 두 계정이 받는 건 서버가 신청 때 막는다(반려된 신청은 제외).
- *  · API: GET/PATCH /api/v1/admin/mission/welcome/claims(apps/api/src/mission). */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RollingNumber } from '../_components/AdminNumber';
-import { AdminListCard, AdminTableScroll } from '../_components/AdminListCard';
-import { AdminSearchField } from '../_components/AdminSearchField';
-import { formatKstDateTime } from '../_components/adminEvent';
+ *  · 돈은 운영팀이 직접 보낸 뒤 [보냈어요] → 사용자에게 알림. [반려]는 까닭을 적어 보내면 사용자가 미션 화면에서 다시 신청할 수 있다.
+ *  · 같은 연락처 · 계좌로 두 계정이 받는 건 서버가 신청 때 막는다(반려된 신청은 제외).
+ *  · 한 건을 처리하면 다음 '보낼 차례'가 이어서 열린다. API: GET/PATCH /api/v1/admin/mission/welcome/claims */
+import Link from 'next/link';
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import { adminConfirm } from '../_components/adminDialog';
+import { formatKstDateTime, formatPhone } from '../_components/adminEvent';
 import { adminFetch } from '../_components/adminFetch';
-import { useAdminRefresh } from '../_components/adminRefresh';
-import { adminAlert, adminConfirm } from '../_components/adminDialog';
+import { Area, Cell, copyText, ErrorNote, failText, Field, Foot, Hb, Info, Modal, num, Sec, Stats, Tag, Tel, won, type Tone } from '../_components/ad3/bits';
+import { Ctl, CtlRows, CtlSearch } from '../_components/ad3/controls';
+import { useAdList, useAdView, useOpenRow, useUrlState } from '../_components/ad3/hooks';
+import { IcCopy } from '../_components/ad3/icons';
+import { Detail, Split } from '../_components/ad3/split';
+import { Table, useCols, type Col } from '../_components/ad3/table';
 
 type Status = 'pending' | 'paid' | 'rejected';
 interface Claim {
-  id: string;
-  userId: string;
-  user: { id: string; name: string | null; email: string | null; role: string; createdAt: string } | null;
-  rewardAmount: number;
-  phone: string;
-  bankName: string;
-  accountNumber: string;
-  accountHolder: string;
-  status: Status;
-  adminNote: string | null;
-  paidAt: string | null;
-  createdAt: string;
+  id: string; userId: string; user: { id: string; name: string | null; email: string | null; role: string; createdAt: string } | null; rewardAmount: number; phone: string;
+  bankName: string; accountNumber: string; accountHolder: string; status: Status; adminNote: string | null; paidAt: string | null; createdAt: string;
 }
-interface Overview { summary: { participants: number; pending: number; paid: number; rejected: number }; claims: Claim[] }
+type Summary = { participants: number; pending: number; paid: number; rejected: number };
 
-const STATUS: Record<Status, { label: string; tone: string }> = {
-  pending: { label: '보낼 차례', tone: 'orange' },
-  paid: { label: '보냄', tone: 'green' },
-  rejected: { label: '반려', tone: 'red' },
-};
-const FILTERS: { key: '' | Status; label: string }[] = [
-  { key: 'pending', label: '보낼 차례' },
-  { key: 'paid', label: '보냄' },
-  { key: 'rejected', label: '반려' },
-  { key: '', label: '전체' },
-];
-const phoneView = (d: string) => (d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : d);
+const STATUS: Record<Status, [string, Tone]> = { pending: ['보낼 차례', 'orange'], paid: ['보냄', 'green'], rejected: ['반려', 'red'] };
+const DEFAULTS = { status: 'pending', q: '', open: '' };
+const BASE = '/api/v1/admin/mission/welcome/claims';
+const getId = (c: Claim) => c.id;
+const flat = (v?: string | null) => (v || '').replace(/[\s-]+/g, '').toLowerCase();
+const nameOf = (c: Claim) => c.user?.name || c.accountHolder || '이름 없음';
+/** 회원 이름과 예금주가 다르면 한 번 더 보게 한다 */
+const differs = (c: Claim) => !!c.user?.name && flat(c.user.name) !== flat(c.accountHolder);
 
 export default function WelcomeMissionAdminPage() {
-  const [data, setData] = useState<Overview | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'' | Status>('pending');
-  const [q, setQ] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [rejecting, setRejecting] = useState<{ id: string; note: string } | null>(null);
+  const link = useUrlState(DEFAULTS);
+  const [url, setUrl] = link;
+  const { status, q } = url;
+  const list = useAdList<Claim, Summary>({
+    key: 'all',
+    getId,
+    limit: 100000,
+    load: async () => { const d = await adminFetch('GET', BASE, undefined, { cache: false }); const rows: Claim[] = d.claims || []; return { rows, total: rows.length, extra: d.summary }; },
+  });
+  const k = flat(q);
+  const shown = useAdView(list, `${status}|${q}`, (c) => (status === 'all' || c.status === status) && (!k || [c.user?.name, c.user?.email, c.accountHolder, c.phone, c.accountNumber].some((v) => flat(v).includes(k))));
+  const view = useOpenRow(shown, getId, link);
+  const c = view.row;
+  const s = list.extra;
+  const [busy, setBusy] = useState(false);
+  const [no, setNo] = useState<Claim | null>(null);
+  const [note, setNote] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const update = async (x: Claim, to: Status, adminNote?: string) => {
+    if (busy) return false;
+    setBusy(true);
     try {
-      setData(await adminFetch('GET', '/api/v1/admin/mission/welcome/claims', undefined, { cache: false }));
-      setError(null);
-    } catch (e: any) {
-      setError(e?.response?.data?.message || e?.message || '불러오지 못했어요');
+      await adminFetch('PATCH', `${BASE}/${x.id}`, { status: to, ...(adminNote !== undefined ? { adminNote } : {}) });
+      // 거른 목록에서 빠질 줄이면 다음 줄을 이어서 연다
+      if (view.id && status !== 'all' && status !== to) { const at = shown.rows.findIndex((y) => y.id === x.id); const next = shown.rows[at + 1] || shown.rows[at - 1]; if (next) view.open(next); else view.close(); }
+      list.patch(x.id, { status: to, adminNote: adminNote ?? x.adminNote, paidAt: to === 'paid' ? new Date().toISOString() : null });
+      void list.refresh();
+      return true;
+    } catch (e) {
+      toast.error(failText(e, '바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요'));
+      return false;
     } finally {
-      setLoading(false);
-    }
-  }, []);
-  useEffect(() => { load(); }, [load]);
-  useAdminRefresh(load);
-
-  const rows = useMemo(() => {
-    const list = (data?.claims || []).filter((c) => !filter || c.status === filter);
-    const k = q.replace(/[\s-]+/g, '').toLowerCase();
-    if (!k) return list;
-    return list.filter((c) => [c.user?.name, c.user?.email, c.accountHolder, c.phone, c.accountNumber].some((v) => (v || '').replace(/[\s-]+/g, '').toLowerCase().includes(k)));
-  }, [data, filter, q]);
-  const s = data?.summary;
-
-  const update = async (c: Claim, status: Status, adminNote?: string) => {
-    setBusy(c.id);
-    try {
-      await adminFetch('PATCH', `/api/v1/admin/mission/welcome/claims/${c.id}`, { status, ...(adminNote !== undefined ? { adminNote } : {}) });
-      setRejecting(null);
-      await load();
-    } catch (e: any) {
-      await adminAlert(`바꾸지 못했어요\n${e?.response?.data?.message || e?.message || ''}`);
-    } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
-
-  const markPaid = async (c: Claim) => {
-    const ok = await adminConfirm({
-      title: `${c.accountHolder}님께 ${c.rewardAmount.toLocaleString('ko-KR')}원 보냈어요?`,
-      description: `${c.bankName} ${c.accountNumber}\n보냄으로 바꾸면 사용자에게 입금 알림이 가요.`,
-      confirmText: '보냈어요',
-    });
-    if (ok) update(c, 'paid');
+  const paid = async (x: Claim) => {
+    if (!(await adminConfirm({ title: `${x.accountHolder}님께 ${won(x.rewardAmount)} 보냈어요?`, description: `${x.bankName} ${x.accountNumber}${differs(x) ? `\n회원 이름은 ${x.user?.name}이에요. 예금주와 달라요.` : ''}\n확인을 누르면 회원에게 입금 알림이 가요.`, confirmText: '보냈어요' }))) return;
+    if (await update(x, 'paid')) toast.success(`${x.accountHolder}님께 보낸 걸로 표시했어요`);
   };
-
-  const copy = (text: string) => {
-    navigator.clipboard?.writeText(text).catch(() => {});
+  const undo = async (x: Claim) => {
+    if (!(await adminConfirm({ title: '보낼 차례로 되돌릴까요?', description: x.status === 'paid' ? '보낸 기록이 지워져요. 회원에게 알림은 가지 않아요.' : '회원 화면에는 다시 확인 중으로 보여요.', confirmText: '되돌리기' }))) return;
+    if (await update(x, 'pending')) toast.success('보낼 차례로 되돌렸어요');
   };
+  const reject = async () => { if (no && note.trim() && (await update(no, 'rejected', note.trim()))) { toast.success('반려했어요. 회원이 다시 신청할 수 있어요'); setNo(null); } };
+  const askNo = (x: Claim) => { setNote(''); setNo(x); };
 
+  const { cols, control: colControl } = useCols<Claim>('welcome-mission', [
+    { key: 'who', head: '회원', sk: 'two', cell: (x) => <Cell bold main={nameOf(x)} sub={[x.user?.email, x.user?.role === 'pro' && '사회자'].filter(Boolean).join(' · ')} sm={`${x.bankName} ${x.accountNumber}`} /> },
+    { key: 'bank', head: '보낼 계좌', w: 220, p: 2, sk: 'two', cell: (x) => <Cell main={<button type="button" className="ad3-copy ad3-num" title="눌러서 복사" onClick={() => void copyText(`${x.bankName} ${x.accountNumber}`, '계좌를 복사했어요')}>{x.bankName} {x.accountNumber}<IcCopy size={13} /></button>} sub={<>{x.accountHolder}{differs(x) && <span className="ad3-red"> · 회원 이름과 달라요</span>}</>} /> },
+    { key: 'phone', head: '연락처', w: 130, p: 4, cell: (x) => <Tel phone={x.phone} /> },
+    { key: 'at', head: '신청한 때', w: 122, p: 3, align: 'r', cell: (x) => <span className="ad3-num">{formatKstDateTime(x.createdAt)}</span> },
+    { key: 'status', head: '상태', w: 124, sk: 'two', cell: (x) => <><Tag sm tone={STATUS[x.status][1]}>{STATUS[x.status][0]}</Tag>{x.status === 'paid' && x.paidAt ? <span className="ad3-c2 ad3-num">{formatKstDateTime(x.paidAt)}</span> : x.status === 'rejected' && x.adminNote ? <span className="ad3-c2" title={x.adminNote}>{x.adminNote}</span> : null}</> },
+    {
+      key: 'do', head: '', name: '처리 단추', w: 142, p: 4, align: 'r', sk: 'one', cell: (x) => (x.status === 'pending'
+        ? <span className="ad3-acts r"><Hb size="sm" tone="blue" disabled={busy} onClick={() => void paid(x)}>보냈어요</Hb><Hb size="sm" tone="line" disabled={busy} onClick={() => askNo(x)}>반려</Hb></span>
+        : <Hb size="sm" tone="line" disabled={busy} onClick={() => void undo(x)}>되돌리기</Hb>),
+    },
+  ] satisfies Col<Claim>[]);
+
+  const n = (v?: number) => (s ? num(v) : undefined);
   return (
-    <div className="space-y-5">
-      <div className="adm-grid grid-cols-2 lg:grid-cols-4">
-        <div className="adm-stat">
-          <p className="adm-stat-label">출석한 신규 가입자</p>
-          <p className="adm-stat-value"><RollingNumber value={s?.participants || 0} /><small>명</small></p>
-          <p className="adm-stat-sub">미션 화면에 한 번 이상 들어온 사람</p>
-        </div>
-        <div className="adm-stat">
-          <p className="adm-stat-label">보낼 차례</p>
-          <p className="adm-stat-value" style={s?.pending ? { color: 'var(--admin-orange)' } : undefined}><RollingNumber value={s?.pending || 0} /><small>건</small></p>
-          <p className="adm-stat-sub">{((s?.pending || 0) * 5000).toLocaleString('ko-KR')}원</p>
-        </div>
-        <div className="adm-stat">
-          <p className="adm-stat-label">보냄</p>
-          <p className="adm-stat-value"><RollingNumber value={s?.paid || 0} /><small>건</small></p>
-          <p className="adm-stat-sub">{((s?.paid || 0) * 5000).toLocaleString('ko-KR')}원</p>
-        </div>
-        <div className="adm-stat">
-          <p className="adm-stat-label">반려</p>
-          <p className="adm-stat-value"><RollingNumber value={s?.rejected || 0} /><small>건</small></p>
-          <p className="adm-stat-sub">다시 신청할 수 있어요</p>
-        </div>
-      </div>
-
-      <AdminListCard
-        filter={
-          <div className="adm-toolbar">
-            <div className="adm-seg" role="tablist" aria-label="상태">
-              {FILTERS.map((f) => (
-                <button key={f.key || 'all'} type="button" role="tab" aria-selected={filter === f.key} className={filter === f.key ? 'on' : ''} onClick={() => setFilter(f.key)}>
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <AdminSearchField className="grow" value={q} onChange={setQ} onSubmit={setQ} placeholder="이름 · 이메일 · 연락처 · 계좌" />
-            <span className="adm-count">총 <b><RollingNumber value={rows.length} /></b>건</span>
-          </div>
-        }
-      >
-        {loading && !data ? (
-          <p className="adm-empty">불러오는 중…</p>
-        ) : error ? (
-          <p className="adm-empty">{error}</p>
-        ) : rows.length === 0 ? (
-          <p className="adm-empty">{q ? '찾는 신청이 없어요' : filter === 'pending' ? '보낼 신청이 없어요' : '아직 신청이 없어요'}</p>
-        ) : (
-          <AdminTableScroll>
-            <table className="adm-table">
-              <thead>
-                <tr>
-                  <th>회원</th>
-                  <th>가입일</th>
-                  <th>연락처</th>
-                  <th>계좌</th>
-                  <th>예금주</th>
-                  <th>신청</th>
-                  <th>상태</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <b>{c.user?.name || '(이름 없음)'}</b>
-                      <div className="text-[12px] text-[var(--admin-muted)]">{c.user?.email || c.userId.slice(0, 8)}{c.user?.role === 'pro' ? ' · 사회자' : ''}</div>
-                    </td>
-                    <td className="whitespace-nowrap">{c.user ? formatKstDateTime(c.user.createdAt) : '-'}</td>
-                    <td className="whitespace-nowrap">{phoneView(c.phone)}</td>
-                    <td className="whitespace-nowrap">
-                      {c.bankName} <button type="button" className="font-mono underline decoration-dotted" title="눌러서 복사" onClick={() => copy(c.accountNumber)}>{c.accountNumber}</button>
-                    </td>
-                    <td className="whitespace-nowrap">{c.accountHolder}</td>
-                    <td className="whitespace-nowrap">{formatKstDateTime(c.createdAt)}</td>
-                    <td>
-                      <span className={`adm-badge ${STATUS[c.status].tone}`}>{STATUS[c.status].label}</span>
-                      {c.status === 'paid' && c.paidAt && <div className="text-[12px] text-[var(--admin-muted)]">{formatKstDateTime(c.paidAt)}</div>}
-                      {c.status === 'rejected' && c.adminNote && <div className="max-w-[220px] text-[12px] text-[var(--admin-muted)]">{c.adminNote}</div>}
-                    </td>
-                    <td className="whitespace-nowrap text-right">
-                      {rejecting?.id === c.id ? (
-                        <div className="flex items-center justify-end gap-1.5">
-                          <input
-                            className="adm-input h-8 w-[220px] text-[13px]"
-                            autoFocus
-                            placeholder="반려 사유(사용자에게 보여요)"
-                            value={rejecting.note}
-                            maxLength={300}
-                            onChange={(e) => setRejecting({ id: c.id, note: e.target.value })}
-                          />
-                          <button type="button" className="adm-btn danger sm" disabled={busy === c.id || !rejecting.note.trim()} onClick={() => update(c, 'rejected', rejecting.note)}>반려</button>
-                          <button type="button" className="adm-btn ghost sm" onClick={() => setRejecting(null)}>취소</button>
-                        </div>
-                      ) : c.status === 'pending' ? (
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button type="button" className="adm-btn adm-btn-ok sm" disabled={busy === c.id} onClick={() => markPaid(c)}>보냈어요</button>
-                          <button type="button" className="adm-btn danger sm" disabled={busy === c.id} onClick={() => setRejecting({ id: c.id, note: '' })}>반려</button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          className="adm-btn ghost sm"
-                          disabled={busy === c.id}
-                          onClick={async () => {
-                            if (await adminConfirm(`'보낼 차례'로 되돌릴까요?\n${c.status === 'paid' ? '입금 기록이 지워져요. 사용자에게 알림은 가지 않아요.' : '사용자 화면에서 다시 확인 중으로 보여요.'}`)) update(c, 'pending');
-                          }}
-                        >
-                          되돌리기
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </AdminTableScroll>
-        )}
-      </AdminListCard>
-    </div>
+    <Split
+      viewKey={`${status}|${q}`}
+      count={shown.total}
+      onReset={() => setUrl({ status: 'pending', q: '' })}
+      chips={[
+        { key: 's', label: status === 'all' ? '전체' : STATUS[status as Status]?.[0], onClear: status === 'pending' ? undefined : () => setUrl({ status: 'pending' }) },
+        q && { key: 'q', label: `‘${q}’`, onClear: () => setUrl({ q: '' }) },
+      ]}
+      controls={
+        <>
+          <Ctl title="찾기"><CtlSearch value={q} onSearch={(v) => setUrl({ q: v })} placeholder="이름 · 연락처 · 계좌" /></Ctl>
+          <Ctl title="상태">
+            <CtlRows label="신청 상태" value={status} options={[{ value: 'pending', label: '보낼 차례', n: n(s?.pending) }, { value: 'paid', label: '보냄', n: n(s?.paid) }, { value: 'rejected', label: '반려', n: n(s?.rejected) }, { value: 'all', label: '전체', n: n((s?.pending || 0) + (s?.paid || 0) + (s?.rejected || 0)) }]} onChange={(v) => setUrl({ status: v })} />
+          </Ctl>
+          {colControl}
+        </>
+      }
+      detail={c && (
+        <Detail
+          id={c.id}
+          title="5,000원 신청"
+          onClose={view.close}
+          onPrev={view.onPrev}
+          onNext={view.onNext}
+          foot={c.status === 'pending'
+            ? <Foot><button type="button" disabled={busy} onClick={() => askNo(c)}>반려하기</button><button type="button" className="main" disabled={busy} onClick={() => void paid(c)}>{busy ? '처리하는 중' : '보냈어요'}</button></Foot>
+            : <Foot><button type="button" disabled={busy} onClick={() => void undo(c)}>보낼 차례로 되돌리기</button></Foot>}
+        >
+          <div className="ad3-hero"><div><p className="ad3-hero-s">{nameOf(c)}</p><p className="ad3-hero-t ad3-num">{won(c.rewardAmount)}</p></div><Tag tone={STATUS[c.status][1]}>{STATUS[c.status][0]}</Tag></div>
+          {differs(c) && c.status === 'pending' && <p className="ad3-note warn" style={{ marginBottom: 16 }}>회원 이름({c.user?.name})과 예금주({c.accountHolder})가 달라요</p>}
+          {c.status === 'rejected' && c.adminNote && <p className="ad3-note bad" style={{ marginBottom: 16 }}><b>반려한 까닭</b><br />{c.adminNote}</p>}
+          <Sec title="보낼 계좌" right={<Hb size="sm" onClick={() => void copyText(`${c.bankName} ${c.accountNumber} ${c.accountHolder}`, '계좌를 복사했어요')}>한 번에 복사</Hb>}>
+            <Info rows={[['은행', c.bankName], ['계좌번호', <button key="a" type="button" className="ad3-copy ad3-num" title="눌러서 복사" onClick={() => void copyText(c.accountNumber, '계좌번호를 복사했어요')}>{c.accountNumber}<IcCopy size={13} /></button>], ['예금주', c.accountHolder], ['보낸 때', c.paidAt && formatKstDateTime(c.paidAt)]]} />
+          </Sec>
+          <Sec title="신청한 회원" right={c.user && <Link className="ad3-hb sm" href={`/admin/users?open=${c.user.id}`}>회원 보기</Link>}>
+            <Info rows={[['이름', c.user?.name], ['이메일', c.user?.email], ['연락처', c.phone && <Tel key="t" phone={c.phone} />], ['가입한 날', c.user && formatKstDateTime(c.user.createdAt)], ['신청한 때', formatKstDateTime(c.createdAt)]]} />
+          </Sec>
+        </Detail>
+      )}
+    >
+      <ErrorNote error={list.error} what="신청을" onRetry={list.reload} />
+      <Stats
+        loading={!s}
+        items={[
+          { label: '출석한 신규 가입자', value: s?.participants || 0, unit: '명', help: '미션 화면에 한 번이라도 들어온 사람이에요.' },
+          { label: '보낼 차례', value: s?.pending || 0, unit: '건', tone: s?.pending ? 'orange' : undefined, sub: s && won(s.pending * 5000) },
+          { label: '보냄', value: s?.paid || 0, unit: '건', sub: s && won(s.paid * 5000) },
+          { label: '반려', value: s?.rejected || 0, unit: '건', help: '반려해도 회원이 미션 화면에서 다시 신청할 수 있어요.' },
+        ]}
+      />
+      <div className="ad3-listtop"><p className="n"><b>{num(shown.total)}</b>건</p></div>
+      <Table
+        list={shown}
+        cols={cols}
+        getId={getId}
+        openId={view.id}
+        onOpen={view.open}
+        rowLabel={(x) => `${nameOf(x)} ${STATUS[x.status][0]}`}
+        empty={q ? { title: '찾는 신청이 없어요', action: '찾는 말 지우기', onAction: () => setUrl({ q: '' }) } : status === 'pending' ? { title: '보낼 신청이 없어요', desc: '새 신청이 오면 여기에 쌓여요', action: '모두 보기', onAction: () => setUrl({ status: 'all' }) } : { title: '아직 신청이 없어요' }}
+      />
+      <Modal open={!!no} onClose={() => setNo(null)} busy={busy} title="신청을 반려할까요?" sub={no ? `${nameOf(no)}님에게 까닭이 그대로 전해져요` : undefined} foot={<Foot><button type="button" disabled={busy} onClick={() => setNo(null)}>취소</button><button type="button" className="main" disabled={busy || !note.trim()} onClick={() => void reject()}>{busy ? '보내는 중' : '반려하기'}</button></Foot>}>
+        <Field label="반려하는 까닭" count={`${note.length}/300`} required><Area minRows={3} maxLength={300} value={note} placeholder="예: 예금주 이름이 회원님과 달라요. 본인 계좌로 다시 신청해 주세요." onChange={(e) => setNote(e.target.value)} /></Field>
+        <div className="ad3-picks">{['본인 계좌로 다시 신청해 주세요', '계좌번호를 다시 확인해 주세요', '이미 받은 적이 있어요'].map((x) => <button key={x} type="button" className={note === x ? 'on' : ''} onClick={() => setNote(x)}>{x}</button>)}</div>
+      </Modal>
+    </Split>
   );
 }
