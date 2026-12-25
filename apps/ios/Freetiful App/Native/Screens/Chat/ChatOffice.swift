@@ -17,7 +17,7 @@ final class ChatOffice {
     static var content: ((_ section: Section, _ query: [String: String]) -> AnyView)?
 
     private(set) var me: J = .null
-    private(set) var unread = 0
+    var unread = 0
     var section: Section = .chat
     private(set) var query: [String: String] = [:]
     @ObservationIgnored private var userId = ""
@@ -45,7 +45,8 @@ final class ChatOffice {
     func refresh() async {
         guard let user = FTSession.shared.user?.id else { reset(); return }
         if user != userId {
-            reset()
+            // 막 켠 앱이면 주소로 고른 칸(?office=…)은 남긴다
+            if !userId.isEmpty { reset() }
             userId = user
             if let hit = FTCache.shared.read("office.me", user: true) { me = hit.j }
         }
