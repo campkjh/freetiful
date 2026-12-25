@@ -189,8 +189,15 @@ private struct CnOpStateCard: View {
 struct CnWhen: View {
     @Binding var date: Date
     var body: some View {
-        DatePicker("올릴 때", selection: $date, displayedComponents: [.date, .hourAndMinute])
-            .font(.ft(16, .semibold)).foregroundStyle(Color.ftInk2)
+        // 좁으면 이름을 위로 — 시스템 고르기가 이름을 한 글자씩 꺾어 버린다
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { name; Spacer(minLength: 0); picker }
+            VStack(alignment: .leading, spacing: 8) { name; picker }
+        }
+    }
+    private var name: some View { Text("올릴 때").ft(16, .semibold, .ftInk2).fixedSize().accessibilityHidden(true) }
+    private var picker: some View {
+        DatePicker("올릴 때", selection: $date, displayedComponents: [.date, .hourAndMinute]).labelsHidden().fixedSize()
             .environment(\.locale, Locale(identifier: "ko_KR")).environment(\.timeZone, FTDate.seoul)
     }
 }
