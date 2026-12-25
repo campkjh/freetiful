@@ -181,7 +181,12 @@ final class OtTalk {
         older = true
         defer { older = false }
         let e = epoch
-        guard let j = await OfficeAPI.call("list", ["room_id": roomId, "before": first.createdAt], timeout: 15).j, e == epoch else { return false }
+        guard let j = await OfficeAPI.call("list", ["room_id": roomId, "before": first.createdAt], timeout: 15).j else {
+            // 끊긴 동안 스크롤할 때마다 되묻지 않게
+            try? await Task.sleep(for: .seconds(2))
+            return false
+        }
+        guard e == epoch else { return false }
         let list = j.messages.arr.map(OtMessage.init)
         await warm?(list)
         guard e == epoch else { return false }
