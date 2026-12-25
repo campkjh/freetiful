@@ -672,7 +672,7 @@ private final class BizGlassTabButton: UIControl {
 ///    그 기둥 아래 끝(홈 막대 위)에 위아래로 선 유리 알약 하나 — 웹은 기둥 옆 칸을 다 쓴다(아래 탭바가 웹을 덮지 않음).
 ///  · 칸 = 비즈 바 단추 그대로(아이콘 26 위 · 글자 11 아래 · 고르면 채운 아이콘 · 진한 글자) · 고른 칸 뒤 옅은 회색 캡슐이 위아래로 미끄러진다.
 ///  · 비즈 묶음이면 알약 위에 동그란 ← 단추(비즈 바와 같은 뜻 — 비즈 밖 화면으로 한 번에).
-///  · 바깥(LiquidGlassNavigationBar)은 ViewController.layoutNavRail 이 기둥 가운데 · 홈 막대 위에 이 막대 길이(length)로 세운다.
+///  · 바깥(LiquidGlassNavigationBar)은 FTRootController.layoutRail 이 기둥 가운데 · 홈 막대 위에 이 막대 길이(length)로 세운다.
 ///    기둥이 낮아(접은 가로 466) 다 안 들어가면 칸을 46까지 줄인다.
 private final class RailGlassTabBar: UIView {
     var onSelect: ((Int) -> Void)?
@@ -921,80 +921,13 @@ private final class RailGlassTabBar: UIView {
     }
 }
 
-/// 아이폰 듀오 옆 기둥 위쪽 유리 알약 — 웹 머리줄의 알림 · 검색을 네이티브로(261221 사장 "검색버튼이랑 알림버튼은 우측으로 네이티브로 가야지").
-/// 시계 · 카메라(가림 영역) 바로 아래에 선다. 누르면 웹의 같은 단추([data-rail-action])를 대신 누른다(ViewController)
-final class RailActionCluster: UIView {
-    enum Action: String { case bell, search, share }
-    var onTap: ((Action) -> Void)?
+/// 머리 단추 그림 — 웹 머리줄의 종 · 돋보기 · 공유(components/icons/HeaderIcons.tsx — 사장 시안 3배 캔버스 좌표)를 그대로 그린다.
+/// 한 칸 132 = 44pt, 선 #191F28 종 6 · 돋보기 6.8, 빨간 점 #EC6964 는 종 오른쪽 위에 떨어져
+enum RailIcon: String {
+    case bell, search, share
 
-    static let width: CGFloat = 64
-    static let slot: CGFloat = 52
-    private static let padY: CGFloat = 6
-
-    private let usesNativeGlass = LiquidGlassEffectFactory.supportsNativeLiquidGlass
-    private let surface = UIVisualEffectView(effect: LiquidGlassEffectFactory.bizSurfaceEffect(interactive: true))
-    private let tint = UIView()
-    private var buttons: [UIButton] = []
-    private(set) var actions: [Action] = []
-
-    /// 알림에 안 읽은 게 있으면 빨간 점
-    var showsDot = false {
-        didSet { if oldValue != showsDot { applyDot() } }
-    }
-
-    /// 단추 다 들어갔을 때 길이(2칸) — 자리가 되는지 잴 때
-    static var fullLength: CGFloat { slot * 2 + padY * 2 }
-    var length: CGFloat { actions.isEmpty ? 0 : CGFloat(actions.count) * Self.slot + Self.padY * 2 }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .clear
-        overrideUserInterfaceStyle = .light
-        surface.clipsToBounds = !usesNativeGlass
-        surface.layer.cornerCurve = .continuous
-        surface.layer.borderWidth = 0.5
-        surface.layer.borderColor = UIColor(white: 0, alpha: 0.07).cgColor
-        addSubview(surface)
-        tint.isUserInteractionEnabled = false
-        tint.backgroundColor = UIColor.white.withAlphaComponent(usesNativeGlass ? 0 : 0.62)
-        surface.contentView.addSubview(tint)
-        accessibilityElements = []
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    func setActions(_ next: [Action]) {
-        guard next != actions else { return }
-        actions = next
-        buttons.forEach { $0.removeFromSuperview() }
-        buttons = next.map { action in
-            let button = UIButton(type: .system)
-            button.setImage(Self.icon(action, dot: false), for: .normal)
-            button.accessibilityLabel = action == .bell ? "알림" : action == .search ? "검색" : "공유하기"
-            button.addAction(UIAction { [weak self] _ in
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                self?.onTap?(action)
-            }, for: .touchUpInside)
-            surface.contentView.addSubview(button)
-            return button
-        }
-        accessibilityElements = buttons
-        applyDot()
-        setNeedsLayout()
-    }
-
-    private func applyDot() {
-        let has = showsDot && actions.contains(.bell)
-        if let bell = actions.firstIndex(of: .bell), bell < buttons.count {
-            buttons[bell].setImage(Self.icon(.bell, dot: has), for: .normal)
-            buttons[bell].accessibilityValue = has ? "새 알림" : nil
-        }
-    }
-
-    /// 웹 머리줄 종 · 돋보기(components/icons/HeaderIcons.tsx — 사장 시안 3배 캔버스 좌표)를 그대로 그린다.
-    /// 한 칸 132 = 44pt, 선 #191F28 종 6 · 돋보기 6.8, 빨간 점 #EC6964 는 종 오른쪽 위에 떨어져
     private static var iconCache: [String: UIImage] = [:]
-    static func icon(_ action: Action, dot: Bool) -> UIImage {
+    static func draw(_ action: RailIcon, dot: Bool) -> UIImage {
         let key = "\(action.rawValue)-\(dot)"
         if let hit = iconCache[key] { return hit }
         let size: CGFloat = 44, unit = size / 132
@@ -1068,19 +1001,6 @@ final class RailActionCluster: UIView {
         }.withRenderingMode(.alwaysOriginal)
         iconCache[key] = image
         return image
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        surface.frame = bounds
-        tint.frame = surface.contentView.bounds
-        surface.layer.cornerRadius = min(bounds.width, bounds.height) / 2
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { surface.cornerConfiguration = .capsule() }
-        #endif
-        for (index, button) in buttons.enumerated() {
-            button.frame = CGRect(x: 0, y: Self.padY + CGFloat(index) * Self.slot, width: bounds.width, height: Self.slot)
-        }
     }
 }
 
@@ -1362,16 +1282,11 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         updateSelection(animated: animated)
     }
 
-    /// 지금 보이는 중인가 — 사내 채팅 네이티브 유리(입력창·떠 있는 단추)가 이 바 위로 비켜 선다(GlassTabBarHost · 261208)
+    /// 지금 보이는 중인가
     private(set) var isShown = false
-    /// 보임이 바뀔 때(유리 크롬 자리 다시 잡기)
-    var onVisibilityChange: (() -> Void)?
 
     func setVisible(_ visible: Bool, animated: Bool) {
-        if visible != isShown {
-            isShown = visible
-            onVisibilityChange?()
-        }
+        isShown = visible
         let changes = {
             self.alpha = visible ? 1 : 0
             self.transform = visible ? .identity : self.hiddenTransform
@@ -1396,20 +1311,19 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         isRail ? CGAffineTransform(scaleX: 0.9, y: 0.9) : CGAffineTransform(translationX: 0, y: 22).scaledBy(x: 0.94, y: 0.94)
     }
 
-    /// 옆 기둥 막대로 바꾸기 · 되돌리기(아이폰 듀오 — ViewController.layoutNavRail 이 부른다). 자리 · 크기는 바깥 제약이 정한다
+    /// 옆 기둥 막대로 바꾸기 · 되돌리기(아이폰 듀오 — FTRootController · FTTabsController 가 부른다). 자리 · 크기는 바깥 제약이 정한다
     func setRail(_ on: Bool) {
         guard on != isRail else { return }
         isRail = on
         applyBarStyle()
         updateSelection(animated: false)
         if !isShown { transform = hiddenTransform }
-        onVisibilityChange?()   // 유리 크롬(떠 있는 단추 · 입력창)이 아래 막대를 비켜 서던 걸 다시 잰다
     }
 
     /// 듀오 기둥 탭 알약을 키보드가 덮는 동안 숨김(← 는 그대로)
     func setRailPillHidden(_ hidden: Bool) { railBar.pillHidden = hidden }
 
-    /// 옆 기둥에 ← 도 세울지 — 듀오 기둥 상세 화면(ViewController 가 정한다, 261221 · 261222 접은 화면도). 비즈 묶음은 원래 늘 ←
+    /// 옆 기둥에 ← 도 세울지 — 듀오 기둥 상세 화면(FTRootController 가 정한다, 261221 · 261222 접은 화면도). 비즈 묶음은 원래 늘 ←
     var railBackRequested = false {
         didSet { if oldValue != railBackRequested { applyBarStyle() } }
     }

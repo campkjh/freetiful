@@ -8,7 +8,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
     /// 앱이 꺼져 있을 때 링크(https://freetiful.com/… 유니버설 링크, freetiful://…)로 열린 경우 —
-    /// 화면(ViewController)이 아직 안 떠 있으니 맡겨 두고, 첫 화면을 그 주소로 연다(loadInitialPage).
+    /// 화면이 아직 안 떠 있으니 맡겨 두고, 뿌리 화면이 서면 그 주소를 연다.
     func scene(
         _ scene: UIScene,
         willConnectTo session: UISceneSession,
@@ -25,15 +25,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: windowScene)
         window.overrideUserInterfaceStyle = .light
         window.tintColor = .ftBlue
-        #if DEBUG
-        // 개발용: `-webShell 1` 로 켜면 예전 웹뷰 셸(ViewController)로 — 네이티브와 나란히 견줘 볼 때
-        if UserDefaults.standard.bool(forKey: "webShell") {
-            window.rootViewController = UIStoryboard(name: "Main", bundle: nil).instantiateInitialViewController()
-            self.window = window
-            window.makeKeyAndVisible()
-            return
-        }
-        #endif
         FTAppRoutes.register()
         // 푸시 · 링크로 켠 경우 — 뿌리 화면이 서면 그 화면을 연다
         if let link = OneSignalManager.shared.consumePendingDeepLink() { FTNav.shared.open(link: link) }
