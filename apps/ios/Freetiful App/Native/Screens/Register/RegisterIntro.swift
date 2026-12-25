@@ -74,8 +74,10 @@ struct RegisterIntroScreen: View {
                 RegisterRoutes.refreshPros(j.id.text)
                 sent = true
             } catch {
-                FTHaptic.error()
-                nav.toast("신청 실패: \(error.ftMessage ?? "서버 저장 중 오류가 발생했습니다.")", error: true)
+                if let message = error.ftMessage {   // 없으면 기다리는 사이 다른 계정으로 바뀐 것
+                    FTHaptic.error()
+                    nav.toast("신청 실패: \(message.isEmpty ? "서버 저장 중 오류가 발생했습니다." : message)", error: true)
+                }
             }
             sending = false
             asking = false

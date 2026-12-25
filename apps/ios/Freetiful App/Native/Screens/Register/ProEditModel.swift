@@ -172,7 +172,8 @@ final class ProEditModel {
             return (next ? "프로필이 숨김 처리되었습니다." : "프로필 공개가 다시 켜졌습니다.", false)
         } catch {
             hidden = !next
-            return (error.ftMessage ?? "프로필 공개 설정을 변경하지 못했습니다.", true)
+            guard let message = error.ftMessage else { return nil }
+            return (message.isEmpty ? "프로필 공개 설정을 변경하지 못했습니다." : message, true)
         }
     }
 
@@ -211,10 +212,12 @@ final class ProEditModel {
             let detail = RegisterRoutes.refreshPros(j.id.text)
             Task { await detail.value; detailReady = true }
             Task { if let j = try? await FTAPI.get("/pro/profile", fresh: true), j.id.text != nil { FTCache.shared.write("pro.edit", j, user: true) } }
+            if photoError is CancellationError { return .failed("") }
             if let photoError { return .photos("기본 정보는 저장됐지만 " + String((photoError.ftMessage ?? "사진 저장에 실패했습니다. 10MB 이하 JPG/PNG 사진으로 다시 시도해주세요.").prefix(80))) }
             return .saved(j.id.text)
         } catch {
             if wrote { editor.settle(false) }
+            if error is CancellationError { return .failed("") }   // 기다리는 사이 다른 계정으로 바뀌었다
             let failure = error as? FTAPI.Failure
             return .failed(failure?.status == 400 ? failure?.message ?? "" : "저장에 실패했습니다. 다시 시도해주세요.")
         }
@@ -267,7 +270,10 @@ final class ProEditModel {
                     Task { @MainActor in self?.change(photo.id) { if case .sending = $0.state { $0.state = .sending(done) } } }
                 }
                 if j.id.text != nil { return (photo.id, .success(j)) }
-            } catch { last = error }
+            } catch {
+                last = error
+                if error is CancellationError { break }
+            }
             if turn < 3 { try? await Task.sleep(for: .milliseconds(600 * turn)) }
         }
         return (photo.id, .failure(last))

@@ -244,6 +244,7 @@ struct ProEditPress: View {
                 link = ""
                 focus = nil
             } catch {
+                guard error.ftMessage != nil else { return }   // 기다리는 사이 다른 계정으로 바뀌었다
                 FTHaptic.error()
                 let failure = error as? FTAPI.Failure
                 nav.toast(failure.map { $0.status > 0 ? $0.message : "링크를 불러오지 못했어요. 주소를 확인해 주세요" } ?? "링크를 불러오지 못했어요. 주소를 확인해 주세요", error: true)

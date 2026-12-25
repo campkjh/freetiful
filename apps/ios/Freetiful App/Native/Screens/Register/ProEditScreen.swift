@@ -185,7 +185,7 @@ struct ProEditScreen: View {
             letGo = true
             await FTSession.shared.signOut()
             nav.toast("회원 탈퇴가 완료되었습니다")
-        } catch { nav.toast("탈퇴 처리에 실패했습니다", error: true) }
+        } catch { if error.ftMessage != nil { nav.toast("탈퇴 처리에 실패했습니다", error: true) } }
     }
 }
 
