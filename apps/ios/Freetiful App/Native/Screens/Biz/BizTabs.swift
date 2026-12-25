@@ -6,8 +6,8 @@ struct BizTabsScreen: View {
     /// home · news · company
     @State private var tab: String
     @State private var seen: Set<String>
-    /// 지금 칸을 다시 누르면 1씩 는다 — 화면은 이걸 보고 맨 위로
-    @State private var toTop = 0
+    /// 지금 칸을 다시 누르면 그 칸만 1씩 는다 — 화면은 이걸 보고 맨 위로(칸을 옮겨 다니는 것으로는 바뀌지 않는다)
+    @State private var toTop: [String: Int] = [:]
     @Environment(\.ftNav) private var nav
 
     init(_ tab: String) {
@@ -29,7 +29,7 @@ struct BizTabsScreen: View {
                     .opacity(id == tab ? 1 : 0)
                     .allowsHitTesting(id == tab)
                     .accessibilityHidden(id != tab)
-                    .environment(\.bizTab, BizTabState(on: id == tab, toTop: id == tab ? toTop : 0, select: select))
+                    .environment(\.bizTab, BizTabState(on: id == tab, toTop: toTop[id, default: 0], select: select))
             }
         }
         .background(Color.white.ignoresSafeArea())
@@ -49,7 +49,7 @@ struct BizTabsScreen: View {
     private func select(_ id: String) {
         if id == "inquiry" { nav.push("/biz/inquiry"); return }
         guard ["home", "news", "company"].contains(id) else { return }
-        if id == tab { toTop += 1; return }
+        if id == tab { toTop[id, default: 0] += 1; return }
         FTHaptic.select()
         seen.insert(id)
         withAnimation(.easeOut(duration: 0.18)) { tab = id }

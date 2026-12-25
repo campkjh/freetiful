@@ -115,6 +115,8 @@ final class FTTabPage: UIViewController {
             nav.removeFromParent()
             detail = nil
             line.isHidden = true
+            // 곧바로 위에 상세가 덮이면 배치가 돌지 않고, 폭이 줄 때 시스템이 목록 폭을 0 으로 눌러 둔다 → 여기서 바로 잡는다
+            list.view.frame = view.bounds
             view.setNeedsLayout()
             return open
         }

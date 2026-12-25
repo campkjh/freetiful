@@ -68,6 +68,11 @@ class OneSignalManager: NSObject, OSNotificationClickListener, OSNotificationLif
     func onWillDisplay(event: OSNotificationWillDisplayEvent) {
         let n = event.notification
         print("🔔 [푸시 수신/포그라운드] id=\(n.notificationId ?? "-") title=\(n.title ?? "-")")
+        // 지금 보고 있는 채팅방의 새 글은 화면에 바로 뜬다 → 배너는 띄우지 않는다
+        guard let target = clickTarget(from: n.additionalData, launchURL: n.launchURL), let range = target.range(of: "/chat/") else { return }
+        let room = String(target[range.upperBound...].prefix { !"/?#".contains($0) })
+        let reading = Thread.isMainThread ? MainActor.assumeIsolated { ChatStore.shared.isReading(room) } : DispatchQueue.main.sync { MainActor.assumeIsolated { ChatStore.shared.isReading(room) } }
+        if reading { event.preventDefault() }
     }
 
     func onClick(event: OSNotificationClickEvent) {

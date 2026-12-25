@@ -14,6 +14,7 @@ final class FTRootController: UIViewController {
     private var clusterCapacity = 0
     private var keyboardUp = false
     private weak var barOwner: FTScreenController?
+    private var shownUser = FTSession.shared.user?.id
 
     override var childForStatusBarStyle: UIViewController? { main }
     override var childForHomeIndicatorAutoHidden: UIViewController? { main }
@@ -51,7 +52,7 @@ final class FTRootController: UIViewController {
         center.addObserver(forName: .ftSessionChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.main.popToRootViewController(animated: false)
+                self.dropLoginScreens()
                 self.tabs.rebuild(keepSelected: FTSession.shared.isLoggedIn)
                 self.view.setNeedsLayout()
                 FTBadges.shared.refresh()
@@ -70,6 +71,18 @@ final class FTRootController: UIViewController {
                 self.tabs.bar.setRailPillHidden(self.rail != nil && self.keyboardUp)
             }
         }
+    }
+
+    /// 로그인 · 로그아웃하면 로그인이 필요한 화면부터 위를 걷는다 — 누구나 보는 화면(사회자 상세 · 글 등)은 웹처럼 보던 그대로 둔다.
+    /// 다른 계정으로 갈아탄 것이면 앞 사람 것이 남지 않게 모두 걷는다
+    private func dropLoginScreens() {
+        let now = FTSession.shared.user?.id, was = shownUser
+        shownUser = now
+        let all = main.viewControllers
+        guard all.count > 1 else { return }
+        let switched = was != nil && now != nil && was != now
+        let keep = switched ? [] : Array(all.dropFirst().prefix { ($0 as? FTScreenController)?.route?.login == false })
+        if keep.count != all.count - 1 { main.setViewControllers([all[0]] + keep, animated: false) }
     }
 
     // MARK: 화면 올리기
@@ -258,7 +271,8 @@ final class FTRootController: UIViewController {
             tabs.syncBar()
             view.setNeedsLayout()   // 칸 수가 바뀌면 알약 길이도
         }
-        let depth = main.viewControllers.count > 1 || !(tabs.page?.detailScreens.isEmpty ?? true)
+        let deep = main.viewControllers.count > 1 || !(tabs.page?.detailScreens.isEmpty ?? true)
+        let depth = deep && !((activeNav.topViewController as? FTScreenController)?.model.bar.hidesBack ?? false)   // 결제 확인 중 · 완료 화면은 되돌아가지 않는다
         if tabs.bar.railBackRequested != depth {
             tabs.bar.railBackRequested = depth
             view.setNeedsLayout()

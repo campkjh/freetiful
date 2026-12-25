@@ -15,6 +15,7 @@ final class FTSocket: NSObject {
     private var nextAck = 1
     private var wanted = false
     private var tries = 0
+    private var joinedAt = Date.distantPast
     private var generation = 0
     private var pingLimit: TimeInterval = 45
     private var lastSeen = Date()
@@ -159,13 +160,11 @@ final class FTSocket: NSObject {
         }
         switch kind {
         case "0": joined()
-        case "1": lost(mine)
+        case "1":
+            // 들어가자마자 쫓겨남 = 서버가 토큰을 안 받은 것 → 새로 받아 다시. 오래 붙어 있다 끊긴 것은 그냥 다시 붙는다
+            if Date().timeIntervalSince(joinedAt) < 5 { renew(mine) } else { lost(mine) }
         case "4":   // 못 들어감(토큰 만료 등) → 토큰을 새로 받아 다시
-            let used = tries
-            Task {
-                if used < 4 { _ = try? await FTTokenBox.shared.refresh(after: await FTTokenBox.shared.access) }
-                self.lost(mine)
-            }
+            renew(mine)
         case "2":
             rest = rest.drop { $0.isNumber }
             let j = J.parse(String(rest))
@@ -180,8 +179,19 @@ final class FTSocket: NSObject {
         }
     }
 
+    private func renew(_ mine: Int) {
+        let used = tries
+        Task {
+            if used < 4 { _ = try? await FTTokenBox.shared.refresh(after: await FTTokenBox.shared.access) }
+            self.lost(mine)
+        }
+    }
+
     private func joined() {
-        tries = 0
+        joinedAt = Date()
+        // 5초 넘게 붙어 있어야 '붙었다'로 친다 — 붙자마자 끊기기를 되풀이할 때 쉬는 시간이 늘어나게
+        let mine = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in if self?.generation == mine { self?.tries = 0 } }
         isConnected = true
         onConnect?()
     }

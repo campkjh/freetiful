@@ -68,7 +68,14 @@ final class FTNav {
     }
 
     func pop(from: UIViewController? = nil, animated: Bool = true) {
-        if let nav = from?.navigationController, nav.viewControllers.count > 1 { nav.popViewController(animated: animated); return }
+        if let from {
+            guard let nav = from.navigationController else { return }   // 기다리는 사이 이미 닫힌 화면 — 맨 위의 다른 화면을 대신 닫지 않는다
+            if nav.topViewController !== from, nav.viewControllers.count > 1, nav.viewControllers.contains(from) {
+                nav.setViewControllers(nav.viewControllers.filter { $0 !== from }, animated: false)   // 그 위에 다른 화면이 열렸으면 밑에서 이 화면만 뺀다
+                return
+            }
+            if nav.viewControllers.count > 1 { nav.popViewController(animated: animated); return }
+        }
         root?.goBack(animated: animated)
     }
     func popToRoot(animated: Bool = true) { root?.main.popToRootViewController(animated: animated) }
@@ -188,12 +195,14 @@ final class FTNav {
 @MainActor
 struct FTNavProxy {
     private(set) weak var host: UIViewController?
-    nonisolated init(_ host: UIViewController? = nil) { self.host = host }
+    /// 화면에 묶인 손잡이인가 — 그 화면이 사라진 뒤에는 뒤로 가기를 하지 않는다
+    private let bound: Bool
+    nonisolated init(_ host: UIViewController? = nil) { self.host = host; bound = host != nil }
 
     func push(_ path: String, zoom: String? = nil, seed: Any? = nil) { FTNav.shared.push(path, from: host, zoom: zoom, seed: seed) }
     /// 지금 화면 대신 열기(뒤로 가면 이 화면은 건너뛴다)
     func replace(_ path: String, seed: Any? = nil) { FTNav.shared.push(path, from: host, seed: seed, replace: true) }
-    func pop() { FTNav.shared.pop(from: host) }
+    func pop() { if !bound || host != nil { FTNav.shared.pop(from: host) } }
     func popToRoot() { FTNav.shared.popToRoot() }
     func tab(_ id: String) { FTNav.shared.selectTab(id) }
     func open(_ url: String) { FTNav.shared.openExternal(url) }
