@@ -376,3 +376,9 @@ tm-TossEarth
 tm-TossPicture
 tm-TossPin
 tm-TossShareBox
+wf-SortArrows
+wf-TossComment
+wf-TossHeart
+wf-TossHeartFill
+wf-TossRepost
+wf-TossShare

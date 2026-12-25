@@ -77,7 +77,7 @@ async function emit(name, svg, mono = isMono(svg)) {
   const sets = [
     ['ic', 'components/icons/mono.tsx'], ['ic', 'components/icons/HeaderIcons.tsx'], ['tm', 'components/icons/TossMonoIcons.tsx'],
     ['chat', 'components/icons/chat.tsx'], ['co', 'components/icons/color.tsx'], ['ic', 'components/icons/AiIcon.tsx'],
-    ['ms', 'components/mission/icons.tsx'], ['pt', 'components/icons/partner.tsx'], ['biz', 'components/biz/BizTabIcons.tsx'],
+    ['ms', 'components/mission/icons.tsx'], ['pt', 'components/icons/partner.tsx'], ['biz', 'components/biz/BizTabIcons.tsx'], ['wf', 'components/community/TossIcons.tsx'],
   ];
   for (const [prefix, file] of sets) {
     const mod = loadTsx(path.join(WEB, file));
@@ -91,6 +91,7 @@ async function emit(name, svg, mono = isMono(svg)) {
       if (!svg.startsWith('<svg')) { console.log('svg 아님', prefix, k, svg.slice(0, 60)); continue; }
       const name = `${prefix}-${k.replace(/Icon$/, '')}`;
       made[name] = await emit(name, clean(svg));
+      if (name === 'wf-TossHeart') made['wf-TossHeartFill'] = await emit('wf-TossHeartFill', clean(renderToStaticMarkup(React.createElement(Comp, { filled: true }))));
     }
   }
   // lucide — 앱 화면 코드가 실제로 쓰는 것 전부(어드민 · 랜딩 제외) + 네이티브 부품이 쓰는 것
