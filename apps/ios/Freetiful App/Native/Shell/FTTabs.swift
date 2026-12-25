@@ -76,6 +76,19 @@ final class FTTabPage: UIViewController {
         detail.view.frame = CGRect(x: safe.left + listWidth + 0.5, y: 0, width: view.bounds.width - safe.left - listWidth - 0.5, height: view.bounds.height)
     }
 
+    /// 앱이 켜지는 도중(첫 배치)에 넣은 오른쪽 칸은 시스템이 '나타남'을 알려 주지 않는다 — 안전영역이 0 이고(기둥 밑으로 들어간다) 화면도 잠든 채.
+    /// 다 나타난 뒤 한 번 다시 넣어 깨운다
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // 이 자리에서 바로 하면 아직 '나타나는 중'이라 또 건너뛴다
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let detail, !detail.awake, view.window != nil else { return }
+            detail.view.removeFromSuperview()
+            view.insertSubview(detail.view, belowSubview: line)
+            view.setNeedsLayout()
+        }
+    }
+
     /// 두 칸으로 나누기 · 합치기. 합칠 때는 오른쪽에 열려 있던 화면들을 돌려준다(위로 올려 이어 보게)
     @discardableResult
     func setSplit(_ on: Bool, carry: [UIViewController] = []) -> [UIViewController] {

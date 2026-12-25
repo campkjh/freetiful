@@ -55,10 +55,13 @@ final class FTSession {
     var role: String { user?.role ?? "guest" }
 
     @ObservationIgnored private let userKey = "ft.native.user"
+    /// 가짜 서버로 볼 때 진짜 계정 목록에 섞이지 않게
+    @ObservationIgnored private let accountsKey = FTAPI.isMock ? "accounts.mock" : "accounts"
+    @ObservationIgnored private var profileAt: Date?
     @ObservationIgnored private var migrator: FTLegacyWebSession?
 
     private init() {
-        accounts = FTKeychain.read([FTSavedAccount].self, "accounts") ?? []
+        accounts = FTKeychain.read([FTSavedAccount].self, accountsKey) ?? []
         if let data = UserDefaults.standard.data(forKey: userKey), FTKeychain.read(FTTokens.self, "tokens") != nil {
             user = FTUser(J.parse(data))
         }
@@ -68,9 +71,9 @@ final class FTSession {
             let args = CommandLine.arguments
             let role = args.firstIndex(of: "-mockRole").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
             if let role, role != "guest" {
-                user = FTUser(J(["id": "mock-\(role)", "name": role == "pro" ? "이사회" : role == "planner" ? "박플래너" : "김하늘",
-                                 "email": "mock@example.com", "phone": "010-0000-0000", "role": role] as [String: Any]))
-                let tokens = FTTokens(access: "mock-\(role)", refresh: "mock-refresh")
+                user = FTUser(J(["id": "mock-\(role)", "name": ["pro": "박도윤", "planner": "이하린", "admin": "김정현"][role] ?? "한서윤",
+                                 "email": "mock-\(role)@example.com", "phone": "01000000000", "role": role] as [String: Any]))
+                let tokens = FTTokens(access: "mock.\(role).a", refresh: "mock.\(role).r")
                 Task { await FTTokenBox.shared.set(tokens) }
             } else {
                 user = nil
@@ -159,10 +162,25 @@ final class FTSession {
         FTWebStore.broadcast(user: user, tokens: tokens)
     }
 
-    func refreshProfile() async {
-        guard user != nil, let j = try? await FTAPI.get("/users/profile", fresh: true) else { return }
+    /// 내 정보 새로 받기. `fresh` 초 안에 받았으면 건너뛴다
+    func refreshProfile(fresh: TimeInterval = 0) async {
+        guard let me = user else { return }
+        if fresh > 0, let profileAt, Date().timeIntervalSince(profileAt) < fresh { return }
+        guard let j = try? await FTAPI.get("/users/profile", fresh: true) else { return }
         let box = j.data.isObject ? j.data : j
-        if let next = FTUser(box), next.id == user?.id { apply(next) }
+        guard var dict = box.raw as? [String: Any], box.id.str == me.id, user?.id == me.id else { return }
+        profileAt = Date()
+        // 사회자는 대표 사진이 내 사진 — 새로 받을 때까지 지금 사진을 둔다(깜빡이지 않게)
+        let isPro = box.proProfile.status.text != nil
+        if isPro, let photo = user?.image { dict["profileImageUrl"] = photo }
+        guard let next = FTUser(J(dict)) else { return }
+        apply(next)
+        // 신청이 승인되는 등 회원 종류가 바뀌었으면 탭 묶음부터 새로
+        if next.role != me.role { NotificationCenter.default.post(name: .ftSessionChanged, object: nil, userInfo: ["quiet": true]) }
+        guard isPro, let mine = try? await FTAPI.get("/pro/profile"), user?.id == me.id else { return }
+        let photos = mine.images.arr
+        let photo = (photos.first { $0.isPrimary.bool } ?? photos.first)?.imageUrl.text ?? mine.user.profileImageUrl.text
+        if let photo, photo != user?.image { update(["profileImageUrl": photo]) }
     }
 
     /// 프로필을 고친 뒤 화면에 바로 반영
@@ -180,7 +198,7 @@ final class FTSession {
     // MARK: 저장한 계정(최대 8)
 
     private func remember(_ tokens: FTTokens) {
-        guard let user, let data = user.raw.jsonData, !FTAPI.isMock else { return }
+        guard let user, let data = user.raw.jsonData else { return }
         let now = Date()
         if let i = accounts.firstIndex(where: { $0.id == user.id }) {
             accounts[i].user = data; accounts[i].tokens = tokens; accounts[i].lastUsedAt = now
@@ -193,6 +211,12 @@ final class FTSession {
         saveAccounts()
     }
 
+    /// 지금 계정을 목록에 넣어 둔다 — 계정 전환 창을 열 때 · 다른 계정을 더하기 전
+    func rememberCurrent() async {
+        guard let tokens = await FTTokenBox.shared.current else { return }
+        remember(tokens)
+    }
+
     func forget(_ id: String) {
         accounts.removeAll { $0.id == id }
         saveAccounts()
@@ -203,31 +227,64 @@ final class FTSession {
         saveAccounts()
     }
 
-    private func saveAccounts() { FTKeychain.write(accounts, "accounts") }
+    private func saveAccounts() { FTKeychain.write(accounts, accountsKey) }
 
-    /// 저장한 계정으로 바꾸기 — 먼저 살아 있는지 확인하고, 죽었으면 목록에서 뺀다
-    func switchTo(_ account: FTSavedAccount) async -> Bool {
-        guard account.id != user?.id, let profile = account.profile else { return false }
-        let before = await FTTokenBox.shared.current
-        await FTTokenBox.shared.set(account.tokens)
-        var req = URLRequest(url: FTAPI.url("/auth/me")!)
+    /// 이 기기에서 빼기 — 목록에서 지우고 그 계정의 서버 세션도 끊는다
+    func remove(_ account: FTSavedAccount) {
+        forget(account.id)
+        guard var req = FTAPI.url("/auth/logout").map({ URLRequest(url: $0) }) else { return }
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("Bearer \(account.tokens.access)", forHTTPHeaderField: "Authorization")
+        req.httpBody = J(["refreshToken": account.tokens.refresh]).jsonData
+        let request = req
+        Task { _ = try? await FTAPI.raw(request) }
+    }
+
+    enum Alive { case ok(FTUser, FTTokens), expired, offline }
+
+    /// 저장한 토큰이 아직 쓸 만한지 — 프로필을 물어보고, 죽었으면 갱신 토큰으로 한 번만(지금 로그인은 건드리지 않는다)
+    func alive(_ account: FTSavedAccount) async -> Alive {
+        func profile(_ access: String) async -> (user: J?, status: Int) {
+            guard let url = FTAPI.url("/users/profile") else { return (nil, 0) }
+            var req = URLRequest(url: url)
+            req.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization")
+            guard let (data, status) = try? await FTAPI.raw(req) else { return (nil, 0) }
+            guard (200..<300).contains(status) else { return (nil, status) }
+            let j = J.parse(data)
+            return (j.data.isObject ? j.data : j, status)
+        }
+        guard let saved = account.profile else { return .expired }
+        let first = await profile(account.tokens.access)
+        if (200..<300).contains(first.status) { return .ok(first.user.flatMap(FTUser.init) ?? saved, account.tokens) }
+        guard first.status == 401 else { return .offline }
         do {
-            let (data, status) = try await FTAPI.raw(req)
-            if (200..<300).contains(status) {
-                await signIn(user: FTUser(J.parse(data)) ?? profile, tokens: account.tokens)
-                return true
-            }
-            guard status == 401 else { await FTTokenBox.shared.set(before); return false }
             let j = try await FTAPI.send("POST", "/auth/refresh", body: ["refreshToken": account.tokens.refresh], auth: false)
             let box = j.tokens.isObject ? j.tokens : j
-            guard let access = box.accessToken.text else { throw FTAPI.Failure(status: 401, message: "", body: j) }
-            await signIn(user: FTUser(j.user) ?? profile, tokens: FTTokens(access: access, refresh: box.refreshToken.text ?? account.tokens.refresh))
-            return true
+            guard let access = box.accessToken.text else { return .expired }
+            let tokens = FTTokens(access: access, refresh: box.refreshToken.text ?? account.tokens.refresh)
+            if let i = accounts.firstIndex(where: { $0.id == account.id }) { accounts[i].tokens = tokens; saveAccounts() }
+            let again = await profile(access)
+            if again.status == 401 { return .expired }   // 갱신은 됐는데 막혔으면 정지 · 탈퇴한 계정
+            return .ok(again.user.flatMap(FTUser.init) ?? saved, tokens)
         } catch {
-            await FTTokenBox.shared.set(before)
-            if let e = error as? FTAPI.Failure, e.status == 401 || e.status == 400 { forget(account.id) }
-            return false
+            let status = (error as? FTAPI.Failure)?.status ?? 0
+            return [400, 401, 403].contains(status) ? .expired : .offline
+        }
+    }
+
+    enum SwitchResult { case ok, current, expired, offline }
+
+    /// 저장한 계정으로 바꾸기 — 먼저 살아 있는지 확인하고, 죽었으면 목록에서 뺀다
+    func switchTo(_ account: FTSavedAccount) async -> SwitchResult {
+        guard account.id != user?.id else { return .current }
+        switch await alive(account) {
+        case .expired: forget(account.id); return .expired
+        case .offline: return .offline
+        case .ok(let next, let tokens):
+            if next.id != account.id { forget(account.id) }   // 다른 계정에 합쳐진 계정
+            await signIn(user: next, tokens: tokens)
+            return .ok
         }
     }
 }
@@ -297,6 +354,15 @@ final class FTPush {
                 self?.flush()
             }
         }
+    }
+
+    /// 알림 권한 묻기(아직 안 물었을 때만 창이 뜬다)
+    func ask() async -> Bool {
+        let ok = await withCheckedContinuation { done in
+            OneSignal.Notifications.requestPermission({ done.resume(returning: $0) }, fallbackToSettings: false)
+        }
+        if ok { flush() }
+        return ok
     }
 
     func flush() {

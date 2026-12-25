@@ -58,3 +58,11 @@ final class FTLayout {
         return true
     }
 }
+
+extension View {
+    /// 머리 그림 · 색 바탕을 듀오 기둥 밑까지 잇는다(글이 아니라 바탕에만 쓴다 — 기둥 단추는 유리라 그 위에 뜬다)
+    @MainActor func ftUnderRail() -> some View {
+        let l = FTLayout.shared
+        return padding(.trailing, l.rail == .right ? -l.railWidth : 0).padding(.leading, l.rail == .left && !l.isWide ? -l.railWidth : 0)
+    }
+}

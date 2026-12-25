@@ -32,7 +32,7 @@ final class FTRootController: UIViewController {
         cluster.isHidden = true
         view.addSubview(cluster)
 
-        FTNav.shared.observeLogin()
+        FTNav.shared.observeLinks()
         FTPush.shared.start()
         FTSession.shared.start()
         FTBadges.shared.start()

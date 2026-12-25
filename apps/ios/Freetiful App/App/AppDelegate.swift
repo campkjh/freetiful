@@ -37,6 +37,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         naver?.consumerSecret = "dmDCW1zGye"
         naver?.appName = "Freetiful"
         naver?.serviceUrlScheme = "naverfreetiful"
+        FTSocial.provider = SocialLogin()
 
         // -----------------------------
         // 🔔 OneSignal 초기화 (단일 소스: OneSignalManager)
