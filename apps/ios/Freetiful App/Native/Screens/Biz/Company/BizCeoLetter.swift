@@ -217,12 +217,14 @@ private struct BizCeoStat: View {
     }
 
     private func number(_ wide: Bool) -> some View {
-        let size: CGFloat = wide ? 64 : 56
+        // 펼친 듀오는 칸이 좁아 방송사 칩과 나란히 들어가게 줄인다
+        let tight = wide && box.column < 900, size: CGFloat = tight ? 52 : wide ? 64 : 56
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 BizSubCount(target: 1000, size: size, tracking: -0.04 * size)
-                Text(BizCeoCopy.statSuffix.now).font(.ft(wide ? 28 : 24, .bold)).tracking(-0.5).foregroundStyle(Color.ftInk)
+                Text(BizCeoCopy.statSuffix.now).font(.ft(wide && !tight ? 28 : 24, .bold)).tracking(-0.5).foregroundStyle(Color.ftInk)
             }
+            .fixedSize()
             .frame(height: size)
             Text(BizCeoCopy.statLabel.now).ft(wide ? 17 : 16, .medium, .ftInk3).fixedSize(horizontal: false, vertical: true)
         }

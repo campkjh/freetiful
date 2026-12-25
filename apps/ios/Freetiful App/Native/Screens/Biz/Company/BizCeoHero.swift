@@ -126,9 +126,6 @@ private struct BizCeoHeroWide: View {
     /// 서명 줄 · 고정이 풀린 끝 카드
     @State private var signed = false
     @State private var ended = false
-    /// 밤하늘이 듀오 기둥 밑까지 와 있는가
-    @State private var dark = false
-    @Environment(\.ceoNight) private var night
 
     var body: some View {
         let g = BizCeoHeroGeo(box), top = (box.h - box.bottom) / 2
@@ -152,9 +149,6 @@ private struct BizCeoHeroWide: View {
         }
         .ceoCue(play, $signed) { $0 >= 0.8 }
         .ceoCue(play, $ended) { $0 >= 0.9995 }
-        .ceoCue(play, $dark) { $0 >= 0.34 && $0 < 0.9995 }
-        .onChange(of: dark) { night(dark) }
-        .onDisappear { night(false) }
         .onScrollVisibilityChange(threshold: 0.001) { seen = $0 }
         .onAppear { withAnimation(.timingCurve(0.25, 1, 0.5, 1, duration: 1.5).delay(0.26)) { intro = 1 } }
     }
