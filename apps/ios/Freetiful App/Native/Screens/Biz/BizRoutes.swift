@@ -4,5 +4,6 @@ import SwiftUI
 @MainActor
 enum BizRoutes {
     static func register() {
+        FTRoutes.register("/biz") { _ in BizTabsScreen("home") }
     }
 }

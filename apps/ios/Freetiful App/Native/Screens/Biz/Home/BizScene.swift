@@ -81,8 +81,12 @@ final class BizScroll {
 
     private(set) var y: CGFloat = 0
     private(set) var view: CGFloat = 736
-    /// 섹션 이름 → 위 끝(내용 좌표)
+    /// 섹션 이름 → 자리(내용 좌표)
     private(set) var anchors: [String: CGRect] = [:]
+    /// 화면 크기가 그대로일 때의 마지막 자리 — 접고 펴서 배치가 바뀌면 여기서 되찾는다
+    private var steady: (y: CGFloat, anchors: [String: CGRect]) = (0, [:])
+    /// 페이지가 굴려 주는 손잡이(내용 좌표 · 초)
+    var glide: ((CGFloat, Double) -> Void)?
 
     private struct Weak { weak var track: BizTrack? }
     private var tracks: [ObjectIdentifier: Weak] = [:]
@@ -99,6 +103,7 @@ final class BizScroll {
 
     func move(y: CGFloat, view: CGFloat) {
         guard y != self.y || view != self.view else { return }
+        if view == self.view { steady = (y, anchors) }
         self.y = y; self.view = view
         for (key, w) in tracks { if let t = w.track { place(t) } else { tracks[key] = nil } }
         for (id, w) in watches { check(id, w) }
@@ -140,6 +145,19 @@ final class BizScroll {
         }
     }
     fileprivate func anchor(_ id: String, _ frame: CGRect) { anchors[id] = frame }
+
+    /// 섹션으로 굴러가기(웹 Lenis 1.2초)
+    func go(_ id: String, plus: CGFloat = 0, _ seconds: Double = 1.2) {
+        guard let f = anchors[id] else { return }
+        glide?(f.minY + plus, seconds)
+    }
+    /// 지금 보던 자리 — 큰 섹션(#…)과 그 안에서의 몫
+    func mark() -> (id: String, part: CGFloat)? {
+        let y = steady.y
+        guard y > 1, let hit = steady.anchors.first(where: { $0.key.hasPrefix("#") && $0.value.minY <= y && $0.value.maxY > y }) else { return nil }
+        return (hit.key, (y - hit.value.minY) / max(1, hit.value.height))
+    }
+    func place(of mark: (id: String, part: CGFloat)) -> CGFloat? { anchors[mark.id].map { $0.minY + $0.height * mark.part } }
 }
 
 private struct BizWatchModifier: ViewModifier {
@@ -177,15 +195,17 @@ extension View {
     func bizLive(_ live: Binding<Bool>, margin: CGFloat = 0) -> some View { modifier(BizLiveModifier(live: live, margin: margin)) }
     /// 장면 자리표 달기
     func bizTrack(_ track: BizTrack) -> some View { modifier(BizTrackModifier(track: track)) }
+    /// 화면 아래에서 line(몫)만큼 올라오면 한 번
+    func bizSeen(_ line: CGFloat, whole: Bool = false, shift: CGFloat = 0, _ act: @escaping () -> Void) -> some View { modifier(BizWatchModifier(once: true, line: line, whole: whole, shift: shift) { _ in act() }) }
     /// 섹션 자리(눈금 · 자료실의 '이용가이드'가 찾아간다)
     func bizAnchor(_ id: String) -> some View { modifier(BizAnchorModifier(id: id)) }
 }
 
 private struct BizTrackModifier: ViewModifier {
-    let track: BizTrack
+    let track: BizTrack?
     @Environment(\.bizScroll) private var scroll
     func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BizScroll.space)) } action: { scroll.track(track, $0) }
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BizScroll.space)) } action: { if let track { scroll.track(track, $0) } }
     }
 }
 private struct BizAnchorModifier: ViewModifier {
@@ -200,7 +220,8 @@ private struct BizAnchorModifier: ViewModifier {
 
 /// 화면 높이의 N배인 칸 안에서 무대(화면 높이)가 머리줄 아래에 붙어 있다 — 웹의 부모 + sticky
 struct BizPinned<Stage: View>: View {
-    let track: BizTrack
+    /// 바깥에서 재고 있으면 비운다
+    var track: BizTrack?
     let height: CGFloat
     @ViewBuilder let stage: () -> Stage
     @Environment(\.bizBox) private var box
@@ -212,7 +233,7 @@ struct BizPinned<Stage: View>: View {
                     .frame(maxWidth: .infinity).frame(height: h).clipped()
                     .visualEffect { view, g in view.offset(y: min(max(0, -g.frame(in: .scrollView(axis: .vertical)).minY), travel)) }
             }
-            .bizTrack(track)
+            .modifier(BizTrackModifier(track: track))
     }
 }
 
@@ -285,8 +306,8 @@ struct BizWords: View {
     var size: CGFloat, weight: FTWeight = .bold, color: Color = Color(ft: 0x1C1F25)
     var lh: CGFloat = 1.28, ls: CGFloat
     var align: HorizontalAlignment = .leading
-    /// 낱말 사이 · 줄 사이 지연(초)
-    var step: Double = 0.067, gap: Double = 0
+    /// 낱말 사이 · 줄 사이 지연(초). restart = 줄마다 낱말을 처음부터 센다
+    var step: Double = 0.067, gap: Double = 0, restart = false
     var y: CGFloat = 24, blur: CGFloat = 16
     var animation: Animation = .bizEase()
 
@@ -298,7 +319,7 @@ struct BizWords: View {
                 BizFlow(space: (" " as NSString).size(withAttributes: [.font: UIFont.ft(size, weight), .kern: ls]).width, align: align) {
                     ForEach(Array(words.enumerated()), id: \.offset) { wi, word in
                         Text(word).ft(size, weight, color, lh: lh, ls: ls).multilineTextAlignment(align == .center ? .center : .leading)
-                            .bizRise(on, y: y, blur: blur, animation, delay: Double(before + wi) * step + Double(li) * gap)
+                            .bizRise(on, y: y, blur: blur, animation, delay: Double((restart ? 0 : before) + wi) * step + Double(li) * gap)
                     }
                 }
             }

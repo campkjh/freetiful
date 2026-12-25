@@ -313,3 +313,60 @@ struct BizTicker<Content: View>: UIViewRepresentable {
         }
     }
 }
+
+// MARK: - 겹친 그러데이션 바탕
+
+/// CSS background 의 타원 그러데이션 여러 겹 + 세로 바탕 한 장. 앞에 적은 것이 위
+struct BizWash: View {
+    /// rx · ry · x · y = 칸 크기에 대한 몫
+    struct Glow { let rx, ry, x, y: CGFloat; let color: UInt32; init(_ rx: CGFloat, _ ry: CGFloat, _ x: CGFloat, _ y: CGFloat, _ color: UInt32) { self.rx = rx; self.ry = ry; self.x = x; self.y = y; self.color = color } }
+    let glows: [Glow]
+    let base: [(UInt32, CGFloat)]
+    var body: some View {
+        Canvas { c, s in
+            c.fill(Path(CGRect(origin: .zero, size: s)), with: .linearGradient(Gradient(stops: base.map { .init(color: Color(ft: $0.0), location: $0.1) }), startPoint: .zero, endPoint: CGPoint(x: 0, y: s.height)))
+            for g in glows.reversed() {
+                var layer = c
+                layer.translateBy(x: s.width * g.x, y: s.height * g.y)
+                layer.scaleBy(x: s.width * g.rx, y: s.height * g.ry)
+                layer.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)), with: .radialGradient(Gradient(colors: [Color(ft: g.color), Color(ft: g.color, 0)]), center: .zero, startRadius: 0, endRadius: 1))
+            }
+        }
+    }
+}
+
+/// 타원 빛 번짐 — CSS radial-gradient(rx% ry% at x% y%). 끝 색이 칸 끝까지 이어진다
+struct BizGlow: View {
+    let center: UnitPoint, rx: CGFloat, ry: CGFloat, stops: [Gradient.Stop]
+    var body: some View {
+        Canvas { c, s in
+            c.translateBy(x: s.width * center.x, y: s.height * center.y)
+            c.scaleBy(x: s.width * rx, y: s.height * ry)
+            c.fill(Path(CGRect(x: -9, y: -9, width: 18, height: 18)), with: .radialGradient(Gradient(stops: stops), center: .zero, startRadius: 0, endRadius: 1))
+        }
+    }
+}
+
+// MARK: - 둥근 화살표 단추
+
+/// 카드 오른쪽 아래 동그란 화살표 — 누르면 화살표가 오른쪽으로 빠지고 왼쪽에서 새로 들어온다
+struct BizArrowButton: View {
+    let label: String
+    var tone: Color = Color(ft: 0x020913, 0.91), fill: Color = Color(ft: 0x07194C, 0.051)
+    let action: () -> Void
+    var body: some View {
+        Button { FTHaptic.tap(); action() } label: { Color.clear }.buttonStyle(Look(tone: tone, fill: fill)).accessibilityLabel(label)
+    }
+    private struct Look: ButtonStyle {
+        let tone: Color, fill: Color
+        func makeBody(configuration: Configuration) -> some View {
+            let on = configuration.isPressed
+            HStack(spacing: 0) { arrow; arrow }.offset(x: on ? 24 : -24).frame(width: 48, height: 48).clipShape(.circle)
+                .background { Circle().fill(.ultraThinMaterial).opacity(0.6) }
+                .background(fill, in: .circle).overlay { Circle().strokeBorder(fill, lineWidth: 1) }
+                .contentShape(.circle.inset(by: -6))
+                .animation(.timingCurve(0.7, 0, 0.3, 1, duration: on ? 0.42 : 0.4), value: on)
+        }
+        private var arrow: some View { BizGlyph(d: "M24 15L33 24L24 33M33 24H14", box: 48, size: 48, color: tone, line: 2.4) }
+    }
+}

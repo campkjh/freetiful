@@ -1,19 +1,80 @@
 import SwiftUI
 
-/// 비즈 탭 '홈' 칸
+/// 비즈 탭 '홈' 칸(웹 /biz) — 장면 열 개 · 연혁 · 자료실 · 오시는길 · 바닥글을 위에서부터 쌓는다
 struct BizHomePage: View {
     @Environment(\.bizTab) private var tab
-    @State private var scrolled = false
+    @Environment(\.ftScreen) private var screen
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var scroll = BizScroll()
     @State private var position = ScrollPosition(edge: .top)
+    @State private var scrolled = false
+    /// 몇 장면까지 붙였나 — 화면이 밀려 들어오는 동안은 첫 장면만 그린다
+    @State private var ready = 1
+    private static let count = 14
 
     var body: some View {
+        let layout = FTLayout.shared
+        VStack(spacing: 0) {
+            BizHeader(scrolled: scrolled) { tab.select("home") }.zIndex(1)
+            GeometryReader { g in
+                let box = BizBox(w: g.size.width, h: g.size.height + g.safeAreaInsets.bottom, bottom: g.safeAreaInsets.bottom, rail: layout.railWidth)
+                page(box)
+                    .overlay(alignment: .leading) { if box.wide { BizDockMarks(scroll: scroll) } }
+                    .environment(\.bizBox, box)
+                    .onChange(of: box) { old, new in if old.w != new.w { keepPlace() } }
+            }
+        }
+        .environment(\.bizScroll, scroll)
+        .environment(\.bizAwake, tab.on && phase == .active && screen?.isVisible ?? true)
+        .task {
+            scroll.glide = { y, seconds in
+                if still { position.scrollTo(y: y) } else { withAnimation(.ftOut(seconds)) { position.scrollTo(y: y) } }
+            }
+            try? await Task.sleep(for: .milliseconds(420))
+            while ready < Self.count, !Task.isCancelled {
+                ready += 1
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        .onChange(of: tab.toTop) { withAnimation(.ftOut(0.8)) { position.scrollTo(edge: .top) } }
+    }
+
+    private func page(_ box: BizBox) -> some View {
         ScrollView {
-            Color.ftFillSoft.frame(height: 900).overlay { Text("홈").ft(22, .bold, .ftInk) }
-            BizPageFooter()
+            VStack(spacing: 0) {
+                ForEach(0..<ready, id: \.self) { i in scene(i).bizAnchor("#\(i)") }
+            }
+            .frame(maxWidth: .infinity)
+            .coordinateSpace(.named(BizScroll.space))
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 4 } action: { _, on in scrolled = on }
-        .onChange(of: tab.toTop) { withAnimation(.ftOut(0.5)) { position.scrollTo(edge: .top) } }
-        .safeAreaInset(edge: .top, spacing: 0) { BizHeader(scrolled: scrolled) { tab.select("home") } }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .onScrollGeometryChange(for: CGPoint.self) { CGPoint(x: $0.containerSize.height, y: $0.contentOffset.y + $0.contentInsets.top) } action: { _, v in
+            scroll.move(y: v.y, view: v.x)
+            if scrolled != (v.y > 4) { scrolled = v.y > 4 }
+        }
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    @ViewBuilder private func scene(_ i: Int) -> some View {
+        switch i {
+        case 0: BizIntroScene()
+        case 1: BizMatchScene()
+        case 2: BizCareerScene()
+        default: EmptyView()
+        }
+    }
+
+    /// 접고 펴면 배치가 통째로 바뀐다 — 보던 섹션의 같은 몫으로 돌려놓는다
+    private func keepPlace() {
+        guard let mark = scroll.mark() else { return }
+        Task {
+            for wait in [30, 120, 260] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                if let y = scroll.place(of: mark) { position.scrollTo(y: y) }
+            }
+        }
     }
 }

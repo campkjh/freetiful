@@ -5,18 +5,19 @@ import SwiftUI
 /// 두 칸(첫 화면 · 채팅 카드)이 한 영상을 나눠 쓰므로 재생기는 바깥에 두고, 화면에는 BizFilmView 를 붙인다
 @MainActor
 final class BizFilm {
-    private let player = AVQueuePlayer()
+    private lazy var player: AVQueuePlayer = {
+        let p = AVQueuePlayer()
+        p.isMuted = true
+        p.allowsExternalPlayback = false
+        p.preventsDisplaySleepDuringVideoPlayback = false
+        return p
+    }()
     private var looper: AVPlayerLooper?
     private var src = ""
     private var playing = false
     /// 지금 이 재생기를 보여 주는 칸
     private weak var screen: AVPlayerLayer?
 
-    init() {
-        player.isMuted = true
-        player.allowsExternalPlayback = false
-        player.preventsDisplaySleepDuringVideoPlayback = false
-    }
     /// 웹 주소(/images/…) — 바뀌면 보던 시각에서 이어 간다
     func load(_ path: String) {
         guard path != src, let url = URL(string: FTAPI.webBase + path) else { return }
