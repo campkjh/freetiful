@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Viewport } from 'next';
 
 /**
@@ -10,6 +11,11 @@ export const viewport: Viewport = {
   themeColor: '#F9F9FA',
 };
 
+/**
+ * 어드민은 고른 거르기 · 열어 둔 상세(?open=)를 useSearchParams 로 읽는다 → 정적 빌드에는 Suspense 경계가 꼭 있어야 한다
+ * (없으면 개발 서버 · 타입 검사는 멀쩡한데 next build 만 'missing-suspense-with-csr-bailout' 로 실패한다).
+ * 어드민 내용은 어차피 로그인한 브라우저에서만 그려지니 처음 화면은 바탕색만 보낸다.
+ */
 export default function AdminGroupLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#F9F9FA' }} />}>{children}</Suspense>;
 }
