@@ -52,9 +52,7 @@ struct PartnerInquirySheet: View {
         FTSheet {
             VStack(spacing: 0) {
                 FTIcon("tm-TossCheck", 30, .ftBlue).frame(width: 56, height: 56).background(Color.ftBlueSoft, in: Circle())
-                    .keyframeAnimator(initialValue: 0.4, trigger: sent) { view, scale in view.scaleEffect(scale) } keyframes: { _ in
-                        SpringKeyframe(1, duration: 0.5, spring: .bouncy)
-                    }
+                    .modifier(PartnerPop())
                 Text("문의를 보냈어요").ft(21, .bold, .ftInk, lh: 1.42, ls: -0.4).padding(.top, 16)
                 Text("프리티풀 매니저가 확인하고\n남겨 주신 연락처로 안내드릴게요").ft(15, .regular, .ftSub, lh: 1.55, ls: -0.2).multilineTextAlignment(.center).padding(.top, 8)
             }
@@ -77,5 +75,14 @@ struct PartnerInquirySheet: View {
                 FTToast.show("문의를 보내지 못했어요. 잠시 후 다시 시도해 주세요", error: true)
             }
         }
+    }
+}
+
+/// 나타날 때 한 번 톡
+private struct PartnerPop: ViewModifier {
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View {
+        content.scaleEffect(on || still ? 1 : 0.4).onAppear { withAnimation(.bouncy(duration: 0.5)) { on = true } }
     }
 }

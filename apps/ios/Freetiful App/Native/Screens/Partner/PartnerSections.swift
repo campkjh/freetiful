@@ -53,7 +53,7 @@ struct PartnerHalls: View {
                             ForEach(hall.rows, id: \.label) { row in
                                 HStack(alignment: .top, spacing: 7) {
                                     FTIcon("tm-TossCheck", 16, tone.subColor).padding(.top, 2)
-                                    (Text(row.label).foregroundStyle(Color.ftInk).font(.ft(13.5, .semibold)) + Text(" \(row.value)").foregroundStyle(Color.ftInk2)).ft(13.5, .regular, nil, lh: 1.5, ls: -0.2)
+                                    (Text(row.label).foregroundStyle(Color.ftInk).font(.ft(13.5, .semibold)) + Text(" \(row.value.partnerWhole)").foregroundStyle(Color.ftInk2)).ft(13.5, .regular, nil, lh: 1.5, ls: -0.2)
                                 }
                             }
                         }
@@ -239,7 +239,7 @@ struct PartnerFaqs: View {
             .buttonStyle(.plain)
             .accessibilityValue(on ? "펼쳐짐" : "접힘")
             if on {
-                Text(faq.a).ft(15, .regular, .ftInk3, lh: 1.68, ls: -0.2).frame(maxWidth: .infinity, alignment: .leading)
+                Text(faq.a.partnerWhole).ft(15, .regular, .ftInk3, lh: 1.68, ls: -0.2).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 26).padding(.trailing, 34).padding(.bottom, 20)
                     .transition(.opacity.combined(with: .offset(y: -6)))
             }

@@ -44,7 +44,7 @@ struct PartnerDetailScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top = $0 }
         .ftSheet(isPresented: $asking) { if let view { PartnerInquirySheet(partner: view, draft: draft) } }
         .ftBar(name, style: store.missing ? .title : rail ? .hidden : .clear, items: name.isEmpty || store.missing ? [] : [.share(share)],
-               lightStatusBar: !rail && !solid && !images.isEmpty && !store.missing)
+               lightStatusBar: !wide && !solid && !images.isEmpty && !store.missing)
         .task { await store.load() }
         .task {
             try? await Task.sleep(for: .milliseconds(420))
@@ -74,7 +74,7 @@ struct PartnerDetailScreen: View {
                 Color.clear.frame(height: 0).id("top")
                 if images.isEmpty { waiting } else {
                     PartnerHero(id: id, name: name, images: images, at: $photo, fade: tone.bgColor, badgeTop: rail ? 16 : top + 10, learn: learn)
-                        .onGeometryChange(for: Bool.self) { [top] in $0.frame(in: .scrollView(axis: .vertical)).maxY < top + 8 } action: { solid = $0 }
+                        .onGeometryChange(for: Bool.self) { [line = rail ? 140 : top + 8] in $0.frame(in: .scrollView(axis: .vertical)).maxY < line } action: { solid = $0 }
                     PartnerNameBlock(partner: view, seed: seed, tone: tone)
                         .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 24)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -198,14 +198,15 @@ struct PartnerHero: View {
                 .overlay {
                     if let fade { LinearGradient(stops: [.init(color: fade.opacity(0), location: 0.55), .init(color: fade, location: 1)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false) }
                 }
+                .overlay(alignment: .top) {
+                    // 사진 위 흰 단추 · 시계가 밝은 사진에서도 보이게
+                    if fade != nil { LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom).frame(height: 128).allowsHitTesting(false) }
+                }
+                .ignoresSafeArea(.container, edges: fade == nil ? [] : .horizontal)   // 듀오 기둥 밑까지 한 장으로
                 .visualEffect { [stretches = fade != nil] content, box in
                     let pull = stretches ? max(0, box.frame(in: .scrollView(axis: .vertical)).minY) : 0
                     return content.scaleEffect(1 + pull / max(1, box.size.height), anchor: .bottom)
                 }
-            }
-            .overlay(alignment: .top) {
-                // 사진 위 흰 단추 · 시계가 밝은 사진에서도 보이게
-                if fade != nil { LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom).frame(height: 128).allowsHitTesting(false) }
             }
             .overlay(alignment: .topTrailing) {
                 if images.count > 1 {

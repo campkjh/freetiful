@@ -8,6 +8,7 @@ struct PartnerBannerView: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var at: Int?
     @State private var dragging = false
+    @State private var width = 0
 
     var body: some View {
         let many = items.count > 1, start = items.count * 200, current = at ?? start
@@ -22,6 +23,7 @@ struct PartnerBannerView: View {
                     }
                     .scrollTargetBehavior(.paging)
                     .scrollPosition(id: $at)
+                    .id(width)   // 접고 펴서 폭이 바뀌면 그 장 자리에서 다시 시작한다
                     .onScrollPhaseChange { _, next in dragging = next == .interacting || next == .tracking }
                 } else if let only = items.first { slide(only) }
             }
@@ -34,6 +36,7 @@ struct PartnerBannerView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .shadow(color: Color(ft: 0x0F172A, 0.08), radius: 14, y: 8)
+            .onGeometryChange(for: Int.self) { Int($0.size.width) } action: { width = $0 }
             .onAppear { if at == nil, many { at = start } }
             .onChange(of: items.count) { _, n in at = n > 1 ? n * 200 : nil }
             .task(id: "\(current)|\(dragging)|\(screen?.isVisible ?? true)|\(items.count)") {

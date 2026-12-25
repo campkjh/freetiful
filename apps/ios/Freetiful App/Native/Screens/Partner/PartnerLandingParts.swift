@@ -154,3 +154,8 @@ struct PartnerLink: View {
         .padding(.vertical, -8)
     }
 }
+
+extension String {
+    /// '300분'처럼 숫자에 붙은 단위가 다음 줄로 떨어지지 않게(웹 word-break: keep-all)
+    var partnerWhole: String { replacing(#/([0-9])([가-힣])/#) { "\($0.output.1)\u{2060}\($0.output.2)" } }
+}

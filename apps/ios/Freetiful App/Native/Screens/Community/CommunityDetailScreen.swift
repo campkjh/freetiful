@@ -104,7 +104,7 @@ struct CommunityDetail: View {
 
     init(post: CommunityPost, onGone: @escaping () -> Void) {
         self.post = post; self.onGone = onGone
-        _thread = State(initialValue: CommunityThread(post: post))
+        _thread = State(initialValue: .of(post))
     }
 
     var body: some View {

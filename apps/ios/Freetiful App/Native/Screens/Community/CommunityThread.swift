@@ -35,6 +35,17 @@ final class CommunityThread {
 
     init(post: CommunityPost) { self.post = post }
 
+    /// 글 상세끼리는 같은 묶음을 이어 쓴다(펼친 듀오의 오른쪽 칸 ↔ 접은 화면의 상세) — 쓰던 댓글 · 정렬 · 펼친 답글이 남는다
+    static func of(_ post: CommunityPost) -> CommunityThread {
+        if let thread = alive[post.id]?.thread { return thread }
+        let thread = CommunityThread(post: post)
+        alive = alive.filter { $0.value.thread != nil }
+        alive[post.id] = Weak(thread)
+        return thread
+    }
+    private final class Weak { weak var thread: CommunityThread?; init(_ t: CommunityThread) { thread = t } }
+    private static var alive: [String: Weak] = [:]
+
     var count: Int { comments.map(CommunityComment.count) ?? post.comments }
     /// 이 글에 나온 이름들(@이름 색칠에 쓴다 · 긴 것부터)
     var names: [String] {

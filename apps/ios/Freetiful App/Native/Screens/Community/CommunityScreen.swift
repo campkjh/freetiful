@@ -14,6 +14,8 @@ final class CommunityFeed {
     var query = ""
     /// 피드 위 글쓰기 칸이 펼쳐졌나
     var composing = false
+    /// 펼친 듀오의 오른쪽 칸에 열어 둔 글
+    var reading: CommunityPost?
     /// 검색어를 치는 동안엔 앞 결과를 그대로 두고, 새 결과가 오면 바꾼다
     private var last = CommunityFilter()
     private var store: CommunityStore { .shared }
@@ -88,14 +90,26 @@ struct CommunityScreen: View {
     @State private var entrance = CommunityEntrance()
     private var store: CommunityStore { .shared }
     private var wide: Bool { FTLayout.shared.isWide }
+    /// 왼쪽에 카테고리 칸이 서 있나(글을 열면 그 자리를 글이 쓴다)
+    private var sided: Bool { wide && feed.reading == nil }
     private struct LoadKey: Hashable { let filter: CommunityFilter; let generation: Int; let visible: Bool }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            if wide { side }
+            if sided { side.transition(.move(edge: .leading).combined(with: .opacity)) }
             list
+            if wide, let post = feed.reading {
+                ZStack { CommunityPanel(post: post) { read(nil) }.id(post.id).transition(.opacity) }
+                    .frame(width: max(420, FTLayout.shared.width * 0.54))
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
         }
         .background(Color.white.ignoresSafeArea())
+        .onChange(of: wide) { _, now in
+            // 접으면 읽던 글을 상세 화면으로 이어 본다(쓰던 댓글도 그대로)
+            guard !now, let post = feed.reading else { return }
+            DispatchQueue.main.async { FTNav.shared.push(post.path, seed: post, animated: false); feed.reading = nil }
+        }
         .ftBar(style: .hidden, items: [searchItem])
         .task(id: LoadKey(filter: feed.filter, generation: store.generation, visible: screen?.isVisible ?? true)) {
             guard screen?.isVisible ?? true else { return }
@@ -123,7 +137,7 @@ struct CommunityScreen: View {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: feed.composing ? [] : [.sectionHeaders]) {
                     Color.clear.frame(height: 0).id("top")
                     if let major = feed.major {
-                        CommunityFilterBar(major: major, feed: feed, showsSubs: !wide)
+                        CommunityFilterBar(major: major, feed: feed, showsSubs: !sided)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { filterHeight = $0 }
                             .transition(.opacity)
                     }
@@ -146,7 +160,7 @@ struct CommunityScreen: View {
             } action: { _, now in
                 withAnimation(.easeOut(duration: 0.3)) { stuck = now }
             }
-            .onChange(of: screen?.scrollToTop) { withAnimation(.ftSlide()) { proxy.scrollTo("top", anchor: .top) } }
+            .onChange(of: screen?.scrollToTop) { if feed.reading != nil { read(nil) } else { withAnimation(.ftSlide()) { proxy.scrollTo("top", anchor: .top) } } }
             .onChange(of: feed.filter) { old, next in
                 if old.group != next.group || old.popular != next.popular { proxy.scrollTo("top", anchor: .top) }
             }
@@ -208,6 +222,7 @@ struct CommunityScreen: View {
             } else {
                 ForEach(Array(posts.enumerated()), id: \.element.id) { i, post in
                     CommunityCard(post: post, onOpen: { open(post) }, onComments: { comments = post })
+                        .background { if wide, feed.reading === post { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.ftFillSoft).padding(.horizontal, -10).transition(.opacity) } }
                         .ftZoomSource(post.zoomId, radius: 20)
                         .overlay(alignment: .bottom) { Color.ftFill.frame(height: 1) }
                         .communityEnter(entrance, 0.42 + Double(min(i, 5)) * 0.06, x: 22)
@@ -222,15 +237,16 @@ struct CommunityScreen: View {
 
     private func open(_ post: CommunityPost) {
         ftHideKeyboard()
-        nav.push(post.path, zoom: post.zoomId, seed: post)
+        if wide { FTHaptic.tap(); read(post) } else { nav.push(post.path, zoom: post.zoomId, seed: post) }
     }
+    private func read(_ post: CommunityPost?) { withAnimation(.ftSlide(0.38)) { feed.reading = post } }
 
     // MARK: 머리줄
 
     private var header: some View {
         let inRail = screen?.barInRail ?? false
         return VStack(spacing: 0) {
-            if !(wide && inRail) {
+            if !(sided && inRail) {
                 HStack(spacing: 0) {
                     Button { FTHaptic.tap(); ftHideKeyboard(); CommunityDrawer.open(feed) } label: {
                         HStack(spacing: 4) {
