@@ -1,0 +1,101 @@
+﻿2026-12-25 09:20:43.448   Log opened. (Time zone: UTC+00:00)
+2026-12-25 09:20:43.448   Setup version: Inno Setup version 6.7.1
+2026-12-25 09:20:43.448   Original Setup EXE: D:\a\freetiful\dist\FreetifulAdmin-windows-1.0.0.exe
+2026-12-25 09:20:43.448   Setup command line: /SL5="$E025E,1257635,917504,D:\a\freetiful\dist\FreetifulAdmin-windows-1.0.0.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="D:\a\freetiful\freetiful\..\dist/setup-log.txt"
+2026-12-25 09:20:43.448   Windows version: 10.0.20348
+2026-12-25 09:20:43.448   Windows architecture: x64 (64-bit)
+2026-12-25 09:20:43.448   Machine types supported by system: x86 x64
+2026-12-25 09:20:43.448   User privileges: Administrative
+2026-12-25 09:20:43.448   Administrative install mode: No
+2026-12-25 09:20:43.448   Install mode root key: HKEY_CURRENT_USER
+2026-12-25 09:20:43.448   64-bit install mode: No
+2026-12-25 09:20:43.448   RedirectionGuard status for current process: Enabled in enforcing mode
+2026-12-25 09:20:43.448   Created protected temporary directory: C:\Users\RUNNER~1\AppData\Local\Temp\is-563EKH9U7F.tmp
+2026-12-25 09:20:43.558   Found 6 files to register with RestartManager.
+2026-12-25 09:20:43.558   Calling RestartManager's RmGetList.
+2026-12-25 09:20:43.573   RmGetList finished successfully.
+2026-12-25 09:20:43.573   RestartManager found no applications using one of our files.
+2026-12-25 09:20:43.573   Starting the installation process.
+2026-12-25 09:20:43.573   Directory for uninstall files: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin
+2026-12-25 09:20:43.573   Will append to existing uninstall log: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\unins000.dat
+2026-12-25 09:20:43.573   -- File entry --
+2026-12-25 09:20:43.573   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\unins000.exe
+2026-12-25 09:20:43.573   Time stamp of our file: 2026-12-25 09:20:43.401
+2026-12-25 09:20:43.573   Dest file exists.
+2026-12-25 09:20:43.573   Time stamp of existing file: 2026-12-25 09:20:15.844
+2026-12-25 09:20:43.573   Version of our file: 51.1054.0.0
+2026-12-25 09:20:43.573   Version of existing file: 51.1054.0.0
+2026-12-25 09:20:43.573   Installing the file.
+2026-12-25 09:20:43.589   Leaving temporary file in place for now.
+2026-12-25 09:20:43.589   -- File entry --
+2026-12-25 09:20:43.589   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\FreetifulAdmin.exe
+2026-12-25 09:20:43.589   Time stamp of our file: 2026-12-25 09:12:46.000
+2026-12-25 09:20:43.589   Dest file exists.
+2026-12-25 09:20:43.589   Time stamp of existing file: 2026-12-25 09:12:46.000
+2026-12-25 09:20:43.589   Installing the file.
+2026-12-25 09:20:43.589   Successfully installed the file.
+2026-12-25 09:20:43.589   -- File entry --
+2026-12-25 09:20:43.589   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\FreetifulAdmin.exe.config
+2026-12-25 09:20:43.589   Time stamp of our file: 2026-12-25 09:12:44.000
+2026-12-25 09:20:43.589   Dest file exists.
+2026-12-25 09:20:43.589   Time stamp of existing file: 2026-12-25 09:12:44.000
+2026-12-25 09:20:43.589   Installing the file.
+2026-12-25 09:20:43.589   Successfully installed the file.
+2026-12-25 09:20:43.589   -- File entry --
+2026-12-25 09:20:43.589   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\Microsoft.Web.WebView2.Core.dll
+2026-12-25 09:20:43.589   Time stamp of our file: 2024-09-15 09:07:52.000
+2026-12-25 09:20:43.589   Dest file exists.
+2026-12-25 09:20:43.589   Time stamp of existing file: 2024-09-15 09:07:52.000
+2026-12-25 09:20:43.589   Installing the file.
+2026-12-25 09:20:43.604   Successfully installed the file.
+2026-12-25 09:20:43.604   -- File entry --
+2026-12-25 09:20:43.604   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\Microsoft.Web.WebView2.WinForms.dll
+2026-12-25 09:20:43.604   Time stamp of our file: 2024-09-15 09:07:30.000
+2026-12-25 09:20:43.604   Dest file exists.
+2026-12-25 09:20:43.604   Time stamp of existing file: 2024-09-15 09:07:30.000
+2026-12-25 09:20:43.604   Installing the file.
+2026-12-25 09:20:43.604   Successfully installed the file.
+2026-12-25 09:20:43.604   -- File entry --
+2026-12-25 09:20:43.604   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\runtimes\win-arm64\native\WebView2Loader.dll
+2026-12-25 09:20:43.604   Time stamp of our file: 2024-09-15 09:07:52.000
+2026-12-25 09:20:43.604   Dest file exists.
+2026-12-25 09:20:43.604   Time stamp of existing file: 2024-09-15 09:07:52.000
+2026-12-25 09:20:43.604   Installing the file.
+2026-12-25 09:20:43.620   Successfully installed the file.
+2026-12-25 09:20:43.620   -- File entry --
+2026-12-25 09:20:43.620   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\runtimes\win-x64\native\WebView2Loader.dll
+2026-12-25 09:20:43.620   Time stamp of our file: 2024-09-15 09:07:42.000
+2026-12-25 09:20:43.620   Dest file exists.
+2026-12-25 09:20:43.620   Time stamp of existing file: 2024-09-15 09:07:42.000
+2026-12-25 09:20:43.620   Installing the file.
+2026-12-25 09:20:43.620   Successfully installed the file.
+2026-12-25 09:20:43.620   -- File entry --
+2026-12-25 09:20:43.620   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\runtimes\win-x86\native\WebView2Loader.dll
+2026-12-25 09:20:43.620   Time stamp of our file: 2024-09-15 09:07:42.000
+2026-12-25 09:20:43.620   Dest file exists.
+2026-12-25 09:20:43.620   Time stamp of existing file: 2024-09-15 09:07:42.000
+2026-12-25 09:20:43.620   Installing the file.
+2026-12-25 09:20:43.620   Successfully installed the file.
+2026-12-25 09:20:43.636   -- Icon entry --
+2026-12-25 09:20:43.636   Dest filename: C:\Users\runneradmin\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\프리티풀 어드민.lnk
+2026-12-25 09:20:43.636   Creating the icon.
+2026-12-25 09:20:43.667   Successfully created the icon.
+2026-12-25 09:20:43.683   -- Icon entry --
+2026-12-25 09:20:43.683   Dest filename: C:\Users\runneradmin\Desktop\프리티풀 어드민.lnk
+2026-12-25 09:20:43.683   Creating the icon.
+2026-12-25 09:20:43.683   Successfully created the icon.
+2026-12-25 09:20:43.683   Saving uninstall information.
+2026-12-25 09:20:43.683   Renaming uninstaller.
+2026-12-25 09:20:43.683   Deleting uninstall key left over from previous non administrative install.
+2026-12-25 09:20:43.683   Creating new uninstall key: HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B1E6F0C-6B1D-4B7C-9E53-4B0B0F5B3C11}_is1
+2026-12-25 09:20:43.683   Writing uninstall key values.
+2026-12-25 09:20:43.683   Detected previous administrative 32-bit install? No
+2026-12-25 09:20:43.683   Detected previous administrative 64-bit install? No
+2026-12-25 09:20:43.698   Installation process succeeded.
+2026-12-25 09:20:43.698   -- Run entry --
+2026-12-25 09:20:43.698   Run as: Current user
+2026-12-25 09:20:43.698   Type: Exec
+2026-12-25 09:20:43.698   Filename: C:\Users\runneradmin\AppData\Local\Programs\FreetifulAdmin\FreetifulAdmin.exe
+2026-12-25 09:20:43.698   Need to restart Windows? No
+2026-12-25 09:20:43.714   Deinitializing Setup.
+2026-12-25 09:20:43.714   Log closed.

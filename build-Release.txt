@@ -1,0 +1,9 @@
+  Determining projects to restore...
+  Restored D:\a\freetiful\freetiful\apps\desktop\windows\FreetifulDesk.csproj (in 4.1 sec).
+  FreetifulDesk -> D:\a\freetiful\freetiful\apps\desktop\windows\bin\Release\net48\FreetifulAdmin.exe
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:11.28

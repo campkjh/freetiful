@@ -1,0 +1,105 @@
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3350
+
+ ✓ Starting...
+ ✓ Ready in 1631ms
+ ○ Compiling /desk ...
+ ✓ Compiled /desk in 13.1s (1849 modules)
+ GET /desk 200 in 13487ms
+ ○ Compiling /desk/room/[id] ...
+ ✓ Compiled /desk/room/[id] in 9.6s (2019 modules)
+ GET /desk/room/none 200 in 10479ms
+ ○ Compiling /desk/calendar ...
+ ✓ Compiled /desk/calendar in 891ms (2045 modules)
+ GET /desk/calendar 200 in 1063ms
+ ○ Compiling /desk/workspace ...
+ ✓ Compiled /desk/workspace in 514ms (2057 modules)
+ GET /desk/workspace 200 in 638ms
+ ○ Compiling /admin ...
+ ✓ Compiled /admin in 1813ms (2111 modules)
+ GET /admin 200 in 1967ms
+ GET /desk 200 in 116ms
+ ○ Compiling /api/build-id ...
+ ✓ Compiled /api/build-id in 1212ms (1143 modules)
+ ✓ Compiled (1170 modules)
+ GET /api/build-id?t=1798190052702 200 in 1571ms
+ GET /api/build-id?t=1798190052809 200 in 1474ms
+ GET /api/build-id?t=1798190052810 200 in 1473ms
+ GET /icon.svg?e5230355d2681122 200 in 1608ms
+ GET /desk 200 in 166ms
+ GET /api/build-id?t=1798190063600 200 in 61ms
+ GET /api/build-id?t=1798190063748 200 in 267ms
+ GET /api/build-id?t=1798190063748 200 in 268ms
+ GET /api/build-id?t=1798190063817 200 in 241ms
+ GET /desk/room/none 200 in 320ms
+ GET /api/build-id?t=1798190064773 200 in 49ms
+ GET /api/build-id?t=1798190077206 200 in 57ms
+ GET /api/build-id?t=1798190077214 200 in 56ms
+ GET /desk/calendar 200 in 129ms
+ GET /api/build-id?t=1798190084525 200 in 52ms
+ GET /desk/workspace 200 in 115ms
+ GET /api/build-id?t=1798190091930 200 in 52ms
+ GET /api/build-id?t=1798190093610 200 in 26ms
+ GET /api/build-id?t=1798190094778 200 in 37ms
+ GET /admin 200 in 82ms
+ GET /api/build-id?t=1798190099307 200 in 59ms
+ GET /icon.svg 200 in 115ms
+ ✓ Compiled /src/middleware in 466ms (72 modules)
+ GET /api/build-id?t=1798190114233 200 in 90ms
+ GET /api/build-id?t=1798190114531 200 in 58ms
+ GET /api/build-id?t=1798190115922 200 in 30ms
+ GET /desk/room/11111111-1111-4111-8111-111111111111 200 in 117ms
+ GET /desk/room/55555555-5555-4555-8555-555555555555 200 in 118ms
+ GET /api/build-id?t=1798190118118 200 in 54ms
+ GET /api/build-id?t=1798190118277 200 in 60ms
+ GET /api/build-id?t=1798190121936 200 in 27ms
+ GET /api/build-id?t=1798190123609 200 in 26ms
+ GET /api/build-id?t=1798190124711 200 in 47ms
+ GET /api/build-id?t=1798190124721 200 in 40ms
+ GET /api/build-id?t=1798190124774 200 in 26ms
+ GET /api/build-id?t=1798190126214 200 in 51ms
+ GET /api/build-id?t=1798190126222 200 in 51ms
+ GET /api/build-id?t=1798190126233 200 in 31ms
+ GET /api/build-id?t=1798190129313 200 in 26ms
+ GET /api/build-id?t=1798190138995 200 in 31ms
+ GET /api/build-id?t=1798190144530 200 in 27ms
+ GET /api/build-id?t=1798190146972 200 in 64ms
+ GET /desk/room/55555555-5555-4555-8555-555555555555 200 in 81ms
+ GET /api/build-id?t=1798190147993 200 in 44ms
+ GET /api/build-id?t=1798190151936 200 in 29ms
+ GET /api/build-id?t=1798190152210 200 in 28ms
+ GET /api/build-id?t=1798190153603 200 in 24ms
+ GET /api/build-id?t=1798190154779 200 in 25ms
+ GET /api/build-id?t=1798190159311 200 in 23ms
+ GET /api/build-id?t=1798190174534 200 in 31ms
+ GET /api/build-id?t=1798190177999 200 in 30ms
+ GET /api/build-id?t=1798190181931 200 in 36ms
+ GET /api/build-id?t=1798190183615 200 in 27ms
+ GET /api/build-id?t=1798190184483 200 in 57ms
+ GET /api/build-id?t=1798190184490 200 in 46ms
+ GET /api/build-id?t=1798190184594 200 in 50ms
+ GET /api/build-id?t=1798190184780 200 in 28ms
+ GET /api/build-id?t=1798190189313 200 in 26ms
+ GET /api/build-id?t=1798190192746 200 in 81ms
+ GET /api/build-id?t=1798190192787 200 in 34ms
+ GET /api/build-id?t=1798190196666 200 in 43ms
+ GET /api/build-id?t=1798190196673 200 in 42ms
+ GET /api/build-id?t=1798190198497 200 in 31ms
+ GET /api/build-id?t=1798190200067 200 in 46ms
+ GET /api/build-id?t=1798190200058 200 in 45ms
+ GET /api/build-id?t=1798190200064 200 in 46ms
+ GET /api/build-id?t=1798190204530 200 in 26ms
+ GET /desk/room/11111111-1111-4111-8111-111111111111 200 in 68ms
+ GET /api/build-id?t=1798190206644 200 in 42ms
+ GET /api/build-id?t=1798190207281 200 in 65ms
+ GET /desk 200 in 56ms
+ GET /api/build-id?t=1798190212840 200 in 52ms
+ GET /api/build-id?t=1798190212963 200 in 118ms
+ GET /api/build-id?t=1798190212964 200 in 118ms
+ GET /api/build-id?t=1798190213014 200 in 89ms
+ GET /api/build-id?t=1798190213121 200 in 133ms
+ GET /desk/room/55555555-5555-4555-8555-555555555555 200 in 237ms
+ GET /desk/room/11111111-1111-4111-8111-111111111111 200 in 119ms
+ GET /api/build-id?t=1798190214597 200 in 42ms
+ GET /api/build-id?t=1798190214692 200 in 47ms
+ GET /api/build-id?t=1798190214792 200 in 49ms

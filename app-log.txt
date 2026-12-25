@@ -1,0 +1,194 @@
+09:14:02.920 켜짐 1.0.0 · 화면 {X=0,Y=0,Width=1920,Height=1080} · 배율 1
+09:14:18.842 > wait 12000 → 
+09:14:18.842 > state → 메뉴 Talk · 큰 창 Normal 앞 · 방 창 [] · 보는 방 없음 · 로그인 False · 이름  · 안 읽음 0 · 알림 판 0 · 메뉴들 Talk,Calendar · 자동 시작 False
+09:14:19.217 > shot 01-login → 01-login.png
+09:14:19.300 > quit → 끔
+09:14:19.300 > mark 1 → 표시
+09:14:22.459 켜짐 1.0.0 · 화면 {X=0,Y=0,Width=1920,Height=1080} · 배율 1
+09:14:36.686 > wait 14000 → 
+09:14:36.686 > state → 메뉴 Talk · 큰 창 Normal 앞 · 방 창 [] · 보는 방 없음 · 로그인 True · 이름 박시험 · 안 읽음 1 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:14:37.046 > shot 02-talk → 02-talk.png
+09:14:37.046 > mark 2 → 표시
+09:14:37.210 > notice 11111111-1111-4111-8111-111111111111 → 
+09:14:43.218 > wait 6000 → 
+09:14:43.218 > state → 메뉴 Talk · 큰 창 Normal 앞 · 방 창 [] · 보는 방 11111111-1111-4111-8111-111111111111 · 로그인 True · 이름 박시험 · 안 읽음 1 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:14:43.578 > shot 03-room → 03-room.png
+09:14:43.578 > mark 3 → 표시
+09:14:43.742 > go calendar → Calendar
+09:14:50.758 > wait 7000 → 
+09:14:51.133 > shot 04-calendar → 04-calendar.png
+09:14:51.174 > go workspace → Workspace
+09:14:58.187 > wait 7000 → 
+09:14:58.546 > shot 05-workspace → 05-workspace.png
+09:14:58.582 > go admin → Admin
+09:15:13.592 > wait 15000 → 
+09:15:13.968 > shot 06-admin → 06-admin.png
+09:15:13.968 > mark 4 → 표시
+09:15:14.232 > go talk → Talk
+09:15:14.293 > settings → 
+09:15:15.499 > wait 1200 → 
+09:15:15.890 > shot 07-settings → 07-settings.png
+09:15:15.926 > key Control+W → 처리함
+09:15:16.437 > wait 500 → 
+09:15:16.437 > mark 5 → 표시
+09:15:16.675 > open 11111111-1111-4111-8111-111111111111 → 
+09:15:16.693 > open 55555555-5555-4555-8555-555555555555 → 
+09:15:24.701 > wait 8000 → 
+09:15:24.727 > pin → 
+09:15:25.545 > wait 800 → 
+09:15:25.545 > state → 메뉴 Talk · 큰 창 Normal · 방 창 [프리티풀 사내  7명 핀 앞, 한데모] · 보는 방 없음 · 로그인 True · 이름 박시험 · 안 읽음 0 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:15:25.921 > shot 08-windows → 08-windows.png
+09:15:25.921 > mark 6 → 표시
+09:15:26.233 > front 5555 → 
+09:15:26.749 > wait 500 → 
+09:15:26.749 > mark 7 → 표시
+09:15:33.921 > state → 메뉴 Talk · 큰 창 Normal · 방 창 [프리티풀 사내  7명 핀, 한데모 앞] · 보는 방 없음 · 로그인 True · 이름 박시험 · 안 읽음 0 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:15:33.921 > mark 8 → 표시
+09:15:37.559 알림: 김견본 · 견본 제휴 TF · 다른 방 글은 알림이 떠야 해요
+09:15:38.344 > popup → 알림 판 1
+09:15:38.717 > shot 09-notice → 09-notice.png
+09:15:38.717 > state → 메뉴 Talk · 큰 창 Normal · 방 창 [프리티풀 사내  7명 핀, 한데모 앞] · 보는 방 없음 · 로그인 True · 이름 박시험 · 안 읽음 1 · 알림 판 1 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:15:38.717 > mark 9 → 표시
+09:15:38.994 > front 5555 → 
+09:15:42.553 알림: 이예시 · 프리티풀 사내 · 한 줄 글이에요
+09:15:42.576 알림: 김견본 · 견본 제휴 TF · 긴 글은 두 줄까지 보이고 그다음은 줄임표가 나와야 해요. 이 글은 일부러 길게 쓴 견본이라 두 줄을 훌쩍 넘어가요.
+09:15:45.998 > wait 7000 → 
+09:15:46.358 > shot 09-notice-two → 09-notice-two.png
+09:15:46.358 > mark 10 → 표시
+09:15:46.990 > rooms → 방 창 닫음
+09:15:47.015 > open 55555555-5555-4555-8555-555555555555 → 
+09:15:52.030 > wait 5000 → 
+09:15:52.030 > mark 11 → 표시
+09:15:52.209 > front 5555 → 
+09:15:52.624 > wait 400 → 
+09:15:52.624 > js win:5555 document.querySelector("textarea").focus(); return document.activeElement.tagName → "TEXTAREA"
+09:15:52.734 > send ^v → 
+09:15:55.243 > wait 2500 → 
+09:15:55.608 > shot 10-paste → 10-paste.png
+09:15:55.639 > send {ENTER} → 
+09:15:59.655 > wait 4000 → 
+09:15:59.655 > mark 12 → 표시
+09:15:59.748 > js win:5555 return document.body.innerText.includes("보낼까요") + " " + document.querySelectorAll("[data-desk-log] img").length → "false 1"
+09:15:59.748 > state → 메뉴 Talk · 큰 창 Normal · 방 창 [한데모 앞] · 보는 방 없음 · 로그인 True · 이름 박시험 · 안 읽음 3 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:15:59.748 > mark 13 → 표시
+09:16:00.161 > js win:5555 document.querySelector("textarea").focus(); return 1 → 1
+09:16:00.240 > send hello → 
+09:16:00.249 > send +{ENTER} → 
+09:16:00.268 > send world → 
+09:16:00.272 > send {ENTER} → 
+09:16:03.280 > wait 3000 → 
+09:16:03.280 > js win:5555 return document.querySelector("textarea").value === "" && /hello\nworld/.test(document.body.innerText) → true
+09:16:03.640 > shot 11-sent → 11-sent.png
+09:16:03.640 > mark 14 → 표시
+09:16:03.834 > js win:5555 const dt=new DataTransfer(); dt.items.add(new File(["안녕하세요 견본 문서예요. ".repeat(40)],"견본 문서.txt",{type:"text/plain"})); const t=document.elementFromPoint(200,300)||document.body; for (const n of ["dragenter","dragover","drop"]) t.dispatchEvent(new DragEvent(n,{bubbles:true,cancelable:true,dataTransfer:dt})); return t.tagName → "DIV"
+09:16:05.842 > wait 2000 → 
+09:16:05.857 > send {ENTER} → 
+09:16:09.873 > wait 4000 → 
+09:16:09.885 > js win:5555 const e=[...document.querySelectorAll("*")].filter(x=>!x.children.length&&/견본 문서/.test(x.textContent)).pop(); (e.closest("button")||e).click(); return 1 → 1
+09:16:12.897 > wait 3000 → 
+09:16:13.274 > shot 12-file → 12-file.png
+09:16:13.282 > js win:5555 [...document.querySelectorAll("button")].filter(x=>x.textContent.trim()==="저장").pop().click(); return 1 → 1
+09:16:13.734 파일 Completed D:\a\_temp\down\견본 문서.txt
+09:16:16.296 > wait 3000 → 
+09:16:16.670 > shot 13-saved → 13-saved.png
+09:16:16.670 > mark 15 → 표시
+09:16:16.863 > js talk const f=document.createElement("iframe"); f.style.display="none"; f.src="/uploads/pic-1.svg?download=1"; document.body.append(f); return 1 → 1
+09:16:17.038 파일 Completed D:\a\_temp\down\견본사진_1.svg
+09:16:19.873 > wait 3000 → 
+09:16:19.873 > mark 16 → 표시
+09:16:20.129 바깥으로 https example.com
+09:16:20.202 > js win:5555 const a=document.createElement("a"); a.href="https://example.com/"; a.target="_blank"; document.body.append(a); a.click(); return 1 → 1
+09:16:24.217 > wait 4000 → 
+09:16:24.217 > mark 17 → 표시
+09:16:24.612 > rooms → 방 창 닫음
+09:16:24.651 > close → 숨김
+09:16:25.858 > wait 1200 → 
+09:16:25.858 > state → 메뉴 Talk · 큰 창 숨김 · 방 창 [] · 보는 방 없음 · 로그인 True · 이름 박시험 · 안 읽음 3 · 알림 판 1 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:16:26.201 > shot 14-hidden → 14-hidden.png
+09:16:26.201 > mark 18 → 표시
+09:16:28.810 알림: 한데모 · 한데모 · 창을 닫아도 이 글이 알림으로 와야 해요
+09:16:31.422 > wait 5000 → 
+09:16:32.125 > popup → 알림 판 1
+09:16:32.469 > shot 15-closed-notice → 15-closed-notice.png
+09:16:32.469 > state → 메뉴 Talk · 큰 창 숨김 · 방 창 [] · 보는 방 없음 · 로그인 True · 이름 박시험 · 안 읽음 4 · 알림 판 1 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:16:32.469 > mark 19 → 표시
+09:16:32.767 > toast → 
+09:16:35.779 > wait 3000 → 
+09:16:35.779 > state → 메뉴 Talk · 큰 창 Normal 앞 · 방 창 [] · 보는 방 55555555-5555-4555-8555-555555555555 · 로그인 True · 이름 박시험 · 안 읽음 2 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:16:36.170 > shot 16-opened → 16-opened.png
+09:16:36.170 > mark 20 → 표시
+09:16:36.657 > send ^2 → 
+09:16:38.173 > wait 1500 → 
+09:16:38.173 > state → 메뉴 Calendar · 큰 창 Normal 앞 · 방 창 [] · 보는 방 없음 · 로그인 True · 이름 박시험 · 안 읽음 2 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:16:38.173 > mark 21 → 표시
+09:16:38.486 > send ^1 → 
+09:16:40.000 > wait 1500 → 
+09:16:40.050 > send ^k → 
+09:16:41.264 > wait 1200 → 
+09:16:41.264 > js talk return document.activeElement.tagName + " " + (document.activeElement.placeholder || "") → "INPUT 채팅방, 대화 내용 찾기"
+09:16:41.264 > state → 메뉴 Talk · 큰 창 Normal 앞 · 방 창 [] · 보는 방 55555555-5555-4555-8555-555555555555 · 로그인 True · 이름 박시험 · 안 읽음 2 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:16:41.640 > shot 17-find → 17-find.png
+09:16:41.640 > mark 22 → 표시
+09:16:45.756 > open 11111111-1111-4111-8111-111111111111 → 
+09:16:47.265 > wait 1500 → 
+09:16:47.400 > quit → 끔
+09:16:47.400 > mark 23 → 표시
+09:16:51.778 켜짐 1.0.0 · 화면 {X=0,Y=0,Width=1920,Height=1080} · 배율 1
+09:17:03.765 > state → 메뉴 Talk · 큰 창 Normal 앞 · 방 창 [프리티풀 사내  7명 핀] · 보는 방 55555555-5555-4555-8555-555555555555 · 로그인 True · 이름 박시험 · 안 읽음 2 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:17:04.161 > shot 18-again → 18-again.png
+09:17:04.161 > mark 24 → 표시
+09:17:05.042 > rooms → 방 창 닫음
+09:17:05.042 > key F5 → 처리함
+09:17:10.053 > wait 5000 → 
+09:17:10.390 > shot 19-offline → 19-offline.png
+09:17:10.390 > mark 25 → 표시
+09:17:55.657 > wait 5000 → 
+09:17:55.657 > js talk return document.querySelectorAll("[role=option]").length → 5
+09:17:56.024 > shot 20-back → 20-back.png
+09:17:56.024 > mark 26 → 표시
+09:17:56.440 > quit → 끔
+09:17:56.440 > mark 27 → 표시
+09:18:00.717 켜짐 1.0.0 · 화면 {X=0,Y=0,Width=1920,Height=1080} · 배율 1
+09:18:16.925 알림: 이예시 · 프리티풀 사내 · 자동 시작으로 켜져도 알림이 와야 해요
+09:18:17.739 > popup → 알림 판 1
+09:18:18.084 > shot 21-autostart → 21-autostart.png
+09:18:18.084 > state → 메뉴 Talk · 큰 창 숨김 · 방 창 [] · 보는 방 없음 · 로그인 True · 이름 박시험 · 안 읽음 3 · 알림 판 1 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:18:18.084 > mark 28 → 표시
+09:18:18.506 > show → 보임
+09:18:18.519 > notice 11111111-1111-4111-8111-111111111111 → 
+09:18:20.045 > wait 1500 → 
+09:18:20.045 > mark 29 → 표시
+09:18:25.872 > wait 2500 → 
+09:18:25.872 > state → 메뉴 Talk · 큰 창 Normal 앞 · 방 창 [] · 보는 방 11111111-1111-4111-8111-111111111111 · 로그인 True · 이름 박시험 · 안 읽음 2 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:18:26.263 > shot 24-zoom-live → 24-zoom-live.png
+09:18:26.319 > quit → 끔
+09:18:26.319 > mark 30 → 표시
+09:18:30.619 켜짐 1.0.0 · 화면 {X=0,Y=0,Width=1920,Height=1080} · 배율 1.5
+09:18:44.476 > open 55555555-5555-4555-8555-555555555555 → 
+09:18:49.483 > wait 5000 → 
+09:18:49.872 > shot 25-zoom-room → 25-zoom-room.png
+09:18:49.933 > rooms → 방 창 닫음
+09:18:49.988 > settings → 
+09:18:51.499 > wait 1500 → 
+09:18:51.499 > mark 31 → 표시
+09:18:55.627 알림: 김견본 · 견본 제휴 TF · 150% 화면에서 온 알림이에요
+09:18:56.405 > popup → 알림 판 1
+09:18:56.755 > shot 26-zoom-settings → 26-zoom-settings.png
+09:18:56.786 > key Control+W → 처리함
+09:18:57.108 > wait 300 → 
+09:18:57.108 > mark 32 → 표시
+09:19:03.091 > wait 2500 → 
+09:19:03.091 > state → 메뉴 Talk · 큰 창 Normal 앞 · 방 창 [] · 보는 방 11111111-1111-4111-8111-111111111111 · 로그인 True · 이름 박시험 · 안 읽음 3 · 알림 판 0 · 메뉴들 Talk,Calendar,Workspace,Admin · 자동 시작 False
+09:19:03.470 > shot 27-zoom-back → 27-zoom-back.png
+09:19:03.470 > mark 33 → 표시
+09:19:03.652 > show → 보임
+09:19:05.168 > update → Available 새 버전이 나왔어요 · 9.9.8 · 시험용
+09:19:05.168 > install → Loading
+09:19:10.187 > wait 5000 → 
+09:19:10.187 > version → Failed 받은 파일이 온전하지 않아 바꾸지 않았어요. 잠시 뒤 다시 해 주세요.
+09:19:10.187 > mark 34 → 표시
+09:19:12.106 > update → Available 새 버전이 나왔어요 · 9.9.9 · 시험용
+09:19:12.131 > settings → 
+09:19:13.640 > wait 1500 → 
+09:19:13.989 > shot 22-update → 22-update.png
+09:19:13.989 > install → Loading

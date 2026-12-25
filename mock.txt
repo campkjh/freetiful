@@ -1,0 +1,77 @@
+가짜 서버 47920
+사내 office_me ok
+사내 office_me ok
+사내 room ok
+사내 room ok
+사내 office_me ok
+사내 ws_cal_targets ok
+사내 events ok
+사내 office_me ok
+사내 ws_home ok
+사내 ws_role ok
+사내 events ok
+사내 events ok
+사내 office_me ok
+사내 office_me ok
+사내 room ok
+사내 room ok
+사내 room ok
+사내 room ok
+새 글 지금 보고 있는 방이라 알림이 없어야 해요
+사내 read ok
+사내 events ok
+새 글 다른 방 글은 알림이 떠야 해요
+새 글 긴 글은 두 줄까지 보이고 그다음은 줄임표가 나와야 해요. 이 글은 일부러 길게 쓴 견본이라 두 줄을 훌쩍 넘어가요.
+새 글 한 줄 글이에요
+사내 events ok
+사내 office_me ok
+사내 room ok
+사내 room ok
+사내 upload_url ok
+올림 스크린샷 2026-12-25 09.15.52.png 4465
+사내 send ok
+사내 events ok
+사내 send ok
+사내 upload_url ok
+올림 견본 문서.txt 1480
+사내 send ok
+사내 file_url ok
+사내 events ok
+새 글 창을 닫아도 이 글이 알림으로 와야 해요
+사내 events ok
+사내 read ok
+사내 room ok
+사내 room ok
+사내 events ok
+사내 office_me ok
+사내 room ok
+사내 room ok
+사내 office_me ok
+사내 office_me ok
+사내 room ok
+사내 office_me ok
+사내 room ok
+사내 room ok
+사내 room ok
+사내 office_me ok
+사내 office_me ok
+사내 room ok
+사내 room ok
+사내 office_me ok
+사내 room ok
+사내 office_me ok
+사내 room ok
+새 글 자동 시작으로 켜져도 알림이 와야 해요
+사내 office_me ok
+사내 office_me ok
+사내 read ok
+사내 room ok
+사내 room ok
+사내 office_me ok
+사내 office_me ok
+사내 room ok
+사내 room ok
+사내 office_me ok
+사내 room ok
+사내 room ok
+새 글 150% 화면에서 온 알림이에요

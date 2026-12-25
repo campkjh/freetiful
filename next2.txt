@@ -1,0 +1,38 @@
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3350
+
+ ✓ Starting...
+ ✓ Ready in 2.3s
+ ○ Compiling /desk ...
+ ✓ Compiled /desk in 13.2s (1849 modules)
+ GET /desk 200 in 13676ms
+ ○ Compiling /desk/room/[id] ...
+ ✓ Compiled /desk/room/[id] in 4.2s (980 modules)
+ ✓ Compiled in 5.1s (965 modules)
+ GET /api/build-id?t=1798190248247 200 in 9622ms
+ GET /icon.svg?e5230355d2681122 200 in 9686ms
+ GET /desk/room/55555555-5555-4555-8555-555555555555 200 in 10401ms
+ GET /api/build-id?t=1798190259430 200 in 31ms
+ GET /desk 200 in 49ms
+ GET /api/build-id?t=1798190281733 200 in 37ms
+ GET /desk/room/55555555-5555-4555-8555-555555555555 200 in 281ms
+ GET /api/build-id?t=1798190282849 200 in 36ms
+ GET /api/build-id?t=1798190298465 200 in 66ms
+ GET /api/build-id?t=1798190298470 200 in 60ms
+ GET /api/build-id?t=1798190298519 200 in 80ms
+ GET /api/build-id?t=1798190298526 200 in 62ms
+ GET /desk 200 in 45ms
+ GET /api/build-id?t=1798190311634 200 in 46ms
+ GET /api/build-id?t=1798190311758 200 in 120ms
+ GET /api/build-id?t=1798190311758 200 in 120ms
+ GET /api/build-id?t=1798190311835 200 in 69ms
+ GET /desk/room/11111111-1111-4111-8111-111111111111 200 in 157ms
+ GET /api/build-id?t=1798190312633 200 in 22ms
+ GET /api/build-id?t=1798190312799 200 in 36ms
+ GET /desk/room/55555555-5555-4555-8555-555555555555 200 in 85ms
+ GET /api/build-id?t=1798190325457 200 in 36ms
+ GET /api/build-id?t=1798190329901 200 in 49ms
+ GET /api/build-id?t=1798190336781 200 in 30ms
+ GET /api/build-id?t=1798190337603 200 in 73ms
+ GET /api/build-id?t=1798190341638 200 in 21ms
+ GET /api/build-id?t=1798190342638 200 in 19ms
