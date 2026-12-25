@@ -210,7 +210,7 @@ export default function AdminProsPage() {
     { key: 'hidden', head: '숨김', w: 74, p: 4, sk: 'tag', help: HELP.hidden, cell: (p) => <Switch on={p.isProfileHidden} label={`${p.name} 숨김`} onChange={(v) => void flip(p, 'isProfileHidden', v)} /> },
     {
       key: 'act', name: '승인 단추', w: 112, p: 2, align: 'r', sk: 'tag',
-      cell: (p) => (p.status === 'pending' ? <span className="ad3-acts" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}><Hb size="sm" tone="blue" disabled={busy} onClick={() => void approve(p)}>승인</Hb><Hb size="sm" tone="line" disabled={busy} onClick={() => askReject(p)}>반려</Hb></span> : null),
+      cell: (p) => (p.status === 'pending' ? <span className="ad3-acts r"><Hb size="sm" tone="blue" disabled={busy} onClick={() => void approve(p)}>승인</Hb><Hb size="sm" tone="line" disabled={busy} onClick={() => askReject(p)}>반려</Hb></span> : null),
     },
   ] satisfies Col<ProItem>[]);
 

@@ -157,7 +157,7 @@ export default function AdminSettlementsPage() {
     {
       key: 'act', w: 138, align: 'r', sk: 'tag',
       cell: (it) => (
-        <span className="ad3-acts" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+        <span className="ad3-acts r">
           <Hb size="sm" tone="line" title="정산 명세서 · 카카오톡으로 이미지 보내기" onClick={() => setBill({ id: it.id, fresh: false })}>빌지</Hb>
           {canSettle(it) && <Hb size="sm" tone="blue" busy={busy === it.id} onClick={() => void settle(it)}>정산하기</Hb>}
           {it.status === 'settled' && <Hb size="sm" tone="line" busy={busy === it.id} onClick={() => void unsettle(it)}>되돌리기</Hb>}
