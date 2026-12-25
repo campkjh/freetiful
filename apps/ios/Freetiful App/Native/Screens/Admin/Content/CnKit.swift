@@ -147,7 +147,25 @@ struct CnResetChip: View {
         if on { Button { FTHaptic.select(); reset() } label: { AdChipLabel(text: "모두 보기") }.buttonStyle(.plain) }
     }
 }
-/// 카테고리 고르기 — 큰 갈래마다 나눈 시스템 메뉴
+/// 카테고리 메뉴의 줄들 — 큰 갈래 이름 아래 묶는다(시스템 메뉴의 Picker 는 묶음 이름을 안 보여 줘서 켜는 줄로)
+struct CnGroupOptions: View {
+    let groups: [CnGroup]
+    @Binding var value: String
+    /// 큰 갈래 전체도 고를 수 있나
+    var wholes = false
+    var body: some View {
+        ForEach(groups) { g in
+            Section(g.name) {
+                if wholes { line(g.id, "\(g.name) 전체") }
+                ForEach(g.children, id: \.id) { line($0.id, $0.name) }
+            }
+        }
+    }
+    private func line(_ id: String, _ title: String) -> some View {
+        Toggle(title, isOn: Binding(get: { value == id }, set: { _ in FTHaptic.select(); value = id }))
+    }
+}
+/// 카테고리 고르기 칩
 struct CnGroupChip: View {
     let groups: [CnGroup]
     @Binding var value: String
@@ -156,15 +174,8 @@ struct CnGroupChip: View {
     }
     var body: some View {
         Menu {
-            Picker("카테고리", selection: Binding(get: { value }, set: { next in FTHaptic.select(); value = next })) {
-                Text("모든 카테고리").tag("")
-                ForEach(groups) { g in
-                    Section(g.name) {
-                        Text("\(g.name) 전체").tag(g.id)
-                        ForEach(g.children, id: \.id) { Text($0.name).tag($0.id) }
-                    }
-                }
-            }
+            Toggle("모든 카테고리", isOn: Binding(get: { value.isEmpty }, set: { _ in FTHaptic.select(); value = "" }))
+            CnGroupOptions(groups: groups, value: $value, wholes: true)
         } label: { AdChipLabel(text: name ?? "카테고리", on: !value.isEmpty, arrow: true) }
             .accessibilityLabel("카테고리").accessibilityValue(name ?? "모든 카테고리")
     }

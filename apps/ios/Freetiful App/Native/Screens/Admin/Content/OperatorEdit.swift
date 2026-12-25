@@ -109,9 +109,7 @@ struct CnOpEditScreen: View {
                 }
                 if people.loaded, people.all.isEmpty { FTPill(title: "운영 프로필 만들기", height: 38) { nav.push("/admin/operator/profiles?open=new") } }
                 CnPickField(label: "카테고리", placeholder: "카테고리 고르기", text: edit.group.map { "\($0.major) · \($0.name)" }) {
-                    Picker("카테고리", selection: $edit.form.groupId) {
-                        ForEach(edit.groups) { g in Section(g.name) { ForEach(g.children, id: \.id) { Text($0.name).tag($0.id) } } }
-                    }
+                    CnGroupOptions(groups: edit.groups, value: $edit.form.groupId)
                 }
             }
         }
