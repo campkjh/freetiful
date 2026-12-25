@@ -1,0 +1,106 @@
+// 웹에서 뽑은 글 — 손으로 고치지 말 것(tools/ios/gen-biz-pages.cjs text 가 만든다)
+
+/// 자주 묻는 질문(웹 biz/faq)
+enum BizFaqCopy {
+    static let categories: [(id: String, label: BizText)] = [
+        ("all", BizText("전체", "All", "全体", "全部")),
+        ("biz", BizText("웨딩홀 · 기업행사", "Halls & corporate", "式場・企業イベント", "婚礼堂 · 企业活动")),
+        ("service", BizText("서비스 이용", "Service", "サービス利用", "服务使用")),
+        ("matching", BizText("매칭 · 예약", "Matching", "マッチング", "匹配 · 预约")),
+        ("payment", BizText("결제 · 환불", "Payment", "決済・返金", "支付 · 退款")),
+        ("expert", BizText("사회자 관련", "Hosts", "司会者", "主持人")),
+    ]
+    static let items: [(id: String, category: String, q: BizText, a: BizText)] = [
+        ("hall", "biz", BizText("웨딩홀 전속 사회자 제휴는 어떻게 하나요?", "How do we partner for a resident wedding hall MC?", "式場専属司会者の提携はどうすればいいですか?", "如何洽谈婚礼堂专属主持人合作?"), BizText("문의하기에서 문의 유형을 '웨딩홀 전속 사회자 제휴'로 고르고 웨딩홀 이름 · 담당자 · 연락처와 원하시는 내용을 남겨 주세요. 담당 매니저가 확인한 뒤 연락드려요.", "In Contact, choose \"Resident wedding hall MC partnership\" and leave your hall name, contact person, phone number and what you have in mind. A dedicated manager will review it and get back to you.", "お問合せで種類「式場専属司会者の提携」を選び、式場名・ご担当者・連絡先とご要望をお残しください。担当マネージャーが確認のうえご連絡します。", "请在“咨询”中选择“婚礼堂专属主持人合作”，留下婚礼堂名称、负责人、联系方式和需求。专属经理确认后会与您联系。")),
+        ("enterprise", "biz", BizText("기업행사 사회자 섭외는 어떻게 문의하나요?", "How do I book an MC for a corporate event?", "企業イベントの司会者依頼はどう問い合わせますか?", "如何咨询企业活动主持人预约?"), BizText("문의하기에서 '기업행사 사회자 섭외'를 고르고 회사명 · 담당자 · 연락처와 행사 날짜 · 장소 · 규모 같은 행사 내용을 남겨 주세요. 담당 매니저가 행사 성격에 맞는 진행자와 예상 견적을 안내해드려요.", "In Contact, choose \"Corporate event MC booking\" and leave your company, contact person, phone number and event details such as date, venue and size. A dedicated manager will suggest hosts that fit your event and an estimated quote.", "お問合せで「企業イベント司会者の依頼」を選び、会社名・ご担当者・連絡先と日程・会場・規模などイベント内容をお残しください。担当マネージャーがイベントに合う司会者と見積もりをご案内します。", "请在“咨询”中选择“企业活动主持人预约”，留下公司名称、负责人、联系方式以及活动日期、地点、规模等信息。专属经理会为您推荐适合活动性质的主持人并提供预估报价。")),
+        ("what", "service", BizText("프리티풀은 어떤 서비스인가요?", "What service does Freetiful provide?", "Freetiful はどんなサービスですか?", "Freetiful 是什么服务?"), BizText("프리티풀은 전문 진행자(MC, 아나운서, 쇼호스트 등)와 고객을 연결하는 매칭 플랫폼입니다. 웨딩홀 예식과 기업행사를 중심으로 컨퍼런스, 시상식, 축제 등 행사 성격에 맞는 전문 진행자를 매칭해드립니다.", "Freetiful is a matching platform that connects clients with professional hosts (MCs, announcers, show hosts). Centered on wedding halls and corporate events, we also match the right host for conferences, award ceremonies, festivals and more.", "Freetiful は、プロ司会者(MC、アナウンサー、ショーホストなど)とお客様を繋ぐマッチングプラットフォームです。式場の挙式と企業イベントを中心に、カンファレンス、授賞式、フェスティバルなどイベントに合ったプロ司会者をマッチングします。", "Freetiful 是连接专业主持人(MC、主播、购物主持人等)与客户的匹配平台。以婚礼堂仪式和企业活动为中心，也为会议、颁奖典礼、庆典等活动匹配合适的专业主持人。")),
+        ("events", "service", BizText("어떤 종류의 행사에 이용할 수 있나요?", "What types of events can I use it for?", "どのような種類のイベントで利用できますか?", "可以用于哪些活动?"), BizText("결혼식 사회와 기업행사(송년회, 시상식, 컨퍼런스, 제품 런칭 등)를 중심으로 세미나, 축제, 체육대회 등 전문 진행자가 필요한 행사에 이용하실 수 있습니다. 행사 성격에 맞는 사회자를 매칭해드립니다.", "Weddings and corporate events (year-end parties, award ceremonies, conferences, product launches) first, plus seminars, festivals, sports days — anywhere you need a professional host. We match the right MC to your event.", "結婚式司会と企業イベント(忘年会、授賞式、カンファレンス、製品発表会など)を中心に、セミナー、フェスティバル、運動会などプロ司会者が必要なイベントに利用可能です。イベントに合った司会者をマッチングします。", "以婚礼主持和企业活动(年会、颁奖典礼、会议、产品发布等)为主，研讨会、庆典、运动会等凡需要专业主持人的场合都可以使用。我们根据活动性质匹配合适的主持人。")),
+        ("nationwide", "service", BizText("전국 어디서든 이용 가능한가요?", "Is service available nationwide?", "全国どこでも利用できますか?", "全国各地都能使用吗?"), BizText("네, 전국 1,000여 명의 전문 진행자 네트워크를 보유하고 있어 전국 어디서든 매칭이 가능합니다. 서울/수도권은 물론 지방 행사도 지원합니다.", "Yes. With a network of 1,000+ professional hosts nationwide, we can match anywhere in Korea — from Seoul and the capital region to provincial cities.", "はい、全国 1,000 名以上のプロ司会者ネットワークがあり、全国どこでもマッチング可能です。ソウル・首都圏はもちろん地方イベントにも対応します。", "是的,我们拥有全国 1,000 余名专业主持人网络,全国各地都能匹配。首尔和首都圈自不必说,地方活动也同样支持。")),
+        ("process", "matching", BizText("매칭은 어떤 과정으로 진행되나요?", "How does the matching process work?", "マッチングはどのように進みますか?", "匹配流程是怎样的?"), BizText("행사 정보(날짜, 장소, 유형, 예산 등)를 등록하시면, AI 기반 맞춤 매칭 시스템이 최적의 진행자를 추천합니다. 추천된 진행자의 프로필, 경력, 리뷰를 확인하신 후 원하는 분을 선택하시면 됩니다. 담당 매니저가 전 과정을 지원합니다.", "Register your event info (date, venue, type, budget) and our AI-based system recommends optimal hosts. Review their profiles, careers, and reviews, then choose your preferred host. A dedicated manager supports you throughout the process.", "イベント情報(日時、場所、種類、予算など)を登録いただくと、AI ベースのマッチングシステムが最適な司会者を推薦します。推薦された司会者のプロフィール、経歴、レビューを確認し、お好みの方をお選びください。担当マネージャーが全過程をサポートします。", "注册活动信息(日期、地点、类型、预算等)后,基于 AI 的匹配系统会推荐最合适的主持人。查看推荐主持人的简介、经历、评价后选择您喜欢的主持人。专属经理全程支持。")),
+        ("time", "matching", BizText("매칭까지 얼마나 걸리나요?", "How long does matching take?", "マッチングまでどのくらいかかりますか?", "匹配需要多久?"), BizText("일반적으로 문의 후 1~2영업일 내에 맞춤 진행자를 추천해드립니다. 긴급 매칭이 필요한 경우에도 최대한 빠르게 대응하고 있으며, 최소 1주일 전에 문의하시는 것을 권장합니다.", "Typically we recommend a customized host within 1-2 business days. Even urgent matching is handled as quickly as possible — we recommend inquiring at least 1 week in advance.", "通常、お問合せ後 1~2 営業日以内にカスタマイズされた司会者を推薦します。緊急マッチングにも可能な限り迅速に対応しており、最低 1 週間前のお問合せを推奨いたします。", "通常咨询后 1-2 个工作日内推荐定制主持人。紧急匹配也会尽快处理,建议至少提前 1 周咨询。")),
+        ("choose", "matching", BizText("진행자를 직접 선택할 수 있나요?", "Can I choose the host directly?", "司会者を直接選べますか?", "我可以自己选择主持人吗?"), BizText("물론입니다. AI가 추천한 진행자 목록에서 프로필, 경력 사항, 샘플 영상, 고객 리뷰를 확인하신 후 원하시는 진행자를 직접 선택하실 수 있습니다.", "Of course. From the AI-recommended list of hosts, review profiles, experience, sample videos, and client reviews, then select your preferred host directly.", "もちろんです。AI が推薦した司会者リストからプロフィール、経歴、サンプル映像、顧客レビューを確認し、お好みの司会者を直接お選びいただけます。", "当然可以。从 AI 推荐的主持人名单中查看简介、经历、视频样本、客户评价,然后直接选择您喜欢的主持人。")),
+        ("price", "payment", BizText("비용은 어떻게 되나요?", "How is pricing determined?", "費用はどうなりますか?", "费用如何计算?"), BizText("비용은 행사 유형, 시간, 진행자 경력 등에 따라 달라집니다. 문의 시 행사 정보를 알려주시면 예상 견적을 안내해드립니다. 프리티풀은 투명한 가격 정책을 운영하며, 추가 비용 없이 명확한 견적을 제공합니다.", "Pricing varies by event type, duration, and host experience. Share your event details when inquiring and we will provide an estimate. Freetiful operates transparent pricing — clear quotes with no hidden fees.", "費用はイベントの種類、時間、司会者の経歴などにより異なります。お問合せの際にイベント情報をお知らせいただければ見積もりをご案内いたします。Freetiful は透明な価格ポリシーを運営し、追加費用なしの明確な見積もりを提供します。", "费用因活动类型、时长、主持人经验等而异。咨询时告知活动信息,我们将提供预估报价。Freetiful 实行透明价格政策,提供明确报价,无额外费用。")),
+        ("pay", "payment", BizText("결제는 어떻게 하나요?", "How do I pay?", "決済はどうしますか?", "如何支付?"), BizText("카드 결제, 계좌이체, 세금계산서 발행 등 다양한 결제 방법을 지원합니다. 기업행사의 경우 세금계산서 발행 및 후불 결제도 가능합니다.", "We support various payment methods: credit card, bank transfer, and tax invoice issuance. For corporate events, tax invoices and deferred payment are also available.", "カード決済、口座振込、税金計算書発行など様々な決済方法に対応しています。企業イベントの場合、税金計算書発行及び後払いも可能です。", "支持信用卡、银行转账、税务发票等多种支付方式。企业活动可开具税务发票并支持后付款。")),
+        ("refund", "payment", BizText("취소 및 환불 정책이 궁금해요.", "What is the cancellation and refund policy?", "キャンセル及び返金ポリシーを教えてください。", "取消及退款政策是什么?"), BizText("환불은 프리티풀 플랫폼 환불 규정에 따라 입금일(예약 당일 포함)을 기준으로 해요. 입금일로부터 4일 이내에는 100%, 5~7일 이내에는 50% 환불되고, 7일이 지났거나 사전미팅을 진행한 뒤에는 환불이 어려워요. 행사일이 입금일로부터 7일 이내라면 환불이 어렵습니다. 사회자 사정으로 취소되면 전액 환불과 함께 규정에 따른 보상을 드리고, 고객 사정으로 취소하면 행사일 기준 위약금이 생길 수 있어요. 자세한 기준은 플랫폼 환불 규정에서 확인하거나 고객센터로 문의해주세요.", "Refunds follow the Freetiful platform refund policy, counted from the payment date (including the booking day): 100% within 4 days of payment, 50% within 5-7 days, and no refund after 7 days or once a pre-event meeting has taken place. If the event is within 7 days of the payment date, the deposit cannot be refunded. If the MC cancels, you receive a full refund plus compensation under the policy; if you cancel, a cancellation fee may apply based on the event date. See the platform refund policy or contact customer support for details.", "返金はフリティフルのプラットフォーム返金規定に基づき、入金日(予約当日を含む)を基準とします。入金日から4日以内は100%、5~7日以内は50%返金され、7日経過後または事前ミーティング実施後は返金できません。イベント日が入金日から7日以内の場合も返金できません。司会者の都合によるキャンセルは全額返金と規定に基づく補償を行い、お客様の都合によるキャンセルはイベント日を基準に違約金が発生する場合があります。詳細はプラットフォーム返金規定をご確認いただくか、カスタマーセンターにお問合せください。", "退款依照Freetiful平台退款规定,以付款日(含预约当天)为准:付款后4天内退还100%,5~7天内退还50%,超过7天或已进行事前会议则不予退款。若活动日在付款日起7天内,定金不予退还。因主持人原因取消时,全额退款并依规定给予补偿;因客户原因取消时,可能依活动日期产生违约金。详情请查看平台退款规定或联系客服中心。")),
+        ("verify", "expert", BizText("진행자들은 어떻게 검증되나요?", "How are hosts verified?", "司会者はどのように検証されますか?", "主持人如何认证?"), BizText("모든 진행자는 KBS, SBS, MBC 등 방송사 출신 경력 확인, 자격증/교육 이수 증명, 실제 행사 영상 리뷰, 인터뷰 평가 등 4단계 검증 절차를 거칩니다. 검증을 통과한 사회자만 프리티풀에 등록됩니다.", "Every host goes through a 4-step verification: broadcaster career verification (KBS, SBS, MBC), certifications/training proofs, real event video review, and interview evaluation. Only verified professionals join Freetiful.", "すべての司会者は KBS、SBS、MBC 等の放送局出身経歴確認、資格証/教育修了証明、実イベント映像レビュー、インタビュー評価など 4 段階の検証手続きを経ます。検証を通過した専門家のみが Freetiful に登録されます。", "所有主持人均经过 4 阶段认证:KBS、SBS、MBC 等广播公司经历验证、资格证/培训证明、实际活动视频审查、面试评估。仅通过认证的专业人士才能加入 Freetiful。")),
+        ("join", "expert", BizText("진행자로 활동하고 싶어요.", "I want to work as a host.", "司会者として活動したいです。", "我想成为主持人。"), BizText("프리티풀 앱 또는 웹사이트에서 사회자 등록을 신청하실 수 있습니다. 경력 사항과 포트폴리오를 제출하시면 검증 절차 진행 후 승인 결과를 안내드립니다. 자세한 사항은 freetiful2025@gmail.com으로 문의해주세요.", "Apply for expert registration through the Freetiful app or website. Submit your career and portfolio, and we will inform you of the result after verification. Contact freetiful2025@gmail.com for details.", "Freetiful アプリまたはウェブサイトで専門家登録を申請できます。経歴とポートフォリオを提出いただき、検証手続き後に承認結果をご案内いたします。詳細は freetiful2025@gmail.com までお問合せください。", "可通过 Freetiful 应用或官网申请专家注册。提交经历与作品集后,经过认证流程将告知审核结果。详情请联系 freetiful2025@gmail.com。")),
+        ("meet", "expert", BizText("진행자와 사전 미팅이 가능한가요?", "Can I meet the host before the event?", "司会者と事前ミーティングは可能ですか?", "可以与主持人事先会面吗?"), BizText("네, 매칭 확정 후 행사 전 진행자와 사전 미팅(대면 또는 비대면)을 진행하실 수 있습니다. 사전 미팅을 통해 행사 세부 사항을 조율하고, 진행자와의 케미를 확인하실 수 있습니다.", "Yes. After matching is confirmed, you can hold a pre-event meeting (in-person or online) with the host to fine-tune event details and check rapport.", "はい、マッチング確定後、イベント前に司会者と事前ミーティング(対面またはオンライン)を行うことができます。事前ミーティングを通じてイベントの詳細を調整し、司会者との相性を確認いただけます。", "可以。匹配确定后,您可在活动前与主持人进行会前会议(线下或线上),协调活动细节并确认默契。")),
+    ]
+    static let eyebrow = BizText("자주 묻는 질문", "FAQ", "よくある質問", "常见问题")
+    static let title = BizText("궁금한 점을\n먼저 확인해 보세요", "Find your answer\nbefore you ask", "気になることを\nまず確認してください", "先在这里\n找找答案吧")
+    static let lead = BizText("웨딩홀 · 기업행사 사회자 섭외부터 결제와 환불까지, 자주 묻는 질문을 모았어요.", "From booking MCs for wedding halls and corporate events to payment and refunds — the questions we hear most.", "式場・企業イベントの司会者依頼から決済・返金まで、よくある質問をまとめました。", "从婚礼堂、企业活动主持人预约到支付与退款，为您整理了常见问题。")
+    static let searchLabel = BizText("질문 검색", "Search questions", "質問を検索", "搜索问题")
+    static let searchHint = BizText("궁금한 내용을 검색해 보세요", "Search for a question", "気になる内容を検索", "搜索您想了解的内容")
+    static let clear = BizText("검색어 지우기", "Clear search", "検索語を消す", "清除搜索")
+    static let emptyTitle = BizText("찾는 질문이 없어요", "No matching questions", "該当する質問がありません", "没有找到相关问题")
+    static let emptyDesc = BizText("다른 말로 검색하거나 바로 문의해 주세요", "Try other words, or ask us directly", "別の言葉で検索するか、直接お問合せください", "换个关键词搜索，或直接咨询我们")
+    static let askTitle = BizText("찾으시는 답변이 없나요?", "Can't find your answer?", "お探しの回答が見つかりませんか?", "没找到您想要的答案吗?")
+    static let askDesc = BizText("웨딩홀 · 기업행사 담당자라면 상담 채팅으로 바로 남겨 주세요.", "Wedding hall or corporate event planner? Leave a note in our chat.", "式場・企業イベントのご担当者様はチャットでお気軽にどうぞ。", "婚礼堂或企业活动负责人，请直接在咨询聊天中留言。")
+    static let ask = BizText("문의하기", "Contact us", "お問合せ", "联系我们")
+    static let mail = BizText("이메일 보내기", "Send email", "メール送信", "发送邮件")
+}
+
+/// 연혁(웹 biz/history)
+enum BizHistoryCopy {
+    static let years: [(year: String, events: [(month: Int, title: BizText, desc: BizText, partners: Bool)])] = [
+        ("2026", [(6, BizText("빌라드지디 웨딩홀 & 한국웨딩협회 제휴 체결", "Partnership with Villa de GD Wedding Hall & Korea Wedding Association", "ヴィラ・ド・ジディ ウェディングホール&韓国ウェディング協会と提携", "与 Villa de GD 婚礼会馆和韩国婚礼协会签署合作"), BizText("웨딩홀 · 웨딩 업계와 공식 제휴", "An official partnership with a wedding hall and the wedding industry", "式場・ウェディング業界と公式提携", "与婚礼堂及婚礼行业正式合作"), true), (5, BizText("신용보증기금 성장지원 기업 선정", "Selected for the KODIT growth support program", "信用保証基金の成長支援企業に選定", "入选信用保证基金成长支持企业"), BizText("신용보증기금 성장지원 대상 기업으로 선정", "Selected as a company for KODIT growth support", "信用保証基金の成長支援対象企業に選定", "入选信用保证基金成长支持对象企业"), false), (3, BizText("프리티풀 정식 서비스 운영 개시", "Official service operations launched", "Freetiful 正式サービス運営開始", "Freetiful 正式运营"), BizText("결혼식 · 기업행사 사회자 매칭 서비스 본격 운영", "Full-scale launch of MC matching for weddings and corporate events", "結婚式・企業イベント司会者マッチングサービス本格運営", "婚礼与企业活动主持人匹配服务全面运营"), false), (3, BizText("벤처기업 인증 획득", "Certified as a Venture Company", "ベンチャー企業認証取得", "获得风险企业认证"), BizText("기술 혁신형 벤처기업 공식 인증", "Officially certified as a tech-innovation venture", "技術革新型ベンチャー企業公式認証", "获得技术创新型风险企业官方认证"), false), (2, BizText("제휴업체 300여 곳과 전략적 파트너십 체결", "300+ strategic partnerships signed", "提携先 300 社と戦略的パートナーシップ締結", "与 300 余家合作伙伴建立战略合作"), BizText("전국 단위 행사 인프라 네트워크 구축", "Built a nationwide event infrastructure network", "全国単位のイベントインフラネットワーク構築", "构建全国性活动基础设施网络"), false), (2, BizText("Seed 투자 유치", "Seed round funding", "シード投資調達", "获得种子轮投资"), BizText("전문투자기관으로부터 시드 라운드 투자 유치", "Secured seed investment from institutional investors", "専門投資機関よりシードラウンド投資調達", "从专业投资机构获得种子轮投资"), false), (1, BizText("전문 행사인력 매칭 플랫폼 출시", "Event talent matching platform launched", "プロイベント人材マッチングプラットフォーム開始", "专业活动人才匹配平台上线"), BizText("MC, 아나운서, 쇼호스트 등 전문 인력 매칭 서비스 런칭", "Launch of matching for MCs, announcers and show hosts", "MC、アナウンサー、ショーホスト等のプロ人材マッチングサービス開始", "推出 MC、主播、购物主持人等专业人才匹配服务"), false), (1, BizText("프리티풀 브랜드 공식 론칭", "Freetiful brand officially launched", "Freetiful ブランド公式ローンチ", "Freetiful 品牌正式发布"), BizText("Freetiful 브랜드 아이덴티티 공개", "Freetiful brand identity unveiled", "Freetiful ブランドアイデンティティ公開", "Freetiful 品牌形象发布"), false)]),
+        ("2025", [(12, BizText("주식회사 커넥트풀 설립", "Connectful Inc. founded", "株式会社 Connectful 設立", "Connectful 株式会社成立"), BizText("법인 설립 및 사업 개시", "Corporation established and operations commenced", "法人設立及び事業開始", "法人成立及业务开始"), false)]),
+    ]
+    static let glance: [(date: String, label: BizText)] = [
+        ("2025.12", BizText("주식회사 커넥트풀 설립", "Connectful Inc. founded", "株式会社 Connectful 設立", "Connectful 株式会社成立")),
+        ("2026.03", BizText("정식 서비스 운영 개시", "Official service launch", "正式サービス運営開始", "正式运营")),
+        ("2026.06", BizText("웨딩홀 · 웨딩협회 제휴", "Wedding hall partnership", "式場・ウェディング協会と提携", "婚礼堂 · 婚礼协会合作")),
+    ]
+    static let eyebrow = BizText("연혁", "Milestones", "沿革", "发展历程")
+    static let title = BizText("프리티풀이\n걸어온 길", "The road\nFreetiful has walked", "Freetiful が\n歩んできた道", "Freetiful\n走过的路")
+    static let lead = BizText("법인 설립부터 정식 서비스, 웨딩홀 제휴까지 — 웨딩홀과 기업행사의 무대를 잇기까지의 발자취예요.", "From our founding to official launch and wedding hall partnerships — the steps that connected us to wedding halls and corporate events.", "法人設立から正式サービス、式場提携まで——式場と企業イベントの舞台をつなぐまでの歩みです。", "从法人成立、正式运营到婚礼堂合作——这是我们连接婚礼堂与企业活动舞台的足迹。")
+    static let next = BizText("웨딩홀과 기업행사의\n다음 무대를 준비하고 있어요", "Preparing the next stage\nfor wedding halls and corporate events", "式場と企業イベントの\n次のステージを準備しています", "正在为婚礼堂与企业活动\n准备下一个舞台")
+    static let nextDesc = BizText("프리티풀의 다음 이야기를 기대해 주세요", "Stay tuned for Freetiful's next chapter", "Freetiful の次のストーリーにご期待ください", "敬请期待 Freetiful 的下一个篇章")
+    static let ask = BizText("웨딩홀 · 기업행사 문의", "Wedding hall · Corporate inquiry", "式場・企業イベントのお問合せ", "婚礼堂 · 企业活动咨询")
+    static let clients = BizText("함께한 고객사 보기", "See our clients", "取引先を見る", "查看合作客户")
+}
+
+/// 고객사(웹 biz/clients · toss/content)
+enum BizClientsCopy {
+    static let eyebrow = BizText("고객사", "Clients", "取引先", "客户")
+    static let title: [BizText] = [BizText("프리티풀 진행자와", "Companies that worked", "Freetifulの司会者と", "与 Freetiful 主持人"), BizText("함께한 기업", "with our hosts", "共にした企業", "合作过的企业")]
+    static let lead = BizText("방송사와 기업, 공공기관부터 웨딩홀까지 프리티풀 사회자가 함께했어요.", "From broadcasters, companies and public institutions to wedding halls, Freetiful MCs have been there.", "放送局や企業、公共機関から式場まで、Freetifulの司会者が立ってきました。", "从电视台、企业、公共机构到婚礼堂，都有 Freetiful 主持人的身影。")
+    static let stats: [(value: Int, suffix: BizText, label: BizText)] = [
+        (1000, BizText("+"), BizText("검증된 진행자", "Verified hosts", "認証済み司会者", "认证主持人")),
+        (13000, BizText("+"), BizText("결혼식 사회 경력", "Weddings hosted", "結婚式司会実績", "婚礼主持经验")),
+        (3, BizText("사", "", "局", "家"), BizText("지상파 방송사 출신", "Major broadcasters", "地上波放送局出身", "主流电视台出身")),
+    ]
+    static let hallEyebrow = BizText("웨딩홀", "Wedding halls", "式場", "婚礼堂")
+    static let hallTitle = BizText("웨딩홀 · 웨딩 파트너와\n함께해요", "Together with wedding halls\nand wedding partners", "式場・ウェディング\nパートナーと共に", "与婚礼堂及\n婚礼伙伴携手")
+    static let hallDesc = BizText("빌라드지디 웨딩홀 · 한국웨딩협회와 제휴하고, 여러 웨딩 파트너와 함께하고 있어요.", "We partner with Villa de GD Wedding Hall and the Korea Wedding Association, alongside many wedding partners.", "ヴィラ・ド・ジディ ウェディングホール・韓国ウェディング協会と提携し、多くのウェディングパートナーと歩んでいます。", "我们与 Villa de GD 婚礼会馆、韩国婚礼协会合作，并与众多婚礼伙伴携手同行。")
+    static let partnerNames: [BizText] = [BizText("빌라드지디 웨딩홀", "Villa de GD Wedding Hall", "ヴィラ・ド・ジディ ウェディングホール", "Villa de GD 婚礼会馆"), BizText("한국웨딩협회", "Korea Wedding Association", "韓国ウェディング協会", "韩国婚礼协会")]
+    static let since = BizText("2026.06 제휴", "Partner since Jun 2026", "2026.06 提携", "2026.06 合作")
+    static let eventEyebrow = BizText("기업행사", "Corporate events", "企業イベント", "企业活动")
+    static let eventTitle = BizText("기업 · 공공기관 · 방송사\n행사 무대에서", "On the stages of companies,\ninstitutions and broadcasters", "企業・公共機関・放送局の\nイベントの舞台で", "在企业、公共机构、\n电视台的活动舞台上")
+    static let eventDesc = BizText("기업과 공공기관, 방송사 행사에서 프리티풀 진행자와 함께한 52곳이에요.", "52 companies, public institutions and broadcasters whose events our hosts have led.", "企業・公共機関・放送局のイベントで Freetiful の司会者と共にした 52 の企業・機関です。", "在企业、公共机构和电视台的活动中，与 Freetiful 主持人合作过的 52 家单位。")
+    static let hallLogos = BizText("웨딩 파트너 로고", "Wedding partner logos", "ウェディングパートナーのロゴ", "婚礼伙伴标志")
+    static let eventLogos = BizText("함께한 기업 · 기관 로고", "Logos of companies and institutions", "共にした企業・機関のロゴ", "合作企业与机构标志")
+    static let reviewEyebrow = BizText("고객 후기", "Reviews", "お客様の声", "客户评价")
+    static let reviewTitle = BizText("행사를 마친 분들의 이야기", "From clients after their events", "イベントを終えた方々の声", "活动结束后客户的分享")
+    static let reviews: [(quote: BizText, author: BizText, role: BizText)] = [
+        (BizText("프리티풀 덕분에 회사 송년회를 완벽하게 진행할 수 있었습니다. 전문 MC의 진행이 행사의 품격을 한층 높여주었습니다.", "Thanks to Freetiful, our company's year-end party went perfectly. The professional MC elevated the quality of the event.", "Freetiful のおかげで会社の忘年会を完璧に進行できました。プロ MC の進行がイベントの品格をさらに高めてくれました。", "多亏 Freetiful,我们公司的年会完美举办。专业 MC 的主持让活动更加高档。"), BizText("김OO", "Mr. Kim", "金OO", "金先生"), BizText("인사팀 과장 · 기업 송년회", "HR Manager · Year-end party", "人事部課長・会社の忘年会", "人事部课长 · 企业年会")),
+        (BizText("결혼식 사회자를 고민하다가 프리티풀을 알게 되었어요. AI 매칭으로 딱 맞는 분을 만나 최고의 결혼식이 되었습니다.", "I was looking for a wedding MC and discovered Freetiful. The AI matching found the perfect host and made my wedding unforgettable.", "結婚式の司会者を悩んでいて Freetiful を知りました。AI マッチングでぴったりの方に出会い、最高の結婚式になりました。", "为婚礼主持犹豫时发现了 Freetiful。AI 匹配为我找到了最合适的主持,成就了最棒的婚礼。"), BizText("이OO", "Ms. Lee", "李OO", "李女士"), BizText("신부 · 웨딩홀 예식", "Bride · Wedding hall ceremony", "新婦・式場の挙式", "新娘 · 婚礼堂仪式")),
+        (BizText("신제품 런칭 이벤트에 전문 쇼호스트를 섭외했는데, 기대 이상이었습니다. 매칭부터 행사 당일까지 매니저 분의 케어가 훌륭했습니다.", "We booked a professional show host for our product launch — the result exceeded expectations. The manager's support from matching to event day was exceptional.", "新製品ローンチイベントにプロショーホストを依頼しましたが、期待以上でした。マッチングからイベント当日までマネージャーの対応が素晴らしかったです。", "为新品发布会邀请了专业购物主持人,效果超出预期。从匹配到活动当天,经理的服务都非常出色。"), BizText("박OO", "Mr. Park", "朴OO", "朴先生"), BizText("마케팅 팀장 · 신제품 런칭", "Marketing Lead · Product launch", "マーケティングチームリーダー・新製品発表", "营销团队负责人 · 新品发布")),
+    ]
+    static let closing: [BizText] = [BizText("기업행사도, 웨딩홀 예식도", "Corporate events and weddings,", "企業イベントも、式場の挙式も", "企业活动、婚礼堂仪式，"), BizText("프리티풀 사회자에게 맡기세요", "leave them to Freetiful MCs", "Freetifulの司会者にお任せください", "都交给 Freetiful 主持人")]
+    static let ask = BizText("웨딩홀 · 기업행사 문의", "Wedding hall · Corporate inquiry", "式場・企業イベントのお問合せ", "婚礼堂 · 企业活动咨询")
+    static let about = BizText("기업소개 보기", "About Freetiful", "会社紹介を見る", "查看公司介绍")
+}
+
+/// 문의 접수 완료(웹 biz/complete)
+enum BizCompleteCopy {
+    static let steps: [(title: BizText, desc: BizText)] = [
+        (BizText("접수 완료", "Received", "受付完了", "已受理"), BizText("남겨 주신 문의가 잘 전달됐어요", "Your inquiry has been delivered", "お問合せ内容が届きました", "您的咨询已成功送达")),
+        (BizText("담당 매니저 확인", "Manager review", "担当マネージャー確認", "经理确认"), BizText("프리티풀 전문 매니저가 내용을 확인해요", "A Freetiful manager reviews the details", "Freetiful の専門マネージャーが内容を確認します", "Freetiful 专业经理将确认内容")),
+        (BizText("연락 드림", "We contact you", "ご連絡", "与您联系"), BizText("남겨 주신 연락처로 곧 연락드려요", "We'll reach you at the contact you left", "お残しの連絡先へまもなくご連絡します", "我们会尽快通过您留下的联系方式与您联系")),
+    ]
+    static let title = BizText("접수가 완료되었습니다", "Your inquiry has been received", "受付が完了しました", "已成功提交")
+    static let lead = BizText("프리티풀 전문 매니저가\n곧 연락드리겠습니다.", "A Freetiful manager\nwill contact you soon.", "Freetiful の専門マネージャーが\nまもなくご連絡いたします。", "Freetiful 专业经理\n将很快与您联系。")
+    static let home = BizText("비즈 홈으로", "Back to Biz home", "ビズ ホームへ", "返回企业首页")
+    static let faq = BizText("자주 묻는 질문 보기", "Read the FAQ", "よくある質問を見る", "查看常见问题")
+}
