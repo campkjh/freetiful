@@ -36,6 +36,8 @@ enum FTAPI {
     }()
 
     typealias Query = [String: Any?]
+    /// 'Internal server error' 같은 영어 까닭은 보여 주지 않는다(원문은 body 에 남는다)
+    private static func korean(_ s: String) -> Bool { s.range(of: "[가-힣]", options: .regularExpression) != nil }
 
     @discardableResult
     static func get(_ path: String, _ query: Query = [:], fresh: Bool = false) async throws -> J {
@@ -140,7 +142,7 @@ enum FTAPI {
         guard (200..<300).contains(status) else {
             // Nest 오류: { message: "…" } 또는 { message: ["…"] }
             let text = j.message.isArray ? j.message.strings.joined(separator: "\n") : j.message.text
-            throw Failure(status: status, message: text ?? j.error.text ?? "요청을 처리하지 못했어요 (\(status))", body: j)
+            throw Failure(status: status, message: [text, j.error.text].compactMap { $0 }.first(where: Self.korean) ?? "요청을 처리하지 못했어요 (\(status))", body: j)
         }
         return j
     }

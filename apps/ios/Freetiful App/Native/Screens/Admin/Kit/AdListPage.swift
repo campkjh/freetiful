@@ -195,7 +195,14 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
             Spacer(minLength: 4)
             ForEach(bulk) { job in
                 Button {
-                    Task { working = job.id; await job.run(Array(list.picked)); working = nil; withAnimation(.ftSpring) { picking = false; list.picked = [] } }
+                    Task {
+                        working = job.id
+                        let before = list.changes
+                        await job.run(Array(list.picked))
+                        working = nil
+                        // 묻는 창에서 그만뒀으면 고른 것을 그대로 둔다
+                        if list.changes != before { withAnimation(.ftSpring) { picking = false; list.picked = [] } }
+                    }
                 } label: {
                     Text(job.id).ft(15, .semibold, .white).opacity(working == job.id ? 0 : 1).overlay { if working == job.id { ProgressView().tint(.white) } }
                         .padding(.horizontal, 16).frame(height: 40).background(Color.ftBlue, in: Capsule())

@@ -91,7 +91,6 @@ struct SalesPage: View {
                 AdMenuChip("업체", Binding(get: { partner }, set: { self.partner = $0; self.planner = "" }), [("", "모든 업체")] + desk.partners.map { ($0.id, $0.name) })
                 AdMenuChip("플래너", $planner, [("", "모든 플래너")] + shown.map { ($0.id, partner.isEmpty ? "\($0.name) · \($0.partnerName)" : $0.name) })
             }
-            .dealBarEdge()
         } summary: { card(desk.planner(planner)?.name ?? desk.partner(partner)?.name) } row: { o in
             DealOrderRow(o: o).dealActs([DealAct("결제 링크 복사", "link") { DealText.copy(o.payLink, "결제 링크를 복사했어요") }]
                                         + (o.status == "sent" ? [DealAct("견적서 취소", "xmark.circle", tint: .ftHint) { Task { await desk.cancel(o) } }] : []))

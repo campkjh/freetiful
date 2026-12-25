@@ -185,9 +185,3 @@ struct DealClearChip: View {
         .buttonStyle(.plain).accessibilityHint("누르면 풀려요")
     }
 }
-
-private struct BarEdge: Shape { func path(in r: CGRect) -> Path { Path(r.insetBy(dx: 0, dy: -24)) } }
-extension View {
-    /// 거르기 칩이 많아 넘칠 때 — 두 칸의 상세 카드나 시계 기둥 밑으로 비쳐 보이지 않게 옆만 자른다
-    func dealBarEdge() -> some View { clipShape(BarEdge()) }
-}
