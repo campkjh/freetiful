@@ -5,21 +5,26 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import StyleIntroCard from '@/components/pros/StyleIntroCard';
-import { adminFetch } from './adminFetch';
-import { X } from './admin-icons';
-import { AdminAiOrb } from './AdminAiOrb';
-import { AdminAiAnnouncement } from './AdminAiAnnouncement';
 import { useAuthStore } from '@/lib/store/auth.store';
+import { num } from './ad3/bits';
+import { IcX } from './ad3/icons';
+import { AdminAiAnnouncement } from './AdminAiAnnouncement';
+import { AdminAiOrb } from './AdminAiOrb';
+import { adminFetch } from './adminFetch';
+
+/* 오늘 하루 요약 — 오른쪽 아래 구슬을 누르면 뜨는 작은 판. 2시간마다 서버가 새로 정리한다(응답의 expiresAt). */
 
 type Metrics = { revenue: number; payments: number; requests: number; connected: number; visits: number; signups: number; inquiries: number; unresponded: number };
 interface Briefing {
   date: string; generatedAt: string; expiresAt: string; source: 'ai' | 'rule'; summary: string; insights: string[];
   today: Metrics; previous: Metrics; pendingInquiries: number; pendingPros: number;
 }
-const timeLabel = (value: string) => new Date(value).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
+const METRICS: [keyof Metrics, string, string][] = [['revenue', '완료 매출', '원'], ['payments', '완료 결제', '건'], ['requests', '견적 의뢰', '건'], ['connected', '사회자 연결', '건'], ['visits', '방문 세션', '회'], ['signups', '신규 가입', '명']];
+const clock = (value: string) => new Date(value).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
+const dayText = (ymd: string) => `${Number(ymd.slice(5, 7))}월 ${Number(ymd.slice(8, 10))}일`;
 
 export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
-  const adminScope = useAuthStore((state) => state.user?.id || 'admin-key');
+  const scope = useAuthStore((state) => state.user?.id || 'admin-key');
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<Briefing | null>(null);
   const [loading, setLoading] = useState(false);
@@ -34,35 +39,35 @@ export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
     if (inflight.current) return;
     inflight.current = true;
     const revision = ++request.current;
-    setLoading(true); setError(false);
+    setLoading(true);
+    setError(false);
     try {
       const report = await adminFetch('GET', '/api/v1/admin/daily-briefing', undefined, { cache: false });
-      if (!report?.today || !report.summary || !Array.isArray(report.insights) || !Number.isFinite(Date.parse(report.expiresAt))) throw new Error('Invalid briefing');
+      if (!report?.today || !report.summary || !Array.isArray(report.insights) || !Number.isFinite(Date.parse(report.expiresAt))) throw new Error('요약 모양이 달라요');
       if (request.current === revision) setData(report);
-    } catch { if (request.current === revision) setError(true); }
-    finally { if (request.current === revision) { setLoading(false); inflight.current = false; } }
+    } catch { if (request.current === revision) setError(true); } finally { if (request.current === revision) { setLoading(false); inflight.current = false; } }
   }, []);
 
   useEffect(() => () => { request.current += 1; }, []);
   useEffect(() => { if (hidden) setOpen(false); }, [hidden]);
   useEffect(() => {
     if (!open) return;
-    const expired = !data || Date.parse(data.expiresAt) <= Date.now();
-    if (expired) void load();
+    const old = () => !data || Date.parse(data.expiresAt) <= Date.now();
+    if (old()) void load();
     const timer = data ? setTimeout(() => void load(), Math.max(30_000, Date.parse(data.expiresAt) - Date.now() + 2_000)) : undefined;
-    const onFocus = () => { if (!document.hidden && (!data || Date.parse(data.expiresAt) <= Date.now())) void load(); };
-    document.addEventListener('visibilitychange', onFocus);
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onFocus); };
+    const onVisible = () => { if (!document.hidden && old()) void load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [open, data, load]);
 
-  const close = useCallback((restoreFocus = false) => { setOpen(false); if (restoreFocus) trigger.current?.focus({ preventScroll: true }); }, []);
+  const close = useCallback((back = false) => { setOpen(false); if (back) trigger.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     if (!open) return;
     panel.current?.focus({ preventScroll: true });
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); close(true); } };
-    const outside = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!panel.current?.contains(target) && !trigger.current?.contains(target)) close();
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(true); } };
+    const outside = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!panel.current?.contains(t) && !trigger.current?.contains(t)) close();
     };
     document.addEventListener('keydown', escape);
     document.addEventListener('pointerdown', outside);
@@ -70,36 +75,38 @@ export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
   }, [open, close]);
 
   if (hidden || typeof document === 'undefined') return null;
-  const metrics = data ? [
-    { label: '완료 매출', value: `${data.today.revenue.toLocaleString('ko-KR')}원`, key: 'revenue' },
-    { label: '완료 결제', value: `${data.today.payments.toLocaleString('ko-KR')}건`, key: 'payments' },
-    { label: '견적 의뢰', value: `${data.today.requests.toLocaleString('ko-KR')}건`, key: 'requests' },
-    { label: '사회자 연결', value: `${data.today.connected.toLocaleString('ko-KR')}건`, key: 'connected' },
-    { label: '방문 세션', value: `${data.today.visits.toLocaleString('ko-KR')}회`, key: 'visits' },
-    { label: '신규 가입', value: `${data.today.signups.toLocaleString('ko-KR')}명`, key: 'signups' },
-  ] : [];
-
-  return createPortal(<div className="ad3 adm-ai-float">
-    <AdminAiAnnouncement key={adminScope} scope={adminScope} used={open} onOpen={() => setOpen(true)} trigger={trigger} />
-    <AnimatePresence>
-      {open && <motion.div ref={panel} id="admin-daily-briefing" role="dialog" aria-modal={false} aria-labelledby="admin-briefing-title" aria-busy={loading} tabIndex={-1} className="adm-ai-panel"
-        initial={{ opacity: 0, y: 20, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.96 }} transition={{ duration: reduced ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}>
-        <header className="adm-ai-head"><div><h2 id="admin-briefing-title">오늘 하루 요약</h2><p>{data ? `${data.date.slice(5).replace('-', '월 ')}일 · ${timeLabel(data.generatedAt)} 기준` : '오늘의 운영 데이터를 살펴볼게요'}</p></div><button type="button" aria-label="오늘 요약 닫기" onClick={() => close(true)}><X size={19} /></button></header>
-        <div className="adm-ai-scroll" data-lenis-prevent>
-          <StyleIntroCard className="adm-ai-summary" compact title={data?.source === 'rule' ? '운영 지표 집계 요약' : 'AI가 정리한 오늘의 흐름'} waitText="매출과 의뢰 흐름을 분석하고 있어요…" loading={loading && !data} summary={data ? { summary: data.summary, keywords: [], source: data.source, reviewCount: 0 } : null} />
-          {error && <div role="status" className="adm-ai-error">{data ? '새 요약을 불러오지 못했어요. 이전 요약을 표시하고 있어요.' : '요약을 불러오지 못했어요.'}<button type="button" className="ad3-hb sm" onClick={() => void load()} disabled={loading}>다시 시도</button></div>}
-          {data && <div key={data.generatedAt} className="adm-ai-details">
-            <dl className="adm-ai-metrics">{metrics.map((item, index) => <div key={item.key} className="style-chip" style={{ animationDelay: `${0.25 + index * 0.045}s` }}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
-            <h3>확인할 흐름</h3>
-            <ul className="adm-ai-insights">{data.insights.map((line, index) => <li key={index} className="style-word" style={{ animationDelay: `${0.6 + index * 0.1}s` }}>{line}</li>)}</ul>
-            <nav className="adm-ai-actions" aria-label="운영 확인"><Link href="/admin/chat-connections" onClick={() => close()}>응답 대기 {data.today.unresponded}건</Link><Link href="/admin/pros" onClick={() => close()}>승인 대기 {data.pendingPros}명</Link></nav>
-          </div>}
-        </div>
-        <footer className="adm-ai-foot">2시간마다 갱신{data && <> · 다음 {timeLabel(data.expiresAt)}</>}<span>{data?.source === 'ai' ? 'AI 분석' : data ? '실제 수치 기반' : '한국시간 기준'}</span></footer>
-      </motion.div>}
-    </AnimatePresence>
-    <button ref={trigger} type="button" className="adm-ai-launch" aria-label="오늘 하루 요약" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'admin-daily-briefing' : undefined} onClick={() => setOpen((value) => !value)}>
-      <AdminAiOrb /><span className="adm-ai-launch-label">오늘 하루 요약</span>
-    </button>
-  </div>, document.body);
+  return createPortal(
+    <div className="ad3 ad3-ai">
+      <AdminAiAnnouncement key={scope} scope={scope} used={open} onOpen={() => setOpen(true)} trigger={trigger} />
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            ref={panel} id="admin-daily-briefing" role="dialog" aria-modal={false} aria-labelledby="admin-briefing-title" aria-busy={loading} tabIndex={-1} className="ad3-ai-panel"
+            initial={{ opacity: 0, y: 20, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.97 }} transition={{ duration: reduced ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <header>
+              <div><h2 id="admin-briefing-title">오늘 하루 요약</h2><p>{data ? `${dayText(data.date)} ${clock(data.generatedAt)}까지` : '오늘의 운영 숫자를 살펴볼게요'}</p></div>
+              <button type="button" className="ad3-ib" aria-label="오늘 요약 닫기" onClick={() => close(true)}><IcX size={18} /></button>
+            </header>
+            <div className="scroll" data-lenis-prevent>
+              <StyleIntroCard className="ad3-ai-sum" compact title={data?.source === 'rule' ? '숫자로 정리한 오늘' : 'AI가 정리한 오늘의 흐름'} waitText="매출과 의뢰 흐름을 살펴보고 있어요" loading={loading && !data} summary={data ? { summary: data.summary, keywords: [], source: data.source, reviewCount: 0 } : null} />
+              {error && <div role="status" className="err"><p>{data ? '새 요약을 받지 못해서 앞의 요약을 보여 드려요' : '요약을 불러오지 못했어요'}</p><button type="button" className="ad3-hb sm" onClick={() => void load()} disabled={loading}>다시 받기</button></div>}
+              {data && (
+                <div key={data.generatedAt} className="more">
+                  <dl>{METRICS.map(([key, label, unit], i) => <div key={key} style={{ animationDelay: `${0.25 + i * 0.045}s` }}><dt>{label}</dt><dd>{num(data.today[key])}<small>{unit}</small></dd></div>)}</dl>
+                  {data.insights.length > 0 && <><h3>확인할 흐름</h3><ul>{data.insights.map((line, i) => <li key={i} style={{ animationDelay: `${0.5 + i * 0.08}s` }}>{line}</li>)}</ul></>}
+                  <nav aria-label="바로 확인하기"><Link className="ad3-hb sm" href="/admin/chat-connections" onClick={() => close()}>응답 대기 {num(data.today.unresponded)}건</Link><Link className="ad3-hb sm" href="/admin/pros?status=pending" onClick={() => close()}>승인 대기 {num(data.pendingPros)}명</Link></nav>
+                </div>
+              )}
+            </div>
+            <footer>2시간마다 새로 정리해요{data && ` · 다음 ${clock(data.expiresAt)}`}</footer>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <button ref={trigger} type="button" className="ad3-ai-launch" aria-label="오늘 하루 요약" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'admin-daily-briefing' : undefined} onClick={() => setOpen((v) => !v)}>
+        <AdminAiOrb /><span className="label">오늘 하루 요약</span>
+      </button>
+    </div>,
+    document.body,
+  );
 }

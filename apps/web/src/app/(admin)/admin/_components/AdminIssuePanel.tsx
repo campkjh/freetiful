@@ -5,7 +5,6 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { popItemDelay } from '@/lib/pop-menu';
 import { adminFetch } from './adminFetch';
-import { ADMIN_REFRESH_EVENT, LineRefreshIcon } from './adminRefresh';
 
 /* ════════════════════════════════════════════════════════════════
  * 운영 이슈 서랍 — 프리티풀 홈 알림창(NotificationDrawer + NotificationsView) 그대로(261004 사장 '홈 알림창 UI 랑 완전 동일하게').
@@ -13,100 +12,55 @@ import { ADMIN_REFRESH_EVENT, LineRefreshIcon } from './adminRefresh';
  *  · 큰 제목 '운영 이슈 ⌄' → 종류 거르기(전체·결제·정산·사회자 승인) + 모두 확인. 메뉴는 공통 .pop-menu(작게→정비율, 촤라락).
  *  · 새 이슈 = 연한 파랑 바탕(이 서랍을 마지막으로 닫은 뒤 생긴 것), 그 아래 '지난 이슈'. 한 줄 = 둥근 아이콘 칸 · 제목 · 본문 · 시간.
  *  · 등장: 제목 아래→위, 줄은 오른쪽→왼쪽 차례로. 닫으면 지금 보이던 이슈는 '지난 이슈'로.
- *  · 어드민 셸(.admin-shell)의 옛 글자 덮어쓰기에 안 걸리게 body 로 포털.
- *  열려 있지 않아도 15초마다 받아 와서 새 이슈 수를 종(빨간 점)에 알린다(onUnseen). Biz 문의는 메뉴에서 빠져(사장) 뺐다.
+ *  · 줄을 누르면 그 화면이 그 건의 상세 판을 연 채로 열린다(?open=).
+ *  열려 있지 않아도 15초마다 받아 와서 새 이슈 수를 종에 알린다(onUnseen) — 창이 가려져 있으면 쉬고, 다시 보이면 바로 받는다.
  * ════════════════════════════════════════════════════════════════ */
 
-type IssueTone = 'blue' | 'green' | 'amber' | 'red' | 'gray';
-
-type IssueItem = {
-  id: string;
-  type: 'inquiry' | 'payment' | 'settlement' | 'pro' | 'payment-failed' | 'payment-pending';
-  title: string;
-  description: string;
-  meta: string;
-  href: string;
-  createdAt?: string;
-  tone: IssueTone;
-};
-
-type PanelStats = {
-  newInquiries: number;
-  completedPayments: number;
-  pendingPayments: number;
-  failedPayments: number;
-  pendingSettlements: number;
-  pendingPros: number;
+type Kind = 'payment' | 'payment-pending' | 'payment-failed' | 'settlement' | 'pro';
+type Issue = { id: string; kind: Kind; title: string; body: string; href: string; at?: string };
+type Row = {
+  id: string; createdAt?: string; amount?: number | string; netAmount?: number | string; userName?: string | null; proName?: string | null; name?: string | null;
+  proProfile?: { user?: { name?: string | null } | null } | null;
 };
 
 const POLL_MS = 15_000;
+const SHOW = 12;
 const SEEN_KEY = 'admin_issue_seen_v1';
 const UNREAD_BG = '#F2F6FC';
+const money = (v: unknown) => `${Number(v || 0).toLocaleString('ko-KR')}원`;
 
-const EMPTY_PANEL_STATS: PanelStats = {
-  newInquiries: 0,
-  completedPayments: 0,
-  pendingPayments: 0,
-  failedPayments: 0,
-  pendingSettlements: 0,
-  pendingPros: 0,
-};
-
-// 토스 컬러 아이콘(public/icons/toss) — 홈 알림처럼 종류마다 색이 달라 한눈에 갈린다
-const TYPE_ICON: Record<IssueItem['type'], string> = {
-  payment: 'coin',
-  'payment-pending': 'clock',
-  'payment-failed': 'siren',
-  settlement: 'ledger',
-  pro: 'user',
-  inquiry: 'document',
-};
-
-const FILTERS: { k: string; label: string; title: string; icon: string; types: IssueItem['type'][] | null }[] = [
-  { k: 'all', label: '전체', title: '운영 이슈', icon: 'list', types: null },
-  { k: 'pay', label: '결제', title: '결제 이슈', icon: 'coin', types: ['payment', 'payment-pending', 'payment-failed'] },
-  { k: 'settle', label: '정산', title: '정산 대기', icon: 'ledger', types: ['settlement'] },
-  { k: 'pro', label: '사회자 승인', title: '승인 대기', icon: 'user', types: ['pro'] },
+// icon = 토스 컬러 아이콘(public/icons/toss) — 홈 알림처럼 종류마다 색이 달라 한눈에 갈린다
+const SOURCES: { kind: Kind; icon: string; url: string; make: (r: Row) => { title: string; body: string; href: string } | null }[] = [
+  {
+    kind: 'payment', icon: 'coin', url: '/api/v1/admin/payments?page=1&limit=5&status=completed',
+    // 0원 결제는 실제 결제가 아니라 '관리자 리뷰 등록' 더미라 뺀다
+    make: (r) => (Number(r.amount) > 0 ? { title: `${money(r.amount)} 결제 완료`, body: `${r.userName || '고객'} → ${r.proName || '사회자'}`, href: `/admin/payments?open=${r.id}` } : null),
+  },
+  {
+    kind: 'payment-pending', icon: 'clock', url: '/api/v1/admin/payments?page=1&limit=3&status=pending',
+    make: (r) => ({ title: `${money(r.amount)} 결제 대기`, body: `${r.userName || '고객'} 고객의 결제가 아직 안 끝났어요`, href: `/admin/payments?status=pending&open=${r.id}` }),
+  },
+  {
+    kind: 'payment-failed', icon: 'siren', url: '/api/v1/admin/payments?page=1&limit=3&status=failed',
+    make: (r) => ({ title: `${money(r.amount)} 결제 실패`, body: `${r.userName || '고객'} 고객이 결제하지 못했어요`, href: `/admin/payments?status=failed&open=${r.id}` }),
+  },
+  {
+    kind: 'settlement', icon: 'ledger', url: '/api/v1/admin/settlements?page=1&limit=5&status=pending',
+    make: (r) => ({ title: `${money(r.netAmount)} 정산 대기`, body: `${r.proProfile?.user?.name || '사회자'} 사회자에게 보낼 금액이에요`, href: `/admin/settlements?open=${r.id}` }),
+  },
+  {
+    kind: 'pro', icon: 'user', url: '/api/v1/admin/pros?page=1&limit=5&status=pending',
+    make: (r) => ({ title: `${r.name || '사회자'} 승인 대기`, body: '신청 내용을 확인해 주세요', href: `/admin/pros?status=pending&open=${r.id}` }),
+  },
 ];
+const ICON = Object.fromEntries(SOURCES.map((s) => [s.kind, s.icon])) as Record<Kind, string>;
 
-const AI_CSS = `
-@keyframes aiFadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes aiSlideIn { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: translateX(0); } }
-.ai-a-title { animation: aiFadeUp .5s cubic-bezier(.22,.61,.36,1) both; }
-.ai-a-sub { animation: aiFadeUp .5s cubic-bezier(.22,.61,.36,1) .18s both; }
-.ai-a-item { animation: aiSlideIn .46s cubic-bezier(.22,.61,.36,1) backwards; }
-@keyframes aiSpin { to { transform: rotate(360deg); } }
-.adm-spin { animation: aiSpin .8s linear infinite; transform-origin: 50% 50%; }
-@media (prefers-reduced-motion: reduce) { .ai-a-title, .ai-a-sub, .ai-a-item { animation: none !important; } }
-`;
-
-function toNumber(value: unknown) {
-  const parsed = Number(value || 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function hasNumberValue(value: unknown) {
-  return value !== undefined && value !== null;
-}
-
-function formatMoney(value: unknown) {
-  return `₩${toNumber(value).toLocaleString('ko-KR')}`;
-}
-
-/** 목록 데이터용(옛 메타 줄) */
-function relativeTime(value?: string) {
-  if (!value) return '방금';
-  const time = new Date(value).getTime();
-  if (Number.isNaN(time)) return '방금';
-  const min = Math.floor((Date.now() - time) / 60_000);
-  if (min < 1) return '방금';
-  if (min < 60) return `${min}분 전`;
-  const hour = Math.floor(min / 60);
-  if (hour < 24) return `${hour}시간 전`;
-  const day = Math.floor(hour / 24);
-  if (day < 7) return `${day}일 전`;
-  return new Date(value).toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' });
-}
+const FILTERS: { k: string; label: string; title: string; icon: string; kinds: Kind[] | null }[] = [
+  { k: 'all', label: '전체', title: '운영 이슈', icon: 'list', kinds: null },
+  { k: 'pay', label: '결제', title: '결제 이슈', icon: 'coin', kinds: ['payment', 'payment-pending', 'payment-failed'] },
+  { k: 'settle', label: '정산', title: '정산 대기', icon: 'ledger', kinds: ['settlement'] },
+  { k: 'pro', label: '사회자 승인', title: '승인 대기', icon: 'user', kinds: ['pro'] },
+];
 
 /** 홈 알림과 같은 시간 — 방금 전 · N분 전 · N시간 전 · M월 D일(올해가 아니면 YY년 M월 D일) */
 function relTime(iso?: string): string {
@@ -115,239 +69,65 @@ function relTime(iso?: string): string {
   const min = Math.floor((Date.now() - t) / 60000);
   if (min < 1) return '방금 전';
   if (min < 60) return `${min}분 전`;
-  const hour = Math.floor(min / 60);
-  if (hour < 24) return `${hour}시간 전`;
-  const [y, m, d] = new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }).split('-').map(Number);
-  const thisYear = Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }).slice(0, 4));
-  return y === thisYear ? `${m}월 ${d}일` : `${String(y).slice(-2)}년 ${m}월 ${d}일`;
+  if (min < 1440) return `${Math.floor(min / 60)}시간 전`;
+  const ymd = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }).split('-').map(Number);
+  const [y, m, d] = ymd(new Date(t));
+  return y === ymd(new Date())[0] ? `${m}월 ${d}일` : `${String(y).slice(-2)}년 ${m}월 ${d}일`;
 }
 
-function issueTimestamp(issue: IssueItem) {
-  const time = issue.createdAt ? new Date(issue.createdAt).getTime() : 0;
-  return Number.isNaN(time) ? 0 : time;
-}
+const stamp = (it: Issue) => (it.at ? new Date(it.at).getTime() || 0 : 0);
 
 function readSeen(): Set<string> {
   try {
-    const raw = localStorage.getItem(SEEN_KEY);
-    const arr = raw ? JSON.parse(raw) : [];
+    const arr = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]');
     return new Set(Array.isArray(arr) ? arr : []);
-  } catch {
-    return new Set();
-  }
+  } catch { return new Set(); }
 }
 function writeSeen(set: Set<string>) {
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(set).slice(-400)));
-  } catch {}
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(set).slice(-400))); } catch { /* 저장이 막힌 브라우저 */ }
 }
 
 export function AdminIssuePanel({ open, onClose, onUnseen }: { open: boolean; onClose: () => void; onUnseen?: (n: number) => void }) {
-  const [issues, setIssues] = useState<IssueItem[]>([]);
-  const [stats, setStats] = useState<PanelStats>({ ...EMPTY_PANEL_STATS });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [freshCount, setFreshCount] = useState(0);
-  const knownIssueIdsRef = useRef<Set<string>>(new Set());
-  const issuesRef = useRef<IssueItem[]>([]);
-  const statsRef = useRef<PanelStats>({ ...EMPTY_PANEL_STATS });
-  const requestSeqRef = useRef(0);
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [at, setAt] = useState<Date | null>(null);
+  const issuesRef = useRef<Issue[]>([]);
+  const seq = useRef(0);
 
-  const loadIssues = useCallback(async (silent = false) => {
-    const requestSeq = ++requestSeqRef.current;
-    if (!silent) {
-      setLoading(true);
-      setError('');
-    }
-
-    try {
-      const [
-        statsRes,
-        paymentRes,
-        pendingPaymentRes,
-        failedPaymentRes,
-        settlementRes,
-        proRes,
-      ] = await Promise.allSettled([
-        adminFetch('GET', '/api/v1/admin/stats', undefined, { cache: false }),
-        adminFetch('GET', '/api/v1/admin/payments?page=1&limit=5&status=completed', undefined, { cache: false }),
-        adminFetch('GET', '/api/v1/admin/payments?page=1&limit=3&status=pending', undefined, { cache: false }),
-        adminFetch('GET', '/api/v1/admin/payments?page=1&limit=3&status=failed', undefined, { cache: false }),
-        adminFetch('GET', '/api/v1/admin/settlements?page=1&limit=5&status=pending', undefined, { cache: false }),
-        adminFetch('GET', '/api/v1/admin/pros?page=1&limit=5&status=pending', undefined, { cache: false }),
-      ]);
-
-      if (requestSeq !== requestSeqRef.current) return;
-
-      const nextIssues: IssueItem[] = [];
-      const nextStats: PanelStats = { ...statsRef.current };
-      const successfulIssueTypes = new Set<IssueItem['type']>();
-      const responses = [statsRes, paymentRes, pendingPaymentRes, failedPaymentRes, settlementRes, proRes];
-
-      if (statsRes.status === 'fulfilled') {
-        const completedPayments = statsRes.value?.payments?.completed;
-        const pendingPayments = statsRes.value?.payments?.pending;
-        const failedPayments = statsRes.value?.payments?.failed;
-        const pendingPros = statsRes.value?.pendingPros;
-        if (hasNumberValue(completedPayments)) nextStats.completedPayments = toNumber(completedPayments);
-        if (hasNumberValue(pendingPayments)) nextStats.pendingPayments = toNumber(pendingPayments);
-        if (hasNumberValue(failedPayments)) nextStats.failedPayments = toNumber(failedPayments);
-        if (hasNumberValue(pendingPros)) nextStats.pendingPros = toNumber(pendingPros);
+  const load = useCallback(async (silent = false) => {
+    const my = ++seq.current;
+    if (!silent) setBusy(true);
+    const res = await Promise.allSettled(SOURCES.map((s) => adminFetch('GET', s.url, undefined, { cache: false })));
+    if (my !== seq.current) return;
+    setBusy(false);
+    const got = new Set<Kind>();
+    const next: Issue[] = [];
+    res.forEach((r, i) => {
+      if (r.status !== 'fulfilled') return;
+      const { kind, make } = SOURCES[i];
+      got.add(kind);
+      for (const row of (Array.isArray(r.value?.data) ? r.value.data : []) as Row[]) {
+        const it = make(row);
+        if (it) next.push({ id: `${kind}-${row.id}`, kind, at: row.createdAt, ...it });
       }
-
-      if (paymentRes.status === 'fulfilled') {
-        successfulIssueTypes.add('payment');
-        // 0원 결제는 실제 결제가 아니라 '관리자 리뷰 등록' 더미 결제이므로 로그에서 제외
-        const rows = (Array.isArray(paymentRes.value?.data) ? paymentRes.value.data : []).filter((r: any) => Number(r?.amount) > 0);
-        nextStats.completedPayments = toNumber(paymentRes.value?.total ?? nextStats.completedPayments);
-        rows.forEach((row: any) => {
-          nextIssues.push({
-            id: `payment-${row.id}`,
-            type: 'payment',
-            title: `${formatMoney(row.amount)} 결제 완료`,
-            description: `${row.userName || '고객'} → ${row.proName || '사회자'}`,
-            meta: relativeTime(row.createdAt),
-            href: '/admin/payments',
-            createdAt: row.createdAt,
-            tone: 'green',
-          });
-        });
-      }
-
-      if (pendingPaymentRes.status === 'fulfilled') {
-        successfulIssueTypes.add('payment-pending');
-        const rows = Array.isArray(pendingPaymentRes.value?.data) ? pendingPaymentRes.value.data : [];
-        nextStats.pendingPayments = toNumber(pendingPaymentRes.value?.total ?? nextStats.pendingPayments);
-        rows.forEach((row: any) => {
-          nextIssues.push({
-            id: `payment-pending-${row.id}`,
-            type: 'payment-pending',
-            title: `${formatMoney(row.amount)} 결제 대기`,
-            description: `${row.userName || '고객'} 결제 확인 필요`,
-            meta: relativeTime(row.createdAt),
-            href: '/admin/payments',
-            createdAt: row.createdAt,
-            tone: 'amber',
-          });
-        });
-      }
-
-      if (failedPaymentRes.status === 'fulfilled') {
-        successfulIssueTypes.add('payment-failed');
-        const rows = Array.isArray(failedPaymentRes.value?.data) ? failedPaymentRes.value.data : [];
-        nextStats.failedPayments = toNumber(failedPaymentRes.value?.total ?? nextStats.failedPayments);
-        rows.forEach((row: any) => {
-          nextIssues.push({
-            id: `payment-failed-${row.id}`,
-            type: 'payment-failed',
-            title: `${formatMoney(row.amount)} 결제 실패`,
-            description: `${row.userName || '고객'} 결제 실패 내역`,
-            meta: relativeTime(row.createdAt),
-            href: '/admin/payments',
-            createdAt: row.createdAt,
-            tone: 'red',
-          });
-        });
-      }
-
-      if (settlementRes.status === 'fulfilled') {
-        successfulIssueTypes.add('settlement');
-        const rows = Array.isArray(settlementRes.value?.data) ? settlementRes.value.data : [];
-        const pendingCount = settlementRes.value?.summary?.pendingCount;
-        if (hasNumberValue(pendingCount)) nextStats.pendingSettlements = toNumber(pendingCount);
-        rows.forEach((row: any) => {
-          nextIssues.push({
-            id: `settlement-${row.id}`,
-            type: 'settlement',
-            title: `${formatMoney(row.netAmount)} 정산 대기`,
-            description: row.proProfile?.user?.name || '사회자 정산 처리 필요',
-            meta: relativeTime(row.createdAt),
-            href: '/admin/settlements',
-            createdAt: row.createdAt,
-            tone: 'amber',
-          });
-        });
-      }
-
-      if (proRes.status === 'fulfilled') {
-        successfulIssueTypes.add('pro');
-        const rows = Array.isArray(proRes.value?.data) ? proRes.value.data : [];
-        nextStats.pendingPros = toNumber(proRes.value?.total ?? nextStats.pendingPros);
-        rows.forEach((row: any) => {
-          nextIssues.push({
-            id: `pro-${row.id}`,
-            type: 'pro',
-            title: `${row.name || '사회자'} 승인 대기`,
-            description: row.email || '사회자 신청 검토 필요',
-            meta: relativeTime(row.createdAt),
-            href: '/admin/pros',
-            createdAt: row.createdAt,
-            tone: 'blue',
-          });
-        });
-      }
-
-      if (responses.every((res) => res.status === 'rejected')) {
-        throw new Error('관리자 이슈 데이터를 불러오지 못했습니다.');
-      }
-
-      const retainedIssues = issuesRef.current.filter((issue) => !successfulIssueTypes.has(issue.type));
-      const mergedIssues = successfulIssueTypes.size > 0 ? [...nextIssues, ...retainedIssues] : issuesRef.current;
-      const sorted = mergedIssues
-        .sort((a, b) => issueTimestamp(b) - issueTimestamp(a))
-        .slice(0, 12);
-      if (successfulIssueTypes.size > 0) {
-        const previousIds = knownIssueIdsRef.current;
-        const newCount = sorted.filter((issue) => !previousIds.has(issue.id)).length;
-        if (previousIds.size > 0) setFreshCount(newCount);
-        knownIssueIdsRef.current = new Set(sorted.map((issue) => issue.id));
-      }
-
-      issuesRef.current = sorted;
-      statsRef.current = nextStats;
-      setIssues(sorted);
-      setStats(nextStats);
-      setError('');
-      setLastUpdated(new Date());
-    } catch (err: any) {
-      if (requestSeq === requestSeqRef.current && !silent) {
-        setError(err?.message || '이슈 패널을 불러오지 못했습니다.');
-      }
-    } finally {
-      if (requestSeq === requestSeqRef.current) {
-        setLoading(false);
-      }
-    }
+    });
+    setFailed(got.size === 0);
+    if (!got.size) return;
+    // 이번에 못 받은 종류는 앞에 받아 둔 것을 그대로 둔다
+    const list = [...next, ...issuesRef.current.filter((it) => !got.has(it.kind))].sort((a, b) => stamp(b) - stamp(a)).slice(0, SHOW);
+    issuesRef.current = list;
+    setIssues(list);
+    setAt(new Date());
   }, []);
 
   useEffect(() => {
-    loadIssues();
-    const timer = window.setInterval(() => loadIssues(true), POLL_MS);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') loadIssues(true);
-    };
+    void load();
+    const timer = window.setInterval(() => { if (!document.hidden) void load(true); }, POLL_MS);
+    const onVisible = () => { if (!document.hidden) void load(true); };
     document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [loadIssues]);
-
-  useEffect(() => {
-    if (freshCount <= 0) return;
-    const timer = window.setTimeout(() => setFreshCount(0), 3500);
-    return () => window.clearTimeout(timer);
-  }, [freshCount]);
-
-
-  // 'admin:refresh' 이벤트가 오면 같이 다시 받는다(화면 새로고침을 가로채지 않게 preventDefault 는 안 한다).
-  // 지금은 쏘는 곳이 없다 — 머리 새로고침 버튼(종 옆)은 261005 사장 요청으로 뺐다. 서랍은 15초마다 스스로 받는다.
-  useEffect(() => {
-    const on = () => { loadIssues(); };
-    window.addEventListener(ADMIN_REFRESH_EVENT, on);
-    return () => window.removeEventListener(ADMIN_REFRESH_EVENT, on);
-  }, [loadIssues]);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
+  }, [load]);
 
   // 본 이슈 — 서랍을 닫을 때 그때 보이던 것을 '지난 이슈'로
   const [seen, setSeen] = useState<Set<string>>(() => new Set());
@@ -365,22 +145,22 @@ export function AdminIssuePanel({ open, onClose, onUnseen }: { open: boolean; on
     if (wasOpen.current && !open) markAllSeen();
     wasOpen.current = open;
   }, [open, markAllSeen]);
-  const unseenCount = issues.filter((it) => !seen.has(it.id)).length;
-  useEffect(() => { onUnseen?.(unseenCount); }, [unseenCount, onUnseen]);
+  const unseen = issues.filter((it) => !seen.has(it.id)).length;
+  useEffect(() => { onUnseen?.(unseen); }, [unseen, onUnseen]);
 
   // 서랍 — 열 때마다 새로 그려 등장 애니가 다시 돌고, 닫힐 땐 밀려 나가는 동안(300ms) 내용을 둔다(홈 알림 서랍과 같게)
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(open);
   const [filter, setFilter] = useState('all');
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     if (open) {
       setMounted(true);
-      scrollRef.current?.scrollTo({ top: 0 });
+      scroller.current?.scrollTo({ top: 0 });
       return;
     }
-    setMenuOpen(false);
+    setMenu(false);
     const t = window.setTimeout(() => setMounted(false), 320);
     return () => window.clearTimeout(t);
   }, [open]);
@@ -390,65 +170,51 @@ export function AdminIssuePanel({ open, onClose, onUnseen }: { open: boolean; on
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
-  useEffect(() => {
-    const root = scrollRef.current;
-    if (!root) return;
-    const onScroll = () => setScrolled(root.scrollTop > 4);
-    root.addEventListener('scroll', onScroll, { passive: true });
-    return () => root.removeEventListener('scroll', onScroll);
-  }, [mounted]);
 
   const current = FILTERS.find((f) => f.k === filter) || FILTERS[0];
   const { fresh, past } = useMemo(() => {
-    const visible = issues.filter((it) => !current.types || current.types.includes(it.type));
+    const visible = issues.filter((it) => !current.kinds || current.kinds.includes(it.kind));
     return { fresh: visible.filter((it) => !seen.has(it.id)), past: visible.filter((it) => seen.has(it.id)) };
   }, [issues, current, seen]);
 
-  const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
-  useEffect(() => { setPortalEl(document.body); }, []);
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  useEffect(() => { setBody(document.body); }, []);
 
   let order = 0;
-  const renderIssue = (it: IssueItem, unseen: boolean) => {
-    const delay = `${0.3 + Math.min(order++, 12) * 0.06}s`;
-    return (
-      <Link
-        key={it.id}
-        href={it.href}
-        draggable={false}
-        onClick={onClose}
-        className="ai-a-item flex gap-3 px-5 py-3.5 transition-colors hover:brightness-[0.985] active:bg-black/[0.03]"
-        style={{ animationDelay: delay, backgroundColor: unseen ? UNREAD_BG : '#FFFFFF' }}
-      >
-        <span className={`mt-[2px] flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${unseen ? 'bg-white' : 'bg-[#F2F4F6]'}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- public 정적 SVG, 컬러 그대로 */}
-          <img src={`/icons/toss/${TYPE_ICON[it.type] || 'alarm'}.svg`} alt="" draggable={false} className="h-6 w-6" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[17px] font-semibold leading-[1.45] text-[#333D4B]">{it.title}</span>
-          {it.description && (
-            <span className={`mt-0.5 line-clamp-3 whitespace-pre-line text-[16px] leading-[1.5] ${unseen ? 'text-[#4E5968]' : 'text-[#6B7684]'}`}>
-              {it.description}
-            </span>
-          )}
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-2 pt-[3px]">
-          <span className="text-[13px] leading-none text-[#B0B8C1]">{relTime(it.createdAt)}</span>
-        </span>
-      </Link>
-    );
-  };
+  const delay = () => ({ animationDelay: `${0.3 + Math.min(order++, 12) * 0.06}s` });
+  const line = (it: Issue, isNew: boolean) => (
+    <Link
+      key={it.id}
+      href={it.href}
+      draggable={false}
+      onClick={onClose}
+      className="ad3-iss-row flex gap-3 px-5 py-3.5 transition-colors hover:brightness-[0.985] active:bg-black/[0.03]"
+      style={{ ...delay(), backgroundColor: isNew ? UNREAD_BG : '#FFFFFF' }}
+    >
+      <span className={`mt-[2px] flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${isNew ? 'bg-white' : 'bg-[#F2F4F6]'}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- public 정적 SVG, 컬러 그대로 */}
+        <img src={`/icons/toss/${ICON[it.kind]}.svg`} alt="" draggable={false} className="h-6 w-6" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] font-semibold leading-[1.45] text-[#333D4B]">{it.title}</span>
+        <span className={`mt-0.5 line-clamp-3 whitespace-pre-line text-[16px] leading-[1.5] ${isNew ? 'text-[#4E5968]' : 'text-[#6B7684]'}`}>{it.body}</span>
+      </span>
+      <span className="shrink-0 pt-[3px] text-[13px] leading-none text-[#B0B8C1]">{relTime(it.at)}</span>
+    </Link>
+  );
+  const pick = (icon: string, label: string, i: number, on: boolean, run: () => void) => (
+    <button key={label} type="button" role="menuitem" aria-current={on || undefined} onClick={run} style={popItemDelay(i)} className="pop-menu-item flex w-full items-center gap-3.5 py-[9px] pl-5 pr-7 text-left transition-colors active:bg-[#F2F4F6] lg:hover:bg-[#F9FAFB]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/icons/toss/${icon}.svg`} alt="" className="h-6 w-6 shrink-0" />
+      <span className={`text-[17px] leading-[24px] ${on ? 'font-semibold text-[#191F28]' : 'text-[#333D4B]'}`}>{label}</span>
+    </button>
+  );
 
-  const empty = fresh.length === 0 && past.length === 0;
-
-  const drawer = (
+  if (!body) return null;
+  return createPortal(
     <>
-      <style dangerouslySetInnerHTML={{ __html: AI_CSS }} />
       {/* 딤 — 화면이 비쳐 보일 정도로만 */}
-      <div
-        onClick={onClose}
-        className={`fixed inset-0 z-[60] bg-black/25 transition-opacity duration-300 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-        aria-hidden={!open}
-      />
+      <div onClick={onClose} aria-hidden="true" className={`fixed inset-0 z-[60] bg-black/25 transition-opacity duration-300 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`} />
       <aside
         role="dialog"
         aria-modal="true"
@@ -460,126 +226,72 @@ export function AdminIssuePanel({ open, onClose, onUnseen }: { open: boolean; on
             : 'invisible translate-x-full [transition:transform_300ms_cubic-bezier(0,0,0.2,1),visibility_0s_linear_300ms]'
         }`}
       >
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div ref={scroller} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {mounted && (
             <div className="min-h-full bg-white pb-10" style={{ letterSpacing: '-0.02em' }}>
               {/* 위 바 — ‹ 닫기 … 새로고침 */}
-              <header className="sticky top-0 z-30 bg-white">
+              <header className="sticky top-0 z-30 bg-white" style={{ paddingTop: 'var(--ft-sat, 0px)' }}>
                 <div className="flex h-[52px] items-center justify-between px-2">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="운영 이슈 닫기"
-                    className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-[#F7F8FA] active:bg-[#F2F4F6]"
-                  >
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path d="M15 5l-7 7 7 7" stroke="#191F28" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                  <button type="button" onClick={onClose} aria-label="운영 이슈 닫기" className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-[#F7F8FA] active:bg-[#F2F4F6]">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="#191F28" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                   <button
                     type="button"
-                    onClick={() => loadIssues()}
-                    disabled={loading}
-                    aria-label="이슈 새로고침"
-                    title={lastUpdated ? `${lastUpdated.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 갱신 · 15초마다 자동` : '새로고침'}
+                    onClick={() => void load()}
+                    disabled={busy}
+                    aria-label="이슈 다시 받기"
+                    title={at ? `${at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}에 받았어요 · 15초마다 저절로 받아요` : '다시 받기'}
                     className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-[#F7F8FA] active:bg-[#F2F4F6]"
                   >
-                    <LineRefreshIcon spinning={loading} />
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#191F28" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={busy ? 'ad3-iss-spin' : undefined}><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" /><path d="M19.6 4.2v3.6h-3.6" /></svg>
                   </button>
                 </div>
-                <div
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-white to-white/0 transition-opacity duration-300 ${scrolled ? 'opacity-100' : 'opacity-0'}`}
-                />
+                <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-white to-white/0 transition-opacity duration-300 ${scrolled ? 'opacity-100' : 'opacity-0'}`} />
               </header>
 
               {/* 큰 제목 '운영 이슈 ⌄' — 종류 거르기 · 모두 확인 */}
               <div className="relative px-5 pb-3 pt-1">
-                <h2 className="ai-a-title">
-                  <button
-                    type="button"
-                    onClick={() => setMenuOpen((v) => !v)}
-                    aria-expanded={menuOpen}
-                    className="flex items-center gap-1.5 rounded-[10px] text-[26px] font-bold tracking-[-0.02em] text-[#191F28] active:opacity-70"
-                  >
+                <h2 className="ad3-iss-up">
+                  <button type="button" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-haspopup="menu" className="flex items-center gap-1.5 rounded-[10px] text-[26px] font-bold tracking-[-0.02em] text-[#191F28] active:opacity-70">
                     {current.title}
-                    <svg
-                      width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"
-                      className="mt-[3px] transition-transform duration-200"
-                      style={{ transform: menuOpen ? 'rotate(180deg)' : 'none' }}
-                    >
-                      <path d="M6 9l6 6 6-6" stroke="#8B95A1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="mt-[3px] transition-transform duration-200" style={{ transform: menu ? 'rotate(180deg)' : 'none' }}><path d="M6 9l6 6 6-6" stroke="#8B95A1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                 </h2>
-
-                {menuOpen && (
+                {menu && (
                   <>
-                    <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+                    <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
                     <div className="pop-menu absolute left-2 top-full z-50 w-max min-w-[184px] overflow-hidden py-2" style={{ transformOrigin: '32px 0', borderRadius: 24 }} role="menu">
-                      {FILTERS.map((f, i) => {
-                        const on = filter === f.k;
-                        return (
-                          <button
-                            key={f.k}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={on}
-                            onClick={() => { setFilter(f.k); setMenuOpen(false); }}
-                            className="pop-menu-item flex w-full items-center gap-3.5 py-[9px] pl-5 pr-7 text-left transition-colors active:bg-[#F2F4F6] lg:hover:bg-[#F9FAFB]"
-                            style={popItemDelay(i)}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={`/icons/toss/${f.icon}.svg`} alt="" className="h-6 w-6 shrink-0" />
-                            <span className={`text-[17px] leading-[24px] ${on ? 'font-semibold text-[#191F28]' : 'text-[#333D4B]'}`}>{f.label}</span>
-                          </button>
-                        );
-                      })}
+                      {FILTERS.map((f, i) => pick(f.icon, f.label, i, filter === f.k, () => { setFilter(f.k); setMenu(false); }))}
                       <div className="pop-menu-item mx-5 my-1.5 h-px bg-[#F2F4F6]" style={popItemDelay(FILTERS.length)} />
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => { setMenuOpen(false); markAllSeen(); }}
-                        className="pop-menu-item flex w-full items-center gap-3.5 py-[9px] pl-5 pr-7 text-left transition-colors active:bg-[#F2F4F6] lg:hover:bg-[#F9FAFB]"
-                        style={popItemDelay(FILTERS.length + 1)}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/icons/toss/check-circle.svg" alt="" className="h-6 w-6 shrink-0" />
-                        <span className="text-[17px] leading-[24px] text-[#333D4B]">모두 확인</span>
-                      </button>
+                      {pick('check-circle', '모두 확인', FILTERS.length + 1, false, () => { setMenu(false); markAllSeen(); })}
                     </div>
                   </>
                 )}
               </div>
 
-              {error ? (
-                <p className="ai-a-sub px-5 pt-6 text-[15px] text-[#F04452]">이슈를 불러오지 못했어요 · {error}</p>
-              ) : loading && issues.length === 0 ? (
-                <div className="space-y-1 px-5 pt-2">
-                  {Array.from({ length: 4 }).map((_, i) => <div key={i} className="adm-skel h-[64px]" />)}
+              {!issues.length && failed ? (
+                <div className="ad3-iss-up px-5 pt-6">
+                  <p className="text-[16px] text-[#4E5968]">이슈를 불러오지 못했어요</p>
+                  <button type="button" onClick={() => void load()} disabled={busy} className="mt-3 h-10 rounded-[12px] bg-[#E8F3FF] px-4 text-[15px] font-semibold text-[#2272EB]">다시 받기</button>
                 </div>
-              ) : empty ? (
-                <div className="ai-a-sub flex flex-col items-center px-5 pt-24 text-center">
+              ) : !issues.length && busy ? (
+                <div className="px-5 pt-2" aria-hidden="true">{[0, 1, 2, 3].map((i) => <div key={i} className="ad3-iss-sk" style={{ animationDelay: `${i * 0.09}s` }} />)}</div>
+              ) : !fresh.length && !past.length ? (
+                <div className="ad3-iss-up flex flex-col items-center px-5 pt-24 text-center" style={{ animationDelay: '.18s' }}>
                   <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[#F2F4F6]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/icons/toss/alarm.svg" alt="" className="h-9 w-9" />
                   </span>
                   <p className="mt-4 text-[17px] font-semibold text-[#333D4B]">{filter === 'all' ? '확인할 이슈가 없어요' : `${current.label} 이슈가 없어요`}</p>
-                  <p className="mt-1.5 text-[14px] text-[#8B95A1]">결제·정산 대기·승인 대기가 생기면 여기에서 알려 드릴게요</p>
+                  <p className="mt-1.5 text-[14px] text-[#8B95A1]">결제 · 정산 대기 · 승인 대기가 생기면 여기에서 알려 드릴게요</p>
                 </div>
               ) : (
                 <>
-                  {/* 새 이슈 — 연한 파랑 바탕 */}
-                  {fresh.length > 0 && <div className="pt-1">{fresh.map((it) => renderIssue(it, true))}</div>}
+                  {fresh.length > 0 && <div className="pt-1">{fresh.map((it) => line(it, true))}</div>}
                   {past.length > 0 && (
                     <>
-                      <h3
-                        className={`ai-a-item px-5 pb-1 text-[17px] font-bold text-[#191F28] ${fresh.length > 0 ? 'pt-8' : 'pt-3'}`}
-                        style={{ animationDelay: `${0.3 + Math.min(order++, 12) * 0.06}s` }}
-                      >
-                        지난 이슈
-                      </h3>
-                      <div>{past.map((it) => renderIssue(it, false))}</div>
+                      <h3 className={`ad3-iss-row px-5 pb-1 text-[17px] font-bold text-[#191F28] ${fresh.length ? 'pt-8' : 'pt-3'}`} style={delay()}>지난 이슈</h3>
+                      <div>{past.map((it) => line(it, false))}</div>
                     </>
                   )}
                 </>
@@ -588,8 +300,7 @@ export function AdminIssuePanel({ open, onClose, onUnseen }: { open: boolean; on
           )}
         </div>
       </aside>
-    </>
+    </>,
+    body,
   );
-
-  return portalEl ? createPortal(drawer, portalEl) : null;
 }
