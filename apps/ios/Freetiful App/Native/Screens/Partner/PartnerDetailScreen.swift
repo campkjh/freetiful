@@ -80,7 +80,7 @@ struct PartnerDetailScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(tone.bgColor)
                     PartnerQuickRow(items: quick).padding(.horizontal, 12).padding(.top, 20).padding(.bottom, 8)
-                    if let view, settled { landing(view, proxy, size.width).transition(.opacity) }
+                    if let view, settled { landing(view, proxy, size.width).transition(.opacity) } else { failed }
                 }
             }
         }
@@ -97,7 +97,7 @@ struct PartnerDetailScreen: View {
             if images.isEmpty { FTShimmer().aspectRatio(4 / 3, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)) } else {
                 PartnerHero(id: id, name: name, images: images, at: $photo, badgeTop: 16)
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                if let view, settled { landing(view, proxy, left).transition(.opacity) }
+                if let view, settled { landing(view, proxy, left).transition(.opacity) } else { failed }
             }
         }
         .frame(width: max(0, left))
@@ -126,6 +126,11 @@ struct PartnerDetailScreen: View {
     }
 
     // MARK: 같이 쓰는 것
+
+    /// 목록에서 알던 사진 · 이름만 있고 나머지를 못 받았을 때
+    @ViewBuilder private var failed: some View {
+        if view == nil, let error = store.error { FTErrorView(message: error) { Task { await store.load(force: true) } }.frame(minHeight: 300) }
+    }
 
     private func landing(_ view: PartnerView, _ proxy: ScrollViewProxy, _ width: CGFloat) -> some View {
         PartnerLanding(partner: view, spot: store.spot, width: width, beside: wide) { ask($0) } onLocate: {

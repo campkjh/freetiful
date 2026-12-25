@@ -18,8 +18,10 @@ struct PartnerRise: ViewModifier {
     let from: Edge
     @State private var shown = false
     @Environment(\.accessibilityReduceMotion) private var still
+    /// 안 떠오른 칸은 화면 읽기에도 안 잡힌다 — 켜져 있으면 처음부터 보인다
+    @Environment(\.accessibilityVoiceOverEnabled) private var reads
     func body(content: Content) -> some View {
-        let on = shown || still
+        let on = shown || still || reads
         content
             .opacity(on ? 1 : 0)
             .offset(x: on ? 0 : from == .left ? -40 : from == .right ? 40 : 0, y: on || from != .up ? 0 : 28)
