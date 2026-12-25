@@ -41,6 +41,8 @@ extension EnvironmentValues {
     @Entry var ceoAwake = true
     /// 페이지를 굴려 주는 손잡이 — 지금 자리에서 dy 만큼(초)
     @Entry var ceoScroll: (_ dy: CGFloat, _ seconds: Double) -> Void = { _, _ in }
+    /// 넓은 첫 장면의 밤하늘이 기둥 밑까지 왔다 · 물러갔다
+    @Entry var ceoNight: (Bool) -> Void = { _ in }
 }
 
 /// 장면 하나의 진행률. y = 장면 위 끝이 머리줄 아래를 지나 올라간 길이(붙는 무대만)

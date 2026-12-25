@@ -65,10 +65,13 @@ private struct BizCeoCaption: View {
 
 private struct BizCeoHeroGeo {
     let w: CGFloat, h: CGFloat, cl: CGFloat, cw: CGFloat
+    /// 창이 다 열렸을 때의 폭 — 듀오 기둥 밑까지
+    let full: CGFloat
     /// 처음 창의 왼 · 오른 · 위 · 아래
     let sl: CGFloat, sr: CGFloat, st: CGFloat, sb: CGFloat
-    init(_ box: BizCeoBox) {
+    @MainActor init(_ box: BizCeoBox) {
         w = box.w; h = box.h; cl = box.side; cw = box.column
+        full = box.w + (FTLayout.shared.rail == .right ? FTLayout.shared.railWidth : 0)
         let seen = box.h - box.bottom
         sl = cl + cw * 0.53; sr = cl + cw; st = seen * 0.09; sb = seen * 0.91
     }
@@ -83,9 +86,16 @@ private struct BizCeoWindow: Shape {
     var animatableData: CGFloat { get { ie } set { ie = newValue } }
     func path(in r: CGRect) -> Path {
         let top = CX.lerp(CX.lerp(g.sb, g.st, ie), 0, e), left = CX.lerp(g.sl, 0, e)
-        let box = CGRect(x: left, y: top, width: CX.lerp(g.sr, g.w, e) - left, height: max(0, CX.lerp(g.sb, g.h, e) - top))
+        let box = CGRect(x: left, y: top, width: CX.lerp(g.sr, g.full, e) - left, height: max(0, CX.lerp(g.sb, g.h, e) - top))
         return Path(roundedRect: box, cornerRadius: min(36 * (1 - e), box.height / 2), style: .continuous)
     }
+}
+/// 고정이 풀릴 때 둥근 카드로 — 기둥 밑까지 갔던 오른쪽 끝도 본문 폭으로 돌아온다
+private struct BizCeoEndCard: Shape {
+    var k: CGFloat
+    let g: BizCeoHeroGeo
+    var animatableData: CGFloat { get { k } set { k = newValue } }
+    func path(in r: CGRect) -> Path { Path(roundedRect: CGRect(x: 0, y: 0, width: CX.lerp(g.full, g.w, k), height: r.height), cornerRadius: 40 * k, style: .continuous) }
 }
 private struct BizCeoWindowClip: ViewModifier {
     let play: BizCeoPlay
@@ -116,6 +126,9 @@ private struct BizCeoHeroWide: View {
     /// 서명 줄 · 고정이 풀린 끝 카드
     @State private var signed = false
     @State private var ended = false
+    /// 밤하늘이 듀오 기둥 밑까지 와 있는가
+    @State private var dark = false
+    @Environment(\.ceoNight) private var night
 
     var body: some View {
         let g = BizCeoHeroGeo(box), top = (box.h - box.bottom) / 2
@@ -130,14 +143,18 @@ private struct BizCeoHeroWide: View {
                     .ceoScrub(play) { BizCeoPose(alpha: 1 - CX.seg($0, 0, 0.06)) }
                 window(g, top)
                     .modifier(BizCeoWindowClip(play: play, ie: intro, g: g))
-                    .clipShape(RoundedRectangle(cornerRadius: ended ? 40 : 0, style: .continuous))
-                    .scaleEffect(ended ? 0.92 : 1)
+                    .clipShape(BizCeoEndCard(k: ended ? 1 : 0, g: g))
+                    .scaleEffect(ended ? 0.92 : 1, anchor: UnitPoint(x: g.w / 2 / g.full, y: 0.5))
                     .animation(.timingCurve(0.33, 1, 0.68, 1, duration: 0.6), value: ended)
+                    .frame(width: g.w, height: g.h, alignment: .topLeading)
                     .allowsHitTesting(false)
             }
         }
         .ceoCue(play, $signed) { $0 >= 0.8 }
         .ceoCue(play, $ended) { $0 >= 0.9995 }
+        .ceoCue(play, $dark) { $0 >= 0.34 && $0 < 0.9995 }
+        .onChange(of: dark) { night(dark) }
+        .onDisappear { night(false) }
         .onScrollVisibilityChange(threshold: 0.001) { seen = $0 }
         .onAppear { withAnimation(.timingCurve(0.25, 1, 0.5, 1, duration: 1.5).delay(0.26)) { intro = 1 } }
     }
@@ -169,7 +186,7 @@ private struct BizCeoHeroWide: View {
                 .position(x: g.cl + g.cw * 0.25, y: top)
                 .ceoScrub(play) { BizCeoPose(alpha: CX.seg($0, 0.36, 0.44)) }
         }
-        .frame(width: g.w, height: g.h, alignment: .topLeading)
+        .frame(width: g.full, height: g.h, alignment: .topLeading)
     }
 
     private var motto: some View {

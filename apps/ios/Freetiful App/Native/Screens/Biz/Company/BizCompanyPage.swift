@@ -9,8 +9,9 @@ struct BizCompanyPage: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var place = BizCeoPlace()
     @State private var scrolled = false
-    /// 듀오 기둥의 시계 뒤로 밤 장면(맺음 · 바닥글)이 왔는가 — 그때만 시계를 흰 글자로
+    /// 듀오 기둥의 시계 뒤로 밤 장면이 왔는가(맺음 · 바닥글 / 넓은 첫 장면) — 그때만 시계를 흰 글자로
     @State private var night = false
+    @State private var stage = false
     /// 몇 장면까지 붙였나 — 화면이 밀려 들어오는 동안은 첫 장면만 그린다
     @State private var ready = 1
     private static let count = 7
@@ -25,7 +26,9 @@ struct BizCompanyPage: View {
         }
         .environment(\.ceoAwake, tab.on && phase == .active && screen?.isVisible ?? true)
         .environment(\.ceoScroll, place.scroll)
+        .environment(\.ceoNight, place.tell)
         .task {
+            place.stage = { stage = $0 }
             place.go = { y, seconds in
                 if still || seconds == 0 { position.scrollTo(y: y) } else { withAnimation(.ftOut(seconds)) { position.scrollTo(y: y) } }
             }
@@ -36,7 +39,7 @@ struct BizCompanyPage: View {
             }
         }
         .onChange(of: tab.toTop) { withAnimation(.ftOut(0.8)) { position.scrollTo(edge: .top) } }
-        .onChange(of: night && tab.on && FTLayout.shared.hasRail) { _, on in screen?.bar.lightStatusBar = on }
+        .onChange(of: (night || stage) && tab.on && FTLayout.shared.hasRail) { _, on in screen?.bar.lightStatusBar = on }
     }
 
     private var page: some View {
@@ -105,6 +108,8 @@ private final class BizCeoPlace {
         guard let first = frames[5]?.minY else { return false }
         return y + FTLayout.shared.railClear - 30 - 56 > first + 140
     }
+    var stage: ((Bool) -> Void)?
+    private(set) lazy var tell: (Bool) -> Void = { [weak self] in self?.stage?($0) }
     func move(_ y: CGFloat, width w: CGFloat) {
         self.y = y
         if width == 0 { width = w }
