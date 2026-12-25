@@ -47,7 +47,7 @@ struct AdHomePage: View {
     private var hello: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(FTDate.text(Date(), "M월 d일 EEEE")).ft(14, .medium, .ftSub)
-            Text("안녕하세요, \(FTSession.shared.user?.name ?? "관리자")님").ft(24, .bold, .ftInk, lh: 32)
+            Text("안녕하세요, \(FTSession.shared.user?.name ?? "관리자")님").ft(24, .bold, .ftInk, lh: 1.33)
         }
         .padding(.horizontal, 4).padding(.vertical, 6)
     }
@@ -430,7 +430,7 @@ struct AdAIAlert: View {
             if let text {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(text.0).ft(16, .bold, Color(ft: 0xD9620B))
-                    Text(text.1 + (code > 0 ? " (\(code))" : "")).ft(14, .medium, .ftInk3, lh: 21)
+                    Text(text.1 + (code > 0 ? " (\(code))" : "")).ft(14, .medium, .ftInk3, lh: 1.5)
                     HStack(spacing: 8) {
                         if status == "credits" { FTPill(title: "충전하러 가기") { FTNav.shared.openExternal("https://aistudio.google.com/") } }
                         FTPill(title: busy ? "확인하는 중" : "다시 확인") { Task { busy = true; await load(force: true); busy = false } }
@@ -461,12 +461,12 @@ struct AdBriefingSheet: View {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(data.source.str == "rule" ? "숫자로 정리한 오늘" : "AI가 정리한 오늘의 흐름").ft(14, .bold, .ftBlueDeep)
-                        Text(data.summary.str).ft(16, .medium, .ftInk2, lh: 25)
+                        Text(data.summary.str).ft(16, .medium, .ftInk2, lh: 1.56)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(18).background(Color.ftBlueSoft.opacity(0.6), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     AdStats(Self.metrics.filter { data.today[$0.0].exists }.map { AdStat($0.1, data.today[$0.0].int, unit: $0.2, sub: data.previous[$0.0].i.map { "어제 \($0.comma)" }) }, columns: 2)
                     if !data.insights.strings.isEmpty {
-                        AdSec("확인할 흐름") { VStack(alignment: .leading, spacing: 10) { ForEach(data.insights.strings, id: \.self) { Text($0).ft(15, .medium, .ftInk3, lh: 23) } } }
+                        AdSec("확인할 흐름") { VStack(alignment: .leading, spacing: 10) { ForEach(data.insights.strings, id: \.self) { Text($0).ft(15, .medium, .ftInk3, lh: 1.53) } } }
                     }
                     HStack(spacing: 8) {
                         FTPill(title: "응답 대기 \(data.today.unresponded.int.comma)건") { go("/admin/chat-connections") }

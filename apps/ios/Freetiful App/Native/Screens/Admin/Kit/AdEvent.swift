@@ -55,7 +55,7 @@ struct AdMoneyHero: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) { Text(amount.comma).ft(30, .bold, .ftInk).monospacedDigit(); Text("원").ft(20, .bold, .ftInk) }
-                if let sub { Text(sub).ft(14, .medium, .ftSub, lh: 20) }
+                if let sub { Text(sub).ft(14, .medium, .ftSub, lh: 1.43) }
             }
             Spacer(minLength: 8)
             tag.padding(.top, 8)

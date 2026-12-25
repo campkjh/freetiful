@@ -90,7 +90,7 @@ struct AdMoneyLine: View {
         HStack(alignment: .center, spacing: 12) {
             (man == 0 ? Text("지난달과 비슷하게\n버는 중")
              : Text("지난달보다\n\(Text("\(man.comma)만원").foregroundStyle(up ? Color.ftBlue : Color(ft: 0xE5484D))) \(up ? "더" : "덜") 버는 중"))
-                .ft(19, .bold, .ftInk, lh: 27)
+                .ft(19, .bold, .ftInk, lh: 1.42)
             Spacer(minLength: 0)
             GeometryReader { box in
                 let n = max(cur.count, last.count, 2), top = Double(max(cur.max() ?? 0, last.max() ?? 0, 1))

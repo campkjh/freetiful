@@ -212,7 +212,7 @@ struct AdIssuesScreen: View {
                                 FTIcon(Self.icon[row.kind] ?? "icon-toss-user", 24, .ftBlue).frame(width: 42, height: 42).background(Color.ftFill, in: Circle())
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(row.title).ft(16, .semibold, .ftInk)
-                                    Text(row.body).ft(14, .medium, .ftSub, lh: 20)
+                                    Text(row.body).ft(14, .medium, .ftSub, lh: 1.43)
                                 }
                                 Spacer(minLength: 8)
                                 Text(FTDate.relative(row.at)).ft(12, .medium, .ftHint)

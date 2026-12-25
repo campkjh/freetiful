@@ -108,7 +108,8 @@ enum AdPages {
     static func add<V: View>(_ path: String, @ViewBuilder _ make: @escaping (AdOpen) -> V) { makers[path] = { AnyView(make($0)) } }
     static func has(_ path: String) -> Bool { makers[path] != nil }
     static func view(_ path: String, _ open: AdOpen) -> AnyView {
-        makers[path]?(open) ?? AnyView(FTEmpty("준비하고 있어요", "곧 여기에서 바로 볼 수 있어요").frame(maxHeight: .infinity))
+        makers[path]?(open) ?? AnyView(FTEmpty("준비하고 있어요", "곧 여기에서 바로 볼 수 있어요").frame(maxWidth: .infinity, maxHeight: .infinity)
+            .adBar(AdMenu.groups.lazy.flatMap(\.items).first { $0.path == path }?.title ?? "관리자"))
     }
 }
 

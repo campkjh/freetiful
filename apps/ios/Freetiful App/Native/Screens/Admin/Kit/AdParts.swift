@@ -49,7 +49,7 @@ struct AdHelp: View {
         .padding(-6)
         .accessibilityLabel("설명")
         .popover(isPresented: $on, attachmentAnchor: .rect(.bounds)) {
-            Text(text).ft(14, .medium, .ftInk2, lh: 21).fixedSize(horizontal: false, vertical: true)
+            Text(text).ft(14, .medium, .ftInk2, lh: 1.5).fixedSize(horizontal: false, vertical: true)
                 .frame(idealWidth: 260, maxWidth: 260, alignment: .leading)
                 .padding(16)
                 .presentationCompactAdaptation(.popover)
@@ -142,14 +142,14 @@ struct AdInfo: View {
         VStack(spacing: 0) {
             ForEach(lines) { line in
                 HStack(alignment: .top, spacing: 14) {
-                    Text(line.id).ft(15, .medium, .ftSub, lh: 22).frame(width: 92, alignment: .leading)
+                    Text(line.id).ft(15, .medium, .ftSub, lh: 1.47).frame(width: 92, alignment: .leading)
                     Group {
                         if let action = line.action {
-                            Button(action: action) { Text(line.value ?? "").ft(15, .semibold, .ftBlueDeep, lh: 22) }.buttonStyle(FTPress())
+                            Button(action: action) { Text(line.value ?? "").ft(15, .semibold, .ftBlueDeep, lh: 1.47) }.buttonStyle(FTPress())
                         } else if let tone = line.tone {
                             AdTag(line.value ?? "", tone)
                         } else {
-                            Text(line.value ?? "").ft(15, .medium, .ftInk2, lh: 22)
+                            Text(line.value ?? "").ft(15, .medium, .ftInk2, lh: 1.47)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -239,7 +239,7 @@ struct AdRow: View {
                     Text(title).ft(16, .semibold, .ftInk).lineLimit(1).layoutPriority(1)
                     ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in tag }
                 }
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in Text(line).ft(14, .medium, .ftSub, lh: 20).lineLimit(1) }
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in Text(line).ft(14, .medium, .ftSub, lh: 1.43).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if right != nil || rightSub != nil {
@@ -318,7 +318,7 @@ struct AdNote: View {
     var tone: AdTone = .gray
     init(_ text: String, _ tone: AdTone = .gray) { self.text = text; self.tone = tone }
     var body: some View {
-        Text(text).ft(14, .medium, tone == .gray ? .ftInk3 : tone.fg, lh: 21)
+        Text(text).ft(14, .medium, tone == .gray ? .ftInk3 : tone.fg, lh: 1.5)
             .frame(maxWidth: .infinity, alignment: .leading).padding(14)
             .background(tone.bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
