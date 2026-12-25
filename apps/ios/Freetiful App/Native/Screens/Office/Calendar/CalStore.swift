@@ -164,6 +164,7 @@ final class CalStore {
         let r = await write("todo_done", body)
         if let f = r.fail {
             withAnimation(.ftSnappy) { mark(!done) }
+            guard !r.cancelled else { return }   // 기다리는 사이 다른 분으로 들어왔다 — 말없이 되돌린다
             FTHaptic.error()
             ofToast(f.code == "NOT_READY_370" ? "할 일은 준비 중이에요" : f.say("바꾸지 못했어요"), error: true)
             await load()
@@ -188,6 +189,8 @@ final class CalStore {
                 guard let i = list.firstIndex(where: { $0.id == shown.id }) else { return }
                 if let before { list[i] = before } else { list.remove(at: i) }
             } }
+            // 기다리는 사이 다른 분으로 들어왔다 — 앞 분이 쓰던 폼을 다시 열지 않는다
+            guard f.code != "CANCELLED" else { return true }
             FTHaptic.error()
             ofToast(f.code == "NOT_READY_370" ? "할 일·반복·장소는 준비 중이에요(00370)" : f.say("저장하지 못했어요"), error: true)
             return false
@@ -197,6 +200,7 @@ final class CalStore {
     func delete(_ e: OfficeEvent) async {
         withAnimation(.ftSnappy) { patch { $0.removeAll { $0.id == e.id } } }
         if let f = await write("event_delete", ["id": e.id]).fail {
+            guard f.code != "CANCELLED" else { return }   // 다른 분으로 들어왔다 — 앞 분의 일정을 되살려 넣지 않는다
             withAnimation(.ftSnappy) { patch { if !$0.contains(where: { $0.id == e.id }) { $0.append(e) } } }
             FTHaptic.error()
             ofToast(f.say("지우지 못했어요"), error: true)
