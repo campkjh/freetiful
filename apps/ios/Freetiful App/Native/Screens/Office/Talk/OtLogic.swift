@@ -89,7 +89,7 @@ enum OtText {
         links(text).first { raw in
             guard raw.count <= 2000, let u = URLComponents(string: raw), u.user == nil, u.password == nil, u.port == nil || u.port == 80 || u.port == 443,
                   let host = u.host?.lowercased(), host.contains("."), !host.hasSuffix(".") else { return false }
-            return host.range(of: "(^|\\.)(localhost|local|internal|intranet|lan|home|corp|localdomain|home\\.arpa)$", options: .regularExpression) == nil
+            return host.range(of: "(^|\\.)(localhost|local|internal|intranet|lan|home|corp|localdomain|home\\.arpa)$|^(0|10|127|22[4-9]|2[345]\\d)\\.\\d+\\.|^(192\\.168|169\\.254|172\\.(1[6-9]|2\\d|3[01])|100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))\\.", options: .regularExpression) == nil
         }
     }
 

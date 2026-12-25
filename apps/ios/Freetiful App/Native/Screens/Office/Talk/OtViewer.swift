@@ -8,7 +8,7 @@ import UIKit
 enum OtViewer {
     static func open(_ m: OtMessage, in model: OtRoomModel) {
         guard let top = FTNav.shared.top else { return }
-        let list = model.talk.messages.filter { $0.isViewable && !$0.pending && !$0.failed }
+        let list = model.talk.messages.filter { $0.isViewable && !$0.isVideo && !$0.pending && !$0.failed }
         let c = OtViewerController(list.contains { $0.key == m.key } ? list : [m], at: m.key)
         c.modalPresentationStyle = .fullScreen
         let feed = model.stage?.feed
@@ -218,13 +218,15 @@ private final class OtPicturePage: UIViewController, UIScrollViewDelegate {
         view.addSubview(miss)
         view.addSubview(wait)
         guard let a = message.attachment else { return }
-        a.kind == .gif ? showGif(a) : showPhoto(a)
+        if a.kind == .gif { showGif(OtGifBook.sources(a.url ?? "", large: true)) }
+        else if a.mime == "image/gif", let url = OtSigned.url(a, message.attachmentURL, need: 5) { showGif([url.absoluteString]) }
+        else { showPhoto(a) }
     }
-    private func showGif(_ a: OtAttachment) {
+    private func showGif(_ sources: [String]) {
         let v = OtGifView(frame: .zero)
         gif = v
         picture.addSubview(v)
-        v.show(OtGifBook.sources(a.url ?? "", large: true), px: 960)
+        v.show(sources, px: 960)
     }
     private func showPhoto(_ a: OtAttachment) {
         // 말풍선에서 보던 그림을 먼저 놓고, 선명한 것으로 바꾼다

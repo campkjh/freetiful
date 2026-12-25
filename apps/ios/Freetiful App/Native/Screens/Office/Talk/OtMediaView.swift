@@ -71,11 +71,12 @@ final class OtMediaView: UIView {
         image.alpha = 1
         bone.isHidden = false
         gif?.clear()
-        gif?.isHidden = a.kind != .gif
-        switch a.kind {
-        case .gif: showGif(a)
-        default: a.isVideo ? showVideo(m, a, upload, id) : showImage(m, a, upload, id)
-        }
+        gif?.isHidden = true
+        if a.kind == .gif { showGif(OtGifBook.sources(a.url ?? "")) }
+        else if a.isVideo { showVideo(m, a, upload, id) }
+        // 올린 GIF 파일도 웹처럼 움직인다
+        else if a.mime == "image/gif", upload == nil, let url = OtSigned.url(a, m.attachmentURL, need: 5) { showGif([url.absoluteString], file: m) }
+        else { showImage(m, a, upload, id) }
         setNeedsLayout()
     }
     private func movie(_ on: Bool, busy: Bool) {
@@ -93,19 +94,21 @@ final class OtMediaView: UIView {
         setNeedsLayout()
     }
 
-    private func showGif(_ a: OtAttachment) {
+    private func showGif(_ sources: [String], file: OtMessage? = nil) {
         let view = gif ?? OtGifView()
         if gif == nil { gif = view; insertSubview(view, aboveSubview: image) }
         view.isHidden = false
         view.onReady = { [weak self, weak view] ok in
             guard let self, let view else { return }
+            // 끝난 주소면 그림으로라도(새 주소를 받아 그린다)
+            if !ok, let m = file, let a = m.attachment { view.isHidden = true; self.showImage(m, a, nil, self.showing); return }
             self.bone.isHidden = ok
             self.broken.isHidden = ok
             guard ok, self.window != nil else { return }
             view.alpha = 0
             UIView.animate(withDuration: 0.32, delay: 0, options: .allowUserInteraction) { view.alpha = 1 }
         }
-        view.show(OtGifBook.sources(a.url ?? ""), px: 460)
+        view.show(sources, px: file == nil ? 460 : 720)
     }
     private func showImage(_ m: OtMessage, _ a: OtAttachment, _ upload: OtUpload?, _ id: String) {
         if let local = upload?.image { put(local, nil); return }

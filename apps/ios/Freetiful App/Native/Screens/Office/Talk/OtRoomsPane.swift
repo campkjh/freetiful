@@ -116,7 +116,7 @@ struct OfficeRoomsPane: View {
                     .offset(y: shown ? 0 : 10).opacity(shown ? 1 : 0)
                     .animation(.ftOut(0.42).delay(Double(min(i, 12)) * 0.028), value: shown)
                     .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
-                    .listRowBackground(wide && store.openId == room.id ? Color(ft: 0xEAF2FF) : .white)
+                    .listRowBackground(wide && store.shownId == room.id ? Color(ft: 0xEAF2FF) : .white)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if store.v2 {
                             if !room.isDefault { Button { leave(room) } label: { ChatLabel("나가기", "of-exit", .white, 22) }.tint(Color(ft: 0xE84B3C)) }
@@ -154,7 +154,7 @@ struct OfficeRoomsPane: View {
     private func leave(_ room: OtRoom) {
         Task {
             guard await FTDialog.ask(room.isDm ? "1:1 채팅방을 나갈까요?" : "채팅방을 나갈까요?", room.isDm ? "목록에서 사라져요.\n\(room.title)님이 새 메시지를 보내면 다시 보여요." : "목록에서 사라져요.\n새 글이 오면 다시 보여요.", ok: "나가기") else { return }
-            if await store.prefs(roomId: room.id, left: "leave"), store.openId == room.id { store.close(room.id) }
+            if await store.prefs(roomId: room.id, left: "leave") { store.close(room.id) }
         }
     }
     private func open(_ room: OtRoom) {
@@ -174,7 +174,7 @@ struct OfficeRoomsPane: View {
             Task {
                 let r = await OfficeAPI.call("locate", ["id": mid], timeout: 15)
                 // 그새 다른 방을 열었거나 닫았으면 끌고 가지 않는다
-                guard room == nil || store.openId == room else { return }
+                guard room == nil || store.shownId == room else { return }
                 guard let j = r.j, let id = j.room_id.text else {
                     if room == nil { ofToast(r.fail?.say("원문을 찾지 못했어요") ?? "원문을 찾지 못했어요", error: true) }
                     return

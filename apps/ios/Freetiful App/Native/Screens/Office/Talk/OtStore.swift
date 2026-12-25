@@ -31,8 +31,10 @@ final class OtStore {
     /// 방을 열어 받은 상세 · 아직 목록에 없는 방금 연 1:1
     private var details: [String: OtRoom] = [:]
     private var fresh: [String: OtRoom] = [:]
-    /// 보고 있는 방 — 목록의 고른 표시, 안 읽음 0
+    /// 보고 있는 방 — 안 읽음 0
     private(set) var openId: String?
+    /// 연 방(서랍 · 정리 판이 덮고 있어도) — 두 칸 목록의 고른 표시
+    private(set) var shownId: String?
 
     @ObservationIgnored private var talks: [String: OtTalk] = [:]
     @ObservationIgnored private var recent: [String] = []
@@ -76,7 +78,7 @@ final class OtStore {
         let now = FTSession.shared.user?.id ?? ""
         guard now != user else { return }
         user = now
-        rooms = nil; people = []; details = [:]; fresh = [:]; talks = [:]; recent = []; openId = nil; notReady = false
+        rooms = nil; people = []; details = [:]; fresh = [:]; talks = [:]; recent = []; openId = nil; shownId = nil; notReady = false
         touched += 1; applied = asked
         guard !now.isEmpty, let hit = FTCache.shared.read(Self.cacheKey, user: true) else { return }
         rooms = hit.j.rooms.arr.map(OtRoom.init); people = hit.j.members.arr.map(OtMember.init)
@@ -272,38 +274,47 @@ final class OtStore {
 
     // MARK: 방 열기 · 시키기
 
-    private static func path(_ roomId: String) -> String { "/chat/office/" + roomId }
-    private static func isRoom(_ v: UIViewController?, _ roomId: String) -> Bool { (v as? FTScreenController)?.path.hasPrefix(path(roomId)) == true }
+    // 방 주소 = /chat/office/<방>, 그 위에 쌓이는 서랍 · 정리 판 = /chat/office/<방>/…
+    private static let base = "/chat/office/"
+    private typealias Spot = (nav: UINavigationController, at: Int)
+    private static func path(_ v: UIViewController) -> String { (v as? FTScreenController)?.path.split(separator: "?").first.map(String.init) ?? "" }
+    /// 아래쪽부터 찾은 첫 자리(두 칸이면 오른쪽 칸도)
+    private static func spot(_ hit: (String) -> Bool) -> Spot? {
+        guard let root = FTNav.shared.root else { return nil }
+        for nav in [root.main, root.tabs.page?.detail].compactMap({ $0 }) {
+            if let at = nav.viewControllers.firstIndex(where: { hit(path($0)) }) { return (nav, at) }
+        }
+        return nil
+    }
 
-    /// 방 화면 열기. 다른 방을 보던 중이면 그 자리를 바꾼다(뒤로 = 목록)
+    /// 방 열기 · 방에 시키기 — 떠 있으면 그 위의 화면 · 시트만 걷고, 다른 방을 보던 중이면 그 자리를 바꾼다(뒤로 = 목록)
     func open(_ roomId: String, _ command: OtCommand? = nil) {
         if let command { talk(roomId).waiting.append(command) }
-        let root = FTNav.shared.root
-        let front = root?.main.viewControllers.count == 1 ? root?.tabs.page?.detail?.topViewController : root?.main.topViewController
-        if Self.isRoom(front, roomId), root?.presentedViewController == nil { talk(roomId).flush(); return }
-        FTNav.shared.push(Self.path(roomId), replace: Self.isRoom(front, ""))
+        shownId = roomId
+        guard let root = FTNav.shared.root, let sheet = root.presentedViewController, !sheet.isBeingDismissed else { show(roomId); return }
+        root.dismiss(animated: true) { self.show(roomId) }
     }
-    /// 방에 시키기 — 방이 떠 있으면 그 위의 화면 · 시트를 걷고 바로, 아니면 열면서
-    func tell(_ roomId: String, _ command: OtCommand) {
-        let t = talk(roomId)
-        guard t.onCommand != nil, reveal(roomId) else { open(roomId, command); return }
-        t.waiting.append(command)
-        t.flush()
+    func tell(_ roomId: String, _ command: OtCommand) { open(roomId, command) }
+
+    private func show(_ roomId: String) {
+        let here = Self.base + roomId, main = FTNav.shared.root?.main
+        if let s = Self.spot({ $0 == here }) {
+            if s.nav !== main { main?.popToRootViewController(animated: true) }
+            if s.at < s.nav.viewControllers.count - 1 { s.nav.popToViewController(s.nav.viewControllers[s.at], animated: true) }
+            talk(roomId).flush()
+            return
+        }
+        // 두 칸이면 오른쪽이 통째로 바뀐다. 한 칸이면 보이는 화면만 남기고 보던 방을 걷은 뒤 그것을 새 방으로
+        guard let s = Self.spot({ $0.hasPrefix(Self.base) }), s.nav === main else { FTNav.shared.push(here); return }
+        var stack = s.nav.viewControllers
+        if s.at < stack.count - 1 { stack.removeSubrange(s.at..<(stack.count - 1)); s.nav.setViewControllers(stack, animated: false) }
+        FTNav.shared.push(here, from: stack.last, replace: true)
     }
-    private func reveal(_ roomId: String) -> Bool {
-        guard let root = FTNav.shared.root else { return false }
-        let nav: UINavigationController = (root.main.viewControllers.count == 1 ? root.tabs.page?.detail : nil) ?? root.main
-        guard let screen = nav.viewControllers.last(where: { Self.isRoom($0, roomId) }) else { return false }
-        if let sheet = root.presentedViewController, !sheet.isBeingDismissed { root.dismiss(animated: true) }
-        if nav.topViewController !== screen { nav.popToViewController(screen, animated: true) }
-        return true
-    }
-    /// 방 화면 닫기(나갔거나 지워진 방) — 두 칸이면 오른쪽을 비우고, 아니면 그 화면을 걷는다
+    /// 방 화면 닫기(나갔거나 지워진 방) — 방과 그 위 화면을 걷는다. 두 칸이면 오른쪽을 비운다
     func close(_ roomId: String) {
-        guard let root = FTNav.shared.root else { return }
-        if let page = root.tabs.page, page.detailScreens.contains(where: { Self.isRoom($0, roomId) }) { page.clearDetail(); root.screenChanged(); return }
-        let list = root.main.viewControllers
-        if let i = list.firstIndex(where: { Self.isRoom($0, roomId) }), i > 0 { root.main.popToViewController(list[i - 1], animated: true) }
+        let here = Self.base + roomId
+        guard let root = FTNav.shared.root, let s = Self.spot({ $0 == here || $0.hasPrefix(here + "/") }) else { return }
+        if s.at > 0 { s.nav.popToViewController(s.nav.viewControllers[s.at - 1], animated: true) } else { root.tabs.page?.clearDetail(); root.screenChanged() }
     }
 
     /// 그 방의 글 — 최근에 본 방 여섯은 들고 있어 다시 열면 바로 보인다
@@ -323,12 +334,16 @@ final class OtStore {
     func look(_ id: String?) {
         guard openId != id else { return }
         openId = id
+        if let id { shownId = id }
         guard let id, let i = rooms?.firstIndex(where: { $0.id == id }), rooms![i].unread > 0 || rooms![i].mentionUnread > 0 else { return }
         touched += 1
         withAnimation(.ftSnappy) { rooms![i].unread = 0; rooms![i].mentionUnread = 0 }
         publish()
     }
-    func leave(_ id: String) { if openId == id { openId = nil } }
+    func leave(_ id: String) {
+        if openId == id { openId = nil }
+        DispatchQueue.main.async { [self] in if shownId == id, openId != id, Self.spot({ $0 == Self.base + id }) == nil { shownId = nil } }
+    }
     /// 방금 보낸 · 받은 글을 목록에도 바로
     func noteLast(_ m: OtMessage) {
         guard let i = rooms?.firstIndex(where: { $0.id == m.roomId }), (rooms![i].last?.at ?? "") <= m.createdAt else { return }

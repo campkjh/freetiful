@@ -175,7 +175,7 @@ struct OtNoticeBar: View {
                 HStack(alignment: open ? .top : .center, spacing: 10) {
                     OfIcon("loudspeaker", 18, .ftBlue).padding(.top, open ? 1 : 0)
                     if open {
-                        ScrollView { Text(text).ft(14, .regular, .ftInk, lh: 1.5).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true).scrollBounceBehavior(.basedOnSize)
+                        OtCap(most: 180) { ScrollView { Text(text).ft(14, .regular, .ftInk, lh: 1.5).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize) }
                     } else { Text(text.replacingOccurrences(of: "\n", with: " ")).ft(14, .regular, .ftInk).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
                     OfIcon("arrowDown", 16, Color(uiColor: OtColor.ink3)).rotationEffect(.degrees(open ? 180 : 0)).padding(.top, open ? 2 : 0)
                 }
@@ -202,4 +202,14 @@ struct OtNoticeBar: View {
         Button { FTHaptic.tap(); run() } label: { Text(title).ft(12.5, .semibold, Color(uiColor: ink)).padding(.horizontal, 12).frame(height: 30).background(Color.black.opacity(0.06), in: Capsule()).contentShape(Capsule()) }
             .buttonStyle(FTPress(scale: 0.94))
     }
+}
+
+/// 내용만큼만 크고, 많아도 most 까지(넘치면 안에서 스크롤)
+private struct OtCap: Layout {
+    let most: CGFloat
+    func sizeThatFits(proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let s = subviews.first?.sizeThatFits(ProposedViewSize(width: p.width, height: nil)) ?? .zero
+        return CGSize(width: p.width ?? s.width, height: min(most, s.height))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { subviews.first?.place(at: b.origin, proposal: ProposedViewSize(b.size)) }
 }
