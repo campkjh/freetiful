@@ -12,8 +12,6 @@ enum BZ {
     /// p 가 a → b 를 지나는 동안 0 → 1
     static func seg(_ p: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGFloat { b == a ? (p >= b ? 1 : 0) : clamp((p - a) / (b - a)) }
     static func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
-    /// 웹 word-break: keep-all 과 같은 줄바꿈 — '1,000여'를 가운데서 끊지 않고, 가운뎃점은 앞 낱말에 붙인다
-    static func keep(_ s: String) -> String { s.replacing(" · ", with: "\u{A0}· ").replacing(#/\d(?=[가-힣])/#) { "\($0.output)\u{2060}" } }
     static func out(_ t: CGFloat) -> CGFloat { 1 - pow(1 - t, 3) }
     static func inn(_ t: CGFloat) -> CGFloat { t * t * t }
     static func inOut(_ t: CGFloat) -> CGFloat { t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2 }
@@ -179,13 +177,18 @@ private struct BizWatchModifier: ViewModifier {
     var shift: CGFloat = 0
     let act: (Bool) -> Void
     @Environment(\.bizScroll) private var scroll
-    @State private var id = UUID()
+    @State private var spot = Spot()
+    private final class Spot { let id = UUID(); var frame: CGRect? }
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BizScroll.space)) } action: { f in
-                scroll.watch(id, .init(top: f.minY + shift, bottom: f.maxY + shift, once: once, line: line, whole: whole, margin: margin, act: act))
-            }
-            .onDisappear { scroll.unwatch(id) }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BizScroll.space)) } action: { spot.frame = $0; watch() }
+            // 다른 화면에 다녀오면 자리가 그대로라 다시 재 주지 않는다 — 적어 둔 자리로 다시 건다
+            .onAppear(perform: watch)
+            .onDisappear { scroll.unwatch(spot.id); if !once { act(false) } }
+    }
+    private func watch() {
+        guard let f = spot.frame else { return }
+        scroll.watch(spot.id, .init(top: f.minY + shift, bottom: f.maxY + shift, once: once, line: line, whole: whole, margin: margin, act: act))
     }
 }
 
@@ -348,7 +351,7 @@ struct BizWords: View {
                 let before = lines.prefix(li).reduce(0) { $0 + $1.split(separator: " ").count }
                 BizFlow(space: (" " as NSString).size(withAttributes: [.font: UIFont.ft(size, weight), .kern: ls]).width, align: align) {
                     ForEach(Array(words.enumerated()), id: \.offset) { wi, word in
-                        Text(word).ft(size, weight, color, lh: lh, ls: ls).multilineTextAlignment(align == .center ? .center : .leading)
+                        Text(BZ.keep(word)).ft(size, weight, color, lh: lh, ls: ls).multilineTextAlignment(align == .center ? .center : .leading)
                             .bizRise(on, y: y, blur: blur, animation, delay: Double((restart ? 0 : before) + wi) * step + Double(li) * gap)
                     }
                 }

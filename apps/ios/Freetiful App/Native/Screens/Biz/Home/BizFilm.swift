@@ -36,10 +36,10 @@ final class BizFilm {
         guard on != playing else { return }
         playing = on
         guard on else { player.pause(); return }
-        // 듣던 음악이 끊기지 않게
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-        player.play()
+        Task { await Self.mix(); if playing { player.play() } }
     }
+    /// 듣던 음악이 끊기지 않게 — 시스템에 물어보는 느린 일이라 화면 그리는 줄 밖에서 한다(스크롤이 멈칫했다)
+    private nonisolated static func mix() async { try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers) }
     fileprivate func attach(_ layer: AVPlayerLayer) {
         guard screen !== layer else { return }
         screen?.player = nil

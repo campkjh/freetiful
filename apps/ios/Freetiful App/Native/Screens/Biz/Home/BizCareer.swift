@@ -52,14 +52,6 @@ struct BizCareerScene: View {
     }
 }
 
-extension BZ {
-    /// '|' 로 나눈 어절 안에서는 줄이 안 끊기게(일본어 · 중국어)
-    static func phrases(_ s: String) -> String {
-        guard s.contains("|") else { return s }
-        return s.split(separator: "|").map { $0.map(String.init).joined(separator: "\u{2060}") }.joined(separator: "\u{200B}")
-    }
-}
-
 private struct BizDarkCard: View {
     let index: Int, width: CGFloat, radius: CGFloat
     @State private var live = false

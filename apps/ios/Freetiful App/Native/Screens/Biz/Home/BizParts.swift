@@ -373,3 +373,35 @@ struct BizArrowButton: View {
         private var arrow: some View { BizGlyph(d: "M24 15L33 24L24 33M33 24H14", box: 48, size: 48, color: tone, line: 2.4) }
     }
 }
+
+// MARK: - 줄바꿈
+
+extension BZ {
+    /// 웹과 같은 줄바꿈 — 한국어(keep-all)는 '1,000여'를 가운데서 끊지 않고 가운뎃점은 앞 낱말에 붙인다. 일본어(auto-phrase)는 토씨 뒤에서만 끊는다
+    @MainActor static func keep(_ s: String) -> String {
+        guard BizLanguage.shared.now == .ja else { return s.replacing(" · ", with: "\u{A0}· ").replacing(#/\d(?=[가-힣])/#) { "\($0.output)\u{2060}" } }
+        let c = Array(s)
+        func kana(_ i: Int) -> Bool { c.indices.contains(i) && ("ぁ"..."ん").contains(c[i]) }
+        /// お待ち · ご担当 의 앞 글자
+        func polite(_ i: Int) -> Bool { (c[i] == "お" || c[i] == "ご") && c.indices.contains(i + 1) && !kana(i + 1) }
+        /// 問い合わせ · 盛り上げ 의 가운데
+        func stem(_ i: Int) -> Bool { i > 0 && !kana(i - 1) && "いきしちみりけせめれげべびぎえ".contains(c[i]) }
+        var open = c.indices.map { i in i + 1 >= c.count || (c[i].isASCII && c[i + 1].isASCII) || "、。・，） 」".contains(c[i]) || c[i + 1] == " " || (kana(i) && !polite(i) && !stem(i) && (!kana(i + 1) || polite(i + 1))) }
+        // 한 줄에 다 못 들어갈 긴 합성어는 가타카나 ↔ 한자가 바뀌는 곳에서도 끊는다(작은 글자 앞에서 잘리지 않게)
+        func kata(_ i: Int) -> Bool { ("ァ"..."ヶ").contains(c[i]) || c[i] == "ー" }
+        var start = 0
+        for end in c.indices where open[end] {
+            if end - start >= 10 { for i in start..<end where kata(i) != kata(i + 1) && !kana(i + 1) { open[i] = true } }
+            start = end + 1
+        }
+        return c.indices.reduce(into: "") { out, i in
+            out.append(c[i])
+            if !open[i] { out.append("\u{2060}") }
+        }
+    }
+    /// '|' 로 나눈 어절 안에서는 줄이 안 끊기게(일본어 · 중국어)
+    static func phrases(_ s: String) -> String {
+        guard s.contains("|") else { return s }
+        return s.split(separator: "|").map { $0.map(String.init).joined(separator: "\u{2060}") }.joined(separator: "\u{200B}")
+    }
+}

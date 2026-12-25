@@ -48,7 +48,7 @@ private struct BizBookCards: View {
                 .frame(width: w, height: w)
                 .background(LinearGradient(colors: [Color(ft: 0xF5F6F7), Color(ft: 0xECEEF0)], startPoint: .top, endPoint: .bottom))
                 .clipShape(.rect(cornerRadius: 32, style: .continuous)).accessibilityHidden(true)
-                Text(step.title.map(\.now).joined(separator: " ")).ft(18, .bold, Color(ft: 0x333840), lh: 1.48, ls: -0.36).padding(.top, 24)
+                Text(BZ.keep(step.title.map(\.now).joined(separator: " "))).ft(18, .bold, Color(ft: 0x333840), lh: 1.48, ls: -0.36).padding(.top, 24)
                 Text(step.desc.now).ft(14, .regular, Color(ft: 0x727780), lh: 1.6, ls: -0.28).padding(.top, 4)
             }
             .bizRise(on, y: 80, .bizLift())

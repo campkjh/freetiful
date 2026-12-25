@@ -158,14 +158,18 @@ private struct HostStage: View {
     @State private var open = -1
     @State private var shown = false
     @State private var near = false
+    /// 몇 겹까지 붙였나 — 폰 화면 네 장을 한꺼번에 붙이면 그 순간 스크롤이 멈칫한다
+    @State private var layers = 0
+    @State private var live = false
     @Environment(\.bizScroll) private var scroll
+    @Environment(\.bizAwake) private var awake
     @Environment(\.ftNav) private var nav
     private static let first: CGFloat = 779.9, band: CGFloat = 51.2
 
     var body: some View {
         let g = g
         ZStack(alignment: .topLeading) {
-            if near { art.transition(.opacity) }
+            if layers > 0 { art.transition(.opacity) }
             column.frame(width: g.vw / 2, alignment: .trailing).frame(maxHeight: .infinity)
         }
         .frame(width: g.vw, height: g.vh, alignment: .topLeading)
@@ -173,6 +177,13 @@ private struct HostStage: View {
             BizCue(track: track, value: { rel -> Int in let y = rel / g.vh * 100; return y >= 740 ? 1 : y < 738 ? 0 : -1 }) { v in if v >= 0 { shown = v == 1 } }
             BizCue(track: track, value: { rel -> Int in let y = rel / g.vh * 100; return y < Self.first ? -1 : min(3, Int((y - Self.first) / Self.band)) }) { open = $0 }
             BizCue(track: track, value: { $0 / g.vh * 100 > 400 }) { near = $0 }
+            BizCue(track: track, value: { (540...1085).contains($0 / g.vh * 100) }) { live = $0 }
+        }
+        .task(id: near) {
+            while near, layers < 3, !Task.isCancelled {
+                withAnimation(.easeOut(duration: 0.25)) { layers += 1 }
+                try? await Task.sleep(for: .milliseconds(90))
+            }
         }
     }
 
@@ -235,8 +246,8 @@ private struct HostStage: View {
                     c.fill(BizSVG.parsed("M96 124 C 220 112, 400 98, 512 101 C 590 110, 640 132, 650 146 C 560 158, 450 162, 362 160 C 250 150, 140 138, 96 124 Z"), with: .color(Color(ft: 0xD7D2D7)))
                 }
                 .frame(width: 760, height: 260).opacity(0.5).blendMode(.multiply).offset(x: 893, y: 862)
-                BizTiltPhone(paper: .ftFill) { BizHostScreens(active: open) } pop: { BizHostPops(active: open) }
-                ForEach(Array(BizCopy.Intro.chips.enumerated()), id: \.offset) { i, c in chip(i, c.now) }
+                BizTiltPhone(paper: .ftFill) { if layers > 1 { BizHostScreens(active: open).transition(.opacity) } } pop: { if layers > 2 { BizHostPops(active: open).transition(.opacity) } }
+                if layers > 1 { ForEach(Array(BizCopy.Intro.chips.enumerated()), id: \.offset) { i, c in chip(i, c.now) } }
             }
             .frame(width: 1920, height: 1080, alignment: .topLeading).scaleEffect(g.s, anchor: .topLeading)
         }
@@ -258,19 +269,22 @@ private struct HostStage: View {
         .background { Capsule().fill(.white.opacity(on ? 0.94 : 0.8)).shadow(color: Color(ft: 0x022047, on ? 0.16 : 0.1), radius: on ? 18 : 12, y: on ? 14 : 9) }
         .overlay { Capsule().strokeBorder(.white.opacity(0.9), lineWidth: 1) }
         .animation(.timingCurve(0.25, 0.46, 0.45, 0.94, duration: 0.5), value: on)
-        .modifier(BizFloat(delay: Double(i) * 1.05))
+        .modifier(BizFloat(on: live && awake, delay: Double(i) * 1.05))
         .scaleEffect(shown ? 1 : 0.96).bizRise(shown, .timingCurve(0.25, 1, 0.5, 1, duration: 0.9), delay: shown ? 0.9 + Double(i) * 0.12 : 0)
         .offset(x: at.x - over, y: at.y)
     }
 }
 
-/// 둥둥 떠 있기(6.5초에 9px)
-struct BizFloat: ViewModifier {
-    var delay: Double = 0
+/// 둥둥 떠 있기(6.5초에 9px) — 보이는 동안만
+private struct BizFloat: ViewModifier {
+    let on: Bool, delay: Double
     @State private var up = false
     @Environment(\.accessibilityReduceMotion) private var still
     func body(content: Content) -> some View {
-        content.offset(y: up ? -9 : 0).onAppear { if !still { withAnimation(.easeInOut(duration: 3.25).repeatForever(autoreverses: true).delay(delay)) { up = true } } }
+        content.offset(y: up ? -9 : 0)
+            .onChange(of: on && !still, initial: true) { _, go in
+                withAnimation(go ? .easeInOut(duration: 3.25).repeatForever(autoreverses: true).delay(delay) : .easeOut(duration: 0.3)) { up = go }
+            }
     }
 }
 

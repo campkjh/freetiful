@@ -140,7 +140,8 @@ struct BizStageWide: View {
 private struct BizStageShape: View {
     let track: BizTrack, size: CGSize, full: CGFloat
     var body: some View {
-        let s = Act.shape(track.rel / (size.height / 900), full, size.height)
+        // 다 차면 사진 무대가 이어받는다 — 끝에서 카드로 줄 때 흰 바탕이 보이게 비운다
+        let at = track.rel / (size.height / 900), s = Act.shape(at < Act.fill ? at : 0, full, size.height)
         BizRect(rect: CGRect(x: (size.width - s.w) / 2, y: (size.height - s.h) / 2, width: s.w, height: s.h), radius: s.r).fill(.black).allowsHitTesting(false).accessibilityHidden(true)
     }
 }

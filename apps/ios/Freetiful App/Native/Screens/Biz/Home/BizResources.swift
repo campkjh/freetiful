@@ -91,6 +91,7 @@ struct BizFileCard: View {
     @State private var saving = false
     private typealias C = BizCopy.Resources
 
+    private static var sorry: String { bt("파일을 열지 못했어요", "Couldn't open the file", "ファイルを開けませんでした", "无法打开文件") }
     static func show(_ path: String) { FTDialog.present(large: true) { close in BizFileCard(path: path) { close(nil) } } }
     private var name: String { path.split(separator: "/").last.map(String.init) ?? path }
 
@@ -112,7 +113,7 @@ struct BizFileCard: View {
                 Color(ft: 0xF9FAFB)
                 if path.hasSuffix(".svg") { Image("web-CI").resizable().scaledToFit().padding(24) }
                 else if let data, let doc = PDFDocument(data: data) { Paper(doc: doc).transition(.opacity) }
-                else if failed { FTEmpty(bt("파일을 열지 못했어요", "Couldn't open the file", "ファイルを開けませんでした", "无法打开文件"), icon: "lu-CloudOff", button: bt("다시 시도", "Try again", "再試行", "重试")) { Task { await load() } } }
+                else if failed { FTEmpty(Self.sorry, icon: "lu-CloudOff", button: bt("다시 시도", "Try again", "再試行", "重试")) { Task { await load() } } }
                 else { ProgressView().tint(.ftHint) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -133,7 +134,7 @@ struct BizFileCard: View {
         Task {
             defer { saving = false }
             if data == nil { await load() }
-            guard let data else { return }
+            guard let data else { FTToast.show(Self.sorry, error: true); return }
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(name)
             guard (try? data.write(to: file, options: .atomic)) != nil else { return }
             FTNav.shared.share([file])

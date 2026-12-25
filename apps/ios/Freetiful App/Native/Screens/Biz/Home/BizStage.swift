@@ -18,7 +18,7 @@ struct BizStageScene: View {
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(BizCopy.Stage.overlay.enumerated()), id: \.offset) { _, l in Text(l.now).ft(size, .bold, .white, lh: 1.28, ls: -0.02 * size) }
+                    ForEach(Array(BizCopy.Stage.overlay.enumerated()), id: \.offset) { _, l in Text(BZ.keep(l.now)).ft(size, .bold, .white, lh: 1.28, ls: -0.02 * size) }
                 }
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 let row = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(spacing: 60))

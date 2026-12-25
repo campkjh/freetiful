@@ -32,7 +32,7 @@ private struct BizEventsPhone: View {
                     VStack(spacing: 0) { ForEach(Array(E.typing.enumerated()), id: \.offset) { Text($1.now).ft(36, .bold, Color(ft: 0x3D3931), lh: 1.28, ls: -0.72) } }
                         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                         .bizRise(on, blur: 16)
-                    Text(E.sub.now).ft(15, .regular, Color(ft: 0x181F2B, 0.77), lh: 1.6, ls: -0.16).bizRise(on, blur: 16, delay: 0.1)
+                    Text(BZ.keep(E.sub.now)).ft(15, .regular, Color(ft: 0x181F2B, 0.77), lh: 1.6, ls: -0.16).bizRise(on, blur: 16, delay: 0.1)
                 }
                 .multilineTextAlignment(.center).padding(.horizontal, 24)
             }
@@ -54,7 +54,7 @@ private struct BizEventsPhone: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(E.secondTitle.enumerated()), id: \.offset) { i, l in
                         BizFlow(space: 6) {
-                            Text(l.now).ft(28, .bold, Color(ft: 0x1C1F25), lh: 1.4, ls: -0.56)
+                            Text(BZ.keep(l.now)).ft(28, .bold, Color(ft: 0x1C1F25), lh: 1.4, ls: -0.56)
                             if i == E.secondTitle.count - 1 {
                                 Text(E.tag.now).ft(10.5, .bold, Color(ft: 0x1A1F29, 0.89), ls: -0.3).padding(.horizontal, 6).frame(height: 17).background(Color(ft: 0xF0EDED, 0.6), in: .capsule).offset(y: -4)
                             }

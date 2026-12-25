@@ -49,7 +49,7 @@ struct BizMatchScene: View {
             BizFlow(space: 4, align: .center) {
                 if !prefix.isEmpty { Text(prefix).ft(28, .bold, Color(ft: 0x1C1F25), lh: 1.4, ls: -0.56) }
                 pills(words, 22, h: 10, v: 4)
-                Text(suffix).ft(28, .bold, Color(ft: 0x1C1F25), lh: 1.4, ls: -0.56).multilineTextAlignment(.center)
+                Text(BZ.keep(suffix)).ft(28, .bold, Color(ft: 0x1C1F25), lh: 1.4, ls: -0.56).multilineTextAlignment(.center)
             }
             .bizRise(on, y: 40, .bizEase(0.7))
         }

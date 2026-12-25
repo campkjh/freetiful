@@ -174,7 +174,7 @@ private struct BizHostList: View {
                         VStack(alignment: .leading, spacing: 0) {
                             BizHostShot(index: i)
                             Text(it.title.now).ft(18, .bold, Color(ft: 0x333D4B), lh: 1.48, ls: -0.36).padding(.top, 24)
-                            Text(it.desc.now).ft(14, .regular, .ftSub, lh: 1.6, ls: -0.28).padding(.top, 8)
+                            Text(BZ.keep(it.desc.now)).ft(14, .regular, .ftSub, lh: 1.6, ls: -0.28).padding(.top, 8)
                             BizPill(it.cta.now) { nav.push(it.href) }.padding(.top, 27)
                         }
                         .bizRise(on, y: 80, .timingCurve(0.25, 1, 0.5, 1, duration: 0.7))

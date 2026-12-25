@@ -26,7 +26,7 @@ struct BizMomentsScene: View {
 struct BizMomentTitle: View {
     let text: String, size: CGFloat, second: Bool
     var body: some View {
-        let word = Text(text).ft(size, .bold, .black, lh: 1.28, ls: -0.02 * size)
+        let word = Text(BZ.keep(text)).ft(size, .bold, .black, lh: 1.28, ls: -0.02 * size)
         word.opacity(0)
             .frame(maxWidth: second ? .infinity : nil, alignment: .leading)
             .overlay {
@@ -104,7 +104,7 @@ private struct BizMomentsPhone: View {
         }
         .bizSeen(0.88) { open = true }
     }
-    private func note(_ s: String, _ big: Bool) -> some View { Text(s).ft(big ? 16 : 14, .regular, .ftInk3, lh: 1.6, ls: big ? -0.32 : -0.28).frame(maxWidth: .infinity, alignment: .leading) }
+    private func note(_ s: String, _ big: Bool) -> some View { Text(BZ.keep(s)).ft(big ? 16 : 14, .regular, .ftInk3, lh: 1.6, ls: big ? -0.32 : -0.28).frame(maxWidth: .infinity, alignment: .leading) }
 
     @ViewBuilder private func cell(_ c: Cell, _ ts: CGFloat, _ on: Bool) -> some View {
         switch c {

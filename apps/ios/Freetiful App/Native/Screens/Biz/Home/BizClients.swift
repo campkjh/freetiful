@@ -3,10 +3,12 @@ import SwiftUI
 /// ⑧ 함께한 기업(웹 SceneClients) — 소개 영상 두 편(폰은 카드 쌓기, 넓은 화면은 젖혀진 브라우저가 펴지는 무대) + 로고 벽 세 줄
 struct BizClientsScene: View {
     @Environment(\.bizBox) private var box
+    @Environment(\.accessibilityReduceMotion) private var still
     static let paper = Color(ft: 0xF3F3F3), ink = Color(ft: 0x1C1F25), soft = Color(ft: 0x4E535C)
     var body: some View {
         VStack(spacing: 0) {
-            if box.wide { BizClientsWide() } else { BizClientsPhone() }
+            // 움직임 줄이기에서는 붙는 무대가 제목을 덮는다 — 넓어도 목록으로
+            if box.wide, !still { BizClientsWide() } else { BizClientsPhone() }
             BizLogoWall()
             if box.wide { LinearGradient(colors: [Self.paper, .white], startPoint: .top, endPoint: .bottom).ftUnderRail().frame(height: box.h * 0.2) }
         }
@@ -48,20 +50,22 @@ private struct BrowserBar: View {
 private struct BizClientsPhone: View {
     private typealias C = BizCopy.Clients
     @State private var head = false
+    @Environment(\.bizBox) private var box
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
+        let wide = box.wide, size: CGFloat = wide ? 44 : 36, row = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(spacing: 60))
         VStack(alignment: .leading, spacing: 0) {
             Text(BizCopy.dock[9].label.now).ft(14, .regular, BizClientsScene.soft, lh: 1.6, ls: -0.28)
-            BizWords(lines: C.title.map(\.now), on: head || still, size: 36, ls: -0.72, step: 0.067, gap: 0.067).bizSeen(0, whole: true) { head = true }.padding(.top, 20)
+            BizWords(lines: C.title.map(\.now), on: head || still, size: size, ls: -0.02 * size, step: 0.067, gap: 0.067).bizSeen(0, whole: true) { head = true }.padding(.top, 20)
             BizInView(0.18, shift: 24) { on in Text(BZ.keep(C.desc.now)).ft(16, .regular, BizClientsScene.soft, lh: 1.6, ls: -0.32).bizRise(on, delay: 0.3) }.frame(maxWidth: 520, alignment: .leading).padding(.top, 16)
-            VStack(spacing: 60) {
+            row {
                 BizClientCard(index: 0, path: C.video)
                 BizClientCard(index: 1, path: C.video2)
             }
             .padding(.top, 64)
         }
         .frame(maxWidth: 880, alignment: .leading)
-        .padding(.horizontal, 20).padding(.top, 160)
+        .padding(.horizontal, wide ? 48 : 20).padding(.top, 160)
     }
 }
 

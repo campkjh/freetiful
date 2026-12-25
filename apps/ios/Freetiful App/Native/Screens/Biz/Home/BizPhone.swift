@@ -351,8 +351,9 @@ struct BizChatScreen: View {
 /// 입력 중 점 세 개
 private struct BizTyping: View {
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.bizAwake) private var awake
     var body: some View {
-        TimelineView(.animation(paused: still)) { line in
+        TimelineView(.animation(paused: still || !awake)) { line in
             let t = line.date.timeIntervalSinceReferenceDate
             HStack(spacing: 4) {
                 ForEach(0..<3, id: \.self) { i in

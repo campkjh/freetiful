@@ -4,8 +4,9 @@ import SwiftUI
 struct BizHomePage: View {
     @Environment(\.bizTab) private var tab
     @Environment(\.ftScreen) private var screen
-    @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var still
+    /// 앱이 앞에 있나 — UIKit 이 담은 화면이라 scenePhase 는 오지 않는다(늘 background)
+    @State private var front = UIApplication.shared.applicationState != .background
     @State private var scroll = BizScroll()
     @State private var position = ScrollPosition(edge: .top)
     @State private var scrolled = false
@@ -26,7 +27,9 @@ struct BizHomePage: View {
             }
         }
         .environment(\.bizScroll, scroll)
-        .environment(\.bizAwake, tab.on && phase == .active && screen?.isVisible ?? true)
+        .environment(\.bizAwake, tab.on && front && screen?.isVisible ?? true)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in front = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in front = true }
         .task {
             scroll.glide = { y, seconds in
                 if still { position.scrollTo(y: y) } else { withAnimation(.ftOut(seconds)) { position.scrollTo(y: y) } }
