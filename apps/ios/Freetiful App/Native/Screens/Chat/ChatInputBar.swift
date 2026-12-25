@@ -133,6 +133,8 @@ final class ChatInputBar: UIView, UITextViewDelegate {
     private let banner = ChatReplyBanner(frame: .zero)
     private(set) var mode = Mode.normal { didSet { if (mode == .normal) != (oldValue == .normal) { onMode?(mode) } } }
     private var sendImages: (on: UIImage?, off: UIImage?) = (nil, nil)
+    /// 고치기 전에 쓰고 있던 글 — 고치기가 끝나면 되돌린다
+    private var kept = ""
 
     var onSend: ((String, Mode) -> Void)?
     var onPlus: (() -> Void)?
@@ -215,9 +217,9 @@ final class ChatInputBar: UIView, UITextViewDelegate {
         if field.markedTextRange != nil { field.unmarkText() }
         guard ready else { return }
         let text = field.text.trimmingCharacters(in: .whitespacesAndNewlines), was = mode
-        field.text = ""
         FTHaptic.tap()
         mode = .normal
+        if case .edit = was { field.text = kept } else { field.text = "" }
         banner.alpha = 0
         changed()
         onSend?(text, was)
@@ -227,9 +229,12 @@ final class ChatInputBar: UIView, UITextViewDelegate {
         let was = mode
         mode = next
         switch next {
-        case .normal: if case .edit = was { field.text = "" }
+        case .normal: if case .edit = was { field.text = kept }
         case .reply(let r, let name): banner.show("\(name)에게 답장", r.content)
-        case .edit(_, let text): banner.show("메시지 수정", text); field.text = text
+        case .edit(_, let text):
+            if case .edit = was {} else { kept = field.text }
+            banner.show("메시지 수정", text)
+            field.text = text
         }
         if focus, next != .normal { field.becomeFirstResponder() }
         sync()

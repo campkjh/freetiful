@@ -86,6 +86,8 @@ final class ChatBubbleCell: UICollectionViewCell {
     private let text = ChatTextView()
     private let time = UILabel(), read = UILabel()
     private var content: (any ChatContent)?
+    /// 사진 · 영상 칸(크게 보기가 여기서 커진다)
+    var media: UIView? { content as? ChatMediaView }
     private var head: ChatReplyHead?
     private var badge: ChatReactionBadge?
     private var warn: UIImageView?

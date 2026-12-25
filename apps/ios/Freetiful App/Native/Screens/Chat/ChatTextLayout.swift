@@ -32,7 +32,9 @@ final class ChatTextLayout {
         style.minimumLineHeight = Self.lineHeight
         style.maximumLineHeight = Self.lineHeight
         style.lineBreakMode = .byWordWrapping
-        let body = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
+        // 낱말 가운데서 줄이 바뀌지 않게(웹 keep-all)
+        style.lineBreakStrategy = .hangulWordPriority
+        let body = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style, .kern: -0.16])
         let ns = text as NSString, whole = NSRange(location: 0, length: ns.length)
         var links: [NSRange] = []
         for hit in Self.url.matches(in: text, range: whole) {

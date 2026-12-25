@@ -118,11 +118,27 @@ enum ChatMapShot {
         let image = UIGraphicsImageRenderer(size: size).image { _ in
             shot.image.draw(at: .zero)
             let p = shot.point(for: .init(latitude: lat, longitude: lng))
-            guard let pin = UIImage(systemName: "mappin.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 28, weight: .semibold))?
-                .applyingSymbolConfiguration(.init(paletteColors: [.white, UIColor(ft: 0x3182F6)])) else { return }
-            pin.draw(at: CGPoint(x: p.x - pin.size.width / 2, y: p.y - pin.size.height / 2))
+            pin.draw(at: CGPoint(x: p.x - pin.size.width / 2, y: p.y - pin.size.height))
         }
         memory.setObject(image, forKey: key(lat, lng))
         return image
     }
+
+    /// 물방울 핀 — 뾰족한 끝이 그 자리(그림 아랫변 가운데)
+    static let pin: UIImage = {
+        let r: CGFloat = 14, size = CGSize(width: r * 2 + 4, height: 40), c = CGPoint(x: size.width / 2, y: r + 2), tip = CGPoint(x: c.x, y: size.height - 1)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            let path = UIBezierPath(arcCenter: c, radius: r, startAngle: .pi * 0.8, endAngle: .pi * 0.2, clockwise: true)
+            path.addQuadCurve(to: tip, controlPoint: CGPoint(x: c.x + r * 0.36, y: c.y + r * 1.2))
+            path.addQuadCurve(to: CGPoint(x: c.x + r * cos(.pi * 0.8), y: c.y + r * sin(.pi * 0.8)), controlPoint: CGPoint(x: c.x - r * 0.36, y: c.y + r * 1.2))
+            path.close()
+            UIColor(ft: 0x3182F6).setFill()
+            path.fill()
+            UIColor.white.setStroke()
+            path.lineWidth = 2
+            path.stroke()
+            UIColor.white.setFill()
+            UIBezierPath(arcCenter: c, radius: 5, startAngle: 0, endAngle: .pi * 2, clockwise: true).fill()
+        }
+    }()
 }

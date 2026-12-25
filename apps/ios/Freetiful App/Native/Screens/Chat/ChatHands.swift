@@ -76,12 +76,19 @@ final class ChatHands: NSObject, UIGestureRecognizerDelegate {
         }
     }
 
-    /// 방 안의 사진 · 영상을 넘겨 가며 본다
+    /// 방 안의 사진 · 영상을 넘겨 가며 본다 — 누른 말풍선에서 커지며 열리고 그 자리로 다시 들어간다
     private func openViewer(_ m: ChatMessage, _ feed: ChatFeed) {
         room.view.endEditing(true)
         let all = room.model.thread.messages.filter { ($0.kind == .image || $0.kind == .video) && !$0.isPending && !$0.content.isEmpty }
-        guard let at = all.firstIndex(where: { $0.key == m.key }) else { return }
-        FTPhotoViewer.show(media: all.map { FTMedia(src: $0.content, isVideo: $0.kind == .video) }, at: at)
+        guard let at = all.firstIndex(where: { $0.key == m.key }), let top = FTNav.shared.top else { return }
+        let media = all.map { m in m.kind == .video ? FTMedia(src: ChatPoster.stream(m.content)?.absoluteString ?? m.content, isVideo: true) : FTMedia(src: m.content) }
+        let keys = all.map(\.key)
+        guard !UIAccessibility.isReduceMotionEnabled else { FTPhotoViewer.show(media: media, at: at); return }
+        let c = FTMediaViewerController(media: media, index: at)
+        c.modalPresentationStyle = .fullScreen
+        c.zooms = true
+        c.preferredTransition = .zoom { [weak c, weak feed] _ in c.flatMap { feed?.bubbleCell(keys[$0.index])?.media } }
+        top.present(c, animated: true)
     }
 
     // MARK: 길게 누르기

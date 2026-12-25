@@ -57,9 +57,10 @@ struct ChatMapPick: View {
             .onMapCameraChange(frequency: .continuous) { _ in if !moving { moving = true } }
             .onMapCameraChange(frequency: .onEnd) { c in moving = false; center = c.region.center }
             .overlay {
-                Image(systemName: "mappin").font(.system(size: 38, weight: .semibold)).foregroundStyle(Color.ftBlue)
+                // 핀의 뾰족한 끝이 지도 한가운데
+                Image(uiImage: ChatMapShot.pin)
                     .shadow(color: .black.opacity(0.22), radius: 4, y: moving ? 8 : 3)
-                    .offset(y: moving ? -28 : -20)
+                    .offset(y: moving ? -29 : -20)
                     .animation(.ftSnappy, value: moving)
                     .allowsHitTesting(false)
             }

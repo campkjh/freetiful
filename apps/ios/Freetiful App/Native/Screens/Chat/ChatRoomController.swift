@@ -225,7 +225,7 @@ final class ChatRoomController: UIViewController {
     // MARK: 쓰기 · 보내기
 
     private func typed(_ text: String) {
-        thread.draft = bar.mode == .normal ? text : thread.draft
+        if case .edit = bar.mode {} else { thread.draft = text }
         let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if model.inputEmpty != empty { model.inputEmpty = empty }
         let mention = bar.mentionQuery.map { q in !thread.partner.name.isEmpty && (q.isEmpty || thread.partner.name.localizedCaseInsensitiveContains(q)) } ?? false
@@ -253,10 +253,10 @@ final class ChatRoomController: UIViewController {
     func send(_ text: String, _ mode: ChatInputBar.Mode = .normal) {
         guard !thread.isPending else { bar.text = text; FTToast.show("채팅방을 준비 중입니다. 잠시 후 다시 시도해주세요", error: true); return }
         stopTyping()
-        thread.draft = ""
         if case .edit(let id, _) = mode {
             Task {
                 do { try await thread.edit(id, to: text) } catch {
+                    if bar.mode == .normal, bar.text.isEmpty { bar.setMode(.edit(id: id, text: text), focus: false) }
                     if ChatGuard.show(error) { return }
                     FTToast.show(error.ftMessage ?? "메시지를 수정하지 못했어요", error: true)
                 }

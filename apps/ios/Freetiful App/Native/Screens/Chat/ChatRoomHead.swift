@@ -222,7 +222,7 @@ struct ChatRoomHead: View {
         .background(Color(ft: 0xFFFBEB), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(ft: 0xFDE68A), lineWidth: 1))
         .contentShape(Rectangle())
-        .onTapGesture { model.stage?.jump(to: notice.id) }
+        .onTapGesture { Task { await model.find(notice.id) } }
         .padding(.horizontal, 12).padding(.top, 8)
         .frame(maxWidth: 680).frame(maxWidth: .infinity)
     }

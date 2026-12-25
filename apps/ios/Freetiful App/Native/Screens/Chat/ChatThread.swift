@@ -171,8 +171,8 @@ final class ChatThread {
         let kept = messages.filter { m in
             if ids.contains(m.id) || keys.contains(m.key) { return false }
             if m.isPending { return true }
-            // 겹치는 글이 하나도 없으면 사이가 비어 있다 — 옛 글은 버리고 위로 밀 때 다시 받는다
-            if m.at < oldest { return overlap || !more }
+            // 겹치는 글이 없으면 사이가 비어 있고(위로 밀 때 다시 받는다), 서버에 더 옛 글이 없으면 지워진 글이다
+            if m.at < oldest { return overlap && more }
             return m.at >= asked.addingTimeInterval(-60)
         }
         let old = Dictionary(messages.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
