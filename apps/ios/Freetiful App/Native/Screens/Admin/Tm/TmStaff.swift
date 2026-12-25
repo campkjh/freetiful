@@ -34,9 +34,7 @@ struct TmStaffPage: View {
             AdListPage("직원", list: list, key: "staff", fetch: AdList.local(feed, "직원을") { d in (d.admins.arr + d.tms.arr).map { TmRow($0) } }, unit: "명", open: opening,
                        menu: TmAccount.menu(),
                        items: [FTBarItem("add", .symbol("plus"), "자리 더하기", enabled: !feed.busy, menu: [FTMenuItem("관리자", symbol: "person.badge.key") { add(true) }, FTMenuItem("TM 직원", symbol: "headphones") { add(false) }])],
-                       empty: "등록된 직원이 없어요") {
-                summary
-            } row: { s in
+                       empty: "등록된 직원이 없어요") { EmptyView() } summary: { summary } row: { s in
                 let admin = Self.seat(feed.data, s.id)?.admin == true
                 AdRow(s.j.name.text ?? s.id, tags: [AdTag(s.j.duty.bool ? "근무 중" : "근무 외", s.j.duty.bool ? .green : .gray)] + (s.j.on.bool ? [] : [AdTag("알림 꺼짐")]),
                       lines: [s.j.name.text == nil ? "\(admin ? "관리자" : "상담원") · 이름 없음" : "\(s.id) · \(admin ? "관리자" : "상담원")", s.j.email.text ?? "계정이 없어요", Self.shift(s.j)])

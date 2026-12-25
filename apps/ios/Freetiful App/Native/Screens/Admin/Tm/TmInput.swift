@@ -9,6 +9,8 @@ final class TmBox {
         guard let field else { return }
         field.becomeFirstResponder()
         field.selectedRange = NSRange(location: field.text.utf16.count, length: 0)
+        // 긴 말은 칸이 다 자란 다음 끝줄 아래 여백까지 보이게
+        DispatchQueue.main.async { if field.isScrollEnabled { field.setContentOffset(CGPoint(x: 0, y: max(0, field.contentSize.height - field.bounds.height)), animated: false) } }
     }
     /// 조합 중인 마지막 글자까지 넣는다 — 안 그러면 보낸 뒤 그 글자가 칸에 남는다
     func settle() { if field?.markedTextRange != nil { field?.unmarkText() } }

@@ -33,7 +33,7 @@ struct TmSettlementsPage: View {
 
     @ViewBuilder private var feeChip: some View {
         if let d = feed.data {
-            AdMenuChip("수수료율", Binding(get: { d.fee.str }, set: setFee), d.fees.arr.map { ($0.str, "수수료 \(Self.pct($0.d))") }, always: true)
+            TmSetChip("수수료율", d.fee.str, d.fees.arr.map { ($0.str, "수수료 \(Self.pct($0.d))") }, set: setFee)
         }
     }
     /// 바꾸면 모든 정산액이 바로 다시 계산된다 — 6초 동안 되돌릴 수 있다

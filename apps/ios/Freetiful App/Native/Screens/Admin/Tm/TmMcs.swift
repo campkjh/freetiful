@@ -39,7 +39,7 @@ struct TmMcsPage: View {
                     segment
                     if let d {
                         AdFilterBar {
-                            AdMenuChip("응대 정원", Binding(get: { d.cap.str }, set: { cap(Int($0) ?? 0, was: d.cap.int) }), d.caps.arr.map { ($0.str, "정원 \($0.str)명") }, always: true)
+                            TmSetChip("응대 정원", d.cap.str, d.caps.arr.map { ($0.str, "정원 \($0.str)명") }) { cap(Int($0) ?? 0, was: d.cap.int) }
                             Button { naming = true } label: { AdChipLabel(text: "사회자 이름") }.buttonStyle(.plain)
                             Button { FTNav.shared.openExternal(d.pageUrl.str) } label: { AdChipLabel(text: "선점 화면 열기") }.buttonStyle(.plain).accessibilityHint("사회자가 지원할 때 보는 화면이에요")
                         }

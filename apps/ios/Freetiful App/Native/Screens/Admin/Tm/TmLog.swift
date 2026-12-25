@@ -50,10 +50,10 @@ struct TmLog: View {
     private func wait(_ w: TmWait) -> some View {
         VStack(alignment: .trailing, spacing: 6) {
             HStack(alignment: .bottom, spacing: 6) {
-                Spacer(minLength: 0)
-                if w.state == .sending { Text("보내는 중").ft(12, .regular, .ftHint) }
-                TmBubble.words(w.text, mine: true, bot: false, tail: true).opacity(w.state == .sending ? 0.6 : 1).frame(maxWidth: width * 0.76, alignment: .trailing)
+                if w.state == .sending { Text("보내는 중").ft(12, .regular, .ftHint).fixedSize() }
+                TmHug(limit: width * 0.76) { TmBubble.words(w.text, mine: true, bot: false, tail: true) }.opacity(w.state == .sending ? 0.6 : 1)
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
             if w.state != .sending {
                 Text(w.state == .unsure ? "보내졌는지 확인하지 못했어요. 대화에 안 보이면 다시 보내 주세요" : "못 보냈어요")
                     .ft(13, .medium, AdTone.red.fg, lh: 1.4).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
@@ -90,11 +90,11 @@ struct TmBubble: View, Equatable {
             VStack(alignment: line.mine ? .trailing : .leading, spacing: 5) {
                 if let by = line.by, !by.isEmpty { Text(by).ft(13, .semibold, .ftSub).padding(.horizontal, 4) }
                 HStack(alignment: .bottom, spacing: 6) {
-                    if line.mine { Spacer(minLength: 0); time }
-                    Self.words(line.text, mine: line.mine, bot: line.bot, tail: line.end)
-                        .frame(maxWidth: limit, alignment: line.mine ? .trailing : .leading)
-                    if !line.mine { time; Spacer(minLength: 0) }
+                    if line.mine { time }
+                    TmHug(limit: limit) { Self.words(line.text, mine: line.mine, bot: line.bot, tail: line.end) }
+                    if !line.mine { time }
                 }
+                .frame(maxWidth: .infinity, alignment: line.mine ? .trailing : .leading)
             }
             .padding(.top, line.by == nil ? 4 : 12)
         }
@@ -108,6 +108,15 @@ struct TmBubble: View, Equatable {
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(TmBubbleShape(mine: mine, tail: tail).fill(bot ? Color.ftBlueSoft : mine ? .ftPrimary : .ftFill))
             .overlay { TmCopyMenu(text: text) }
+    }
+}
+/// 글만큼만 — 최대 폭까지 벌어지지 않아 시각이 말풍선 바로 옆에 붙는다
+struct TmHug: Layout {
+    let limit: CGFloat
+    private func ask(_ p: ProposedViewSize) -> ProposedViewSize { ProposedViewSize(width: min(p.width ?? limit, limit), height: nil) }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { subviews.first?.sizeThatFits(ask(proposal)) ?? .zero }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 private struct TmBubbleShape: Shape {

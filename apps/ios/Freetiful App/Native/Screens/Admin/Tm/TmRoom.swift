@@ -130,6 +130,7 @@ struct TmRoomDesk: View {
     @Binding var pane: String
     @State private var box = TmBox()
     @State private var typing = false
+    @State private var detent = PresentationDetent.medium
 
     var body: some View {
         HStack(spacing: 0) {
@@ -142,9 +143,10 @@ struct TmRoomDesk: View {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .sheet(isPresented: Binding(get: { side && !roomy }, set: { if !$0 { side = false } }), onDismiss: { if typing { typing = false; box.focus() } }) {
+        .sheet(isPresented: Binding(get: { side && !roomy }, set: { if !$0 { side = false } }), onDismiss: { detent = .medium; if typing { typing = false; box.focus() } }) {
             TmSide(room: room, feed: feed, pane: $pane, put: put) { side = false }
-                .presentationDetents([.medium, .large])
+                .ignoresSafeArea(.container, edges: detent == .medium ? .horizontal : [])   // 듀오: 시계 아래에서 시작하는 동안은 기둥 폭까지 쓴다
+                .presentationDetents([.medium, .large], selection: $detent)
                 .presentationDragIndicator(.visible)
                 .modifier(TmSheetSkin())
                 .environment(\.colorScheme, .light).tint(.ftBlue)

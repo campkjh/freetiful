@@ -22,6 +22,24 @@ enum TmGo {
     static func room(_ id: Int, _ nav: FTNavProxy) { nav.push("/admin/tm/room/\(id)") }
 }
 
+/// 고르면 바로 저장되는 칩 — 거르기가 아니라서 파랗게 켜지지 않는다
+struct TmSetChip: View {
+    let title: String
+    let value: String
+    let options: [(value: String, label: String)]
+    let set: (String) -> Void
+    init(_ title: String, _ value: String, _ options: [(String, String)], set: @escaping (String) -> Void) {
+        self.title = title; self.value = value; self.options = options.map { (value: $0.0, label: $0.1) }; self.set = set
+    }
+    private var now: String { options.first { $0.value == value }?.label ?? title }
+    var body: some View {
+        Menu {
+            Picker(title, selection: Binding(get: { value }, set: { FTHaptic.select(); set($0) })) { ForEach(options, id: \.value) { Text($0.label).tag($0.value) } }
+        } label: { AdChipLabel(text: now, arrow: true) }
+        .accessibilityLabel(title).accessibilityValue(now)
+    }
+}
+
 /// 작은 이름과 큰 값 — 두 칸씩
 struct TmFacts: View {
     let items: [(String, String)]

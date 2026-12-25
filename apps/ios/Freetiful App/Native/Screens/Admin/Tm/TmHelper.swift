@@ -25,7 +25,7 @@ struct TmSide: View {
             .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 28)
         }
         .scrollDismissesKeyboard(.interactively)
-        .adTopBar(veil) { TmSegment($pane, [("help", "멘트 도우미"), ("info", "상담 정보"), ("log", "기록")]).padding(.top, 4) }
+        .adTopBar(veil) { TmSegment($pane, [("help", "멘트 도우미"), ("info", "상담 정보"), ("log", "기록")]).padding(.top, close == nil ? 4 : 18) }
     }
     /// 유리 시트 위에는 덮개를 칠하지 않는다 — 유리가 회색 띠로 가려진다
     private var veil: Color { if #available(iOS 26.0, *), close != nil { .clear } else { .adBack } }

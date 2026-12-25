@@ -86,10 +86,13 @@ struct TmDayChip: View {
 private struct TmPaymentDetail: View {
     let id: String
     let feed: TmFeed
+    /// 확인하면 서버가 새 결제 줄을 만든다 — 보던 상세가 그 줄을 따라간다
+    @State private var moved: String?
     @Environment(\.ftNav) private var nav
+    private var rows: [J] { feed.data?["rows"].arr ?? [] }
 
     var body: some View {
-        let p = feed.data?["rows"].arr.first { $0.id.str == id }
+        let p = rows.first { $0.id.str == moved ?? id }
         AdDetail("결제") {
             if let p {
                 VStack(alignment: .leading, spacing: 6) {
@@ -114,7 +117,9 @@ private struct TmPaymentDetail: View {
         Task {
             guard await nav.confirm("\(p.customer.str)님 \(AdText.won(p.amount.int)), \(p.confirm.label.str)할까요?",
                                     "\(p["product"].str) · \(p.method.str)\n확인하면 예약이 확정되고 고객과 직원에게 알림이 가요.", ok: p.confirm.label.str) else { return }
-            await feed.act(["action": "payConfirm", "room": p.confirm.room.int, "ts": p.confirm.ts.raw ?? 0], ok: "\(p.customer.str)님 결제를 확인했어요")
+            let had = Set(rows.map(\.id.str))
+            guard await feed.act(["action": "payConfirm", "room": p.confirm.room.int, "ts": p.confirm.ts.raw ?? 0], ok: "\(p.customer.str)님 결제를 확인했어요") != nil else { return }
+            moved = rows.filter { $0.customer.str == p.customer.str && !had.contains($0.id.str) }.max { ($0.at.d ?? 0) < ($1.at.d ?? 0) }?.id.str
         }
     }
 }

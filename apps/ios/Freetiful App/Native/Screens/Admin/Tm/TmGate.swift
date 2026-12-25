@@ -63,11 +63,12 @@ private struct TmLoginForm: View {
     @State private var password = ""
     @State private var busy = false
     @State private var bad = ""
+    @FocusState private var second: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            FTField("이메일", "name@gmail.com", text: $email, keyboard: .emailAddress, content: .username, submit: .next)
-            FTField("비밀번호", "비밀번호", text: $password, content: .password, secure: true, submit: .go, onSubmit: submit)
+            FTField("이메일", "name@gmail.com", text: $email, keyboard: .emailAddress, content: .username, submit: .next) { second = true }
+            FTField("비밀번호", "비밀번호", text: $password, content: .password, secure: true, submit: .go, onSubmit: submit).focused($second)
             TmBad(bad)
             FTButton("로그인", loading: busy, action: submit)
         }
@@ -96,13 +97,14 @@ struct TmPasswordForm: View {
     @State private var b = ""
     @State private var busy = false
     @State private var bad = ""
+    @FocusState private var second: Bool
 
     init(cancel: (() -> Void)? = nil, done: @escaping () -> Void) { self.cancel = cancel; self.done = done }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            FTField("새 비밀번호", "8자 이상", text: $a, content: .newPassword, secure: true, submit: .next)
-            FTField("한 번 더", "같은 비밀번호", text: $b, content: .newPassword, secure: true, submit: .done, onSubmit: submit)
+            FTField("새 비밀번호", "8자 이상", text: $a, content: .newPassword, secure: true, submit: .next) { second = true }
+            FTField("한 번 더", "같은 비밀번호", text: $b, content: .newPassword, secure: true, submit: .done, onSubmit: submit).focused($second)
             TmBad(bad)
             HStack(spacing: FT.buttonGap) {
                 if let cancel { FTButton("취소", .secondary, enabled: !busy, action: cancel) }
