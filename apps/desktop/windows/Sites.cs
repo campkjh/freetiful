@@ -3,7 +3,7 @@ using System;
 namespace FreetifulDesk
 {
     /// <summary>우리 사이트 — 이 프로그램이 믿는 곳은 https://freetiful.com 하나뿐이다(하위 도메인·http·다른 포트는 아님).</summary>
-    static class Site
+    static class Sites
     {
         public static readonly Uri Base = Debugging.Url ?? new Uri("https://freetiful.com");
         public static readonly string Origin = Base.GetLeftPart(UriPartial.Authority);

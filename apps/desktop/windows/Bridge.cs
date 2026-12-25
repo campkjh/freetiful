@@ -21,7 +21,7 @@ namespace FreetifulDesk
         {
             var j = new JavaScriptSerializer();
             return "(function () {\n" +
-                "  if (window.top !== window || location.origin !== " + j.Serialize(Site.Origin) + " || !window.chrome || !window.chrome.webview) return;\n" +
+                "  if (window.top !== window || location.origin !== " + j.Serialize(Sites.Origin) + " || !window.chrome || !window.chrome.webview) return;\n" +
                 "  var wv = window.chrome.webview;\n" +
                 "  Object.defineProperty(window, '__ftDesk', { value: Object.freeze({ os: 'windows', version: " + j.Serialize(App.Version) + ", post: function (m) { try { wv.postMessage(m); } catch (e) {} } }) });\n" +
                 "  wv.addEventListener('message', function (e) { window.dispatchEvent(new CustomEvent('ftdesk', { detail: e.data })); });\n" +

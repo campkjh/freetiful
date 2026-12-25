@@ -100,7 +100,7 @@ namespace FreetifulDesk
             _stack.BackColor = Color.White;
             _splash.Dock = DockStyle.Fill;
 
-            Talk = desk.Make(PaneRole.Talk, Site.Url(Section.Talk.Path()));
+            Talk = desk.Make(PaneRole.Talk, Sites.Url(Section.Talk.Path()));
             Talk.Dock = DockStyle.Fill;
             Talk.Opened += () => _splash.Visible = false;
             _stack.Controls.Add(Talk);
@@ -171,7 +171,7 @@ namespace FreetifulDesk
             Section = s;
             _rail.Section = s;
             Prefs.Section = s;
-            var home = Site.Url(s.Path());
+            var home = Sites.Url(s.Path());
             var to = Query(home, query);
             if (s != Section.Talk && !_others.ContainsKey(s))
             {
@@ -200,7 +200,7 @@ namespace FreetifulDesk
         {
             if (string.IsNullOrEmpty(q) || q.Length > 600 || q.IndexOf('#') >= 0) return null;
             var u = new UriBuilder(home) { Query = q.TrimStart('?') }.Uri;
-            return Site.IsOurs(u) && u.AbsolutePath == home.AbsolutePath ? u : null;
+            return Sites.IsOurs(u) && u.AbsolutePath == home.AbsolutePath ? u : null;
         }
         public override void Reload() => Current.Reload();
         public override bool Step(int n)
@@ -254,7 +254,7 @@ namespace FreetifulDesk
                 var off = (int)((40 + nth % 8 * 28) * this.Scale());
                 Location = new Point(Math.Max(area.X, Math.Min(desk.Main.Left + off, area.Right - Width)), Math.Max(area.Y, Math.Min(desk.Main.Top + off, area.Bottom - Height)));
             }
-            Pane = desk.Make(PaneRole.Room, Site.Url("/desk/room/" + id));
+            Pane = desk.Make(PaneRole.Room, Sites.Url("/desk/room/" + id));
             Pane.Dock = DockStyle.Fill;
             Controls.Add(Pane);
             if (Prefs.PinnedRooms.Contains(id)) TopMost = true;
@@ -292,7 +292,7 @@ namespace FreetifulDesk
             bar.Add(Glyph.Back, "뒤로  Alt+←", () => Pane.Back());
             bar.Add(Glyph.Forward, "앞으로  Alt+→", () => Pane.Forward());
             bar.Add(Glyph.Reload, "새로 고침  F5", Reload);
-            bar.Add(Glyph.Out, "브라우저로 열기", () => { if (Site.IsOurs(Pane.Address)) WebPane.Shell(Pane.Address); }, true);
+            bar.Add(Glyph.Out, "브라우저로 열기", () => { if (Sites.IsOurs(Pane.Address)) WebPane.Shell(Pane.Address); }, true);
             Controls.Add(Pane);
             Controls.Add(bar);
         }

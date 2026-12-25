@@ -58,7 +58,7 @@ namespace FreetifulDesk
             var ok = false;
             try
             {
-                using (var stop = new CancellationTokenSource(20000)) using (var a = await Http.GetAsync(Site.Url("/download/version.json"), stop.Token))
+                using (var stop = new CancellationTokenSource(20000)) using (var a = await Http.GetAsync(Sites.Url("/download/version.json"), stop.Token))
                 {
                     if (a.StatusCode == System.Net.HttpStatusCode.OK)
                     {
@@ -82,7 +82,7 @@ namespace FreetifulDesk
             long size;
             try { size = Convert.ToInt64(m["size"]); } catch (Exception) { return null; }
             if (size <= 0 || size > 60000000) return null;
-            if (!Uri.TryCreate(Site.Base, path, out var u) || !Site.IsOurs(u) || !u.AbsolutePath.StartsWith("/download/", StringComparison.Ordinal) || !u.AbsolutePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return null;
+            if (!Uri.TryCreate(Sites.Base, path, out var u) || !Sites.IsOurs(u) || !u.AbsolutePath.StartsWith("/download/", StringComparison.Ordinal) || !u.AbsolutePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return null;
             return new Found { Version = v, Sha256 = sha, Url = u, Size = size, Notes = Bridge.Clean(root.Str("notes"), 200) };
         }
 

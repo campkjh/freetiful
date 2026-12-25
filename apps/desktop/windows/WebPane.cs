@@ -120,7 +120,7 @@ namespace FreetifulDesk
 
             w.WebMessageReceived += OnMessage;
             w.NavigationStarting += OnNavigate;
-            w.FrameNavigationStarting += (o, e) => { if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && u.Scheme == "http" && !Site.IsOurs(u)) e.Cancel = true; };
+            w.FrameNavigationStarting += (o, e) => { if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && u.Scheme == "http" && !Sites.IsOurs(u)) e.Cancel = true; };
             w.ContentLoading += (o, e) => { Ready = false; _doc = e.NavigationId; };
             w.NavigationCompleted += OnLoaded;
             w.SourceChanged += (o, e) => { Address = Uri.TryCreate(w.Source, UriKind.Absolute, out var u) ? u : null; KeepInside(); };
@@ -128,7 +128,7 @@ namespace FreetifulDesk
             w.PermissionRequested += (o, e) =>
             {
                 // 알림은 프로그램이 직접 띄운다 · 마이크·카메라·위치는 안 쓴다 · 붙여넣기만 우리 화면에 허용
-                e.State = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead && Site.IsOurs(e.Uri) ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+                e.State = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead && Sites.IsOurs(e.Uri) ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
                 e.Handled = true;
             };
             w.DownloadStarting += OnDownload;
@@ -158,7 +158,7 @@ namespace FreetifulDesk
 
         public void Send(string type, string key = null, object value = null, string key2 = null, object value2 = null)
         {
-            if (IsDisposed || !Ready || Web.CoreWebView2 == null || !Site.IsOurs(Web.CoreWebView2.Source)) return;
+            if (IsDisposed || !Ready || Web.CoreWebView2 == null || !Sites.IsOurs(Web.CoreWebView2.Source)) return;
             var d = new Dictionary<string, object> { ["type"] = type };
             if (key != null) d[key] = value;
             if (key2 != null && value2 != null) d[key2] = value2;
@@ -168,7 +168,7 @@ namespace FreetifulDesk
 
         void OnMessage(object s, CoreWebView2WebMessageReceivedEventArgs e)
         {
-            if (!Site.IsOurs(e.Source)) return;
+            if (!Sites.IsOurs(e.Source)) return;
             var d = Bridge.Parse(e.WebMessageAsJson);
             var type = d?.Str("type");
             if (type == null) return;
@@ -193,7 +193,7 @@ namespace FreetifulDesk
             _loading = true;
             if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var u)) { e.Cancel = true; return; }
             if (u.Scheme == "about") return;
-            if (Site.IsOurs(u))
+            if (Sites.IsOurs(u))
             {
                 if (Allowed(u.AbsolutePath)) return;
                 e.Cancel = true;
@@ -201,14 +201,14 @@ namespace FreetifulDesk
                 if (e.IsUserInitiated && !e.IsRedirected) OpenNew(u); else GoHome();
                 return;
             }
-            if (Role == PaneRole.Talk && Site.IsLogin(u)) return;
+            if (Role == PaneRole.Talk && Sites.IsLogin(u)) return;
             e.Cancel = true;
             _loading = false;
             if (e.IsUserInitiated && !e.IsRedirected) Outside(u);
         }
 
         /// <summary>새로 읽지 않고 주소만 바뀌는 이동(화면 안 이동)도 본다</summary>
-        void KeepInside() { if (Address != null && Site.IsOurs(Address) && !Allowed(Address.AbsolutePath)) GoHome(); }
+        void KeepInside() { if (Address != null && Sites.IsOurs(Address) && !Allowed(Address.AbsolutePath)) GoHome(); }
 
         void GoHome()
         {
@@ -233,7 +233,7 @@ namespace FreetifulDesk
                 return;
             }
             // 서버가 잠깐 아플 때 하얀 오류 글 대신 안내 + 다시 열기
-            if (!Free && e.HttpStatusCode >= 400 && Site.IsOurs(Address)) { Fail("화면을 불러오지 못했어요", "잠시 뒤 다시 열어 볼게요."); return; }
+            if (!Free && e.HttpStatusCode >= 400 && Sites.IsOurs(Address)) { Fail("화면을 불러오지 못했어요", "잠시 뒤 다시 열어 볼게요."); return; }
             Recovered();
         }
 
@@ -272,14 +272,14 @@ namespace FreetifulDesk
             _crashed.Add(now);
             Ready = false;
             if (_crashed.Count > 3) { Fail("화면이 멈췄어요", "잠시 뒤 다시 열어 볼게요."); return; }
-            BeginInvoke(new Action(() => Visit(Address != null && Site.IsOurs(Address) ? Address : _last)));
+            BeginInvoke(new Action(() => Visit(Address != null && Sites.IsOurs(Address) ? Address : _last)));
         }
 
         // ── 새 창 · 바깥 ──
 
         /// <summary>새 창으로 열리는 주소 — 우리 사이트는 프로그램 안 새 창, 나머지는 기본 브라우저</summary>
-        public void OpenNew(Uri u) { if (Site.IsOurs(u)) Wants?.Invoke(this, u); else Outside(u); }
-        static void Outside(Uri u) { if (Site.IsWeb(u) || u.Scheme == "mailto" || u.Scheme == "tel") Shell(u); }
+        public void OpenNew(Uri u) { if (Sites.IsOurs(u)) Wants?.Invoke(this, u); else Outside(u); }
+        static void Outside(Uri u) { if (Sites.IsWeb(u) || u.Scheme == "mailto" || u.Scheme == "tel") Shell(u); }
         public static void Shell(Uri u)
         {
             try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); } catch (Exception e) { Debugging.Log("브라우저를 못 엶 " + e.Message); }
@@ -290,7 +290,7 @@ namespace FreetifulDesk
         void OnDownload(object s, CoreWebView2DownloadStartingEventArgs e)
         {
             var u = Uri.TryCreate(e.DownloadOperation.Uri, UriKind.Absolute, out var x) ? x : null;
-            if (u == null || u.Scheme != "https" && u.Scheme != "blob" && u.Scheme != "data" && !Site.IsOurs(u)) { e.Cancel = true; return; }
+            if (u == null || u.Scheme != "https" && u.Scheme != "blob" && u.Scheme != "data" && !Sites.IsOurs(u)) { e.Cancel = true; return; }
             var path = Files.Unique(Path.Combine(Files.Downloads, Files.SafeName(Path.GetFileName(e.ResultFilePath))));
             e.ResultFilePath = path;
             e.Handled = true; // 브라우저 받기 판 대신 우리 줄
