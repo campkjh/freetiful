@@ -377,7 +377,7 @@ struct MySecretScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(ft: 0xFFF4F4), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            FTField("내 인스타그램 아이디", "@instagram_id", text: $text, keyboard: .emailAddress, error: !text.isEmpty && !valid ? "영문 · 숫자 · 마침표(.) · 밑줄(_)로 된 아이디를 적어 주세요" : nil, limit: 80)
+            FTField("내 인스타그램 아이디", "@instagram_id", text: $text, keyboard: .asciiCapable, error: !text.isEmpty && !valid ? "영문 · 숫자 · 마침표(.) · 밑줄(_)로 된 아이디를 적어 주세요" : nil, limit: 80)
             MyCheck(on: $agreed) { Text("응모 확인과 당첨 안내를 위해 인스타그램 아이디를 모으고, 이벤트가 끝나면 지우는 데 동의해요(필수)").ft(14, .regular, .ftInk3, lh: 1.4) }
             FTButton("응모하기", loading: busy, enabled: valid && agreed) { Task { await submit() } }
         }
