@@ -17,7 +17,7 @@ final class ChatOffice {
     static var content: ((_ section: Section, _ query: [String: String]) -> AnyView)?
 
     private(set) var me: J = .null
-    private(set) var unread = 0
+    var unread = 0
     var section: Section = .chat
     private(set) var query: [String: String] = [:]
     @ObservationIgnored private var userId = ""
