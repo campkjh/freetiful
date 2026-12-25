@@ -220,7 +220,7 @@ private struct BizCeoStat: View {
         let size: CGFloat = wide ? 64 : 56
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                BizCount(target: 1000, size: size, tracking: -0.04 * size)
+                BizSubCount(target: 1000, size: size, tracking: -0.04 * size)
                 Text(BizCeoCopy.statSuffix.now).font(.ft(wide ? 28 : 24, .bold)).tracking(-0.5).foregroundStyle(Color.ftInk)
             }
             .frame(height: size)

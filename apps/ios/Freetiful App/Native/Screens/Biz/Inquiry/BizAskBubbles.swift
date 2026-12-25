@@ -5,12 +5,12 @@ struct BizAskBubbleShape: Shape {
     let mine: Bool, tail: Bool
     func path(in r: CGRect) -> Path {
         let round = min(20, r.height / 2), sharp: CGFloat = tail ? 8 : round
-        var p = UnevenRoundedRectangle(topLeadingRadius: round, bottomLeadingRadius: mine ? round : sharp, bottomTrailingRadius: mine ? sharp : round, topTrailingRadius: round, style: .continuous).path(in: r)
+        let p = UnevenRoundedRectangle(topLeadingRadius: round, bottomLeadingRadius: mine ? round : sharp, bottomTrailingRadius: mine ? sharp : round, topTrailingRadius: round, style: .continuous).path(in: r)
         guard tail else { return p }
         // 꼬리 좌표 (6,14) 가 말풍선 아래 모서리
         let place = mine ? CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: r.maxX + 6, ty: r.maxY - 14) : CGAffineTransform(translationX: r.minX - 6, y: r.maxY - 14)
-        p.addPath(Self.tailPath, transform: place)
-        return p
+        // 뒤집은 꼬리는 도는 방향이 반대라 그냥 더하면 겹친 자리가 비어 보인다 — 한 도형으로 합친다
+        return p.union(Self.tailPath.applying(place))
     }
     private static let tailPath = Path { p in
         p.move(to: CGPoint(x: 1.184, y: 17.338))

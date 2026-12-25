@@ -133,7 +133,7 @@ extension View {
 }
 
 /// 0 → 목표값 세어 올리기(1.4초 감속) — 보이면 한 번
-struct BizCount: View {
+struct BizSubCount: View {
     let target: Int
     var suffix = ""
     let size: CGFloat

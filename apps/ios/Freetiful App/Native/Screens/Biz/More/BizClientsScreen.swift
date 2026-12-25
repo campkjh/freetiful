@@ -45,7 +45,7 @@ struct BizClientsScreen: View {
                 ForEach(all, id: \.offset) { _, s in
                     VStack(alignment: .leading, spacing: wide ? 10 : 6) {
                         Text(s.label.now).ft(wide ? 16 : 15, .semibold, .ftHint, lh: 1.5)
-                        BizCount(target: s.value, suffix: s.suffix.now, size: wide ? 48 : 38, tracking: wide ? -2 : -1.2)
+                        BizSubCount(target: s.value, suffix: s.suffix.now, size: wide ? 48 : 38, tracking: wide ? -2 : -1.2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, wide ? 28 : 24).padding(.vertical, wide ? 34 : 28)
@@ -59,7 +59,7 @@ struct BizClientsScreen: View {
                     HStack(spacing: 12) {
                         Text(s.label.now).ft(15, .semibold, .ftSub, lh: 1.5)
                         Spacer(minLength: 0)
-                        BizCount(target: s.value, suffix: s.suffix.now, size: 26)
+                        BizSubCount(target: s.value, suffix: s.suffix.now, size: 26)
                     }
                     .padding(.vertical, 16)
                     .overlay(alignment: .top) { if i > 0 { Color(ft: 0xEEF0F3).frame(height: 1) } }
