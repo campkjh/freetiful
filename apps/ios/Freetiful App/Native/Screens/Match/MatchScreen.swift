@@ -85,7 +85,7 @@ struct MatchScreen: View {
     }
 
     private func cancelSheet(_ card: MatchCard) -> some View {
-        FTSheet("\(card.name) 사회자에게 보낸\n요청을 취소할까요?", desc: "취소하면 사회자의 새 요청 목록에서 빠져요.") {
+        FTSheet("\(card.name) 사회자에게 보낸\n요청을 취소할까요?", desc: "취소하면 사회자의 새 요청 목록에서 빠져요.", footer: {
             HStack(spacing: FT.buttonGap) {
                 FTButton("닫기", .secondary) { canceling = nil }
                 FTButton("요청 취소") {
@@ -93,7 +93,7 @@ struct MatchScreen: View {
                     Task { await store.cancel(card) }
                 }
             }
-        }
+        })
     }
 }
 
