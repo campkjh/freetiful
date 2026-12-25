@@ -32,6 +32,23 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+type TokenPair = { accessToken: string; refreshToken: string };
+
+/** 네이티브 iOS 앱 안(웹으로 남은 화면) — 갱신 토큰은 한 번 쓰면 버려지므로 갱신은 앱 한 곳에서만 한다. 없으면 null */
+function nativeRefresh(used: string): Promise<TokenPair> | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as unknown as { __ftNative?: { refresh?: (used: string) => Promise<TokenPair> } }).__ftNative;
+  return bridge?.refresh ? bridge.refresh(used) : null;
+}
+
+if (typeof window !== 'undefined') {
+  // 앱이 먼저 갱신했을 때 — 열려 있는 웹 화면의 토큰도 같이 바꾼다
+  window.addEventListener('freetiful:native-tokens', (e) => {
+    const t = (e as CustomEvent<Partial<TokenPair>>).detail;
+    if (t?.accessToken && t.refreshToken && useAuthStore.getState().accessToken) useAuthStore.getState().setTokens(t.accessToken, t.refreshToken);
+  });
+}
+
 // PC 프로그램·/desk(창이 여럿)만 — 다른 창의 로그인·로그아웃·토큰 갱신을 따라간다. 보통 웹·앱은 아무 일도 안 한다
 installDeskSession();
 
@@ -84,8 +101,9 @@ apiClient.interceptors.response.use(
         return Promise.reject(error);
       }
       // Bypass apiClient to avoid recursive 401 loops
-      const res = await axios.post(`/api/v1/auth/refresh`, { refreshToken: store.refreshToken });
-      const { accessToken, refreshToken: newRefreshToken } = res.data.tokens;
+      const used = String(original.headers?.Authorization || '').replace(/^Bearer /, '');
+      const { accessToken, refreshToken: newRefreshToken }: TokenPair =
+        (await nativeRefresh(used)) ?? (await axios.post(`/api/v1/auth/refresh`, { refreshToken: store.refreshToken })).data.tokens;
       store.setTokens(accessToken, newRefreshToken || store.refreshToken!);
       failedQueue.forEach((q) => q.resolve(accessToken));
       original.headers.Authorization = `Bearer ${accessToken}`;

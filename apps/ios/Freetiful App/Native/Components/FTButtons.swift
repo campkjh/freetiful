@@ -1,0 +1,286 @@
+import SwiftUI
+
+// MARK: - 누름
+
+/// 카드 · 단추 공통 누름 — 살짝 작아졌다 돌아온다
+struct FTPress: ButtonStyle {
+    var scale: CGFloat = 0.97
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(.spring(response: 0.26, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+/// 목록 줄 누름 — 바탕이 옅게 깔린다(웹 active:bg-[#F9FAFB])
+struct FTRowPress: ButtonStyle {
+    var color: Color = .ftFillSoft
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .background(configuration.isPressed ? color : .clear)
+            .animation(.easeOut(duration: configuration.isPressed ? 0.05 : 0.25), value: configuration.isPressed)
+    }
+}
+
+// MARK: - 하단 버튼(높이 48 · 모서리 14 · 17/600 · 주 #3182F6 · 보조 #E8F3FF + #2272EB — 사장 지정)
+
+struct FTButton: View {
+    enum Kind { case primary, secondary }
+    let title: String
+    var kind: Kind
+    var loading: Bool
+    var enabled: Bool
+    let action: () -> Void
+
+    init(_ title: String, _ kind: Kind = .primary, loading: Bool = false, enabled: Bool = true, action: @escaping () -> Void) {
+        self.title = title; self.kind = kind; self.loading = loading; self.enabled = enabled; self.action = action
+    }
+
+    var body: some View {
+        Button {
+            FTHaptic.tap()
+            action()
+        } label: {
+            ZStack {
+                Text(title)
+                    .ft(17, .semibold, kind == .primary ? .white : .ftBlueDeep, ls: -0.2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .opacity(loading ? 0 : 1)
+                if loading { ProgressView().tint(kind == .primary ? .white : .ftBlueDeep) }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: FT.buttonHeight)
+            .padding(.horizontal, 12)
+        }
+        .buttonStyle(Style(kind: kind))
+        .disabled(!enabled || loading)
+        .opacity(enabled ? 1 : 0.5)
+        .animation(.easeOut(duration: 0.18), value: loading)
+        .animation(.easeOut(duration: 0.18), value: enabled)
+    }
+
+    private struct Style: ButtonStyle {
+        let kind: Kind
+        func makeBody(configuration: Configuration) -> some View {
+            let down = configuration.isPressed
+            configuration.label
+                .background(kind == .primary ? (down ? Color.ftBlueDeep : .ftBlue) : (down ? Color(ft: 0xD6E9FF) : .ftBlueSoft),
+                            in: RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous))
+                .scaleEffect(down ? 0.975 : 1)
+                .animation(.spring(response: 0.24, dampingFraction: 0.75), value: down)
+        }
+    }
+}
+
+/// 작은 알약 단추(카드 안 '문의' · '더보기' 등)
+struct FTPill: View {
+    let title: String
+    var icon: String?
+    var fg: Color = .ftBlueDeep
+    var bg: Color = .ftBlueSoft
+    var height: CGFloat = 32
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let icon { FTIcon(icon, height * 0.5, fg) }
+                Text(title).ft(height >= 36 ? 15 : 13.5, .semibold, fg)
+            }
+            .padding(.horizontal, height * 0.42)
+            .frame(height: height)
+            .background(bg, in: Capsule())
+        }
+        .buttonStyle(FTPress(scale: 0.95))
+    }
+}
+
+extension View {
+    /// 화면 아래 고정 버튼 줄 — 목록이 그 뒤로 옅게 사라진다
+    ///   .ftBottomBar { FTButton("저장") { … } }
+    func ftBottomBar<Bar: View>(@ViewBuilder _ bar: @escaping () -> Bar) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            bar()
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, FT.gutter)
+                .padding(.top, 14)
+                .padding(.bottom, 10)
+                .background(alignment: .top) {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                        Color.white
+                    }
+                    .ignoresSafeArea(edges: [.bottom, .horizontal])   // 듀오 기둥 밑까지
+                }
+        }
+    }
+
+    /// 유리(iOS 26 리퀴드 글래스 · 그 전은 흐림)
+    @ViewBuilder
+    func ftGlass<S: InsettableShape>(_ shape: S, tint: Color = .white.opacity(0.5), interactive: Bool = false) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(interactive ? .regular.tint(tint).interactive() : .regular.tint(tint), in: shape)
+        } else {
+            background(shape.fill(.ultraThinMaterial).overlay(shape.fill(tint)).overlay(shape.strokeBorder(Color.black.opacity(0.06), lineWidth: 0.5)))
+        }
+    }
+
+    /// 넓은 화면(듀오 펼침)에서 글이 너무 길게 늘어지지 않게 가운데로 모은다
+    func ftReadable(_ width: CGFloat = 640) -> some View { frame(maxWidth: width).frame(maxWidth: .infinity) }
+
+    /// 키보드 내리기
+    func ftHideKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+}
+
+// MARK: - 칩 · 탭
+
+/// 고르는 알약 칩 — 고름 연파랑(웹 .ft-chip) · dark 면 검정(웹 .ft-seg-chip)
+struct FTChip: View {
+    let title: String
+    var on = false
+    var dark = false
+    var icon: String?
+    var badge: Int = 0
+    var height: CGFloat = 36
+    let action: () -> Void
+
+    private var fg: Color { on ? (dark ? .white : .ftBlue) : .ftInk3 }
+    private var bg: Color { on ? (dark ? .ftInk : .ftBlueSoft) : .ftFill }
+
+    var body: some View {
+        Button {
+            FTHaptic.select()
+            action()
+        } label: {
+            HStack(spacing: 5) {
+                if let icon { FTIcon(icon, 16, fg) }
+                Text(title).ft(15, on && dark ? .bold : .semibold, fg).lineLimit(1)
+                if badge > 0 {
+                    Text(badge > 99 ? "99+" : "\(badge)").ft(12.5, .bold, .white, ls: 0)
+                        .padding(.horizontal, 5.5).frame(minWidth: 21, minHeight: 21)
+                        .background(Color(ft: 0xF0573B), in: Capsule())
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: height)
+            .background(bg, in: Capsule())
+            .animation(.easeOut(duration: 0.18), value: on)
+        }
+        .buttonStyle(FTPress(scale: 0.96))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// 가로로 미는 칩 줄 — 고른 칩이 가운데로 온다
+struct FTChipRow<ID: Hashable>: View {
+    let items: [(id: ID, title: String)]
+    @Binding var selection: ID
+    var dark = false
+    var inset: CGFloat = FT.gutter
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(items, id: \.id) { item in
+                        FTChip(title: item.title, on: item.id == selection, dark: dark) {
+                            withAnimation(.ftSnappy) { selection = item.id }
+                        }
+                        .id(item.id)
+                    }
+                }
+                .padding(.horizontal, inset)
+            }
+            .onChange(of: selection) { _, next in withAnimation(.ftOut(0.4)) { proxy.scrollTo(next, anchor: .center) } }
+        }
+    }
+}
+
+/// 밑줄 탭 — 고른 칸 밑 검은 줄이 미끄러진다
+struct FTTabBar<ID: Hashable>: View {
+    let items: [(id: ID, title: String)]
+    @Binding var selection: ID
+    var counts: [ID: Int] = [:]
+    /// 칸을 똑같이 나눌지(적을 때) · 글자만큼만(많을 때 가로로 민다)
+    var fill = true
+    @Namespace private var line
+
+    var body: some View {
+        Group {
+            if fill { row } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) { row.padding(.horizontal, FT.gutter) }
+                        .onChange(of: selection) { _, next in withAnimation(.ftOut(0.4)) { proxy.scrollTo(next, anchor: .center) } }
+                }
+            }
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.ftFill).frame(height: 1) }
+        .background(Color.white)
+    }
+
+    private var row: some View {
+        HStack(spacing: fill ? 0 : 20) {
+            ForEach(items, id: \.id) { item in
+                let on = item.id == selection
+                Button {
+                    guard !on else { return }
+                    FTHaptic.select()
+                    withAnimation(.ftSnappy) { selection = item.id }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(item.title).ft(16, on ? .bold : .medium, on ? .ftInk : .ftHint)
+                        if let n = counts[item.id], n > 0 { Text("\(n)").ft(14, .semibold, on ? .ftBlue : .ftMute, ls: 0) }
+                    }
+                    .frame(maxWidth: fill ? .infinity : nil)
+                    .frame(height: 46)
+                    .overlay(alignment: .bottom) {
+                        if on { Capsule().fill(Color.ftInk).frame(height: 2).matchedGeometryEffect(id: "line", in: line) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .id(item.id)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// 켜고 끄는 단추 줄
+struct FTToggle: View {
+    @Binding var isOn: Bool
+    var body: some View { Toggle("", isOn: $isOn).labelsHidden().tint(.ftBlue) }
+}
+
+/// 섹션 제목(웹 .section-title 18/600 + .section-subtitle 14) + 오른쪽 '전체보기'
+struct FTSectionHeader: View {
+    let title: String
+    var subtitle: String?
+    var more: (() -> Void)?
+
+    init(_ title: String, _ subtitle: String? = nil, more: (() -> Void)? = nil) { self.title = title; self.subtitle = subtitle; self.more = more }
+
+    var body: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).ft(18, .semibold, .ftInk, ls: -0.45)
+                if let subtitle { Text(subtitle).ft(14, .regular, .ftHint) }
+            }
+            Spacer(minLength: 8)
+            if let more {
+                Button(action: more) {
+                    HStack(spacing: 1) {
+                        Text("전체보기").ft(14, .medium, .ftSub)
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.ftHint)
+                    }
+                    .padding(.vertical, 6).contentShape(Rectangle())
+                }
+                .buttonStyle(FTPress())
+            }
+        }
+    }
+}
