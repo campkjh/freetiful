@@ -95,7 +95,7 @@ struct BizCeoPin<Stage: View>: View {
         Color.clear.frame(height: box.h + travel)
             .overlay(alignment: .top) {
                 stage()
-                    .frame(maxWidth: .infinity).frame(height: box.h).clipped()
+                    .frame(maxWidth: .infinity).frame(height: box.h).clipShape(BizCeoSlit())
                     .visualEffect { view, g in view.offset(y: min(max(0, -g.frame(in: .scrollView(axis: .vertical)).minY), travel)) }
             }
             .onGeometryChange(for: CGFloat.self) { -$0.frame(in: .scrollView(axis: .vertical)).minY } action: { y in
@@ -103,6 +103,11 @@ struct BizCeoPin<Stage: View>: View {
                 play.set(CX.clamp(y / travel))
             }
     }
+}
+
+/// 위아래만 자른다 — 바탕은 듀오 기둥 밑까지 이어진다
+struct BizCeoSlit: Shape {
+    func path(in r: CGRect) -> Path { Path(r.insetBy(dx: -160, dy: 0)) }
 }
 
 // MARK: - 진행률 → 모양

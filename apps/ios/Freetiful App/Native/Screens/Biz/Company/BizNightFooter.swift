@@ -55,8 +55,8 @@ struct BizNightFooter: View {
             .padding(.top, wide ? -36 : -156)
         }
         .frame(width: box.w)
-        .background { BizNightSky(melt: wide ? 170 : 140) }
-        .clipped()
+        .background { BizNightSky(melt: wide ? 170 : 140).ftUnderRail() }
+        .clipShape(BizCeoSlit())
         // 끝에서 더 당겨도 흰 바탕이 드러나지 않게
         .background(alignment: .bottom) { BizNightSky.floor.frame(height: 700).offset(y: 700) }
     }

@@ -72,8 +72,8 @@ struct BizCeoLeaders: View {
         let line = BizCeoLine(n: people.count, w: box.w, cw: cw, gap: gap, lead: lead, x0: x0, near: wide ? 18 : 0, side: box.side, wide: wide)
         return BizCeoPin(play: play, travel: line.travel) {
             ZStack(alignment: .topLeading) {
-                BizSilk(active: awake && near)
-                seams(line.travel)
+                BizSilk(active: awake && near).ftUnderRail()
+                seams(line.travel).ftUnderRail()
                 if wide {
                     row(line).frame(height: seen)
                     VStack(alignment: .leading, spacing: 44) { title; nav(line) }
@@ -102,7 +102,7 @@ struct BizCeoLeaders: View {
             .padding(.leading, line.lead)
             .modifier(BizCeoRun(play: play, travel: line.travel))
             .frame(width: box.w, height: line.cw / 0.7, alignment: .leading)
-            .mask { fade(line).padding(.vertical, -70) }
+            .mask { fade(line).padding(.vertical, -70).ftUnderRail() }
             .contentShape(Rectangle())
             .gesture(BizCeoSwipe { phase in
                 switch phase {
@@ -145,7 +145,7 @@ struct BizCeoLeaders: View {
             nav(nil).padding(.horizontal, pad).padding(.top, 30)
         }
         .padding(.top, 96).padding(.bottom, 88)
-        .background { ZStack { BizSilk(active: awake && near); seams(0) } }
+        .background { ZStack { BizSilk(active: awake && near); seams(0) }.ftUnderRail() }
         .onChange(of: spot) { cur = spot ?? 0 }
         .onScrollVisibilityChange(threshold: 0.15) { if $0 { arrived = true } }
         .onScrollVisibilityChange(threshold: 0.001) { near = $0 }

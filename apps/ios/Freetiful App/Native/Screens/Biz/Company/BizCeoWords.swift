@@ -67,8 +67,8 @@ struct BizCeoWordPen: TextRenderer {
     var t: CGFloat
     let look: (_ t: CGFloat, _ i: Int) -> BizCeoLook
     var animatableData: CGFloat { get { t } set { t = newValue } }
-    /// 흐림 · 떠오름이 글 상자 밖에서 잘리지 않게
-    var displayPadding: EdgeInsets { EdgeInsets(top: 28, leading: 18, bottom: 40, trailing: 18) }
+    /// 흐림 · 떠오름이 글 상자 밖에서 잘리지 않게. 옆으로 늘리면 줄바꿈 폭까지 넓어져 잰 글과 어긋난다 — 위아래만
+    var displayPadding: EdgeInsets { EdgeInsets(top: 28, leading: 0, bottom: 40, trailing: 0) }
 
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
         for line in layout {

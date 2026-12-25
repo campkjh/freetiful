@@ -17,5 +17,6 @@ enum BizRoutes {
         FTRoutes.register("/biz/history", full: true) { _ in BizHistoryScreen() }
         FTRoutes.register("/biz/clients", full: true) { _ in BizClientsScreen() }
         FTRoutes.register("/biz/complete", full: true) { _ in BizCompleteScreen() }
+        FTRoutes.register("/careers", full: true) { _ in CareersScreen() }
     }
 }

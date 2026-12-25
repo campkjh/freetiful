@@ -14,7 +14,7 @@ struct BizCeoClosing: View {
         let size: CGFloat = box.wide ? 52 : box.roomy ? 44 : 30, lit = on || still
         VStack(spacing: 0) {
             LinearGradient(stops: [.init(color: .white, location: 0), .init(color: Color(ft: 0xF6ECEA), location: 0.18), .init(color: Color(ft: 0xB0A0AC), location: 0.4), .init(color: Color(ft: 0x344868), location: 0.66), .init(color: Self.navy, location: 1)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 220)
+                .ftUnderRail().frame(height: 220)
             VStack(alignment: .leading, spacing: 0) {
                 BizCeoBalance {
                     BizCeoSplit.text(words).ft(size, .bold, .white, lh: box.wide ? 1.3 : box.roomy ? 1.34 : 1.38, ls: -0.03 * size)
@@ -60,10 +60,10 @@ struct BizCeoClosing: View {
             .padding(.top, box.wide ? 90 : 40).padding(.bottom, box.wide ? 200 : 140)
             .frame(maxWidth: .infinity)
             .background {
-                FTImage(BizCeoCopy.closingPhoto, side: 760, placeholder: .clear).opacity(0.5)
-                LinearGradient(stops: [.init(color: Self.navy, location: 0), .init(color: Self.navy.opacity(0.35), location: 0.4), .init(color: Self.navy.opacity(0.55), location: 0.75), .init(color: Self.navy, location: 1)], startPoint: .top, endPoint: .bottom)
+                FTImage(BizCeoCopy.closingPhoto, side: 760, placeholder: .clear).opacity(0.5).ftUnderRail()
+                LinearGradient(stops: [.init(color: Self.navy, location: 0), .init(color: Self.navy.opacity(0.35), location: 0.4), .init(color: Self.navy.opacity(0.55), location: 0.75), .init(color: Self.navy, location: 1)], startPoint: .top, endPoint: .bottom).ftUnderRail()
             }
-            .clipped()
+            .clipShape(BizCeoSlit())
             .background { BizCeoLit(follow: follow, on: $on) }
         }
         .background(Self.navy)
