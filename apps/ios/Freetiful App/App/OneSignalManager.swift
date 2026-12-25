@@ -130,14 +130,6 @@ class OneSignalManager: NSObject, OSNotificationClickListener, OSNotificationLif
 
 extension Notification.Name {
     static let didReceivePushId = Notification.Name("didReceivePushId")
-    /// 푸시 알림 클릭 시 앱 내부 웹뷰가 해당 경로로 이동하도록 요청
+    /// 푸시 · 링크를 눌렀을 때 그 화면으로 가 달라는 부탁
     static let pushDeepLinkRequested = Notification.Name("pushDeepLinkRequested")
-    /// 네이티브 로그인 시트에서 "나중에 하기" / OAuth 취소 시 게시 — ViewController가 웹뷰를 /main으로 이동
-    static let goHomeRequested = Notification.Name("goHomeRequested")
-    /// 네이티브 소셜 로그인 성공 시 게시 — ViewController가 JWT를 localStorage에 주입 + /main 이동
-    /// userInfo: ["accessToken": String, "refreshToken": String, "userJSON": String]
-    static let loginCompleted = Notification.Name("loginCompleted")
-    /// 네이티브 로그인 시트에서 웹 화면으로 넘길 때(이메일 로그인 = /email/login) — ViewController 가 시트를 닫고 그 경로로 이동
-    /// userInfo: ["path": String]
-    static let openWebPathRequested = Notification.Name("openWebPathRequested")
 }

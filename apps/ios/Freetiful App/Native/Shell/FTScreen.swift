@@ -39,9 +39,9 @@ struct FTBarItem: Identifiable, Equatable {
     @MainActor var image: UIImage? {
         switch look {
         case .icon(let name):
-            if name == "ic-HeaderBell" { return RailActionCluster.icon(.bell, dot: dot) }
-            if name == "ic-HeaderSearch" { return RailActionCluster.icon(.search, dot: false) }
-            if name == "lu-Share2" { return RailActionCluster.icon(.share, dot: false) }
+            if name == "ic-HeaderBell" { return RailIcon.draw(.bell, dot: dot) }
+            if name == "ic-HeaderSearch" { return RailIcon.draw(.search, dot: false) }
+            if name == "lu-Share2" { return RailIcon.draw(.share, dot: false) }
             return FTGlyph.image(name, 24, tint: strong ? .ftBlue : .ftInk, dot: dot)
         case .symbol(let name):
             return UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))?
