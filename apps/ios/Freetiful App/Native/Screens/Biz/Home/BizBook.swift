@@ -49,7 +49,7 @@ private struct BizBookCards: View {
                 .background(LinearGradient(colors: [Color(ft: 0xF5F6F7), Color(ft: 0xECEEF0)], startPoint: .top, endPoint: .bottom))
                 .clipShape(.rect(cornerRadius: 32, style: .continuous)).accessibilityHidden(true)
                 Text(BZ.keep(step.title.map(\.now).joined(separator: " "))).ft(18, .bold, Color(ft: 0x333840), lh: 1.48, ls: -0.36).padding(.top, 24)
-                Text(step.desc.now).ft(14, .regular, Color(ft: 0x727780), lh: 1.6, ls: -0.28).padding(.top, 4)
+                Text(BZ.keep(step.desc.now)).ft(14, .regular, Color(ft: 0x727780), lh: 1.6, ls: -0.28).padding(.top, 4)
             }
             .bizRise(on, y: 80, .bizLift())
         }
@@ -176,7 +176,7 @@ private struct BizBookWide: View {
         let s = BizCopy.Book.steps[i], size = max(18, 24 * k), small = max(14, 16 * k)
         return VStack(alignment: .leading, spacing: 3.4) {
             VStack(alignment: .leading, spacing: 0) { ForEach(Array(s.title.enumerated()), id: \.offset) { Text($1.now).ft(size, .bold, Color(ft: 0x1A1F29, 0.89), lh: 1.4, ls: -0.02 * size) } }
-            Text(s.desc.now).ft(small, .regular, Color(ft: 0x727780), lh: 1.6, ls: -0.02 * small)
+            Text(BZ.keep(s.desc.now)).ft(small, .regular, Color(ft: 0x727780), lh: 1.6, ls: -0.02 * small)
         }
         .frame(width: 360 * k, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
