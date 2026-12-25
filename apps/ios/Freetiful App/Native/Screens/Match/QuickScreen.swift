@@ -3,12 +3,12 @@ import SwiftUI
 /// 퀵매칭 — 한 화면에 한 질문씩 답하면 맞는 사회자를 찾아 신청까지(웹 /quick-match). 로그인 없이도 된다.
 /// 펼친 듀오에서는 왼쪽에 그림, 오른쪽에 질문이 선다
 struct QuickScreen: View {
-    @State private var flow = QuickFlow()
+    @State private var flow: QuickFlow
     @State private var sheet = false
     @Environment(\.ftNav) private var nav
     @Environment(\.accessibilityReduceMotion) private var still
 
-    init(_ c: FTRoutes.Context) {}
+    init(_ c: FTRoutes.Context) { _flow = State(initialValue: c.seed as? QuickFlow ?? QuickFlow()) }
 
     var body: some View {
         HStack(spacing: 0) {
