@@ -95,9 +95,9 @@ function HeadTabs({ tabs, pathname }: { tabs: { href: string; label: string }[];
 }
 
 const AI_TEXT: Record<string, { title: string; body: string }> = {
-  credits: { title: 'AI 크레딧이 다 떨어졌어요.', body: '자동답변 · 답장 추천 · 리뷰 요약 · 웨딩숲 AI 가 규칙으로만 돌고 있어요. 충전하면 다시 켜져요.' },
-  nokey: { title: 'AI 키가 없어요.', body: '자동답변 · 답장 추천 · 리뷰 요약 · 웨딩숲 AI 가 규칙으로만 돌고 있어요. 서버의 Gemini 키 설정을 확인해 주세요.' },
-  error: { title: 'AI 연결에 문제가 있어요.', body: '자동답변 · 답장 추천 · 리뷰 요약 · 웨딩숲 AI 가 규칙으로만 돌고 있어요. 서버의 Gemini 키 설정을 확인해 주세요.' },
+  credits: { title: 'AI 크레딧이 다 떨어졌어요.', body: '자동답변 · 답장 추천 · 리뷰 요약 · 웨딩숲 AI가 규칙으로만 돌고 있어요. 충전하면 다시 켜져요.' },
+  nokey: { title: 'AI 키가 없어요.', body: '자동답변 · 답장 추천 · 리뷰 요약 · 웨딩숲 AI가 규칙으로만 돌고 있어요. 서버의 Gemini 키 설정을 확인해 주세요.' },
+  error: { title: 'AI 연결에 문제가 있어요.', body: '자동답변 · 답장 추천 · 리뷰 요약 · 웨딩숲 AI가 규칙으로만 돌고 있어요. 서버의 Gemini 키 설정을 확인해 주세요.' },
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

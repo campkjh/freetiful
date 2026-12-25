@@ -12,7 +12,7 @@ import { IcCheck, IcCheckSm, IcChev, IcExcel, IcMinus, IcSearch, IcX } from './i
  *  바꾸는 즉시 오른쪽이 반응한다 — '적용' 단추를 두지 않는다.
  * ──────────────────────────────────────────────────────────── */
 
-export type Opt<T extends string> = { value: T; label: ReactNode; n?: ReactNode };
+export type Opt<T extends string> = { value: T; label: ReactNode; n?: ReactNode; /** 표 칸의 접히는 순서(보일 칸 목록만) */ p?: number };
 
 /** 묶음 */
 export function Ctl({ title, help, more, children }: { title?: ReactNode; help?: string; /** 제목 오른쪽 작은 글자 단추 */ more?: { label: string; onClick: () => void } | false | null; children: ReactNode }) {
@@ -98,7 +98,7 @@ export function CtlChecks<T extends string>({ values, options, onChange, label }
       {options.map((o) => {
         const on = values.includes(o.value);
         return (
-          <button key={o.value} type="button" role="checkbox" aria-checked={on} className="ad3-check" onClick={() => onChange(on ? values.filter((v) => v !== o.value) : [...values, o.value])}>
+          <button key={o.value} type="button" role="checkbox" aria-checked={on} className="ad3-check" data-p={o.p} onClick={() => onChange(on ? values.filter((v) => v !== o.value) : [...values, o.value])}>
             <span className={`ad3-cb ${on ? 'on' : ''}`} style={{ flex: 'none' }}><IcCheckSm size={13} /></span>
             <span>{o.label}</span>
             {o.n != null && <em>{o.n}</em>}

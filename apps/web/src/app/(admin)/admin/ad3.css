@@ -198,6 +198,9 @@ body:has(.ad3-shell) { background-color: #F9F9FA; }
 .ad3-checks { display: flex; flex-direction: column; margin-top: -3px; }
 .ad3-check { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 33px; padding: 0; border: 0; background: none; color: var(--a-text); font-family: inherit; font-size: 14px; font-weight: 500; text-align: left; animation: ad3In .46s var(--a-ease) both; animation-delay: calc(var(--g, 1) * 70ms + var(--i, 0) * 36ms); }
 .ad3-check:nth-child(1) { --i: 0; } .ad3-check:nth-child(2) { --i: 1; } .ad3-check:nth-child(3) { --i: 2; } .ad3-check:nth-child(4) { --i: 3; } .ad3-check:nth-child(5) { --i: 4; } .ad3-check:nth-child(6) { --i: 5; } .ad3-check:nth-child(7) { --i: 6; } .ad3-check:nth-child(n + 8) { --i: 7; }
+/* '보일 칸' — 지금 창 폭에서는 접혀 있는 칸(표의 p5 · p4)은 고를 것도 없으니 목록에서 뺀다(메뉴 242 + 조절 칸 278 + 여백 13 을 더한 값) */
+@media (max-width: 1633px) { .ad3-check[data-p='5'] { display: none; } }
+@media (max-width: 1413px) { .ad3-check[data-p='4'] { display: none; } }
 .ad3-check > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ad3-check > em { flex: none; color: var(--a-dis); font-size: 12.5px; font-style: normal; font-variant-numeric: tabular-nums; }
 .ad3-cb { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 18px; height: 18px; border: 1.5px solid #D5D5DC; border-radius: 5px; background: #fff; color: #fff; transition: background-color .16s ease, border-color .16s ease; }
@@ -450,11 +453,11 @@ a.ad3-stat:hover .ad3-stat-v { color: var(--a-blue); }
 .ad3-detail-back { display: none; margin-left: -12px; }
 .ad3-detail-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 32px; scrollbar-width: thin; scrollbar-color: rgba(43, 43, 51, .16) transparent; }
 .ad3-detail-in { animation: ad3In .4s var(--a-ease) both; }
-.ad3-detail-foot { flex: none; padding: 12px 20px calc(16px); border-top: 1px solid var(--a-line); background: #fff; }
-/* 상세 판·거르기 시트가 떠 있으면 떠다니는 브리핑 구슬을 비켜 준다 */
+.ad3-detail-foot { flex: none; padding: 12px 20px 16px; border-top: 1px solid var(--a-line); background: #fff; }
+/* 상세 판·거르기 시트가 떠 있거나 고치는 화면이면 떠다니는 브리핑 구슬을 치운다 */
 .ad3-ai { transition: opacity .25s ease; }
-body[data-ad3-detail] .ad3-ai { opacity: 0; pointer-events: none; }
-body[data-ad3-detail] .ad3-ai * { pointer-events: none !important; }
+body:is([data-ad3-detail], [data-ad3-edit]) .ad3-ai { opacity: 0; pointer-events: none; }
+body:is([data-ad3-detail], [data-ad3-edit]) .ad3-ai * { pointer-events: none !important; }
 @media (max-width: 699px) {
   .ad3-detail { position: fixed; inset: 0; z-index: 70; width: 100%; padding: var(--ft-sat, 0px) 0 var(--ft-sab, 0px); border-left: 0; box-shadow: none; }
   .ad3-detail-head { height: 54px; padding: 0 8px 0 12px; }

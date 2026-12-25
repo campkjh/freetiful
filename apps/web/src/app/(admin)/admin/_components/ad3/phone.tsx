@@ -21,6 +21,11 @@ export function EditSplit({ controls, stage, controlsLabel = '고치기', stageL
   const width = useWidth();
   const [side, setSide] = useState<'edit' | 'view'>('edit');
   const view = useRef<HTMLDivElement>(null);
+  // 고치는 동안은 하루 요약 구슬을 치운다(미리보기와 겹치지 않게)
+  useEffect(() => {
+    document.body.toggleAttribute('data-ad3-edit', true);
+    return () => document.body.removeAttribute('data-ad3-edit');
+  }, []);
   return (
     <div className="ad3-body ad3-edit" data-side={width === 'slim' ? side : undefined}>
       {width === 'slim' && (

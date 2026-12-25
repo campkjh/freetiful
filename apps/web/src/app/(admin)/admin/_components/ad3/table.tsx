@@ -211,7 +211,7 @@ export function useCols<T>(screen: string, cols: Col<T>[]) {
       <CtlChecks
         label="표에 보일 칸"
         values={pickable.map((c) => c.key).filter((k) => !off.includes(k))}
-        options={pickable.map((c) => ({ value: c.key, label: c.name || c.head || c.key }))}
+        options={pickable.map((c) => ({ value: c.key, label: c.name || c.head || c.key, p: c.p }))}
         onChange={put}
       />
     </Ctl>
