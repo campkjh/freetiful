@@ -126,10 +126,10 @@
 				};
 			};
 			buildConfigurationList = FCC27DFC2DB9FDCB00563728 /* Build configuration list for PBXProject "Freetiful App" */;
-			developmentRegion = en;
+			developmentRegion = ko;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
+				ko,
 				Base,
 			);
 			mainGroup = FCC27DF82DB9FDCB00563728;
