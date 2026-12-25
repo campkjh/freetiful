@@ -193,7 +193,7 @@ struct FTIcon: View {
     init(_ name: String, _ size: CGFloat = 24, _ color: Color = .ftInk) { self.name = name; self.size = size; self.color = color }
 
     var body: some View {
-        Image(name).resizable().scaledToFit().frame(width: size, height: size).foregroundStyle(color)
+        Image(decorative: name).resizable().scaledToFit().frame(width: size, height: size).foregroundStyle(color)
     }
 }
 
