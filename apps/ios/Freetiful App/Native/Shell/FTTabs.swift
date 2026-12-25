@@ -199,6 +199,10 @@ final class FTTabsController: UIViewController, LiquidGlassNavigationBarDelegate
         syncBar()
     }
 
+    private var waiting: [String: [String: String]] = [:]
+    /// 탭이 만들어지기 전에 온 물음표 값(/planner?tab=…) — 한 번 가져가면 지워진다
+    func takeQuery(_ id: String) -> [String: String]? { waiting.removeValue(forKey: id) }
+
     /// 이 주소가 탭 뿌리면 그 탭
     func tab(for path: String) -> FTTab? {
         let (clean, query) = FTRoutes.parse(path)
@@ -208,7 +212,10 @@ final class FTTabsController: UIViewController, LiquidGlassNavigationBarDelegate
             // 다른 회원 종류의 가운데 탭 주소로 온 링크(예: 고객이 /planner)
             return ["/inquiries", "/pro-dashboard/inquiries", "/planner"].contains(clean) && FTSession.shared.isLoggedIn ? items.first { $0.id == "match" } : nil
         }
-        if !query.isEmpty { NotificationCenter.default.post(name: .ftTabQuery, object: hit.id, userInfo: query) }
+        if !query.isEmpty {
+            if pages[hit.id] == nil { waiting[hit.id] = query }   // 아직 만들지 않은 탭 — 그 화면이 처음 뜰 때 takeQuery 로 가져간다
+            NotificationCenter.default.post(name: .ftTabQuery, object: hit.id, userInfo: query)
+        }
         return hit
     }
 
