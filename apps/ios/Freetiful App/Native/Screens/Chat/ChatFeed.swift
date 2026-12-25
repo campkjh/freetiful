@@ -138,7 +138,8 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
         let origin = self.origin(old, next, follow: follow)
         let changed = head + tail < old.count || head + tail < next.count
         // 키만 달라졌으면(공감이 붙거나 사진 크기를 알게 됐을 때) 부드럽게 밀린다
-        let soft = !changed && !wasEmpty && window != nil && !UIAccessibility.isReduceMotionEnabled && zip(old, next).contains { $0.height != $1.height }
+        var soft = false
+        if case .updated = change, !changed, !wasEmpty, window != nil, !UIAccessibility.isReduceMotionEnabled { soft = zip(old, next).contains { $0.height != $1.height } }
         let offset = list.contentOffset
         UIView.performWithoutAnimation {
             if changed, window != nil, !wasEmpty {
@@ -190,7 +191,11 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
         for i in first..<min(old.count, first + 40) where (layout.tops[i] + layout.tops[i + 1]) / 2 < y + window0.height / 2 {
             if let j = places[old[i].id], next[j].height != old[i].height { first = i + 1 }
         }
-        for i in first..<min(old.count, first + 60) { if let j = places[old[i].id] { return layout.tops[i] - start(j) } }
+        for i in first..<min(old.count, first + 60) {
+            // 날짜 줄은 기준이 못 된다 — 같은 날의 옛 글이 붙으면 그 위로 옮겨 간다
+            if case .day = old[i].body { continue }
+            if let j = places[old[i].id] { return layout.tops[i] - start(j) }
+        }
         for i in stride(from: first - 1, through: 0, by: -1) { if let j = places[old[i].id] { return layout.tops[i + 1] - start(j) - next[j].height } }
         return layout.origin
     }

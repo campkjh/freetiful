@@ -10,6 +10,8 @@ struct ChatAttachSheet: View {
     let run: (Act) -> Void
     @State private var picked: [PhotosPickerItem] = []
     @State private var loading = false
+    /// 처음에는 시스템의 '사진에 비공개 접근' 안내가 이 줄 안에 뜬다 — 한 번 고르기 전까지는 '확인'이 잘리지 않게 높게
+    @State private var tile: CGFloat = FTStore.bool("chat.galleryUsed") ? 88 : 120
 
     var body: some View {
         FTSheet(inset: 0) {
@@ -38,7 +40,7 @@ struct ChatAttachSheet: View {
                 .padding(.horizontal, 20).padding(.bottom, 12)
                 HStack(spacing: 8) {
                     Button { FTHaptic.tap(); run(.camera) } label: {
-                        Image(uiImage: ChatGlyph.image("icon-chat-kr-camera", 30, .ftInk) ?? UIImage()).frame(width: 88, height: 88).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        Image(uiImage: ChatGlyph.image("icon-chat-kr-camera", 30, .ftInk) ?? UIImage()).frame(width: 88, height: tile).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                     .buttonStyle(FTPress(scale: 0.95)).accessibilityLabel("카메라").padding(.leading, 20)
                     // 시스템이 그려 주는 최근 사진 줄 — 사진첩 허락 없이도 보이고, 고른 것만 앱에 온다
@@ -46,7 +48,8 @@ struct ChatAttachSheet: View {
                         .photosPickerStyle(.compact)
                         .photosPickerDisabledCapabilities([.search, .collectionNavigation, .stagingArea, .selectionActions])
                         .photosPickerAccessoryVisibility(.hidden, edges: .all)
-                        .frame(height: 88)
+                        .frame(height: tile)
+                        .onChange(of: picked.isEmpty) { _, none in if !none { FTStore.set("chat.galleryUsed", true) } }
                         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18, style: .continuous))
                 }
                 .disabled(loading)

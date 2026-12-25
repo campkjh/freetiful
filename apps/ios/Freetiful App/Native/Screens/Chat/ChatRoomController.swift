@@ -302,6 +302,10 @@ final class ChatRoomController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         stopTyping()
+    }
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // 밀어서 나가려다 만 때는 녹음을 잃지 않게 다 나간 뒤에 버린다
         if model.recording { recorder.finish(keep: false) }
     }
 }

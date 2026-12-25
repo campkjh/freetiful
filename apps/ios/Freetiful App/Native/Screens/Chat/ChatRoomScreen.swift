@@ -21,7 +21,7 @@ struct ChatRoomScreen: View {
             }
             .overlay { state(thread) }
             .background(Color.white.ignoresSafeArea())
-            .ftBar("", items: [model.searching ? closeSearch : .more(model.menu)], hidesBack: model.searching)
+            .ftBar("", items: [model.searching ? closeSearch : .more(model.menu)], hidesBack: model.searching, onBack: leaveSearch)
             .onAppear { model.nav = nav; model.open() }
             .onChange(of: screen?.isVisible, initial: true) { _, on in model.visible(on == true) }
     }
@@ -30,6 +30,9 @@ struct ChatRoomScreen: View {
     private var closeSearch: FTBarItem {
         FTBarItem("close", FTLayout.shared.hasRail && !FTLayout.shared.isWide ? .symbol("xmark") : .text("닫기"), "검색 닫기") { model.endSearch() }
     }
+
+    /// 검색 중의 뒤로(기둥의 ← · 밀어서 나가기)는 검색부터 닫는다
+    private var leaveSearch: (() -> Bool)? { model.searching ? { model.endSearch(); return false } : nil }
 
     /// 아직 글이 없을 때 — 뼈대 · 실패 · 첫 인사
     @ViewBuilder
