@@ -188,6 +188,9 @@ const doneTag = (done: boolean) => (done ? tag('정산 완료', 'green') : tag('
 const payments = ({ s, now }: Ctx): TmPayments => {
   const at = (p: Pay) => p[10] || 0;
   const done = s.pays.filter((p) => p[6] === '완료' && at(p) >= monthStart(now));
+  // 번호 = 시각 + 같은 시각 안에서 오래된 순서. 다른 결제가 늘거나 빠져도 열어 둔 결제의 번호가 밀리지 않는다
+  const seen = new Map<number, number>();
+  const ids = s.pays.reduceRight<string[]>((out, p) => { const n = (seen.get(at(p)) || 0) + 1; seen.set(at(p), n); return [`${at(p)}-${n}`, ...out]; }, []);
   return {
     month: { label: `${wall(now).getUTCMonth() + 1}월`, amount: sum(done, (p) => money(p[3])), count: done.length },
     waiting: s.pays.filter((p) => p[6] === '입금대기').length,
@@ -196,7 +199,7 @@ const payments = ({ s, now }: Ctx): TmPayments => {
       const x = s.setl.find((z) => z.a[0] === p[0] && z.a[2] === p[3] && z.ts === at(p));
       const r = ['대기', '입금대기'].includes(p[6]) ? s.rooms.find((q) => q.pend && q.pend.ts === at(p)) : undefined;
       return {
-        id: `${at(p)}-${s.pays.length - i}`, customer: p[0], staff: p[1], mc: assigned(p[7]), event: p[8] || '', product: p[2], amount: money(p[3]), method: p[4], at: at(p), when: p[5], refund: p[9] || '규정 적용',
+        id: ids[i], customer: p[0], staff: p[1], mc: assigned(p[7]), event: p[8] || '', product: p[2], amount: money(p[3]), method: p[4], at: at(p), when: p[5], refund: p[9] || '규정 적용',
         status: p[6] as TmPayment['status'], tag: payTag(p[6]),
         confirm: r ? { room: r.id, ts: at(p), label: `${p[4] === '카드' ? '결제' : '입금'} 확인` } : null,
         settle: x ? doneTag(x.done) : null,

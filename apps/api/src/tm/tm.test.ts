@@ -1,7 +1,9 @@
 /* 돌리기: (cd apps/api && TZ=UTC npx ts-node -T -O '{"esModuleInterop":true}' src/tm/tm.test.ts) — 어느 시간대에서 돌려도 같아야 한다 */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { balDate, diff, open, pay, reply, sweep, type Raw, type Room } from './state';
+import { balDate, diff, open, pay, reply, sweep, type Pay, type Raw, type Room } from './state';
+import { VIEWS } from './views';
+import type { TmLoadQuery } from './contract';
 import { dday, dt, evWall, inShift, md, mdhm } from './kst';
 import { TmService } from './tm.service';
 
@@ -42,6 +44,17 @@ test('결제 확인 = 대기 줄을 완료 · 잔금 두 줄로', () => {
   pay(s, s.rooms[0], 'premium', '카드', NOW);
   assert.deepEqual(s.pays.map((p) => [p[3], p[6]]), [['280,000', '입금대기'], ['120,000', '완료']]);
   assert.deepEqual([s.rooms[0].st, s.rooms[0].pend, s.setl.length], ['계약', null, 1]);
+});
+
+test('결제 번호는 다른 결제가 확인돼도 밀리지 않는다', () => {
+  const { s } = open(raw(room({ pend: { plan: 'premium', method: '카드', ts: 1 } })));
+  const row = (name: string, amount: string, state: string, ts: number): Pay => [name, '—', '', amount, '카드', '', state, '', '', '', ts];
+  s.pays = [row('이둘', '280,000', '입금대기', 9), row('이둘', '120,000', '완료', 9), row('김하나', '120,000', '대기', 1), row('박셋', '100,000', '완료', 0), row('최넷', '100,000', '완료', 0)];
+  const ids = () => VIEWS.payments({ s, members: [], email: '', now: NOW, q: {} as TmLoadQuery }).rows.map((r) => `${r.id} ${r.customer} ${r.amount}`);
+  const before = ids();
+  assert.deepEqual(before, ['9-2 이둘 280000', '9-1 이둘 120000', '1-1 김하나 120000', '0-2 박셋 100000', '0-1 최넷 100000']);
+  pay(s, s.rooms[0], 'premium', '카드', NOW);
+  assert.deepEqual(ids().slice(2), before.filter((x) => !x.startsWith('1-')));
 });
 
 test('24시간 답 없음 알림은 한 번만', () => {
