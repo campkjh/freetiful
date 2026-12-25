@@ -49,7 +49,7 @@ export async function deskRefreshToken(usedToken: string | null): Promise<string
     const cur = useAuthStore.getState()
     if (cur.accessToken && cur.accessToken !== usedToken) return cur.accessToken
     if (!cur.refreshToken) throw new DeskSignedOut()
-    const res = await axios.post('/api/v1/auth/refresh', { refreshToken: cur.refreshToken }, { timeout: 15_000 })
+    const res = await axios.post('/api/v1/auth/refresh', { refreshToken: cur.refreshToken }, { timeout: 15_000, headers: { Authorization: `Bearer ${cur.accessToken ?? ''}` } })
     const { accessToken, refreshToken } = res.data?.tokens ?? {}
     if (!accessToken) throw new Error('갱신 답에 토큰이 없어요')
     useAuthStore.getState().setTokens(accessToken, refreshToken || cur.refreshToken)

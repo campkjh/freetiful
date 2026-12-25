@@ -111,7 +111,8 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token' })
   refresh(@Body() dto: RefreshTokenDto, @Request() req: any) {
-    return this.auth.refresh(dto.refreshToken, getLoginDeviceInfo(req));
+    const expired = String(req?.headers?.authorization ?? '').replace(/^Bearer\s+/i, '');
+    return this.auth.refresh(dto.refreshToken, getLoginDeviceInfo(req), expired || undefined);
   }
 
   @Post('logout')

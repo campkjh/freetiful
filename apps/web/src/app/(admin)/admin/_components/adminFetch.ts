@@ -51,7 +51,7 @@ async function refreshAdminAccessToken() {
   const currentRefreshToken = store.refreshToken;
   if (!currentRefreshToken) return null;
   try {
-    const res = await axios.post('/api/v1/auth/refresh', { refreshToken: currentRefreshToken }, { timeout: 15000 });
+    const res = await axios.post('/api/v1/auth/refresh', { refreshToken: currentRefreshToken }, { timeout: 15000, headers: { Authorization: `Bearer ${store.accessToken ?? ''}` } });
     const { accessToken, refreshToken } = res.data?.tokens || {};
     if (!accessToken) return null;
     store.setTokens(accessToken, refreshToken || currentRefreshToken);

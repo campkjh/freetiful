@@ -316,7 +316,8 @@ export class DiscoveryService implements OnModuleInit {
           tags: true,
           isNationwide: true,
           profileViews: true,
-          user: { select: { id: true, name: true, profileImageUrl: true, email: true } },
+          // 로그인 없이 열리는 응답 — 이메일·전화는 싣지 않는다(관리자 화면은 /admin/pros/:id 를 쓴다)
+          user: { select: { id: true, name: true, profileImageUrl: true } },
           // 대표(primary) 이미지가 images[0] 에 오도록 정렬
           images: {
             orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }],
