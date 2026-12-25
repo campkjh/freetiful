@@ -12,6 +12,8 @@ enum MatchRoutes {
         // 웹에는 없는 주소 — 듀오를 펼쳤을 때 고객을 오른쪽 칸에 여는 용도
         FTRoutes.register("/planner/customers/:id", login: true, tab: "match") { PlannerCustomerScreen(store: $0.seed as? PlannerStore ?? PlannerStore(), id: $0["id"]) }
         FTRoutes.register("/quick-match", full: true) { QuickScreen($0) }
+        FTRoutes.register("/quote/:id", login: true) { QuoteOpenScreen(id: $0["id"]) }
+        FTRoutes.register("/safe-payment") { _ in SafePaymentScreen() }
     }
 }
 
