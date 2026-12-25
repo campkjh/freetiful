@@ -109,7 +109,7 @@ export function AdminRevenueTooltip({
     const update = () => {
       const el = popup.current;
       if (!el || !target.anchor.isConnected) return;
-      const anchor = target.anchor.querySelector('.adm-vbar-col') || target.anchor;
+      const anchor = target.anchor.querySelector('.col') || target.anchor;
       const r = anchor.getBoundingClientRect();
       const width = Math.min(340, window.innerWidth - 24);
       const height = Math.min(el.offsetHeight, window.innerHeight - 24);
