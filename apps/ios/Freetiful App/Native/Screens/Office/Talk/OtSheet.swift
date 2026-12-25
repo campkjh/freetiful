@@ -20,7 +20,7 @@ enum OtSheet {
             super.init(rootView: AnyView(EmptyView()))
             overrideUserInterfaceStyle = .light
             modalPresentationStyle = .pageSheet
-            rootView = AnyView(content.tint(.ftBlue).environment(\.ftNav, FTNavProxy()).environment(\.ftDismissSheet) { [weak self] in self?.dismiss(animated: true) })
+            rootView = AnyView(content.modifier(OtSheetWide(free: height < 1)).tint(.ftBlue).environment(\.ftNav, FTNavProxy()).environment(\.ftDismissSheet) { [weak self] in self?.dismiss(animated: true) })
             view.backgroundColor = .white
             guard let sheet = sheetPresentationController else { return }
             sheet.detents = height >= 1 ? [.large()] : [.custom(identifier: .init("part")) { $0.maximumDetentValue * height }, .large()]
@@ -32,6 +32,23 @@ enum OtSheet {
             super.viewDidDisappear(animated)
             if isBeingDismissed { onDismiss?(); onDismiss = nil }
         }
+    }
+}
+
+/// 접은 듀오: 시트가 기둥의 시계 · 카메라 아래에서 시작하는 동안은 기둥 폭까지 쓴다(공용 FTSheet 와 같은 규칙). 끝까지 펴면 비켜 선다
+private struct OtSheetWide: ViewModifier {
+    @State var free: Bool
+    func body(content: Content) -> some View {
+        content
+            .ignoresSafeArea(.container, edges: free ? .horizontal : [])
+            .background {
+                Color.clear.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    let clear = FTLayout.shared.railClear, all = FTNav.shared.root?.view.bounds.height ?? 0
+                    let next = clear > 0 && all - height >= clear
+                    if height > 0, next != free { withAnimation(.ftOut(0.25)) { free = next } }
+                }
+                .ignoresSafeArea()
+            }
     }
 }
 

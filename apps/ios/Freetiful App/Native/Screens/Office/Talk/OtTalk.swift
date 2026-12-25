@@ -24,6 +24,8 @@ final class OtTalk {
     /// 기기에 남긴 것을 보여 주는 중 — 첫 목록을 받으면 통째로 바뀐다
     @ObservationIgnored private(set) var fromCache = false
 
+    /// 지금 이 방을 그리는 화면
+    @ObservationIgnored weak var holder: OtRoomModel?
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var onFresh: (([OtMessage]) -> Void)?
     @ObservationIgnored var onCommand: ((OtCommand) -> Void)?
@@ -179,7 +181,12 @@ final class OtTalk {
         older = true
         defer { older = false }
         let e = epoch
-        guard let j = await OfficeAPI.call("list", ["room_id": roomId, "before": first.createdAt], timeout: 15).j, e == epoch else { return false }
+        guard let j = await OfficeAPI.call("list", ["room_id": roomId, "before": first.createdAt], timeout: 15).j else {
+            // 끊긴 동안 스크롤할 때마다 되묻지 않게
+            try? await Task.sleep(for: .seconds(2))
+            return false
+        }
+        guard e == epoch else { return false }
         let list = j.messages.arr.map(OtMessage.init)
         await warm?(list)
         guard e == epoch else { return false }
@@ -302,7 +309,8 @@ final class OtTalk {
         save()
     }
     private func fail(_ local: String, _ text: String) {
-        guard let i = messages.firstIndex(where: { $0.id == local }) else { return }
+        // 답은 못 받았지만 서버에는 들어가 그사이 받은 목록의 글로 바뀌었다
+        guard let i = messages.firstIndex(where: { $0.id == local }) else { outbox[local] = nil; return }
         messages[i].pending = false; messages[i].failed = true
         onChange?()
         ofToast(text, error: true)

@@ -214,7 +214,7 @@ enum OtMenus {
             var faces: [UIMenuElement] = OtLimit.reactions.map { e in
                 UIAction(title: "공감 \(OtEmoji.name(e))", image: face(e), state: given == e ? .on : .off) { _ in talk.react(m, e) }
             }
-            faces.append(UIAction(title: "다른 공감", image: ChatGlyph.image("of-emoji", 25, OtColor.ink3)) { _ in OtRoomSheets.moreReact(m, model) })
+            faces.append(UIAction(title: "다른 공감", image: more) { _ in OtRoomSheets.moreReact(m, model) })
             let row = UIMenu(options: [.displayInline, .displayAsPalette], children: faces)
             row.preferredElementSize = .small
             groups.append(row)
@@ -264,8 +264,15 @@ enum OtMenus {
     private static func face(_ e: String) -> UIImage? {
         if let hit = faces[e] { return hit }
         guard let source = OtEmoji.image(e) else { return nil }
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 27, height: 27)).image { _ in source.draw(in: CGRect(x: 0, y: 0, width: 27, height: 27)) }.withRenderingMode(.alwaysOriginal)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in source.draw(in: CGRect(origin: .zero, size: size)) }.withRenderingMode(.alwaysOriginal)
         faces[e] = image
         return image
     }
+    /// 공감 여섯과 '다른 공감' 이 메뉴 한 줄에 다 보이는 크기
+    private static let size = CGSize(width: 21, height: 21)
+    private static let more = UIGraphicsImageRenderer(size: size).image { _ in
+        OtColor.ink.setFill()
+        UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+        ChatGlyph.image("of-plus", 13, .white)?.draw(in: CGRect(x: 4, y: 4, width: 13, height: 13))
+    }.withRenderingMode(.alwaysOriginal)
 }
