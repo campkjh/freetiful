@@ -79,7 +79,7 @@ enum FTAPI {
     }
 
     static func send(_ method: String, _ path: String, query: Query = [:], body: Any? = nil, fresh: Bool = false,
-                     timeout: TimeInterval = 15, auth: Bool = true) async throws -> J {
+                     timeout: TimeInterval = 15, auth: Bool = true, bearer: String? = nil) async throws -> J {
         guard let url = url(path, query) else { throw Failure(status: 0, message: "주소가 올바르지 않아요", body: .null) }
         var req = URLRequest(url: url, cachePolicy: fresh ? .reloadIgnoringLocalCacheData : .useProtocolCachePolicy, timeoutInterval: timeout)
         req.httpMethod = method
@@ -89,24 +89,29 @@ enum FTAPI {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try? JSONSerialization.data(withJSONObject: body, options: [.fragmentsAllowed])
         }
-        let result = try await run(req, auth: auth)
+        // bearer = 지금 로그인이 아닌 출입증을 직접 달 때(갱신 · 로그아웃한 계정의 세션 끊기)
+        if let bearer { req.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+        let result = try await run(req, auth: auth && bearer == nil)
         FTMission.sent(method, path)   // 견적 요청 · 글쓰기는 신규가입 미션 한 칸
         return result
     }
 
-    /// 토큰을 달아 보내고, 401 이면 한 번 갱신해 다시
+    /// 토큰을 달아 보내고, 401 이면 한 번 갱신해 다시.
+    /// 기다리는 사이 로그아웃하거나 다른 계정으로 바꿨으면 취소로 끝난다 — 앞 계정의 답이 새 계정 화면 · 기억에 들어가거나 새 계정 이름으로 다시 나가지 않게
     static func run(_ request: URLRequest, auth: Bool = true) async throws -> J {
         var req = request
         let auth = auth && ours(request.url)   // 로그인 토큰은 우리 서버에만
-        let used = auth ? await FTTokenBox.shared.access : nil
-        if let used { req.setValue("Bearer \(used)", forHTTPHeaderField: "Authorization") }
-        let (data, status) = try await raw(req)
-        if status == 401, auth, used != nil {
-            let next = try await FTTokenBox.shared.refresh(after: used)
-            req.setValue("Bearer \(next)", forHTTPHeaderField: "Authorization")
-            let (again, code) = try await raw(req)
-            return try finish(again, code)
+        guard auth, let pass = await FTTokenBox.shared.pass else {
+            let (data, status) = try await raw(req)
+            return try finish(data, status)
         }
+        req.setValue("Bearer \(pass.access)", forHTTPHeaderField: "Authorization")
+        var (data, status) = try await raw(req)
+        if status == 401 {
+            req.setValue("Bearer \(try await FTTokenBox.shared.refresh(after: pass))", forHTTPHeaderField: "Authorization")
+            (data, status) = try await raw(req)
+        }
+        try await FTTokenBox.shared.check(pass)
         return try finish(data, status)
     }
 
@@ -178,11 +183,10 @@ enum FTAPI {
                 throw Failure(status: 0, message: "파일을 올리지 못했어요. 인터넷 연결을 확인해 주세요", body: .null)
             }
         }
-        let used = await FTTokenBox.shared.access
-        var (data, status) = try await once(used)
-        if status == 401, used != nil {
-            (data, status) = try await once(try await FTTokenBox.shared.refresh(after: used))
-        }
+        let pass = await FTTokenBox.shared.pass
+        var (data, status) = try await once(pass?.access)
+        if status == 401, let pass { (data, status) = try await once(try await FTTokenBox.shared.refresh(after: pass)) }
+        if let pass { try await FTTokenBox.shared.check(pass) }
         return try finish(data, status)
     }
 
@@ -239,9 +243,10 @@ enum FTAPI {
             } catch is CancellationError { throw CancellationError()
             } catch { throw Failure(status: 0, message: "파일을 올리지 못했어요. 인터넷 연결을 확인해 주세요", body: .null) }
         }
-        let used = await FTTokenBox.shared.access
-        var (data, status) = try await once(used)
-        if status == 401, used != nil { (data, status) = try await once(try await FTTokenBox.shared.refresh(after: used)) }
+        let pass = await FTTokenBox.shared.pass
+        var (data, status) = try await once(pass?.access)
+        if status == 401, let pass { (data, status) = try await once(try await FTTokenBox.shared.refresh(after: pass)) }
+        if let pass { try await FTTokenBox.shared.check(pass) }
         return try finish(data, status)
     }
     /// 큰 파일 전용 — 전체 시간 제한을 넉넉히(기본 세션은 120초에 끊는다)

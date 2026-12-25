@@ -295,6 +295,8 @@ enum FTWebStore {
 
     /// 문서가 시작될 때 앱의 로그인을 웹 저장소에 넣는다(우리 주소에서만)
     static func sessionScript() -> String {
+        // 옛 앱(웹뷰)의 로그인을 아직 옮기지 못했다 — 웹 저장소를 건드리면 그 로그인이 사라진다
+        if FTSession.shared.user == nil, !FTSession.migrated, !FTAPI.isMock { return "" }
         let tokens = FTKeychain.read(FTTokens.self, "tokens")
         guard let user = FTSession.shared.user, let tokens, let data = user.raw.jsonData, let json = String(data: data, encoding: .utf8) else {
             return "(function(){if(!/(^|\\.)freetiful\\.com$/.test(location.hostname))return;try{localStorage.removeItem('prettyful-auth');localStorage.removeItem('userRole');}catch(e){}})();"
