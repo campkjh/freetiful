@@ -17,5 +17,6 @@ enum FTAppRoutes {
         RegisterRoutes.register()
         OfficeRoutes.register()
         BizRoutes.register()
+        AdminRoutes.register()
     }
 }

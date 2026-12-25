@@ -74,6 +74,10 @@ enum FTRoutes {
         return (bits[0].isEmpty ? "/" : bits[0], query)
     }
 
+    /// 주소 한 칸에 넣을 값(한글 · 빈칸 · 물음표가 있어도 안전하게)
+    nonisolated static func escape(_ text: String) -> String {
+        text.addingPercentEncoding(withAllowedCharacters: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.~"))) ?? text
+    }
     /// 주소 만들기 — FTRoutes.path("/pros", ["category": "결혼식사회자"])
     nonisolated static func path(_ base: String, _ query: [String: String?]) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.~"))
