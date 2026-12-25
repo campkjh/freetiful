@@ -5,10 +5,7 @@ struct PlannerCustomerSheet: View {
     let store: PlannerStore
     let id: String
     @Environment(\.ftDismissSheet) private var close
-    var body: some View {
-        // content: 이름표를 빼면 아래 고정 버튼 자리로 들어가 길 때 제목이 눌리고 스크롤도 안 된다
-        FTSheet("고객", content: { PlannerCustomerBody(store: store, id: id, leave: close) })
-    }
+    var body: some View { FTSheet("고객") { PlannerCustomerBody(store: store, id: id, leave: close) } }
 }
 
 struct PlannerCustomerScreen: View {
