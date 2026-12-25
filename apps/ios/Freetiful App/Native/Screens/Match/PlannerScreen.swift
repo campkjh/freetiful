@@ -30,10 +30,14 @@ struct PlannerScreen: View {
         .ftBar("플래너", style: .hidden)
         .matchRefresh { force in await store.load(force: force) }
         .matchAside(pane) { PlannerAside() }
+        // 주소로 고른 칸(/planner?tab=quotes) — 탭이 처음 뜰 때 온 값은 맡아 둔 것을 가져온다
+        .onAppear { open(FTNav.shared.root?.tabs.takeQuery("match")?["tab"]) }
         .onReceive(NotificationCenter.default.publisher(for: .ftTabQuery)) { note in
-            guard note.object as? String == "match", let value = note.userInfo?["tab"] as? String, let next = PlannerTab(rawValue: value) else { return }
-            store.tab = next
+            if note.object as? String == "match" { open(note.userInfo?["tab"] as? String) }
         }
+    }
+    private func open(_ value: String?) {
+        if let next = value.flatMap(PlannerTab.init(rawValue:)) { store.tab = next }
     }
 
     private func head(_ home: PlannerHome) -> some View {
