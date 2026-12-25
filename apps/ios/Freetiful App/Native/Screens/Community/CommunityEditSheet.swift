@@ -41,8 +41,10 @@ struct CommunityEditSheet: View {
                 if !text.isEmpty { Text(text).ft(14, .semibold, .ftRed, lh: 1.45).transition(.opacity) }
             }
         } footer: {
-            FTButton("취소", .secondary) { cancel() }
-            FTButton("저장", loading: saving, enabled: !draft.uploading) { save() }
+            HStack(spacing: FT.buttonGap) {
+                FTButton("취소", .secondary) { cancel() }
+                FTButton("저장", loading: saving, enabled: !draft.uploading) { save() }
+            }
         }
         .onAppear { if draft.photos.isEmpty { draft.photos = post.images.map { .init(url: $0, state: .done) } } }
         .interactiveDismissDisabled(changed)

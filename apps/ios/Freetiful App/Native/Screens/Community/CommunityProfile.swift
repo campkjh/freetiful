@@ -138,8 +138,10 @@ struct CommunityIdentitySheet: View {
                 Text(error ?? "운영진이나 사회자로 보일 수 있는 이름은 쓸 수 없어요").ft(13, .medium, error == nil ? .ftHint : .ftRed, lh: 1.5)
             }
         } footer: {
-            FTButton("취소", .secondary) { dismiss() }
-            FTButton(saving ? "저장 중" : "저장", loading: saving, enabled: CommunityText.trim(name).count >= 2) { save() }
+            HStack(spacing: FT.buttonGap) {
+                FTButton("취소", .secondary) { dismiss() }
+                FTButton(saving ? "저장 중" : "저장", loading: saving, enabled: CommunityText.trim(name).count >= 2) { save() }
+            }
         }
         .onChange(of: name) { error = nil }
     }
@@ -191,8 +193,10 @@ struct CommunityEditorSheet: View {
                 Text(error ?? "회원·예비부부·사회자로 보이는 말, 회원 닉네임 같은 '꾸밈말 + 동물' 이름은 쓸 수 없어요").ft(13, .medium, error == nil ? .ftHint : .ftRed, lh: 1.5)
             }
         } footer: {
-            FTButton("취소", .secondary) { dismiss() }
-            FTButton(saving ? "저장 중" : "저장", loading: saving, enabled: CommunityText.trim(name).count >= 2) { save() }
+            HStack(spacing: FT.buttonGap) {
+                FTButton("취소", .secondary) { dismiss() }
+                FTButton(saving ? "저장 중" : "저장", loading: saving, enabled: CommunityText.trim(name).count >= 2) { save() }
+            }
         }
         .onAppear { name = editor.name }
         .onChange(of: name) { error = nil }

@@ -27,7 +27,10 @@ struct CommunityCard: View {
         .padding(.horizontal, big ? 4 : 2)
         .padding(.top, big ? 22 : 18)
         .padding(.bottom, big ? 14 : 10)
-        .background { RoundedRectangle(cornerRadius: reading ? 18 : 0, style: .continuous).fill(reading ? Color.ftFill : .white).padding(.horizontal, -10) }
+        .background {
+            let shape = RoundedRectangle(cornerRadius: reading ? 18 : 0, style: .continuous)
+            shape.fill(reading ? Color.ftFillSoft : .white).overlay { shape.strokeBorder(reading ? Color.ftLine : .clear) }.padding(.horizontal, -10)
+        }
         .contentShape(Rectangle())
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 20, style: .continuous).inset(by: -10))
         .onTapGesture(perform: onOpen)
