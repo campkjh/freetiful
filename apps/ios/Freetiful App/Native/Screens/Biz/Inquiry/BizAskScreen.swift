@@ -6,6 +6,7 @@ struct BizAskScreen: View {
     @State private var position = ScrollPosition(edge: .bottom)
     /// 대화 칸 폭 — 첫 그림부터 제 폭으로(0 이면 말풍선이 좁게 접혀 길어졌다 줄며 아래가 비었다)
     @State private var width = min(680, FTLayout.shared.width - 24)
+    @State private var foot: CGFloat = 0
     @Environment(\.ftNav) private var nav
     @Environment(\.ftScreen) private var screen
 
@@ -28,7 +29,15 @@ struct BizAskScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: Marks(count: ask.messages.count, typing: ask.typing, busy: ask.busy, phase: ask.phase, pros: ask.prosOpen)) { toBottom() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in toBottom() }
-        .safeAreaInset(edge: .bottom, spacing: 0) { BizAskFooter(ask: ask, attach: attach, leave: { BizHome.open(nav) }) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            BizAskFooter(ask: ask, attach: attach, leave: { BizHome.open(nav) })
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+                    // 칩 줄 · 고치는 중 띠 · 오류 글이 붙었다 떨어져도 마지막 말이 가리지 않게(처음 · 되살린 대화는 바로)
+                    let first = foot == 0
+                    foot = h
+                    if first { settle() } else { toBottom() }
+                }
+        }
         .background { BizSilk(active: screen?.isVisible != false).ignoresSafeArea() }
         .environment(\.locale, BizLanguage.shared.now.locale)
         .ftBar(BizAskCopy.head.now)
@@ -49,7 +58,7 @@ struct BizAskScreen: View {
             withAnimation(.ftOut(0.4)) { position.scrollTo(edge: .bottom) }
         }
     }
-    /// 접고 펴면 말풍선 줄 수가 달라진다 — 움직임 없이 맨 아래를 다시 맞춘다
+    /// 처음 열 때 · 접고 펴 말풍선 줄 수가 달라질 때 — 움직임 없이 맨 아래를 다시 맞춘다
     private func settle() {
         Task {
             for wait in [20, 150, 350] {
