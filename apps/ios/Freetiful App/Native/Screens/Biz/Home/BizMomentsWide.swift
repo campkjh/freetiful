@@ -132,11 +132,12 @@ struct BizMomentsWide: View {
                     return BizPose(opacity: 0.1 + 0.9 * q, blur: 6 * (1 - q))
                 }
             }
-            .frame(maxWidth: 556, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+            .fixedSize(horizontal: false, vertical: true)
             .overlay(alignment: .bottomLeading) {
                 BizPill(C.closingCta.now, .white, size: 15) { nav.push("/biz/inquiry") }.bizRise(cta, y: 16, .bizLift(0.6)).allowsHitTesting(cta).offset(y: 88)
             }
-            .padding(.horizontal, 24)
+            // 문단은 글 폭만큼만(최대 556) — 가운데 놓인다
+            .padding(.horizontal, max(24, (box.w - 556) / 2))
         }
         .background { BizCue(track: track, value: { light($0) > (cta ? 0.85 : 0.97) }) { cta = $0 } }
     }

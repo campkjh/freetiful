@@ -123,6 +123,8 @@ private struct BizChatCard: View {
             }
             .frame(width: 352, height: 775)
             .scaleEffect(scale, anchor: .top).rotationEffect(.degrees(-6), anchor: .top)
+            // 원래 크기(352)로 두면 좁은 화면에서 온 장면이 그만큼 넓어진다
+            .frame(width: 352 * scale)
             .padding(.top, 30)
             .accessibilityHidden(true)
         }

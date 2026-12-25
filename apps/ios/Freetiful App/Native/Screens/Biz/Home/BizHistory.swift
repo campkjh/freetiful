@@ -22,7 +22,7 @@ struct BizLowerHead: View {
                 .padding(.top, 12)
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 if let lead {
-                    Text(lead).ft(wide ? 17 : 16, .regular, Self.soft, lh: 1.6, ls: -0.32).frame(maxWidth: 560, alignment: .leading)
+                    Text(BZ.keep(lead)).ft(wide ? 17 : 16, .regular, Self.soft, lh: 1.6, ls: -0.32).frame(maxWidth: 560, alignment: .leading)
                         .bizRise(on, blur: 16, delay: 0.12 + Double(lines.count) * 0.1).padding(.top, 20)
                 }
             }
@@ -51,6 +51,8 @@ struct BizHistoryScene: View {
                     BizSticky(top: 8 + (box.h + 56) * 0.12) { aside }.frame(width: (box.w - side * 2 - 48) / 2)
                     list.padding(.top, 8)
                 }
+                // 왼쪽 칸이 오른쪽 길이만큼 늘어나야 따라 내려올 자리가 생긴다
+                .fixedSize(horizontal: false, vertical: true)
             } else {
                 head(nil)
                 list.padding(.top, 56)
@@ -72,13 +74,15 @@ struct BizHistoryScene: View {
             ZStack(alignment: .topLeading) {
                 ForEach(BizCopy.years.indices, id: \.self) { i in
                     let off: CGFloat = i == year ? 0 : i < year ? -0.7 : 0.7
-                    Text(BizCopy.years[i].year).ft(96, .bold, .ftBlue, lh: 1.04, ls: -4.8).monospacedDigit()
-                        .foregroundStyle(LinearGradient(stops: [.init(color: .ftBlue, location: 0.1), .init(color: Color(ft: 0x8EC0FF), location: 1)], startPoint: .top, endPoint: .bottom))
-                        .opacity(off == 0 ? 1 : 0).blur(radius: off == 0 ? 0 : 8).offset(y: off * 100)
+                    // 공용 글자 모양(.ft)은 단색만 받아 여기서만 직접 칠한다
+                    Text(BizCopy.years[i].year).font(.ft(96, .bold)).tracking(-4.8).monospacedDigit()
+                        .foregroundStyle(LinearGradient(stops: [.init(color: .ftBlue, location: 0.16), .init(color: Color(ft: 0x8EC0FF), location: 0.92)], startPoint: .top, endPoint: .bottom))
+                        .frame(height: 96)
+                        .opacity(off == 0 ? 1 : 0).blur(radius: off == 0 ? 0 : 8).offset(y: off * 96)
                         .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.9), value: year)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading).clipped().padding(.top, 56)
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: 100, alignment: .top).clipped().padding(.top, 56)
             Text(bt("\(n)개의 기록", "\(n) \(n > 1 ? "milestones" : "milestone")", "\(n)件の記録", "\(n) 项记录")).ft(15, .regular, .ftHint, lh: 1.6).contentTransition(.numericText()).animation(.ftSnappy, value: year).padding(.top, 18)
         }
         .accessibilityHidden(true)
@@ -101,7 +105,7 @@ struct BizHistoryScene: View {
                             Mark(track: track, tip: tip, big: false, inset: wide ? 36 : 30) { on in
                                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                                     Text(part.0).ft(wide ? 15 : 14, .semibold, on ? .ftBlue : .ftMute, lh: wide ? 2 : 1.714).monospacedDigit().frame(minWidth: wide ? 52 : 44, alignment: .leading)
-                                    Text(part.1).ft(wide ? 19 : 17, .semibold, on ? .ftInk : .ftHint, lh: wide ? 1.579 : 1.588, ls: -0.34).frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(BZ.keep(part.1)).ft(wide ? 19 : 17, .semibold, on ? .ftInk : .ftHint, lh: wide ? 1.579 : 1.588, ls: -0.34).frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
                         }
@@ -207,8 +211,8 @@ private struct BizRoadmap: View {
                     Capsule().fill(Color.ftBlue).scaleEffect(x: on ? 1 : 0, anchor: .leading).animation(.timingCurve(0.22, 1, 0.36, 1, duration: 1.2).delay(0.3 + Double(i) * 0.16), value: on)
                 }
             }
-            Text(C.steps[i].title.now).ft(21, .bold, .ftInk, lh: 1.43, ls: -0.42).padding(.top, 22).accessibilityAddTraits(.isHeader)
-            Text(C.steps[i].desc.now).ft(15, .regular, .ftSub, lh: 1.6, ls: -0.3).padding(.top, 8)
+            Text(BZ.keep(C.steps[i].title.now)).ft(21, .bold, .ftInk, lh: 1.43, ls: -0.42).fixedSize(horizontal: false, vertical: true).padding(.top, 22).accessibilityAddTraits(.isHeader)
+            Text(BZ.keep(C.steps[i].desc.now)).ft(15, .regular, .ftSub, lh: 1.6, ls: -0.3).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
         }
         .padding(.top, 28).padding(.horizontal, 26).padding(.bottom, 30)
         .frame(maxWidth: .infinity, maxHeight: wide ? .infinity : nil, alignment: .topLeading)

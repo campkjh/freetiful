@@ -12,6 +12,8 @@ enum BZ {
     /// p 가 a → b 를 지나는 동안 0 → 1
     static func seg(_ p: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGFloat { b == a ? (p >= b ? 1 : 0) : clamp((p - a) / (b - a)) }
     static func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
+    /// 웹 word-break: keep-all 과 같은 줄바꿈 — '1,000여'를 가운데서 끊지 않고, 가운뎃점은 앞 낱말에 붙인다
+    static func keep(_ s: String) -> String { s.replacing(" · ", with: "\u{A0}· ").replacing(#/\d(?=[가-힣])/#) { "\($0.output)\u{2060}" } }
     static func out(_ t: CGFloat) -> CGFloat { 1 - pow(1 - t, 3) }
     static func inn(_ t: CGFloat) -> CGFloat { t * t * t }
     static func inOut(_ t: CGFloat) -> CGFloat { t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2 }

@@ -184,7 +184,6 @@ enum BizCopy {
         ]
         static let tag = BizText("행사 성격", "Event type", "イベントの種類", "活动类型")
         static let secondTitle: [BizText] = [BizText("행사마다 다른 분위기,", "Every room has its mood,", "行事ごとに違う空気、", "每场活动氛围不同，"), BizText("진행도 맞춤으로", "and hosting to match", "進行もオーダーメイド", "主持也量身定制")]
-        static let eyebrows: [BizText] = [BizText("격식 있는 자리라면", "For formal occasions", "格式ある場なら", "正式场合"), BizText("다 함께 즐기려면", "For fun together", "みんなで楽しむなら", "一起欢乐"), BizText("뛰고 응원하려면", "For active days", "体を動かすなら", "运动日"), BizText("큰 무대라면", "For big stages", "大舞台なら", "大型舞台"), BizText("비전을 전하려면", "For your message", "ビジョンを伝えるなら", "传达愿景"), BizText("웨딩홀이라면", "For wedding halls", "式場なら", "婚礼堂")]
         static let sub = BizText("공식행사부터 축제까지, 행사에 꼭 맞는 진행자를 찾아보세요.", "From ceremonies to festivals, find the host that fits your event.", "式典からフェスまで、イベントにぴったりの司会者を。", "从典礼到庆典，找到最适合活动的主持人。")
         static let metaHost = BizText("진행자", "Host", "司会者", "主持人")
         static let metaVerified = BizText("검증 완료", "Verified", "検証済み", "已认证")

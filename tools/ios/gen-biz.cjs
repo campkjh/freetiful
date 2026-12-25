@@ -90,7 +90,7 @@ function text() {
   const events = inline(path.join(TOSS, 'SceneEvents.tsx'));
   const career = inline(path.join(TOSS, 'SceneCareer.tsx'));
   const byKey = new Set(['cards']);
-  const skip = new Set(['heroVideo', 'heroPoster', 'heroVideoTall', 'heroPosterTall', 'heroPos', 'frames', 'gradient', 'thumbs']);
+  const skip = new Set(['heroVideo', 'heroPoster', 'heroVideoTall', 'heroPosterTall', 'heroPos', 'frames', 'gradient', 'thumbs', 'eyebrows']);
   const flat = new Set();
   const L = ['// 웹에서 뽑은 글 — 손으로 고치지 말 것(tools/ios/gen-biz.cjs text 가 만든다)', '', '/// 비즈 홈 장면 글(웹 components/biz/toss/content.ts) — 네 언어', 'enum BizCopy {'];
   const add = (name, v, keys = byKey) => L.push(...emit(name, v, '    ', keys, skip));

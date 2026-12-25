@@ -9,6 +9,7 @@ struct BizDockMarks: View {
     /// 손가락이 얹힌 높이
     @State private var touch: CGFloat?
     @Environment(\.bizBox) private var box
+    @Environment(\.bizAwake) private var awake
     private static let row: CGFloat = 12
     private var list: [(id: String, label: BizText)] { BizCopy.dock }
 
@@ -38,9 +39,9 @@ struct BizDockMarks: View {
         .padding(.leading, 24)
         .onAppear { scroll.onMove = { y, _ in update(y) }; update(scroll.y) }
         .onDisappear { scroll.onMove = nil }
-        .task {
+        .task(id: awake) {
             // 스크롤 없이도 무대 색이 바뀌는 때가 있다(장면이 뒤늦게 붙을 때)
-            while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(400)); update(scroll.y) }
+            while awake, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(400)); update(scroll.y) }
         }
     }
     private func width(_ i: Int) -> CGFloat {

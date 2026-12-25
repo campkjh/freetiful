@@ -123,7 +123,8 @@ struct BizStageWide: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 48).padding(.top, last ? 0 : box.h * 0.312)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: last ? .leading : .topLeading)
+        // 바탕은 기둥 밑까지 넓다 — 글은 내용 폭에 맞춘다
+        .frame(width: box.w, height: box.h, alignment: last ? .leading : .topLeading)
         .allowsHitTesting(on).accessibilityHidden(!on)
     }
 

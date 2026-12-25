@@ -27,7 +27,7 @@ struct BizScaleScene: View {
             BizInView(wide ? 0 : 0.16, whole: wide) { on in
                 VStack(spacing: 0) {
                     ForEach(Array(C.title.enumerated()), id: \.offset) { i, l in
-                        Text(l.now).ft(size, .bold, Self.ink, lh: 1.28, ls: -0.02 * size).multilineTextAlignment(.center).bizRise(on, blur: 16, delay: Double(i) * (wide ? 0.1 : 0.067))
+                        Text(BZ.keep(l.now)).ft(size, .bold, Self.ink, lh: 1.28, ls: -0.02 * size).multilineTextAlignment(.center).bizRise(on, blur: 16, delay: Double(i) * (wide ? 0.1 : 0.067))
                     }
                 }
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
@@ -40,8 +40,8 @@ struct BizScaleScene: View {
 
     private var phoneRow: some View {
         VStack(alignment: .leading, spacing: 0) {
-            BizInView(0.59) { on in Text(C.leadTitle.now).ft(28, .bold, Self.ink, lh: 1.4, ls: -0.56).bizRise(on, blur: 16) }
-            BizInView(0.43) { on in Text(C.leadDesc.now).ft(16, .regular, Self.soft, lh: 1.6, ls: -0.32).bizRise(on, blur: 16, delay: 0.2) }.padding(.top, 24)
+            BizInView(0.59) { on in Text(BZ.keep(C.leadTitle.now)).ft(28, .bold, Self.ink, lh: 1.4, ls: -0.56).bizRise(on, blur: 16) }
+            BizInView(0.43) { on in Text(BZ.keep(C.leadDesc.now)).ft(16, .regular, Self.soft, lh: 1.6, ls: -0.32).bizRise(on, blur: 16, delay: 0.2) }.padding(.top, 24)
             BizInView(0.23) { on in
                 VStack(spacing: 20) {
                     ForEach(C.stats.indices, id: \.self) { i in
@@ -63,11 +63,13 @@ struct BizScaleScene: View {
     }
 
     private var wideRow: some View {
-        BizInView(0, whole: true) { on in
+        // 웹 PC 처럼 반 칸에 한 줄로 — 많이 긴 언어만 접힌다
+        let size = max(26, BZ.fit([C.leadTitle.now], base: 32, ls: -0.64, width: (box.w - 120) / 2))
+        return BizInView(0, whole: true) { on in
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(C.leadTitle.now).ft(32, .bold, Self.ink, lh: 1.4, ls: -0.64).bizRise(on, blur: 16)
-                    Text(C.leadDesc.now).ft(16, .regular, Self.soft, lh: 1.6, ls: -0.32).bizRise(on, blur: 16, delay: 0.2).padding(.top, 24)
+                    Text(BZ.keep(C.leadTitle.now)).ft(size, .bold, Self.ink, lh: 1.4, ls: -0.02 * size).bizRise(on, blur: 16)
+                    Text(BZ.keep(C.leadDesc.now)).ft(16, .regular, Self.soft, lh: 1.6, ls: -0.32).bizRise(on, blur: 16, delay: 0.2).padding(.top, 24)
                     cta(16).bizRise(on, delay: 0.4).padding(.top, 64)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

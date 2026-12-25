@@ -133,7 +133,8 @@ struct BizCheckoutSheet: View {
             }
             .frame(width: 294, height: 60).pay(track) { BizPose(opacity: $0.fade) }
         }
-        .frame(width: 294, height: 60).clipShape(.capsule)
+        // 빛 번짐이 칸보다 커서 왼쪽 위에 맞추지 않으면 손잡이가 칸 밖으로 밀린다
+        .frame(width: 294, height: 60, alignment: .topLeading).clipShape(.capsule)
         .pay(track) { BizPose(scale: 1 - 0.082 * $0.press) }
     }
 }

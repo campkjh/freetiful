@@ -46,7 +46,7 @@ struct BizHomePage: View {
                 // 웨딩홀 무대는 예약 장면 위에, 예약의 완료 알림은 행사 장면 위에 떠 있는다
                 ForEach(0..<ready, id: \.self) { i in scene(i).bizAnchor("#\(i)").zIndex(i == 3 ? 2 : i == 4 ? 1 : 0) }
             }
-            .frame(maxWidth: .infinity)
+            .frame(width: box.w)
             .coordinateSpace(.named(BizScroll.space))
         }
         .scrollPosition($position)

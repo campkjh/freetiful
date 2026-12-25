@@ -53,7 +53,7 @@ private struct BizClientsPhone: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(BizCopy.dock[9].label.now).ft(14, .regular, BizClientsScene.soft, lh: 1.6, ls: -0.28)
             BizWords(lines: C.title.map(\.now), on: head || still, size: 36, ls: -0.72, step: 0.067, gap: 0.067).bizSeen(0, whole: true) { head = true }.padding(.top, 20)
-            BizInView(0.18, shift: 24) { on in Text(C.desc.now).ft(16, .regular, BizClientsScene.soft, lh: 1.6, ls: -0.32).bizRise(on, delay: 0.3) }.frame(maxWidth: 520, alignment: .leading).padding(.top, 16)
+            BizInView(0.18, shift: 24) { on in Text(BZ.keep(C.desc.now)).ft(16, .regular, BizClientsScene.soft, lh: 1.6, ls: -0.32).bizRise(on, delay: 0.3) }.frame(maxWidth: 520, alignment: .leading).padding(.top, 16)
             VStack(spacing: 60) {
                 BizClientCard(index: 0, path: C.video)
                 BizClientCard(index: 1, path: C.video2)
@@ -95,7 +95,7 @@ private struct BizClientCard: View {
                     .onChange(of: live) { _, on in film.play(on && !still) }
                     .accessibilityElement().accessibilityLabel(b.title.now).accessibilityAddTraits(.isImage)
                 Text(b.title.now).ft(22, .bold, .black, lh: 1.4, ls: -0.44).padding(.top, 24)
-                Text(b.desc.now).ft(16, .regular, .ftSub, lh: 1.6, ls: -0.32).padding(.top, 12)
+                Text(BZ.keep(b.desc.now)).ft(16, .regular, .ftSub, lh: 1.6, ls: -0.32).padding(.top, 12)
                 if index == 1 { BizPill(BizCopy.Clients.more.now) { nav.tab("home") }.padding(.top, 28) }
             }
             .bizRise(on, y: 120, .bizEase(0.8))
@@ -135,12 +135,12 @@ private struct BizClientsWide: View {
         let second = runway + lane + tall[1] / 2 - 0.8 * h
         ZStack(alignment: .topLeading) {
             BizPinned(track: track, height: whole) { card(g).frame(width: box.w, height: h, alignment: .topLeading) }.allowsHitTesting(false)
-            explain(0, g, pad).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall[0] = $0 }.offset(x: pad - 20, y: runway)
-            explain(1, g, pad).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall[1] = $0 }.offset(x: pad - 20, y: runway + lane)
+            explain(0, g, pad).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall[0] = $0 }.offset(x: pad, y: runway)
+            explain(1, g, pad).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall[1] = $0 }.offset(x: pad, y: runway + lane)
             VStack(alignment: .leading, spacing: 0) {
                 Text(BizCopy.dock[9].label.now).ft(16, .regular, BizClientsScene.soft, lh: 1.6, ls: -0.32).padding(.bottom, 20)
                 BizWords(lines: C.title.map(\.now), on: head || still, size: 48, ls: -0.96, step: 0.1).bizSeen(0, whole: true) { head = true }
-                BizInView(0, whole: true) { on in Text(C.desc.now).ft(16, .regular, BizClientsScene.soft, lh: 1.6, ls: -0.32).bizRise(on, delay: 0.5) }
+                BizInView(0, whole: true) { on in Text(BZ.keep(C.desc.now)).ft(16, .regular, BizClientsScene.soft, lh: 1.6, ls: -0.32).bizRise(on, delay: 0.5) }
                     .frame(width: max(240, min(520, g.cl - pad - 24)), alignment: .leading).padding(.top, 24)
             }
             .padding(.leading, pad).padding(.top, min(200, h * 0.2222))
@@ -190,7 +190,7 @@ private struct BizClientsWide: View {
         let b = C.blocks[i], lit = state == i + 2
         return VStack(alignment: .leading, spacing: 12) {
             Text(b.title.now).ft(20, .bold, .black, lh: 1.48, ls: -0.4)
-            Text(b.desc.now).ft(16, .regular, .ftSub, lh: 1.6, ls: -0.32)
+            Text(BZ.keep(b.desc.now)).ft(16, .regular, .ftSub, lh: 1.6, ls: -0.32)
             if i == 1 { BizPill(C.more.now, size: 16) { nav.tab("home") }.padding(.top, 16) }
         }
         .frame(width: max(200, min(571, g.cl - pad - 20)), alignment: .leading).fixedSize(horizontal: false, vertical: true)
