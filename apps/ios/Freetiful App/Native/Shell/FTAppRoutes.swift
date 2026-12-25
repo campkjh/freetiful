@@ -11,6 +11,7 @@ enum FTAppRoutes {
         CommunityRoutes.register()
         MatchRoutes.register()
         ChatRoutes.register()
+        PayRoutes.register()
         MyRoutes.register()
         AccountRoutes.register()
         RegisterRoutes.register()
