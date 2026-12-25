@@ -130,7 +130,7 @@ private struct MergeSheet: View {
     private func done(_ r: J) -> some View {
         let lines = GuestMerge.lines(r.moved)
         return FTSheet("합쳤어요", desc: (lines.isEmpty ? "이제 이 계정에서 예전 기록을 볼 수 있어요." : lines.joined(separator: " · ") + "\n이제 이 계정에서 볼 수 있어요.")
-                       + (r.phoneMoved.bool ? "\n앞으로 알림톡도 이 계정으로 와요." : "")) {
+                       + (r.phoneMoved.bool ? "\n앞으로 알림톡도 이 계정으로 와요." : ""), footer: {
             FTButton("확인") {
                 close {
                     // 화면마다 들고 있던 목록(채팅 · 견적)을 새로
@@ -139,7 +139,7 @@ private struct MergeSheet: View {
                     Task { await FTSession.shared.refreshProfile() }
                 }
             }
-        }
+        })
     }
 
     private func notes(_ phone: String?) -> some View {
