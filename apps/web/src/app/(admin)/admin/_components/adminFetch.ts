@@ -9,6 +9,12 @@ installDeskSession();
 type AdminFetchOptions = {
   cache?: boolean;
   cacheTtl?: number;
+  /** 더 보낼 머리글(TM 상담 토큰) */
+  headers?: Record<string, string>;
+  /** 기다리는 시간(ms) — 기본 20초 */
+  timeout?: number;
+  /** POST 라도 다른 화면의 캐시를 비우지 않는다(몇 초마다 부르는 읽기) */
+  keepCache?: boolean;
 };
 
 const DEFAULT_GET_CACHE_TTL = 12_000;
@@ -99,8 +105,8 @@ export async function adminFetch(method: string, path: string, body?: any, optio
       method: normalizedMethod,
       url,
       data: body,
-      headers,
-      timeout: 20000,
+      headers: { ...headers, ...options.headers },
+      timeout: options.timeout ?? 20000,
     });
     return res.data;
   };
@@ -135,7 +141,7 @@ export async function adminFetch(method: string, path: string, body?: any, optio
 
   if (!shouldCache) {
     const data = await request();
-    if (!isGet) clearAdminFetchCache();
+    if (!isGet && !options.keepCache) clearAdminFetchCache();
     return data;
   }
 
