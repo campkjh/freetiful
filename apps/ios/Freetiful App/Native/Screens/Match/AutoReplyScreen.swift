@@ -183,7 +183,7 @@ struct AutoReplyScreen: View {
             Button { FTHaptic.tap(); Task { await store.rewrite() } } label: {
                 HStack(spacing: 5) {
                     if store.rewriting { ProgressView().controlSize(.small).tint(.ftBlue).frame(width: 18, height: 18) }
-                    else { Image("ic-Ai").resizable().scaledToFit().frame(width: 18, height: 18) }
+                    else { Image(decorative: "ic-Ai").resizable().scaledToFit().frame(width: 18, height: 18) }
                     Text(store.rewriting ? "다듬는 중..." : "내 말투로 다듬기").ft(14, .semibold, .ftBlue)
                 }
                 .frame(height: 40).contentShape(Rectangle())

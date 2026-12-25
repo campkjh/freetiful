@@ -26,7 +26,7 @@ struct RequestsScreen: View {
         List {
             if !store.loaded {
                 if let error = store.error {
-                    FTErrorView(message: error) { Task { await store.load(force: true) } }.frame(minHeight: 420).matchPlainRow()
+                    FTErrorView(message: error) { Task { await store.load(force: true, loud: true) } }.frame(minHeight: 420).matchPlainRow()
                 } else { RequestsSkeleton().matchPlainRow() }
             } else if shown.isEmpty {
                 empty.matchPlainRow()
@@ -52,7 +52,7 @@ struct RequestsScreen: View {
         .scrollContentBackground(.hidden)
         .contentMargins(.bottom, 28, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, 1)
-        .refreshable { await store.load(force: true) }
+        .refreshable { await store.load(force: true, loud: true) }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 4 } action: { _, next in scrolled = next }
         .safeAreaInset(edge: .top, spacing: 0) {
             MatchHead(scrolled: scrolled) {
@@ -79,7 +79,7 @@ struct RequestsScreen: View {
 
     private var empty: some View {
         VStack(spacing: 0) {
-            Image("co-EmptyDocument").resizable().scaledToFit().frame(width: 72, height: 72).padding(.bottom, 16)
+            Image(decorative: "co-EmptyDocument").resizable().scaledToFit().frame(width: 72, height: 72).padding(.bottom, 16)
             Text(filter == .archived ? "보관한 요청이 없어요" : "새 요청이 없어요").ft(17, .bold)
             Text("고객이 견적을 요청하면 여기에 바로 떠요.").ft(14, .regular, .ftHint, lh: 1.7).padding(.top, 8)
         }
@@ -238,7 +238,7 @@ private struct RejectSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 if byAI {
                     HStack(spacing: 6) {
-                        Image("ic-Ai").resizable().scaledToFit().frame(width: 18, height: 18)
+                        Image(decorative: "ic-Ai").resizable().scaledToFit().frame(width: 18, height: 18)
                         Text("AI 추천").ft(13, .semibold, .ftBlue)
                     }
                     .padding(.bottom, 8)

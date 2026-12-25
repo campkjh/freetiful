@@ -155,6 +155,9 @@ struct MatchRequest: Identifiable, Equatable {
 @MainActor
 @Observable
 final class MatchStore {
+    static let all = "전체"
+    /// 고른 상태 이름 또는 '전체' — 펼친 듀오 오른쪽 요약과 같이 쓴다
+    var filter = MatchStore.all
     private static let page = 4
     private(set) var requests: [MatchRequest] = []
     /// 보여 줄 값을 한 번이라도 받았는가(기억해 둔 것 포함)
@@ -181,9 +184,12 @@ final class MatchStore {
         requests = rows.compactMap(MatchRequest.init)
     }
 
-    func load(force: Bool = false) async {
+    /// `loud` = 손으로 새로고침 · 다시 시도. 저절로 받는 것은 끊겼을 때 한 번만 알리고 조용히 되풀이한다
+    func load(force: Bool = false, loud: Bool = false) async {
         if !force, let loadedAt, Date().timeIntervalSince(loadedAt) < 15 { return }
-        if let running { await running.value; return }
+        if loud, !loaded { error = nil }
+        // 받는 중이면 같이 기다린다. 방금 바꾼 뒤(force)엔 그 전에 떠난 답이라 한 번 더 받는다
+        while let now = running { await now.value; if !force { return } }
         let task = Task { @MainActor in
             defer { running = nil }
             // 더 내려 본 만큼 한 번에 — 보던 자리가 줄어들지 않게
@@ -199,18 +205,21 @@ final class MatchStore {
                 loadedAt = Date()
             } catch {
                 guard error.ftMessage != nil else { return }
-                self.error = "매칭 목록을 불러오지 못했습니다"
-                if loaded, force { FTToast.show("매칭 목록을 불러오지 못했습니다", error: true) }
+                let text = "매칭 목록을 불러오지 못했습니다", told = self.error != nil
+                self.error = text
+                if loaded, loud || !told { FTToast.show(text, error: true) }
             }
         }
         running = task
         await task.value
         // 첫 쪽이 통째로 숨는 요청(취소 · 오래된 것)뿐이면 뒤쪽을 마저 본다
-        while loaded, visible.isEmpty, hasMore, !Task.isCancelled { await more() }
+        while loaded, visible.isEmpty, hasMore, !Task.isCancelled { guard await more() else { break } }
     }
 
-    func more() async {
-        guard loaded, hasMore, !loadingMore, running == nil, loadedAt != nil else { return }
+    /// 더 받았는가 — 받을 수 없는 때(아직 첫 쪽을 못 받음 · 이미 받는 중)면 false
+    @discardableResult
+    func more() async -> Bool {
+        guard loaded, hasMore, !loadingMore, running == nil, loadedAt != nil else { return false }
         loadingMore = true
         defer { loadingMore = false }
         do {
@@ -221,6 +230,7 @@ final class MatchStore {
             next.forEach { seen.insert($0.id.str) }
             requests += next.compactMap(MatchRequest.init)
         } catch { hasMore = false }
+        return true
     }
 
     /// 사회자 한 명에게 보낸 요청만 거둔다 — 줄을 먼저 빼고, 안 되면 되돌린다

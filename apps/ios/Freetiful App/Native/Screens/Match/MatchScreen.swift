@@ -5,13 +5,13 @@ struct MatchScreen: View {
     @Environment(\.ftNav) private var nav
     @Environment(\.ftScreen) private var screen
     @State private var store = MatchStore()
-    /// 상태 이름 또는 '전체'
-    @State private var filter = Self.all
+    @State private var pane = MatchPane()
     @State private var canceling: MatchCard?
     @State private var scrolled = false
     /// 처음 들어온 순간에만 칸마다 차례로 들어온다
     @State private var entering = true
-    private static let all = "전체"
+    private static let all = MatchStore.all
+    private var filter: String { store.filter }
 
     var body: some View {
         let every = store.visible
@@ -19,11 +19,11 @@ struct MatchScreen: View {
         ScrollView {
             LazyVStack(spacing: 0) { content(every, shown) }.padding(.bottom, 28)
         }
-        .refreshable { await store.load(force: true) }
+        .refreshable { await store.load(force: true, loud: true) }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 4 } action: { _, next in scrolled = next }
         .safeAreaInset(edge: .top, spacing: 0) {
             MatchHead(scrolled: scrolled) {
-                MatchTitleMenu(items: items(every), selection: $filter).matchEnter(x: 0, y: 14, on: entering)
+                MatchTitleMenu(items: items(every), selection: $store.filter).matchEnter(x: 0, y: 14, on: entering)
             } trailing: {
                 if !(screen?.barInRail ?? false) { MatchHeadButton(icon: "ic-HeaderSearch", label: "사회자 검색") { nav.push("/search") } }
             }
@@ -31,6 +31,7 @@ struct MatchScreen: View {
         .background(Color.white.ignoresSafeArea())
         .ftSheet(item: $canceling) { card in cancelSheet(card) }
         .ftBar(style: .hidden, items: [.search { nav.push("/search") }])
+        .matchAside(pane) { MatchSummary(store: store) }
         // 보는 동안 사회자가 답하면 저절로 바뀐다
         .matchRefresh { force in await store.load(force: force) }
         .task(id: store.loaded) {
@@ -50,7 +51,7 @@ struct MatchScreen: View {
     private func content(_ every: [MatchRequest], _ shown: [MatchRequest]) -> some View {
         if !store.loaded {
             if let error = store.error {
-                FTErrorView(message: error) { Task { await store.load(force: true) } }.frame(minHeight: 420)
+                FTErrorView(message: error) { Task { await store.load(force: true, loud: true) } }.frame(minHeight: 420)
             } else { MatchSkeleton() }
         } else if every.isEmpty {
             if store.loadingMore { MatchSkeleton() } else { MatchEmpty() }
@@ -59,7 +60,7 @@ struct MatchScreen: View {
         } else {
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, item in
                 // 거르면 사회자 줄만 추린다 — '몇 명에게 문의' · 진행 문구는 그 행사 전체 기준(한 명만 거절했는데 '모두 어려워요'가 되지 않게)
-                MatchSection(request: item, cards: filter == Self.all ? item.cards : item.cards.filter { $0.status.rawValue == filter }, opening: store.opening, last: i == shown.count - 1 && !store.hasMore, onProfile: profile, onChat: chat, onCancel: { canceling = $0 })
+                MatchSection(request: item, cards: filter == Self.all ? item.cards : item.cards.filter { $0.status.rawValue == filter }, opening: store.opening, open: pane.path, last: i == shown.count - 1 && !store.hasMore, onProfile: profile, onChat: chat, onCancel: { canceling = $0 })
                     .matchEnter(0.12 + Double(min(i, 5)) * 0.06, on: entering)
                     .transition(.opacity)
             }
@@ -102,6 +103,8 @@ private struct MatchSection: View {
     let request: MatchRequest
     let cards: [MatchCard]
     let opening: String?
+    /// 두 칸에서 오른쪽에 열려 있는 주소
+    let open: String?
     let last: Bool
     let onProfile: (MatchCard) -> Void
     let onChat: (MatchCard) -> Void
@@ -118,12 +121,13 @@ private struct MatchSection: View {
                 Text("명에게 문의")
             }
             .ft(14, .regular, .ftHint)
+            .accessibilityElement(children: .combine)
             .padding(.top, 5)
             MatchLine(icon: "ic-PinLocation", text: request.place).padding(.top, 10)
             if !request.tags.isEmpty { MatchTags(tags: request.tags).padding(.top, 8) }
             VStack(spacing: 0) {
                 ForEach(cards) { card in
-                    MatchProRow(card: card, busy: opening == card.id, last: card.id == cards.last?.id,
+                    MatchProRow(card: card, busy: opening == card.id, on: isOpen(card), last: card.id == cards.last?.id,
                                 onProfile: { onProfile(card) }, onChat: { onChat(card) }, onCancel: { onCancel(card) })
                         .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
                 }
@@ -136,6 +140,11 @@ private struct MatchSection: View {
         .padding(.top, 18)
         .padding(.bottom, 16)
         .overlay(alignment: .bottom) { if !last { Rectangle().fill(Color.ftFill).frame(height: 1) } }
+    }
+
+    private func isOpen(_ card: MatchCard) -> Bool {
+        guard let open else { return false }
+        return card.roomId.map { open == "/chat/\($0)" } ?? false || card.status == .pending && card.proId.map { open == "/pros/\($0)" } ?? false
     }
 
     private func heroView(_ hero: MatchRequest.Hero) -> some View {
@@ -168,6 +177,7 @@ struct MatchQuickButton: View {
 private struct MatchProRow: View {
     let card: MatchCard
     let busy: Bool
+    var on = false
     let last: Bool
     let onProfile: () -> Void
     let onChat: () -> Void
@@ -214,8 +224,11 @@ private struct MatchProRow: View {
                 .accessibilityLabel("\(card.name) 사회자와 채팅")
             }
         }
+        .background(on ? Color(ft: 0xEAF3FF) : .ftFillSoft)
+        .animation(.easeOut(duration: 0.18), value: on)
         .overlay(alignment: .bottom) { if !last { Rectangle().fill(.white).frame(height: 1) } }
         .contentShape(Rectangle())
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contextMenu {
             Button { onProfile() } label: { Label(card.status == .pending || card.roomId == nil ? "프로필 보기" : "대화 열기", systemImage: card.status == .pending || card.roomId == nil ? "person" : "bubble") }
             if card.status != .declined, card.status == .pending || card.roomId == nil { Button { onChat() } label: { Label("채팅", systemImage: "bubble") } }

@@ -99,9 +99,12 @@ final class ProRequestStore {
         if let hit = FTCache.shared.read(Self.cacheKey, user: true) { items = hit.j.rows.compactMap(ProRequest.init); loaded = true }
     }
 
-    func load(force: Bool = false) async {
+    /// `loud` = 손으로 새로고침 · 다시 시도(저절로 받는 것은 실패해도 조용히)
+    func load(force: Bool = false, loud: Bool = false) async {
         if !force, let loadedAt, Date().timeIntervalSince(loadedAt) < 5 { return }
-        if let running { await running.value; return }
+        if loud, !loaded { error = nil }
+        // 받는 중이면 같이 기다린다. 방금 바꾼 뒤(force)엔 그 전에 떠난 답이라 한 번 더 받는다
+        while let now = running { await now.value; if !force { return } }
         let task = Task { @MainActor in
             defer { running = nil }
             do {
@@ -114,7 +117,11 @@ final class ProRequestStore {
                 error = nil
                 loadedAt = Date()
                 seen()
-            } catch { if let text = error.ftMessage { self.error = text } }
+            } catch {
+                guard let text = error.ftMessage else { return }
+                self.error = text
+                if loaded, loud { FTToast.show(text, error: true) }
+            }
         }
         running = task
         await task.value

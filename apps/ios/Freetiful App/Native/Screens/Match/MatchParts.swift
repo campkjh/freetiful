@@ -143,7 +143,7 @@ struct MatchLine: View {
     var size: CGFloat = 16.5
     var body: some View {
         HStack(spacing: 6) {
-            FTIcon(icon, 18, .ftMute)
+            FTIcon(icon, 18, .ftMute).accessibilityHidden(true)
             Text(text).ft(size, .regular, .ftInk, lh: 1.5, ls: -0.3).lineLimit(1)
         }
     }

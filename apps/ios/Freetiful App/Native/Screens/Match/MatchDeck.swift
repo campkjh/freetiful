@@ -137,7 +137,7 @@ private struct MatchDeckFlip: View, Animatable {
             if turn < 0.5 {
                 LinearGradient(stops: [.init(color: Color(ft: 0x5AA0FF), location: 0), .init(color: Color(ft: 0x3180F7), location: 0.55), .init(color: Color(ft: 0x2B6FE0), location: 1)],
                                startPoint: UnitPoint(x: 0.28, y: 0), endPoint: UnitPoint(x: 0.72, y: 1))
-                    .overlay { Image("web-logo-freetiful-wordmark").resizable().renderingMode(.template).scaledToFit().foregroundStyle(.white).frame(width: 56) }
+                    .overlay { Image(decorative: "web-logo-freetiful-wordmark").resizable().renderingMode(.template).scaledToFit().foregroundStyle(.white).frame(width: 56) }
                     .modifier(MatchDeckFrame(pip: Color(ft: 0xA9CBFF)))
             } else {
                 MatchDeckFace(image: image).scaleEffect(x: -1)
