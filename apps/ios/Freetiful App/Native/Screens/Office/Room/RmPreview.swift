@@ -1,5 +1,6 @@
 import AVKit
 import Observation
+import PDFKit
 import QuickLook
 import SwiftUI
 
@@ -21,7 +22,7 @@ enum OtPreview {
 final class RmFileModel {
     enum Face {
         case loading, building
-        case quick(URL), text(String, more: Bool), doc([RmHwpx.Block], more: Bool), video(URL), audio(URL)
+        case quick(URL), pdf(PDFDocument), text(String, more: Bool), doc([RmHwpx.Block], more: Bool), video(URL), audio(URL)
         /// hint = '아래 [사파리에서 크게 보기]로 열 수 있어요'
         case card(String, hint: Bool = true, error: Bool = false)
     }
@@ -83,6 +84,9 @@ final class RmFileModel {
             let copy = url.deletingLastPathComponent().appendingPathComponent("미리보기." + OtFileKind.ext(name))
             guard (try? (Data([0xEF, 0xBB, 0xBF]) + Data(RmText.decode(data).utf8)).write(to: copy)) != nil else { return .quick(url) }
             return .quick(copy)
+        case .pdf:
+            guard let doc = PDFDocument(url: url), doc.pageCount > 0 || doc.isLocked else { return .card("미리보기를 만들 수 없어요", error: true) }
+            return doc.isLocked ? .card("암호가 걸린 PDF 는 미리보기를 만들 수 없어요", error: true) : .pdf(doc)
         case .hwpx:
             guard let doc = RmHwpx.read(data) else { return .card("미리보기를 만들 수 없어요", error: true) }
             return .doc(doc.blocks, more: doc.more)
@@ -225,8 +229,9 @@ private struct RmFileFace: View {
         switch model.face {
         case .loading: card { bar(model.progress, "불러오는 중 \(Int(model.progress * 100))%") }
         case .building: card { bar(1, "미리보기를 만드는 중이에요") }
-        case .quick(let url): RmQuickLook(url: url).ignoresSafeArea(edges: .horizontal).transition(.opacity)
-        case .text(let text, let more): RmTextView(text: text.isEmpty ? "(빈 파일)" : text, head: more ? "\(model.meta)\n처음 1MB 만 보여요" : model.meta).transition(.opacity)
+        case .quick(let url): paper(model.meta) { RmQuickLook(url: url) }
+        case .pdf(let doc): RmPdf(doc: doc).transition(.opacity)
+        case .text(let text, let more): paper(more ? "\(model.meta)\n처음 1MB 만 보여요" : model.meta) { RmTextView(text: text.isEmpty ? "(빈 파일)" : text, plain: ["txt", "md", ""].contains(OtFileKind.ext(model.file.name))) }
         case .doc(let blocks, let more): RmDocView(blocks: blocks, more: more, meta: model.meta).transition(.opacity)
         case .video(let url):
             VStack(spacing: 12) {
@@ -242,6 +247,14 @@ private struct RmFileFace: View {
                 if hint { Text("아래 [사파리에서 크게 보기]로 열 수 있어요").ft(13, .regular, .ftHint, lh: 1.5).multilineTextAlignment(.center).padding(.top, 10) }
             }
         }
+    }
+    /// 문서 한 장 — 위에 파일 정보, 아래는 끝까지 이어진 흰 종이
+    private func paper<Content: View>(_ meta: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(meta).ft(12.5, .regular, .ftHint, lh: 1.5, ls: 0).padding(.horizontal, 6)
+            content().background(.white).clipShape(UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16, style: .continuous))
+        }
+        .padding(.horizontal, 12).padding(.top, 4).frame(maxWidth: 980).transition(.opacity)
     }
     private var ratio: CGFloat {
         guard let w = model.file.w, let h = model.file.h, w > 0, h > 0 else { return 16 / 9 }
@@ -292,22 +305,20 @@ private struct RmQuickLook: UIViewControllerRepresentable {
     }
 }
 
-/// 글 파일 — 길어도 끊기지 않게 시스템 글 칸으로
+/// 글 파일 — 길어도 끊기지 않게 시스템 글 칸으로. 코드 · 자료(json · xml …)는 글자 폭이 같은 글꼴
 private struct RmTextView: UIViewRepresentable {
     let text: String
-    let head: String
+    let plain: Bool
     func makeUIView(context: Context) -> UITextView {
         let v = UITextView()
         v.isEditable = false
         v.isSelectable = false
         v.backgroundColor = .white
-        v.textContainerInset = UIEdgeInsets(top: 14, left: 14, bottom: 24, right: 14)
+        v.textContainerInset = UIEdgeInsets(top: 16, left: 12, bottom: 28, right: 12)
         v.alwaysBounceVertical = true
-        let tight = NSMutableParagraphStyle(), loose = NSMutableParagraphStyle()
-        tight.lineSpacing = 4; tight.paragraphSpacing = 2; loose.lineSpacing = 5
-        let all = NSMutableAttributedString(string: head + "\n\n", attributes: [.font: UIFont.ft(12.5), .foregroundColor: UIColor(ft: 0x8B95A1), .paragraphStyle: tight])
-        all.append(NSAttributedString(string: text, attributes: [.font: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular), .foregroundColor: UIColor(ft: 0x191F28), .paragraphStyle: loose]))
-        v.attributedText = all
+        let p = NSMutableParagraphStyle()
+        p.lineSpacing = plain ? 7 : 5
+        v.attributedText = NSAttributedString(string: text, attributes: [.font: plain ? UIFont.ft(15) : .monospacedSystemFont(ofSize: 13, weight: .regular), .foregroundColor: UIColor.ftInk, .paragraphStyle: p])
         return v
     }
     func updateUIView(_ v: UITextView, context: Context) {}

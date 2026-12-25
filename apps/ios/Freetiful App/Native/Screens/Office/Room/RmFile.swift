@@ -5,7 +5,7 @@ enum RmFile {
     /// 아이폰 미리보기(QuickLook)는 옛 오피스 · iWork 도 그린다 — 웹은 못 그려 안내만 하던 것
     private static let office: Set = ["xls", "ppt", "pps", "doc", "key", "numbers", "pages", "rtf"]
     static func quickLook(_ name: String, _ mime: String) -> Bool {
-        switch OtFileKind(name: name, mime: mime) { case .pdf, .xlsx, .pptx, .docx: true; default: office.contains(OtFileKind.ext(name)) }
+        switch OtFileKind(name: name, mime: mime) { case .xlsx, .pptx, .docx: true; default: office.contains(OtFileKind.ext(name)) }
     }
 
     private static let activeExt: Set = ["html", "htm", "svg", "svgz", "xml", "xhtml", "js", "mjs"]
