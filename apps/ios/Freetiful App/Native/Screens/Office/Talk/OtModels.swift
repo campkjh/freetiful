@@ -387,6 +387,8 @@ struct OtRoom: Identifiable, Hashable {
     }
     /// 이름 옆 인원 — 1:1 · 나와의 채팅 · 두 명 이하 방은 없다
     var countLabel: Int? { isMemo || isDm || memberCount <= 2 ? nil : memberCount }
+    /// 방 머리의 인원(대화상대를 받았으면 그 수)
+    var shownCount: Int { hasDetail ? members.count : memberCount }
     var subtitle: String { isMemo ? "나만 보는 채팅방" : isDm ? "1:1 채팅" : "대화상대 \(memberCount)명" }
     /// 방 사진에 나올 사람
     @MainActor var faces: [OtMember] {
@@ -422,6 +424,8 @@ struct OtGif: Identifiable, Hashable {
     var width: Int
     var height: Int
     init(_ j: J) { id = j.id.str; preview = j.preview.str; url = j.url.str; width = j.width.int; height = j.height.int }
+    /// 세로 ÷ 가로 — 너무 길거나 납작한 것은 잘라 보인다
+    var ratio: CGFloat { max(0.45, min(1.8, CGFloat(max(height, 1)) / CGFloat(max(width, 1)))) }
     var attachment: OtAttachment { OtAttachment(kind: .gif, path: "giphy:" + id, name: "GIF", size: 0, mime: "image/gif", w: width, h: height, url: url) }
 }
 
