@@ -53,6 +53,7 @@ struct LandingCalendar: View {
             }
         }
         .onChange(of: model.month) { _, _ in chosen = nil }
+        .onChange(of: model.picked) { _, _ in chosen = nil }
     }
 
     private func grid(_ cur: OpsMonth, _ today: String) -> some View {

@@ -41,6 +41,7 @@ struct ReviewsPage: View {
     @State private var writing: Bool
     private let opening: String
     @Environment(\.ftNav) private var nav
+    @Environment(\.ftScreen) private var screen
 
     init(_ open: AdOpen) {
         _range = State(initialValue: OpsRange.of(open, [], OpsRange.all))
@@ -61,6 +62,7 @@ struct ReviewsPage: View {
                 + (r.proId.map { id in [OpsAct("사회자 보기", "person", swipe: false) { nav.push("/admin/pros?open=\(FTRoutes.escape(id))") }] } ?? []))
         } detail: { id in ReviewDetail(id, list: list) }
             .opsSwipes()
+            .onChange(of: screen?.isVisible ?? true) { _, on in if on, ReviewWriteScreen.sent { ReviewWriteScreen.sent = false; Task { await list.again() } } }
             .onAppear { if writing { writing = false; DispatchQueue.main.async { nav.push("/admin/reviews/new") } } }
     }
 

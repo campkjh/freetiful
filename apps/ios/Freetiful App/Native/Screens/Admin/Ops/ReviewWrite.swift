@@ -2,6 +2,8 @@ import SwiftUI
 
 /// 리뷰 올리기 — 따로 받은 후기를 대신 올린다. 적는 대로 앱에 보일 모양이 비친다. 평점은 하나
 struct ReviewWriteScreen: View {
+    /// 방금 올렸다 — 목록으로 돌아가면 새로 받는다
+    @MainActor static var sent = false
     private struct Form: Equatable {
         var name = "", email = "", rating = 5, comment = ""
         var event = "결혼식 사회", date: Date?, time: Date?, place = ""
@@ -141,6 +143,7 @@ struct ReviewWriteScreen: View {
             _ = try await AdAPI.post("/reviews", body)
             FTHaptic.success(); FTToast.show("\(chosen?.name ?? "사회자")님 리뷰를 올렸어요")
             start = f
+            Self.sent = true
             nav.pop()
         } catch { if let text = OpsText.fail(error, "리뷰를 올리지 못했어요") { FTToast.show(text, error: true) } }
     }

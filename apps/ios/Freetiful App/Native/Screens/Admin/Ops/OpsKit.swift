@@ -221,8 +221,8 @@ struct OpsAct: Identifiable {
 extension View {
     /// 줄을 꾹 누르면 시스템 메뉴, 왼쪽으로 밀면(iOS 27) 시스템 단추
     @ViewBuilder func opsActs(_ acts: [OpsAct]) -> some View {
-        let held = contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous).inset(by: -8))
-            .contextMenu { ForEach(acts) { act in Button(act.id, systemImage: act.symbol, action: act.run) } }
+        // 줄에는 바탕이 없어 그대로 들어 올리면 뒤가 비친다 — 미리보기는 흰 판에
+        let held = contextMenu { ForEach(acts) { act in Button(act.id, systemImage: act.symbol, action: act.run) } } preview: { padding(16).frame(width: 360).background(Color.white) }
         if #available(iOS 27.0, *) {
             held.swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 ForEach(acts.filter(\.swipe)) { act in Button(act.id, systemImage: act.symbol, action: act.run).tint(act.main ? Color.ftBlue : .ftHint) }
