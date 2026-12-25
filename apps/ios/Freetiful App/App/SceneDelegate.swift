@@ -20,6 +20,31 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let url = web ?? app {
             OneSignalManager.shared.setPendingDeepLink(url.absoluteString)
         }
+
+        guard let windowScene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: windowScene)
+        window.overrideUserInterfaceStyle = .light
+        window.tintColor = .ftBlue
+        #if DEBUG
+        // 개발용: `-webShell 1` 로 켜면 예전 웹뷰 셸(ViewController)로 — 네이티브와 나란히 견줘 볼 때
+        if UserDefaults.standard.bool(forKey: "webShell") {
+            window.rootViewController = UIStoryboard(name: "Main", bundle: nil).instantiateInitialViewController()
+            self.window = window
+            window.makeKeyAndVisible()
+            return
+        }
+        #endif
+        FTAppRoutes.register()
+        // 푸시 · 링크로 켠 경우 — 뿌리 화면이 서면 그 화면을 연다
+        if let link = OneSignalManager.shared.consumePendingDeepLink() { FTNav.shared.open(link: link) }
+        window.rootViewController = FTRootController()
+        self.window = window
+        window.makeKeyAndVisible()
+        #if DEBUG
+        if let start = UserDefaults.standard.string(forKey: "startPath"), !start.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { FTNav.shared.open(link: start) }
+        }
+        #endif
     }
 
     /// 앱이 떠 있을 때 유니버설 링크 — 그 화면으로
