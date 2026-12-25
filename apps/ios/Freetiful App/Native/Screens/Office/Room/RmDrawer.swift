@@ -43,13 +43,12 @@ struct RmDrawerScreen: View {
         .ftBar("", items: buttons)
         .ftSheet(isPresented: $creating, large: store.dm && store.v2) { OtNewChatSheet() }
         .onChange(of: store.room(roomId), initial: true) { _, next in if let next { last = next } }
+        // 목록을 거치지 않고 바로 열렸으면(알림 등) 내 정보와 1:1 설정이 비어 있다
+        .task { if !ChatOffice.shared.isMember { await ChatOffice.shared.refresh() } }
         .task {
-            guard await store.loadDetail(roomId) else { ofToast("없어진 채팅방이에요"); OtStore.shared.close(roomId); return }
-        }
-        .task {
-            // 목록을 거치지 않고 바로 열렸으면(알림 등) 내 정보와 1:1 설정이 비어 있다
-            if !ChatOffice.shared.isMember { await ChatOffice.shared.refresh() }
+            // 목록이 먼저 — 첫 목록을 받을 때 앞서 받은 방 정보를 비운다
             if store.rooms == nil { await store.refresh() }
+            guard await store.loadDetail(roomId) else { ofToast("없어진 채팅방이에요"); OtStore.shared.close(roomId); return }
         }
         .task {
             let r = await OfficeAPI.call("media", ["room_id": roomId, "kind": "image", "video": true], timeout: 15)
