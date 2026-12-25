@@ -65,82 +65,113 @@ foreach ($p in '/desk', '/desk/room/none', '/desk/calendar', '/desk/workspace', 
 
 # ── 개발용 프로그램으로 한 바퀴 ──
 $exe = "$win/bin/Debug/net48/FreetifulAdmin.exe"
-$argv = '--url', 'http://localhost:3350', '--seed', "`"$root/apps/desktop/dev/seed.js`"", '--downloads', "`"$down`"", '--control', "`"$ctl`""
-$main = '11111111-1111-4111-8111-111111111111'; $dm = '55555555-5555-4555-8555-555555555555'
+$free = '--url', 'http://localhost:3350', '--downloads', "`"$down`"", '--control', "`"$ctl`""
+$argv = $free + '--seed', "`"$root/apps/desktop/dev/seed.js`""
+$main = '11111111-1111-4111-8111-111111111111'; $tf = '33333333-3333-4333-8333-333333333333'; $dm = '55555555-5555-4555-8555-555555555555'
+function Alive { @(Get-Process FreetifulAdmin -ErrorAction SilentlyContinue).Count }
+function Serve($n) { Start-Process node -ArgumentList "`"$root/node_modules/next/dist/bin/next`"", 'dev', '-p', '3350' -WorkingDirectory "$root/apps/web" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Out/next$n.txt" -RedirectStandardError "$Out/next$n-err.txt" }
 if (Test-Path $exe) {
+  # 로그인 화면 → (가짜 로그인으로) 톡방 · 방 · 메뉴마다
+  Start-Process $exe -ArgumentList $free
+  Start-Sleep 3; Shot '00-start'
+  Say (Do-App 'wait 12000', 'state', 'shot 01-login', 'quit' 60); Start-Sleep 3
   Start-Process $exe -ArgumentList $argv
-  Start-Sleep 5; Shot '00-start'
-  Say (Do-App 'wait 20000', 'state', 'shot 01-talk' 60)
-  Say (Do-App "notice $main", 'wait 6000', 'state', 'shot 02-room' 40)
-  Say (Do-App "open $main", "open $dm", 'wait 9000', 'pin', 'wait 800', 'state', 'shot 03-windows' 40)
-  Say (Do-App 'go calendar', 'wait 9000', 'shot 04-calendar', 'go workspace', 'wait 9000', 'shot 05-workspace', 'go admin', 'wait 15000', 'shot 06-admin', 'state' 90)
-  Say (Do-App 'go talk', 'settings', 'wait 1200', 'shot 07-settings', 'key Control+W', 'wait 500', 'state' 40)
+  Say (Do-App 'wait 14000', 'state', 'shot 02-talk' 60)
+  $r = Do-App "notice $main", 'wait 6000', 'state', 'shot 03-room' 40; Say $r; Check '방 열기' ($r -match "보는 방 $main")
+  Say (Do-App 'go calendar', 'wait 7000', 'shot 04-calendar', 'go workspace', 'wait 7000', 'shot 05-workspace', 'go admin', 'wait 15000', 'shot 06-admin' 90)
+  Say (Do-App 'go talk', 'settings', 'wait 1200', 'shot 07-settings', 'key Control+W', 'wait 500' 40)
 
-  # 창을 닫아도 남아서 새 글을 받는다
-  Say (Do-App 'close', 'wait 1500', 'state', 'shot 08-hidden' 30)
-  Tell $dm 'u-cto' '창을 닫아도 이 글이 알림으로 와야 해요'; Start-Sleep 8
-  $r = Do-App 'state', 'shot 09-notice'; Say $r; Check '창을 닫은 채 새 글 알림' ($r -match '알림 판 [1-9]')
-  $r = Do-App 'toast', 'wait 3000', 'state', 'shot 10-opened'; Say $r
+  # 방 창 두 개 · 늘 위에 · 보고 있는 방 글은 알림 없음 · 다른 방 글은 알림
+  Say (Do-App "open $main", "open $dm", 'wait 8000', 'pin', 'wait 800', 'state', 'shot 08-windows' 40)
+  Say (Do-App 'front 5555', 'wait 500'); Tell $dm 'u-cto' '지금 보고 있는 방이라 알림이 없어야 해요'; Start-Sleep 7
+  $r = Do-App 'state'; Say $r; Check '보고 있는 방 글은 알림 없음' ($r -match '한데모 앞' -and $r -match '안 읽음 0' -and $r -match '알림 판 0')
+  Tell $tf 'u-ceo' '다른 방 글은 알림이 떠야 해요'
+  $r = Do-App 'popup', 'shot 09-notice', 'state'; Say $r; Check '다른 방 글은 알림' ($r -match 'popup → 알림 판 [1-9]' -and $r -match '안 읽음 1')
 
-  # 단축키(진짜 자판 신호) · 파일 받기
-  $r = Do-App 'show', 'wait 1000', 'send ^2', 'wait 1500', 'state', 'send ^1', 'wait 1500', 'send ^k', 'wait 1200', 'js talk return document.activeElement.tagName + " " + (document.activeElement.placeholder || "")', 'state', 'shot 11-find'; Say $r
-  Say (Do-App 'js talk location.href = "/uploads/pic-1.svg?download=1"; return 1', 'wait 5000', 'shot 12-download')
+  # 스크린샷 붙여넣기(진짜 클립보드 + 진짜 Ctrl+V) → 보내기(Enter)
+  $bmp = New-Object System.Drawing.Bitmap 600, 380; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::FromArgb(220, 233, 255)); $g.FillRectangle([System.Drawing.Brushes]::DodgerBlue, 60, 60, 220, 40); $g.Dispose()
+  [System.Windows.Forms.Clipboard]::SetImage($bmp)
+  Say (Do-App 'front 5555', 'wait 400', 'js win:5555 document.querySelector("textarea").focus(); return document.activeElement.tagName', 'send ^v', 'wait 2500', 'shot 10-paste', 'send {ENTER}', 'wait 4000')
+  $r = Do-App 'js win:5555 return document.body.innerText.includes("보낼까요") + " " + document.querySelectorAll("[data-desk-log] img").length', 'state'; Say $r; Check '붙여넣은 그림 보내기' ($r -match 'false [1-9]')
+  # 글 쓰고 Enter
+  $r = Do-App 'js win:5555 document.querySelector("textarea").focus(); return 1', 'send hello', 'send +{ENTER}', 'send world', 'send {ENTER}', 'wait 3000', 'js win:5555 return document.querySelector("textarea").value === "" && /hello\nworld/.test(document.body.innerText)', 'shot 11-sent'; Say $r; Check 'Enter 보내기 · Shift+Enter 줄바꿈' ($r -match '→ true')
+  # 파일 끌어다 놓기 → 보내기 → 눌러 보기 → 저장
+  $drop = 'const dt=new DataTransfer(); dt.items.add(new File(["안녕하세요 견본 문서예요. ".repeat(40)],"견본 문서.txt",{type:"text/plain"})); const t=document.elementFromPoint(200,300)||document.body; for (const n of ["dragenter","dragover","drop"]) t.dispatchEvent(new DragEvent(n,{bubbles:true,cancelable:true,dataTransfer:dt})); return t.tagName'
+  Say (Do-App "js win:5555 $drop", 'wait 2000', 'send {ENTER}', 'wait 4000', 'js win:5555 const e=[...document.querySelectorAll("*")].filter(x=>!x.children.length&&/견본 문서/.test(x.textContent)).pop(); (e.closest("button")||e).click(); return 1', 'wait 3000', 'shot 12-file', 'js win:5555 [...document.querySelectorAll("button")].filter(x=>x.textContent.trim()==="저장").pop().click(); return 1', 'wait 3000', 'shot 13-saved' 60)
+  Say (Do-App 'js talk const f=document.createElement("iframe"); f.style.display="none"; f.src="/uploads/pic-1.svg?download=1"; document.body.append(f); return 1', 'wait 3000')
   $got = Get-ChildItem $down -File -ErrorAction SilentlyContinue
-  Check "파일 받기: $($got.Name -join ', ')" ($got.Count -gt 0)
-  foreach ($g in $got) { Say "인터넷에서 받은 표시: $((Get-Content $g.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue) -join ' ')" }
+  Check "파일 받기: $($got.Name -join ', ')" (@($got).Count -ge 2)
+  foreach ($g in $got) { Say "인터넷에서 받은 표시($($g.Name)): $((Get-Content $g.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue) -join ' ')" }
+  # 바깥 링크 → 기본 브라우저
+  Say (Do-App 'js win:5555 const a=document.createElement("a"); a.href="https://example.com/"; a.target="_blank"; document.body.append(a); a.click(); return 1', 'wait 4000')
+  Check '바깥 링크는 기본 브라우저로' (@(Get-Process msedge, chrome -ErrorAction SilentlyContinue).Count -gt 0)
+  Get-Process msedge, chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+  # 창을 닫아도 남아서 새 글을 받는다 → 알림을 누르면 그 방
+  Say (Do-App 'rooms', 'close', 'wait 1200', 'state', 'shot 14-hidden' 30)
+  Tell $dm 'u-cto' '창을 닫아도 이 글이 알림으로 와야 해요'
+  $r = Do-App 'wait 5000', 'popup', 'shot 15-closed-notice', 'state'; Say $r; Check '창을 닫은 채 새 글 알림' ($r -match '큰 창 숨김' -and $r -match '안 읽음 [1-9]' -and $r -match 'popup → 알림 판 [1-9]')
+  $r = Do-App 'toast', 'wait 3000', 'state', 'shot 16-opened'; Say $r; Check '알림을 누르면 그 방' ($r -match "보는 방 $dm")
+
+  # 단축키(진짜 자판)
+  $r = Do-App 'send ^2', 'wait 1500', 'state'; Check 'Ctrl+2 캘린더' ($r -match '메뉴 Calendar')
+  $r = Do-App 'send ^1', 'wait 1500', 'send ^k', 'wait 1200', 'js talk return document.activeElement.tagName + " " + (document.activeElement.placeholder || "")', 'state', 'shot 17-find'; Say $r; Check 'Ctrl+1 톡방 · Ctrl+K 찾기' ($r -match '메뉴 Talk' -and $r -match 'INPUT')
 
   # 하나만 실행 · 다시 켜면 그대로
   Start-Process $exe -ArgumentList $argv; Start-Sleep 4
-  Check '하나만 실행' (@(Get-Process FreetifulAdmin -ErrorAction SilentlyContinue).Count -eq 1)
+  Check '하나만 실행' ((Alive) -eq 1)
   Say (Do-App "open $main", 'wait 1500', 'quit'); Start-Sleep 4
-  Check '끝내기' (@(Get-Process FreetifulAdmin -ErrorAction SilentlyContinue).Count -eq 0)
-  Start-Process $exe -ArgumentList $argv; Start-Sleep 14
-  $r = Do-App 'state', 'shot 13-again'; Say $r; Check '다시 켜면 방 창도 그대로' ($r -match '방 창 \[[^\]]')
+  Check '끝내기' ((Alive) -eq 0)
+  Start-Process $exe -ArgumentList $argv; Start-Sleep 12
+  $r = Do-App 'state', 'shot 18-again'; Say $r; Check '다시 켜면 방 창도 그대로' ($r -match '방 창 \[[^\]]')
 
   # 인터넷이 끊겼을 때 → 돌아왔을 때
   Stop-Process -Id $next.Id -Force; Get-NetTCPConnection -LocalPort 3350 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-  Say (Do-App 'key F5', 'wait 5000', 'shot 14-offline', 'state')
-  $next = Start-Process node -ArgumentList "`"$root/node_modules/next/dist/bin/next`"", 'dev', '-p', '3350' -WorkingDirectory "$root/apps/web" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Out/next2.txt" -RedirectStandardError "$Out/next2-err.txt"
-  Start-Sleep 45
-  Say (Do-App 'wait 5000', 'state', 'shot 15-back')
+  Say (Do-App 'rooms', 'key F5', 'wait 5000', 'shot 19-offline')
+  $next = Serve 2; Start-Sleep 40
+  $r = Do-App 'wait 5000', 'js talk return document.querySelectorAll("[role=option]").length', 'shot 20-back'; Say $r; Check '인터넷이 돌아오면 저절로 다시' ($r -match '→ [1-9]\d*\n')
 
   # 켤 때 창 없이(자동 시작)
   Say (Do-App 'quit'); Start-Sleep 4
-  Start-Process $exe -ArgumentList ($argv + '--autostart'); Start-Sleep 18
-  Tell $main 'u-cmo' '자동 시작으로 켜져도 알림이 와야 해요'; Start-Sleep 9
-  $r = Do-App 'state', 'shot 16-autostart'; Say $r; Check '창 없이 켜진 채 새 글 알림' ($r -match '큰 창 숨김' -and $r -match '알림 판 [1-9]')
+  Start-Process $exe -ArgumentList ($argv + '--autostart'); Start-Sleep 15
+  Tell $main 'u-cmo' '자동 시작으로 켜져도 알림이 와야 해요'
+  $r = Do-App 'popup', 'shot 21-autostart', 'state'; Say $r; Check '창 없이 켜진 채 새 글 알림' ($r -match '큰 창 숨김' -and $r -match 'popup → 알림 판 [1-9]')
   Keep
 
   # 새 버전: 개발 서버의 9.9.9 를 보고 → 받아서 확인하고 → 조용히 깔고 → 깔린 것이 켜진다
   if ($setup) {
-    Say (Do-App 'show', 'update', 'settings', 'wait 1500', 'shot 17-update', 'install', 'wait 300' 40)
-    Start-Sleep 25; Shot '18-updated'
+    Say (Do-App 'show', 'update', 'settings', 'wait 1500', 'shot 22-update', 'install', 'wait 300' 40)
+    Start-Sleep 25; Shot '23-updated'
     $p = Get-Process FreetifulAdmin -ErrorAction SilentlyContinue
-    Check "업데이트 뒤 깔린 프로그램이 켜짐: $($p.Path -join ', ')" ($p.Path -match 'Programs')
+    Check "업데이트 뒤 깔린 프로그램이 켜짐: $($p.Path -join ', ')" ("$($p.Path)" -match 'Programs')
   }
   Keep
   Get-Process FreetifulAdmin -ErrorAction SilentlyContinue | Stop-Process -Force
 } else { Check '개발용 프로그램 빌드' $false }
 
 # ── 배포용 설치 파일 ──
+# Start-Process -Wait 는 설치 뒤 켜진 프로그램까지 기다린다 → 그 프로세스만 기다린다
+function Run-Setup($file, [string[]]$a) { $p = Start-Process $file -ArgumentList $a -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(120000)) { Say '설치가 안 끝남'; return -1 }; return $p.ExitCode }
 if ($setup) {
-  Start-Process $setup.FullName; Start-Sleep 5; Shot '20-setup'
+  Start-Process $setup.FullName; Start-Sleep 5; Shot '30-setup'
   Get-Process | Where-Object { $_.Name -like 'FreetifulAdmin-windows*' } | Stop-Process -Force; Start-Sleep 1
-  $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$Out/setup-log.txt`"" -PassThru -Wait
-  Check "조용히 깔기(끝 $($p.ExitCode))" ($p.ExitCode -eq 0)
+  $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+  $code = Run-Setup $setup.FullName ($quiet + "/LOG=`"$Out/setup-log.txt`"")
+  Check "조용히 깔기(끝 $code)" ($code -eq 0)
   $app = "$env:LOCALAPPDATA/Programs/FreetifulAdmin"
   Say ((Get-ChildItem $app -Recurse -File | ForEach-Object { "$($_.FullName.Substring($app.Length)) $($_.Length)" }) -join "`n")
   Say "바로 가기: $((Get-ChildItem "$env:APPDATA/Microsoft/Windows/Start Menu/Programs", ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk -ErrorAction SilentlyContinue).Name -join ', ')"
-  Start-Sleep 14; Shot '21-installed'
-  Check '깔린 프로그램이 켜져 있음' (@(Get-Process FreetifulAdmin -ErrorAction SilentlyContinue).Count -eq 1)
-  # 켜져 있는 채로 덮어 깔기
-  $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
-  Start-Sleep 5; Check "켜진 채 덮어 깔기(끝 $($p.ExitCode))" ($p.ExitCode -eq 0 -and @(Get-Process FreetifulAdmin -ErrorAction SilentlyContinue).Count -eq 1)
+  Start-Sleep 14; Shot '31-installed'
+  Check '깔린 프로그램이 켜져 있음' ((Alive) -eq 1)
+  $code = Run-Setup $setup.FullName $quiet
+  Start-Sleep 6; Check "켜진 채 덮어 깔기(끝 $code)" ($code -eq 0 -and (Alive) -eq 1)
+  # 자동 시작 값이 있어도 지울 때 같이 없어지나
+  Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name FreetifulDesk -Value 'x'
   $un = Get-ChildItem $app -Filter 'unins*.exe' | Select-Object -First 1
-  Start-Process $un.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait; Start-Sleep 4
-  Check '지우기(프로그램 · 로그인 정보)' (-not (Test-Path "$app/FreetifulAdmin.exe") -and -not (Test-Path "$env:LOCALAPPDATA/Freetiful/Desk"))
+  $code = Run-Setup $un.FullName ('/VERYSILENT', '/SUPPRESSMSGBOXES'); Start-Sleep 8
+  $left = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).FreetifulDesk
+  Check '지우기(프로그램 · 로그인 정보 · 자동 시작)' (-not (Test-Path "$app/FreetifulAdmin.exe") -and -not (Test-Path "$env:LOCALAPPDATA/Freetiful/Desk") -and -not $left)
 } else { Check '설치 파일' $false }
 
 Stop-Process -Id $mock.Id, $next.Id -Force -ErrorAction SilentlyContinue
-Get-ChildItem "$env:TEMP" -Filter 'log.txt' -ErrorAction SilentlyContinue | Copy-Item -Destination "$Out/temp-log.txt" -ErrorAction SilentlyContinue
 Say '끝'

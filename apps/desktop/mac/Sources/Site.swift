@@ -35,7 +35,7 @@ enum Site {
     /// 로그인할 때만 창 안에서 여는 바깥 화면(카카오·네이버 로그인)
     static func isLogin(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https", url.port == nil, let h = url.host?.lowercased() else { return false }
-        return ["kauth.kakao.com", "accounts.kakao.com", "nid.naver.com"].contains(h)
+        return h.hasSuffix(".kakao.com") || ["logins.daum.net", "nid.naver.com"].contains(h) // 다음 계정을 합친 카카오계정은 logins.daum.net 을 거친다
     }
 }
 

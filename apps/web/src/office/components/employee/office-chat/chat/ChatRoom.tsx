@@ -994,7 +994,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
       </div>
 
       {/* 머리 아래 그늘(늘 있음) — 공지 띠(z 6)가 이 위에 온다 */}
-      <HeadFade bottom={headerBottom} color={bg} dark={dark} />
+      <HeadFade bottom={headerBottom} color={bg} dark={dark} solid={!!desk} />
 
       {/* 공지 띠 */}
       {detail?.notice && !search && !capture && (

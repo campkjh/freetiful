@@ -90,6 +90,9 @@ namespace FreetifulDesk
                 case "size": { var p = arg.Split(' '); m.ClientSize = new Size(int.Parse(p[0]), int.Parse(p[1])); return ""; }
                 case "at": { var p = arg.Split(' '); m.Location = new Point(int.Parse(p[0]), int.Parse(p[1])); return ""; }
                 case "pin": d.Rooms.FirstOrDefault()?.Pin(); return "";
+                case "rooms": foreach (var x in d.Rooms.ToList()) x.Close(); return "방 창 닫음";
+                case "front": { var x = d.Rooms.FirstOrDefault(v => v.Id.StartsWith(arg)); x?.Activate(); x?.Pane.FocusWeb(); return x == null ? "없음" : ""; }
+                case "popup": for (var n = 0; n < 150 && Toasts.Count == 0; n++) await Task.Delay(100); await Task.Delay(700); return "알림 판 " + Toasts.Count;
                 case "key": return d.Key(Form.ActiveForm as DeskForm ?? m, (Keys)new KeysConverter().ConvertFromInvariantString(arg)) ? "처리함" : "안 함";
                 case "send": SendKeys.SendWait(arg); return "";
                 case "toast": Toasts.Click(); return "";

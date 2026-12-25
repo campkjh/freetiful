@@ -90,7 +90,7 @@ const office = (uid, b) => {
       return { ok: true, message: m };
     }
     case 'upload_url': { const path = `up-${files.size + 1}`; files.set(path, { name: b.name, mime: b.mime, data: null }); return { ok: true, path, token: 't', signedUrl: `http://127.0.0.1:${PORT}/files/${path}` }; }
-    case 'file_url': { const x = Object.values(log).flat().find((y) => y.id === b.id); return x?.attachment ? { ok: true, url: x.attachment_url + (b.inline || b.mode ? '' : '?download=1'), name: x.attachment.name, mime: x.attachment.mime, size: x.attachment.size, kind: x.attachment.kind } : { ok: false, error: '없는 파일이에요' }; }
+    case 'file_url': { const x = Object.values(log).flat().find((y) => y.id === b.id); return x?.attachment ? { ok: true, url: x.attachment_url + (b.inline || b.mode ? '' : '?download=1'), inline_url: x.attachment_url, download_url: x.attachment_url + '?download=1', inline_safe: true, name: x.attachment.name, mime: x.attachment.mime, size: x.attachment.size, kind: x.attachment.kind } : { ok: false, error: '없는 파일이에요' }; }
     case 'read': read[k] = now(); return { ok: true };
     case 'prefs': { const p = (pref[k] ||= {}); for (const f of ['favorite', 'muted']) if (typeof b[f] === 'boolean') p[f] = b[f]; if (b.left) p.left = true; return { ok: true, prefs: { muted: !!p.muted, favorite: !!p.favorite, input_locked: false, wallpaper: null, bookmarks: [] } }; }
     case 'locate': { const x = Object.values(log).flat().find((y) => y.id === b.id); return x ? { ok: true, room_id: x.room_id, at: x.created_at } : { ok: false, code: 'NO_MESSAGE' }; }
@@ -114,6 +114,7 @@ const office = (uid, b) => {
     case 'ws_home': return { ok: true, me: { exec_role: me.role, name: me.name, can_all: false, can_setup: false }, bridge: { connected: true, email: 'work@example.com', checked_at: now(), error: null }, roles: ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장'].map((r) => ({ role: r, names: people.filter((p) => p.role === r).map((p) => p.name), files: r === 'COO' ? 1 : 0, can_view: r === me.role })) };
     case 'ws_role': { const rows = b.role === 'COO' ? sheet.rows.filter((r) => r.cells[2] !== '완료').map(refOf) : []; return { ok: true, role: b.role, names: people.filter((p) => p.role === b.role).map((p) => p.name), sources: [], files: b.role === 'COO' ? [file] : [], upcoming: rows.filter((x) => x.date >= day()), assigned: [], overdue: rows.filter((x) => x.date < day()) }; }
     case 'ws_file': return { ok: true, file, sheets: [{ ...sheet, can_edit: true }] };
+    case 'ws_cal_targets': return { ok: true, targets: [] };
     case 'ws_media': return { ok: true, role: b.role, albums: [] };
     default: return { ok: false, code: 'UNKNOWN', error: `가짜 서버에 없는 일: ${b.action}` };
   }

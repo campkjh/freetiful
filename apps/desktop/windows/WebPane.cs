@@ -282,6 +282,7 @@ namespace FreetifulDesk
         static void Outside(Uri u) { if (Sites.IsWeb(u) || u.Scheme == "mailto" || u.Scheme == "tel") Shell(u); }
         public static void Shell(Uri u)
         {
+            Debugging.Log("바깥으로 " + u.Scheme + " " + u.Host);
             try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); } catch (Exception e) { Debugging.Log("브라우저를 못 엶 " + e.Message); }
         }
 

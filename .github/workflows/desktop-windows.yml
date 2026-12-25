@@ -23,7 +23,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 35
     env:
       DIST: ${{ github.workspace }}\..\dist
       DOTNET_CLI_UI_LANGUAGE: en
@@ -50,7 +50,7 @@ jobs:
         run: npm ci --workspace apps/web --include-workspace-root --ignore-scripts --no-audit --no-fund 2>&1 | Tee-Object -FilePath "$env:DIST/npm.txt" | Select-Object -Last 15
       - name: 켜서 찍기 · 깔고 지우기
         if: steps.build.outcome == 'success'
-        timeout-minutes: 22
+        timeout-minutes: 16
         shell: pwsh
         run: ./apps/desktop/dev/windows.ps1 -Out $env:DIST
       - name: 결과 올리기

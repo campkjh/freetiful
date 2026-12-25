@@ -152,7 +152,7 @@ namespace FreetifulDesk
                 {
                     case Phase.Checking: return "확인하는 중이에요";
                     case Phase.Latest: return "최신 버전이에요";
-                    case Phase.Available: return "새 버전 " + Release.Version + "이 나왔어요" + (Release.Notes.Length > 0 ? " · " + Release.Notes : "");
+                    case Phase.Available: return "새 버전이 나왔어요 · " + Release.Version + (Release.Notes.Length > 0 ? " · " + Release.Notes : "");
                     case Phase.Loading: return "받는 중 " + (int)(Progress * 100) + "%";
                     case Phase.Installing: return "바꾸는 중이에요 — 곧 다시 켜져요";
                     case Phase.Failed: return _why;

@@ -633,8 +633,9 @@ const HEAD_FADE_TAIL = 28
  * 웹이 그리는 까닭: 앱 그늘은 웹뷰 위층이라 공지 띠·칩 줄을 그 위로 올릴 수 없었다(261116 사장: 공지·칩은 그늘 위에). 그 위에 둘 것은 z 를 이보다 높게.
  * show=false 면 스르르 숨는다(.2s) — KPage 는 본문이 굴러갔을 때만 보인다. 투명도는 두 겹에 따로 준다: 감싼 칸에 주면 그 칸이 흐림의 '뒤판 뿌리'가 돼
  * 사라지고 나타나는 동안 흐림이 비었다가 끝에 뚝 붙는다.
+ * solid = PC 프로그램(/desk)의 방 머리 — 유리 단추가 없는 자리라 번짐 없이 또렷한 바탕색으로(뒤 말풍선 색이 비치지 않게).
  */
-export function HeadFade({ bottom, color, dark, z = 5, show = true, tail = HEAD_FADE_TAIL }: { bottom: number; color: string; dark: boolean; z?: number; show?: boolean; tail?: number }) {
+export function HeadFade({ bottom, color, dark, z = 5, show = true, tail = HEAD_FADE_TAIL, solid = false }: { bottom: number; color: string; dark: boolean; z?: number; show?: boolean; tail?: number; solid?: boolean }) {
   const h = Math.max(1, bottom + Math.max(0, tail))
   const mid = Math.round(Math.min(0.95, Math.max(0.05, (bottom - 10) / h)) * 1000) / 10
   const hex = /^#[0-9a-f]{6}$/i.test(color)
@@ -643,8 +644,8 @@ export function HeadFade({ bottom, color, dark, z = 5, show = true, tail = HEAD_
   const fade: CSSProperties = { opacity: show ? 1 : 0, transition: 'opacity .2s ease' }
   return (
     <div aria-hidden data-head-fade={show ? 'on' : 'off'} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: h, zIndex: z, pointerEvents: 'none' }}>
-      <div style={{ position: 'absolute', inset: 0, WebkitBackdropFilter: 'blur(12px) saturate(160%)', backdropFilter: 'blur(12px) saturate(160%)', WebkitMaskImage: mask, maskImage: mask, ...fade }} />
-      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(${tint(dark ? 0.9 : 0.86)}, ${tint(dark ? 0.72 : 0.66)} ${mid}%, ${tint(0)})`, ...fade }} />
+      {!solid && <div style={{ position: 'absolute', inset: 0, WebkitBackdropFilter: 'blur(12px) saturate(160%)', backdropFilter: 'blur(12px) saturate(160%)', WebkitMaskImage: mask, maskImage: mask, ...fade }} />}
+      <div style={{ position: 'absolute', inset: 0, background: solid ? `linear-gradient(${tint(1)}, ${tint(1)} ${mid}%, ${tint(0)})` : `linear-gradient(${tint(dark ? 0.9 : 0.86)}, ${tint(dark ? 0.72 : 0.66)} ${mid}%, ${tint(0)})`, ...fade }} />
     </div>
   )
 }

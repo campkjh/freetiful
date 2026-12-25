@@ -9,7 +9,9 @@ html[data-desk] :is(button, a, [role="button"], [role="menuitem"], [role="switch
 html[data-desk] a[href] { cursor: pointer; }
 html[data-desk] :is(input, textarea) { cursor: text; }
 html[data-desk] :is(button, a, [tabindex]):focus { outline: none; }
-html[data-desk] :is(button, a, [role="option"]):focus-visible { outline: 2px solid #90C2FF; outline-offset: 1px; }
+/* 초점 테두리는 Tab 으로 다닐 때만(data-desk-tab = DeskRoot) — 창이 앞으로 나올 때 첫 단추에 저절로 생기지 않게 */
+html[data-desk] :is(button, a, [role="option"]):focus-visible { outline: none; }
+html[data-desk][data-desk-tab] :is(button, a, [role="option"]):focus-visible { outline: 2px solid #90C2FF; outline-offset: 1px; }
 html[data-desk] img { -webkit-user-drag: none; }
 
 .desk-app { position: fixed; inset: 0; display: flex; background: #fff; color: #191F28; font-family: Pretendard, -apple-system, 'Malgun Gothic', sans-serif; letter-spacing: -0.2px; -webkit-font-smoothing: antialiased; }

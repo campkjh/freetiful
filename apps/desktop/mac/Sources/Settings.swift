@@ -115,7 +115,7 @@ struct SettingsView: View {
         case .idle: return nil
         case .checking: return "확인하는 중이에요"
         case .latest: return "최신 버전이에요"
-        case .available: return "새 버전 \(up.release?.version ?? "")이 나왔어요" + ((up.release?.notes).map { $0.isEmpty ? "" : " · \($0)" } ?? "")
+        case .available: return "새 버전이 나왔어요 · \(up.release?.version ?? "")" + ((up.release?.notes).map { $0.isEmpty ? "" : " · \($0)" } ?? "")
         case .loading(let f): return "받는 중 \(Int(f * 100))%"
         case .installing: return "바꾸는 중이에요 — 곧 다시 켜져요"
         case .failed(let s): return s

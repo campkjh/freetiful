@@ -70,7 +70,7 @@ namespace FreetifulDesk
                 _over = it;
                 Invalidate();
                 var n = _visible.FindIndex(s => s.Key() == it?.Key);
-                _tip.SetToolTip(this, it == null ? null : it.Key == "update" ? "새 버전 " + _update + "이 나왔어요" : n >= 0 ? it.Title + "  Ctrl+" + (n + 1) : it.Title);
+                _tip.SetToolTip(this, it == null ? null : it.Key == "update" ? "새 버전이 나왔어요 · " + _update : n >= 0 ? it.Title + "  Ctrl+" + (n + 1) : it.Title);
             }
             base.OnMouseMove(e);
         }

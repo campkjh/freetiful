@@ -21,7 +21,6 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private var cover: NSView?
     private var others: [Section: WebPane] = [:]
     private var waiting: (id: String, message: String?)?
-    private var bars: [String: Bar] = [:]
     private var bar: Bar?
     private var names: [Section: (String, String)] = [:]
     private var active = false
@@ -254,11 +253,11 @@ final class MainWindow: NSObject, NSWindowDelegate {
     // MARK: 툴바
 
     private func applyBar() {
-        let key = signedIn ? section.rawValue : "login"
-        let b = bars[key] ?? makeBar(key)
-        bars[key] = b
+        // 늘 새로 만든다 — 떼었던 툴바를 다시 붙이면 찾기 칸의 돋보기가 안 그려진다(macOS 27)
+        let b = makeBar(signedIn ? section.rawValue : "login")
         bar = b
-        if window.toolbar !== b.toolbar { window.toolbar = b.toolbar }
+        window.toolbar = b.toolbar
+        if section == .talk { list.send("filter", ["q": ""]) }
         applyNames()
     }
     private func makeBar(_ key: String) -> Bar {

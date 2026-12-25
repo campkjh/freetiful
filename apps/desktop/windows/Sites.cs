@@ -18,7 +18,7 @@ namespace FreetifulDesk
         {
             if (u.Scheme != "https" || !u.IsDefaultPort) return false;
             var h = u.Host.ToLowerInvariant();
-            return h == "kauth.kakao.com" || h == "accounts.kakao.com" || h == "nid.naver.com";
+            return h.EndsWith(".kakao.com", StringComparison.Ordinal) || h == "logins.daum.net" || h == "nid.naver.com"; // 다음 계정을 합친 카카오계정은 logins.daum.net 을 거친다
         }
 
         public static bool IsWeb(Uri u) => u != null && u.IsAbsoluteUri && (u.Scheme == "https" || u.Scheme == "http");

@@ -25,6 +25,10 @@ final class Popups: ObservableObject {
     func clearAll() { items.forEach { drop($0.id) } }
 
     fileprivate func open(_ it: Item) { clear(it.room); onOpen?(it.room) }
+    #if DEBUG
+    /// 시험용 — 맨 위 알림을 누른 것처럼
+    func tapFirst() -> String { guard let it = items.first else { return "알림 없음" }; open(it); return it.room }
+    #endif
     fileprivate func hold(_ on: Bool) { for it in items { if on { timers[it.id]?.invalidate() } else { wait(it.id, 3) } } }
     fileprivate func drop(_ id: UUID) {
         timers.removeValue(forKey: id)?.invalidate()
@@ -71,7 +75,6 @@ private struct PopupList: View {
         }
         .padding(.top, 10).padding(.horizontal, 12)
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: box.items.map(\.id))
-        .onHover { box.hold($0) }
     }
 }
 
@@ -107,7 +110,7 @@ private struct PopupCard: View {
                 .buttonStyle(.plain).offset(x: -6, y: -6).accessibilityLabel("알림 닫기")
             }
         }
-        .onHover { over = $0 }
+        .onHover { over = $0; box.hold($0) }
         .environment(\.colorScheme, .light)
     }
 }

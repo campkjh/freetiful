@@ -25,13 +25,14 @@ namespace FreetifulDesk
             while (Items.Count >= 3) Items[0].Drop();
             var f = new ToastForm(room, title, sub, body);
             Items.Add(f);
-            f.FormClosed += (s, e) => { Items.Remove(f); Place(); };
             Place();
             f.Show();
             if (Prefs.NotifySound) Native.PlaySound("Notification.IM", IntPtr.Zero, 0x00210003); // 윈도 '인스턴트 메시지 알림' 소리(컴퓨터 소리 설정을 따른다)
         }
         public static void Clear(string room) { foreach (var f in Items.Where(x => x.Room == room).ToList()) f.Drop(); }
         public static void ClearAll() { foreach (var f in Items.ToList()) f.Drop(); }
+        /// <summary>사라지기 시작한 알림 — 자리를 비운다(남은 것은 내려온다)</summary>
+        internal static void Gone(ToastForm f) { if (Items.Remove(f)) Place(); }
         /// <summary>개발용 — 맨 아래 알림을 누른다</summary>
         public static void Click() => Items.LastOrDefault()?.Press();
 
@@ -58,7 +59,7 @@ namespace FreetifulDesk
         readonly Bitmap _icon;
         Point _to;
         double _at;
-        bool _over, _overX, _placed;
+        bool _over, _overX, _placed, _leaving;
 
         public ToastForm(string room, string title, string sub, string body)
         {
@@ -103,13 +104,29 @@ namespace FreetifulDesk
         }
         void Step()
         {
+            if (_leaving)
+            {
+                _at -= 0.12;
+                if (_at > 0) { Opacity = _at; return; }
+                _move.Stop();
+                Close();
+                return;
+            }
             _at = Math.Min(1, _at + 0.11);
             Opacity = _at;
             var dy = _to.Y - Top;
             Location = new Point(_to.X, Math.Abs(dy) <= 1 ? _to.Y : Top + (int)Math.Round(dy * 0.28 + Math.Sign(dy) * 0.5));
             if (_at >= 1 && Top == _to.Y) _move.Stop();
         }
-        public void Drop() { if (!IsDisposed) { if (IsHandleCreated) Close(); else Dispose(); } }
+        /// <summary>스르르 사라진다</summary>
+        public void Drop()
+        {
+            if (_leaving || IsDisposed) return;
+            _leaving = true;
+            _life.Stop();
+            Toasts.Gone(this);
+            if (IsHandleCreated && Visible) _move.Start(); else Dispose();
+        }
         public void Press() { var r = Room; Drop(); if (r != null) Toasts.Open?.Invoke(r); }
 
         Rectangle Cross() { var k = this.Scale(); return new Rectangle(Width - (int)(30 * k), (int)(8 * k), (int)(22 * k), (int)(22 * k)); }

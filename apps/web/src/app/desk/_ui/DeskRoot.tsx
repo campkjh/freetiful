@@ -118,6 +118,16 @@ export default function DeskRoot({ page, children }: { page: DeskPage; children:
 
   useEffect(() => onCmd((c) => { if (c.type === 'cmd' && c.name === 'logout') signOutDesk() }), [])
 
+  // 초점 테두리는 Tab 으로 다니는 사람에게만(desk.css)
+  useEffect(() => {
+    const el = document.documentElement
+    const key = (e: KeyboardEvent) => { if (e.key === 'Tab') el.dataset.deskTab = '1' }
+    const point = () => { delete el.dataset.deskTab }
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('pointerdown', point, true)
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', point, true); point() }
+  }, [])
+
   // 프로그램에 지금 상태를 알린다(메뉴에 보일 것 · 로그인 여부)
   const signedIn = hydrated && !!user && !!me
   useEffect(() => {

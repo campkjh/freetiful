@@ -95,7 +95,7 @@ namespace FreetifulDesk
             op.StateChanged += (s, e) =>
             {
                 if (row.IsDisposed || op.State == CoreWebView2DownloadState.InProgress) return;
-                Debugging.Log("파일 " + op.State + " " + path);
+                Debugging.Log("파일 " + op.State + (op.State == CoreWebView2DownloadState.Interrupted ? " " + op.InterruptReason : "") + " " + path);
                 row.End(op.State == CoreWebView2DownloadState.Completed);
             };
         }

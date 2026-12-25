@@ -107,6 +107,20 @@ export function officePath(path: string): string {
   return isDesk() ? deskPathOf(path)?.href ?? path : path
 }
 
+/**
+ * 파일 받기(프로그램·/desk 만 · 보통 웹이면 false 를 돌려주고 부른 쪽이 예전 방식으로) — 보이지 않는 틀로 받는다.
+ * 파일 주소는 다른 호스트(API 직접 주소)라 a[download] 가 안 먹고, 화면째 옮겨 가면 프로그램이 바깥 링크로 알고 기본 브라우저에 넘긴다.
+ */
+export function deskDownload(url: string): boolean {
+  if (!isDesk()) return false
+  const f = document.createElement('iframe')
+  f.style.display = 'none'
+  f.src = url
+  document.body.appendChild(f)
+  window.setTimeout(() => f.remove(), 120_000)
+  return true
+}
+
 // 프로그램이 알려 준 '앞에 있음'을 기억해 둔다(부르는 쪽이 늦게 떠도 맞는 값)
 if (typeof window !== 'undefined' && isDesk()) {
   window.addEventListener(DESK_EVENT, (e) => {

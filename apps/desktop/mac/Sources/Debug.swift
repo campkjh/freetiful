@@ -96,9 +96,11 @@ enum Debug {
             NSApp.windows.forEach { $0.contentView?.superview?.needsDisplay = true }
             done(keyWindow?.title ?? "없음")
         case "say": Notifier.shared.show(NewMessage(roomId: "11111111-1111-4111-8111-111111111111", room: "프리티풀 사내", sender: "한지훈", body: arg, count: 1, mention: false)); done("")
+        case "tap": done(Popups.shared.tapFirst())
         case "go": if let s = Section(rawValue: arg) { desk.main.go(s) }; done(desk.main.section.rawValue)
         case "open": desk.openWindow(arg, name: ""); done("")
         case "settings": desk.showSettings(); done("")
+        case "install": Updater.shared.install(); done("")
         case "close": desk.main.window.performClose(nil); done("보임 \(desk.main.window.isVisible)")
         case "reopen": _ = desk.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false); done("보임 \(desk.main.window.isVisible)")
         case "size":

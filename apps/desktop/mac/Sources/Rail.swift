@@ -25,7 +25,7 @@ struct RailView: View {
             Spacer(minLength: 0)
             if let v = m.update {
                 RailButton(title: "업데이트", symbol: "arrow.down.circle.fill", on: false, tint: Tone.blue, action: update)
-                    .help("새 버전 \(v)이 나왔어요")
+                    .help("새 버전이 나왔어요 · \(v)")
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
             RailButton(title: "설정", symbol: "gearshape.fill", on: false, action: settings).help("설정  ⌘,")
