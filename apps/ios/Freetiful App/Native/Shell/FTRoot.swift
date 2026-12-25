@@ -224,10 +224,25 @@ final class FTRootController: UIViewController {
 
     /// 이 화면의 머리 단추가 기둥으로 가 있는가 — 한 칸이면 맨 위 화면, 두 칸이면 목록 칸 화면
     func takesBarItems(of screen: FTScreenController) -> Bool {
-        guard rail != nil, clusterFits else { return false }
-        let count = screen.model.bar.items.count
-        guard count <= clusterCapacity, !screen.model.bar.items.contains(where: { if case .text = $0.look { true } else { false } }) else { return false }
+        guard rail != nil, clusterFits, !screen.model.bar.items.contains(where: { if case .text = $0.look { true } else { false } }) else { return false }
         return screen === currentOwner
+    }
+    /// 기둥 자리보다 단추가 많으면 앞의 것만 세우고 나머지는 ⋯ 메뉴로 접는다(머리줄에 두면 시스템이 기둥에 세워 ← 와 겹친다)
+    private func railItems(of screen: FTScreenController) -> [FTBarItem] {
+        let model = screen.model, items = model.bar.items
+        guard items.count > clusterCapacity, clusterCapacity > 0 else { return items }
+        let head = items.filter(\.menu.isEmpty).prefix(clusterCapacity - 1), rest = items.filter { item in !head.contains { $0.id == item.id } }
+        let menu = rest.enumerated().flatMap { index, item -> [FTMenuItem] in
+            guard item.menu.isEmpty else {
+                return item.menu.enumerated().map { i, line in
+                    FTMenuItem(line.title, icon: line.icon, symbol: line.symbol, on: line.on, danger: line.danger, separated: line.separated || (i == 0 && index > 0)) { model.runMenu(item.id, line) }
+                }
+            }
+            var icon: String?, symbol: String?
+            switch item.look { case .icon(let name): icon = name; case .symbol(let name): symbol = name; case .text: break }
+            return [FTMenuItem(item.label, icon: icon, symbol: symbol) { model.run(item.id) }]
+        }
+        return head + [FTBarItem(FTRailCluster.folded, .symbol("ellipsis"), "더보기", dot: rest.contains(where: \.dot), menu: menu)]
     }
 
     private var currentOwner: FTScreenController? {
@@ -277,7 +292,7 @@ final class FTRootController: UIViewController {
             tabs.bar.railBackRequested = depth
             view.setNeedsLayout()
         }
-        let items = owner.map { takesBarItems(of: $0) ? $0.model.bar.items : [] } ?? []
+        let items = owner.map { takesBarItems(of: $0) ? railItems(of: $0) : [] } ?? []
         cluster.set(items, model: owner?.model)
         cluster.frame.size.height = cluster.length
         let show = !items.isEmpty
@@ -295,6 +310,8 @@ final class FTRootController: UIViewController {
 
 /// 듀오 기둥 위쪽 유리 알약 — 지금 화면의 머리 단추들(시계 · 카메라 바로 아래)
 final class FTRailCluster: UIView {
+    /// 넘친 단추를 모은 ⋯ 의 이름
+    static let folded = "rail-more"
     static let width: CGFloat = 64
     static let slot: CGFloat = 52
     static let padY: CGFloat = 6
@@ -337,7 +354,7 @@ final class FTRailCluster: UIView {
             if item.menu.isEmpty {
                 b.addAction(UIAction { [weak self] _ in FTHaptic.tap(); self?.model?.run(item.id) }, for: .touchUpInside)
             } else {
-                b.menu = FTMenuItem.menu(item.menu) { [weak self] in self?.model?.runMenu(item.id, $0) }
+                b.menu = FTMenuItem.menu(item.menu) { [weak self] in item.id == Self.folded ? $0.action() : self?.model?.runMenu(item.id, $0) }
                 b.showsMenuAsPrimaryAction = true
             }
             surface.contentView.addSubview(b)
