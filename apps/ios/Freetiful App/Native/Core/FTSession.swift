@@ -47,9 +47,6 @@ final class FTSession {
 
     private(set) var user: FTUser?
     private(set) var accounts: [FTSavedAccount] = []
-    /// 옛 웹 로그인을 옮겨 오는 중(첫 실행 한 번)
-    private(set) var isRestoring = false
-
     var isLoggedIn: Bool { user != nil }
     /// 하단 탭 묶음을 고르는 값
     var role: String { user?.role ?? "guest" }
@@ -70,9 +67,11 @@ final class FTSession {
         if FTAPI.isMock {
             let args = CommandLine.arguments
             let role = args.firstIndex(of: "-mockRole").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
-            if let role, role != "guest" {
-                user = FTUser(J(["id": "mock-\(role)", "name": ["pro": "박도윤", "planner": "이하린", "admin": "김정현"][role] ?? "한서윤",
-                                 "email": "mock-\(role)@example.com", "phone": "01000000000", "role": role] as [String: Any]))
+            if role == "keep" {
+                // 지난번에 켰을 때 로그인한 그대로 — 껐다 켜도 로그인이 남는지 볼 때
+            } else if let role, role != "guest" {
+                if let me = FTUser(J(["id": "mock-\(role)", "name": ["pro": "박도윤", "planner": "이하린", "admin": "김정현"][role] ?? "한서윤",
+                                 "email": "mock-\(role)@example.com", "phone": "01000000000", "role": role] as [String: Any])) { apply(me) }
                 let tokens = FTTokens(access: "mock.\(role).a", refresh: "mock.\(role).r")
                 Task { await FTTokenBox.shared.set(tokens) }
             } else {
@@ -92,14 +91,17 @@ final class FTSession {
             Task { await refreshProfile() }
             return
         }
-        guard !UserDefaults.standard.bool(forKey: "ft.native.migrated") else { return }
-        isRestoring = true
+        // 누구인지는 모르는데 토큰만 남았으면 버린다 — 비회원 화면에 로그인한 요청이 섞이지 않게
+        if FTKeychain.read(FTTokens.self, "tokens") != nil { Task { if self.user == nil { await FTTokenBox.shared.set(nil) } } }
+        guard !Self.migrated else { return }
         let m = FTLegacyWebSession()
         migrator = m
-        m.read { [weak self] found in
+        m.read { [weak self] result in
             guard let self else { return }
             self.migrator = nil
-            self.isRestoring = false
+            // 웹이 안 떠서 못 읽었으면 다음에 켤 때 다시 — '옮겼다'고 찍어 버리면 로그인이 영영 사라진다.
+            // 그 사이 앱에서 로그인했으면(migrated) 옛 것은 쓰지 않는다
+            guard case .read(let found) = result, !Self.migrated else { return }
             UserDefaults.standard.set(true, forKey: "ft.native.migrated")
             guard self.user == nil, let found, let user = FTUser(found.user) else { return }
             Task {
@@ -108,6 +110,9 @@ final class FTSession {
             }
         }
     }
+
+    /// 옛 웹 로그인을 이미 옮겼는가(옮길 것이 없었어도 · 앱에서 새로 로그인했어도)
+    static var migrated: Bool { UserDefaults.standard.bool(forKey: "ft.native.migrated") }
 
     // MARK: 로그인 · 로그아웃
 
@@ -121,6 +126,7 @@ final class FTSession {
     }
 
     func signIn(user next: FTUser, tokens: FTTokens, quiet: Bool = false) async {
+        if !FTAPI.isMock { UserDefaults.standard.set(true, forKey: "ft.native.migrated") }
         let changed = user?.id != next.id
         await FTTokenBox.shared.set(tokens)
         if changed { FTCache.shared.clearUser() }
@@ -142,9 +148,12 @@ final class FTSession {
         OneSignal.logout()
         FTWebStore.clearAuth()
         NotificationCenter.default.post(name: .ftSessionChanged, object: nil)
-        if let refresh = tokens?.refresh {
-            _ = try? await FTAPI.send("POST", "/auth/logout", body: ["refreshToken": refresh], auth: false)
-        }
+        if let tokens { Task { await revoke(tokens) } }   // 답을 기다리지 않는다 — 인터넷이 느려도 로그아웃은 바로
+    }
+
+    /// 서버에서도 그 세션을 끊는다
+    private func revoke(_ tokens: FTTokens) async {
+        _ = try? await FTAPI.send("POST", "/auth/logout", body: ["refreshToken": tokens.refresh], auth: false, bearer: tokens.access)
     }
 
     /// 서버가 세션이 끝났다고 했을 때(다른 곳에서 로그아웃 · 오래됨)
@@ -155,11 +164,19 @@ final class FTSession {
         FTNav.shared.presentLogin()
     }
 
-    /// 토큰이 새로 돌았다 — 저장한 계정 · 떠 있는 웹 화면에도 알려 준다
-    func tokensRotated() async {
-        guard let tokens = await FTTokenBox.shared.current else { return }
-        remember(tokens)
-        FTWebStore.broadcast(user: user, tokens: tokens)
+    /// 토큰이 새로 돌았다 — 저장한 계정 · 떠 있는 웹 화면에도 알려 준다.
+    /// 저장한 계정은 옛 토큰으로 찾는다(그 사이 계정을 바꿨어도 남의 칸에 적히지 않게)
+    func tokensRotated(_ old: FTTokens, to next: FTTokens) async {
+        let current = await FTTokenBox.shared.current == next
+        if let i = accounts.firstIndex(where: { $0.tokens.refresh == old.refresh }) {
+            accounts[i].tokens = next
+            saveAccounts()
+        } else if current {
+            remember(next)
+        } else {
+            Task { await revoke(next) }   // 로그아웃한 뒤에 온 답 — 아무도 쓰지 않는다
+        }
+        if current { FTWebStore.broadcast(user: user, tokens: next) }
     }
 
     /// 내 정보 새로 받기. `fresh` 초 안에 받았으면 건너뛴다
@@ -168,7 +185,14 @@ final class FTSession {
         if fresh > 0, let profileAt, Date().timeIntervalSince(profileAt) < fresh { return }
         guard let j = try? await FTAPI.get("/users/profile", fresh: true) else { return }
         let box = j.data.isObject ? j.data : j
-        guard var dict = box.raw as? [String: Any], box.id.str == me.id, user?.id == me.id else { return }
+        guard var dict = box.raw as? [String: Any], let id = box.id.text, user?.id == me.id else { return }
+        // 다른 계정에 합쳐진 계정(어드민 · 비회원 합치기) — 서버는 본 계정으로 답한다. 앱도 본 계정으로 이어 간다
+        if id != me.id {
+            guard let merged = FTUser(box), let tokens = await FTTokenBox.shared.current, user?.id == me.id else { return }
+            accounts.removeAll { $0.id == me.id }
+            await signIn(user: merged, tokens: tokens, quiet: true)
+            return
+        }
         profileAt = Date()
         // 사회자는 대표 사진이 내 사진 — 새로 받을 때까지 지금 사진을 둔다(깜빡이지 않게)
         let isPro = box.proProfile.status.text != nil
@@ -259,7 +283,7 @@ final class FTSession {
         if (200..<300).contains(first.status) { return .ok(first.user.flatMap(FTUser.init) ?? saved, account.tokens) }
         guard first.status == 401 else { return .offline }
         do {
-            let j = try await FTAPI.send("POST", "/auth/refresh", body: ["refreshToken": account.tokens.refresh], auth: false)
+            let j = try await FTAPI.send("POST", "/auth/refresh", body: ["refreshToken": account.tokens.refresh], timeout: 30, auth: false, bearer: account.tokens.access)
             let box = j.tokens.isObject ? j.tokens : j
             guard let access = box.accessToken.text else { return .expired }
             let tokens = FTTokens(access: access, refresh: box.refreshToken.text ?? account.tokens.refresh)
@@ -298,10 +322,12 @@ extension Notification.Name {
 @MainActor
 final class FTLegacyWebSession: NSObject, WKNavigationDelegate {
     struct Found { let user: J; let tokens: FTTokens }
+    /// read = 웹 저장소를 열어 봤다(로그인이 없었으면 nil) · failed = 열지도 못했다
+    enum Result { case read(Found?), failed }
     private var web: WKWebView?
-    private var done: ((Found?) -> Void)?
+    private var done: ((Result) -> Void)?
 
-    func read(_ done: @escaping (Found?) -> Void) {
+    func read(_ done: @escaping (Result) -> Void) {
         self.done = done
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
@@ -309,28 +335,30 @@ final class FTLegacyWebSession: NSObject, WKNavigationDelegate {
         web.navigationDelegate = self
         self.web = web
         web.loadHTMLString("<!doctype html><title>.</title>", baseURL: URL(string: FTAPI.webBase + "/"))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.finish(nil) }
+        // 업데이트하고 처음 켤 때는 웹이 늦게 뜨기도 한다 — 화면은 기다리지 않으니 넉넉히
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.finish(.failed) }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let js = "(function(){try{return JSON.stringify({a:localStorage.getItem('prettyful-auth'),l:localStorage.getItem('freetiful-accounts-v1')})}catch(e){return ''}})()"
         webView.evaluateJavaScript(js) { [weak self] value, _ in
-            let j = J.parse(value as? String ?? "")
+            guard let text = value as? String, !text.isEmpty else { self?.finish(.failed); return }
+            let j = J.parse(text)
             let saved = J.parse(j.l.str).state.accounts.arr.compactMap { a -> FTSavedAccount? in
                 guard let id = a.id.text, let data = a.user.jsonData, let access = a.accessToken.text, let refresh = a.refreshToken.text else { return nil }
                 return FTSavedAccount(id: id, user: data, tokens: FTTokens(access: access, refresh: refresh), addedAt: a.addedAt.date ?? Date(), lastUsedAt: a.lastUsedAt.date ?? Date())
             }
             if !saved.isEmpty { FTSession.shared.importAccounts(saved) }
             let state = J.parse(j.a.str).state
-            guard state.user.id.text != nil, let access = state.accessToken.text, let refresh = state.refreshToken.text else { self?.finish(nil); return }
-            self?.finish(Found(user: state.user, tokens: FTTokens(access: access, refresh: refresh)))
+            guard state.user.id.text != nil, let access = state.accessToken.text, let refresh = state.refreshToken.text else { self?.finish(.read(nil)); return }
+            self?.finish(.read(Found(user: state.user, tokens: FTTokens(access: access, refresh: refresh))))
         }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(nil) }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(nil) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(.failed) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(.failed) }
 
-    private func finish(_ found: Found?) {
+    private func finish(_ found: Result) {
         guard let done else { return }
         self.done = nil
         web?.navigationDelegate = nil

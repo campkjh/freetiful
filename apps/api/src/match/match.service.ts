@@ -9,7 +9,6 @@ import {
 import { randomAnimalAvatar } from '../common/default-avatar';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import * as bcrypt from 'bcrypt';
 import { v4 as uuid } from 'uuid';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notification/notification.service';
@@ -25,6 +24,7 @@ import {
 import { QuickMatchRosterService, type QuickMatchFeatured } from './quick-match-roster.service';
 import { isTestLeadUserId } from './test-lead';
 import { attributeLandingLead, leadLandingPage } from '../landing/landing-attribution';
+import { newRefreshToken } from '../auth/session-token';
 
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -1245,10 +1245,10 @@ export class MatchService {
       { sub: userId },
       { expiresIn: this.config.get('JWT_EXPIRES_IN', '7d') },
     );
-    const refreshToken = uuid();
-    const refreshTokenHash = await bcrypt.hash(refreshToken, 8)   // 랜덤 토큰 해시 — cost 10→8 (응답 단축);
+    const { id, refreshToken, refreshTokenHash } = await newRefreshToken();
     await this.prisma.session.create({
       data: {
+        id,
         userId,
         refreshTokenHash,
         deviceInfo: { platform: 'web', source: 'landing_wedding_mc', userAgent: null },

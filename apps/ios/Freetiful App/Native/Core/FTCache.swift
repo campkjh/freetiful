@@ -84,11 +84,13 @@ final class FTResource<Value> {
     func load(force: Bool = false, fresh: TimeInterval = 20) async {
         if !force, value != nil, let loadedAt, Date().timeIntervalSince(loadedAt) < fresh { return }
         if let running { await running.value; return }
+        let owner = FTSession.shared.user?.id
         let task = Task { @MainActor in
             isLoading = true
             defer { isLoading = false; running = nil }
             do {
                 let j = try await fetch()
+                if user, owner != FTSession.shared.user?.id { return }   // 그 사이 계정이 바뀌었다 — 앞사람 것을 적어 두지 않는다
                 if let key { FTCache.shared.write(key, j, user: user) }
                 value = map(j)
                 error = nil
