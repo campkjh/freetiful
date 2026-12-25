@@ -95,6 +95,10 @@ enum Debug {
             desk.refreshActive()
             NSApp.windows.forEach { $0.contentView?.superview?.needsDisplay = true }
             done(keyWindow?.title ?? "없음")
+        case "type": // type 글 — 큰 창에서 지금 커서가 있는 칸에 친다(찾기 칸 확인용)
+            let r = desk.main.window.firstResponder
+            if let t = r as? NSTextView { t.insertText(arg, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+            done("커서 \(r.map { String(describing: type(of: $0)) } ?? "없음") · 주인 \((r as? NSTextView)?.delegate.map { String(describing: type(of: $0)) } ?? "")")
         case "frames": // frames room — 칸 · 웹뷰의 틀과 위쪽 여백
             guard let v = pane(arg) else { return done("없음") }
             var t = "칸 \(NSStringFromRect(v.view.frame)) 여백 \(v.view.safeAreaInsets.top) · 웹 \(NSStringFromRect(v.webView.frame)) 여백 \(v.webView.safeAreaInsets.top)"
@@ -119,7 +123,7 @@ enum Debug {
                 if let w, let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) { w.sendEvent(e) }
             }
             done(w == nil ? "창 없음" : "준비 \(pane(arg)?.ready == true)")
-        case "say": Notifier.shared.show(NewMessage(roomId: "11111111-1111-4111-8111-111111111111", room: "프리티풀 사내", sender: "한지훈", body: arg, count: 1, mention: false)); done("")
+        case "say": Notifier.shared.show(NewMessage(roomId: "11111111-1111-4111-8111-111111111111", room: "프리티풀 사내", sender: "한데모", body: arg, count: 1, mention: false)); done("")
         case "tap": done(Popups.shared.tapFirst())
         case "go": if let s = Section(rawValue: arg) { desk.main.go(s) }; done(desk.main.section.rawValue)
         case "open": desk.openWindow(arg, name: ""); done("")
