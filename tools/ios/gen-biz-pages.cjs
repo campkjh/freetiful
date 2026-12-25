@@ -14,6 +14,8 @@ const APP = path.join(ROOT, 'apps/ios/Freetiful App');
 const BIZ = path.join(APP, 'Native/Screens/Biz');
 const SETS = path.join(APP, 'Resources/BizPages.xcassets');
 
+const info = { author: 'xcode', version: 1 };
+
 // ───────── 웹 파일 읽기
 /** 무엇을 불러도 되는 빈 모듈 — 화면 부품은 부르지 않고 글만 꺼낸다 */
 const ghost = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? undefined : ghost), apply: () => ghost, construct: () => ({}) });
@@ -142,8 +144,29 @@ const texts = {
   },
 };
 
+/** 기사(웹 lib/biz/news.ts) → 데이터 에셋 하나. 앱이 바로 쓰게 자리 · 비율 · 색을 숫자로 바꿔 둔다 */
+texts.news = () => {
+  const { BIZ_NEWS, BIZ_NEWS_TAGS } = web('lib/biz/news.ts').raw;
+  const point = (p = '50% 35%') => p.split(' ').map((x) => parseFloat(x) / 100);
+  const veil = (v) => (v === undefined ? undefined : Array.isArray(v) ? v : [0.42, v]);
+  const items = BIZ_NEWS.map(({ image: g, ...n }) => ({
+    ...n,
+    image: { src: g.src, bg: parseInt(g.bg.slice(1), 16), at: point(g.position), veil: veil(g.veil), ratio: g.aspectRatio ? g.aspectRatio.split('/').reduce((a, b) => a / b) : undefined, caption: g.caption, description: g.description },
+    photos: n.photos && n.photos.map(({ width, height, ...p }) => ({ ...p, ratio: +(width / height).toFixed(4) })),
+    videos: n.videos && n.videos.map(({ width, height, ...p }) => ({ ...p, ratio: +(width / height).toFixed(4) })),
+  }));
+  const dir = path.join(SETS, 'bizp-news.dataset');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'news.json'), JSON.stringify({ tags: BIZ_NEWS_TAGS, items }, null, 1));
+  fs.writeFileSync(path.join(dir, 'Contents.json'), JSON.stringify({ data: [{ idiom: 'universal', filename: 'news.json' }], info }, null, 2));
+  console.log(`기사 ${items.length}개 → ${path.relative(ROOT, dir)}`);
+  const F = web('components/biz/BizNewsFeed.tsx'), P = web(pageOf('news'));
+  save('News/BizNewsCopy.swift', [copy('BizNewsCopy', '뉴스(웹 biz/news · BizNewsFeed) — 기사 글은 데이터 에셋 bizp-news', {
+    title: P.find('뉴스'), filter: F.find('소식 거르기'), close: F.find('닫기'), sources: F.find('자료 및 관련 보도'), photos: F.find('행사 현장 사진'), videos: F.find('행사 현장 영상'), journey: F.find('프리티풀이 걸어온 길'),
+  })]);
+};
+
 // ───────── 로고
-const info = { author: 'xcode', version: 1 };
 async function images() {
   const sharp = require('sharp');
   const C = web(pageOf('clients'), ['WEDDING_FEATURED', 'WEDDING_PARTNERS']), { LOGOS } = web('components/biz/toss/content.ts').raw;

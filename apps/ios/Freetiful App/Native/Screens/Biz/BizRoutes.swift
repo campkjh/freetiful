@@ -4,9 +4,17 @@ import SwiftUI
 @MainActor
 enum BizRoutes {
     static func register() {
-        FTRoutes.register("/biz/faq") { _ in BizFaqScreen() }
-        FTRoutes.register("/biz/history") { _ in BizHistoryScreen() }
-        FTRoutes.register("/biz/clients") { _ in BizClientsScreen() }
-        FTRoutes.register("/biz/complete") { _ in BizCompleteScreen() }
+        // 뉴스 · 기업소개는 비즈 아래 탭 칸
+        FTRoutes.register("/biz/news", full: true) { c in
+            let _ = BizNews.open(from: c.path)
+            BizTabsScreen("news")
+        }
+        FTRoutes.register("/biz/news/:id", full: true) { BizNewsArticle($0["id"]) }
+        FTRoutes.register("/biz/ceo", full: true) { _ in BizTabsScreen("company") }
+        // 읽는 화면
+        FTRoutes.register("/biz/faq", full: true) { _ in BizFaqScreen() }
+        FTRoutes.register("/biz/history", full: true) { _ in BizHistoryScreen() }
+        FTRoutes.register("/biz/clients", full: true) { _ in BizClientsScreen() }
+        FTRoutes.register("/biz/complete", full: true) { _ in BizCompleteScreen() }
     }
 }
