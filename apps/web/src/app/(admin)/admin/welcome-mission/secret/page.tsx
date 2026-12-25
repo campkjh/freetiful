@@ -73,7 +73,7 @@ export default function SecretMissionAdminPage() {
     { key: 'insta', head: '인스타그램', sk: 'two', cell: (x) => <Cell bold main={<a className="ad3-link" href={insta(x.instagramId)} target="_blank" rel="noreferrer" title="인스타그램에서 열기">@{x.instagramId}</a>} sub={x.user?.name || '이름 없음'} /> },
     { key: 'who', head: '회원', w: 210, p: 3, sk: 'two', cell: (x) => <Cell main={x.user?.name || '이름 없음'} sub={[x.user?.email, x.user?.role === 'pro' && '사회자'].filter(Boolean).join(' · ')} /> },
     { key: 'phone', head: '연락처', w: 130, p: 4, cell: (x) => (x.user?.phone ? <Tel phone={x.user.phone} /> : '—') },
-    { key: 'at', head: '응모한 때', w: 122, p: 2, align: 'r', cell: (x) => <span className="ad3-num">{formatKstDateTime(x.createdAt)}</span> },
+    { key: 'at', head: '응모한 때', w: 134, p: 2, align: 'r', cell: (x) => <span className="ad3-num">{formatKstDateTime(x.createdAt)}</span> },
     { key: 'status', head: '상태', w: 124, sk: 'two', cell: (x) => <><Tag sm tone={STATUS[x.status][1]}>{STATUS[x.status][0]}</Tag>{x.status === 'won' && x.wonAt ? <span className="ad3-c2 ad3-num">{formatKstDateTime(x.wonAt)}</span> : x.status === 'rejected' && x.adminNote ? <span className="ad3-c2" title={x.adminNote}>{x.adminNote}</span> : null}</> },
     {
       key: 'do', head: '', name: '처리 단추', w: 128, p: 4, align: 'r', sk: 'one', cell: (x) => (x.status === 'entered'
@@ -112,7 +112,7 @@ export default function SecretMissionAdminPage() {
             : <Foot><button type="button" disabled={busy} onClick={() => void undo(c)}>추첨 대상으로 되돌리기</button></Foot>}
         >
           <div className="ad3-hero"><div><p className="ad3-hero-t">@{c.instagramId}</p><p className="ad3-hero-s">{c.user?.name || '이름 없음'}</p></div><Tag tone={STATUS[c.status][1]}>{STATUS[c.status][0]}</Tag></div>
-          {c.status === 'rejected' && c.adminNote && <p className="ad3-note bad" style={{ marginBottom: 16 }}><b>반려한 까닭</b><br />{c.adminNote}</p>}
+          {c.status === 'rejected' && c.adminNote && <p className="ad3-note bad"><b>반려한 까닭</b><br />{c.adminNote}</p>}
           <Sec title="인스타그램에서 확인" help="스토리에 @freetiful_ 을 태그했는지 보면 돼요."><a className="ad3-wide" href={insta(c.instagramId)} target="_blank" rel="noreferrer">@{c.instagramId} 열기</a></Sec>
           {(c.thumbUrl || c.imageUrl) && (
             <Sec title="보낸 사진">

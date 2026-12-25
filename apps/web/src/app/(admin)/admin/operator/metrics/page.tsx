@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { adminConfirm } from '../../_components/adminDialog';
-import { formatKstDateTime } from '../../_components/adminEvent';
+import { formatKstDateTime, formatYmd, kstYmd } from '../../_components/adminEvent';
 import { adminFetch } from '../../_components/adminFetch';
 import { ENV_LABEL, opStatus, reactions, REACTION_LABEL, useOperatorEnv, type RealStats } from '../../_components/operatorAdmin';
 import { Cell, ErrorNote, failText, Field, Foot, Hb, Info, Input, num, Sec, Stats, Tag } from '../../_components/ad3/bits';
@@ -70,7 +70,7 @@ function MetricDetail({ r, env, onClose, onPrev, onNext, onDone }: { r: MetricRo
         {r.stats.views === 0 ? <p className="ad3-c2" style={{ margin: 0 }}>조회수가 0이라 줄일 게 없어요</p> : (
           <>
             <Field label="바꿀 조회수"><Input inputMode="numeric" value={views} placeholder={String(r.stats.views)} bad={next != null && cut <= 0} onChange={(e) => setViews(digits(e.target.value))} /></Field>
-            {next != null && cut <= 0 && <p className="ad3-c2" style={{ margin: '-8px 0 12px', color: 'var(--a-red)' }}>지금보다 작은 숫자만 쓸 수 있어요</p>}
+            {next != null && cut <= 0 && <p className="ad3-c2" style={{ margin: '6px 0 16px', color: 'var(--a-red)' }}>지금보다 작은 숫자만 쓸 수 있어요</p>}
             <Field label="까닭" count={`${reason.trim().length}/200`} required help="5자 이상 써 주세요. 변경 이력에 남아요."><Input value={reason} maxLength={200} placeholder="예: 새로고침으로 겹쳐 센 12건" onChange={(e) => setReason(e.target.value)} /></Field>
           </>
         )}
@@ -117,9 +117,9 @@ export default function AdminOperatorMetricsPage() {
   };
 
   const { cols, control: colControl } = useCols<MetricRow>('operator-metrics', [
-    { key: 'post', head: '글', sk: 'two', cell: (r) => <Cell bold main={r.title} sub={[r.authorName, r.groupName, formatKstDateTime(r.createdAt)].filter(Boolean).join(' · ')} /> },
+    { key: 'post', head: '글', sk: 'two', cell: (r) => <Cell bold main={r.title} sub={[r.authorName, r.groupName, formatYmd(kstYmd(r.createdAt))].filter(Boolean).join(' · ')} sm={<span className="ad3-num">좋아요 {num(r.stats.likes)} · 댓글 {num(r.stats.comments)}</span>} /> },
     { key: 'status', head: '상태', w: 104, p: 3, sk: 'tag', cell: (r) => <Tag sm tone={opStatus(r)[1]}>{opStatus(r)[0]}</Tag> },
-    { key: 'likes', head: '좋아요', w: 90, align: 'r', cell: (r) => <Cell main={<span className="ad3-num">{num(r.stats.likes)}</span>} sub={r.test?.likes ? `+${num(r.test.likes)}` : undefined} /> },
+    { key: 'likes', head: '좋아요', w: 90, p: 2, align: 'r', cell: (r) => <Cell main={<span className="ad3-num">{num(r.stats.likes)}</span>} sub={r.test?.likes ? `+${num(r.test.likes)}` : undefined} /> },
     { key: 'comments', head: '댓글', w: 90, p: 2, align: 'r', cell: (r) => <Cell main={<span className="ad3-num">{num(r.stats.comments)}</span>} sub={r.stats.replies ? `답글 ${num(r.stats.replies)}` : undefined} /> },
     { key: 'views', head: '조회', w: 110, align: 'r', cell: (r) => <Cell main={<span className="ad3-num">{num(r.stats.views)}</span>} sub={r.test?.views ? `+${num(r.test.views)}` : r.lastCorrection ? '고친 적 있음' : undefined} /> },
   ] satisfies Col<MetricRow>[]);

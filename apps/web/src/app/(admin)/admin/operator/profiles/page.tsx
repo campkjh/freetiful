@@ -132,7 +132,7 @@ export default function AdminOperatorProfilesPage() {
   const { cols, control: colControl } = useCols<OperatorProfile>('operator-profiles', [
     { key: 'who', head: '운영 프로필', sk: 'who', cell: (r) => <Who src={r.avatarUrl} name={r.nickname} sub={r.bio || '소개가 없어요'} right={!r.isActive && <Tag sm>쉬는 중</Tag>} /> },
     { key: 'posts', head: '글', w: 170, p: 2, align: 'r', sk: 'two', cell: (r) => <Cell main={<span className="ad3-num">게시 {num(r.posts.published)}</span>} sub={<span className="ad3-num">예약 {r.posts.scheduled} · 임시 {r.posts.draft} · 비공개 {r.posts.private}</span>} /> },
-    { key: 'last', head: '마지막 글', w: 130, p: 3, align: 'r', cell: (r) => <span className="ad3-num">{r.lastPostAt ? formatKstDateTime(r.lastPostAt) : '—'}</span> },
+    { key: 'last', head: '마지막 글', w: 134, p: 3, align: 'r', cell: (r) => <span className="ad3-num">{r.lastPostAt ? formatKstDateTime(r.lastPostAt) : '—'}</span> },
     { key: 'on', head: '쓰기', w: 72, align: 'r', help: '끄면 이 이름으로 새 글을 쓸 수 없어요. 이미 올린 글은 그대로 보여요.', sk: 'tag', cell: (r) => <Switch on={r.isActive} label={`${r.nickname} 쓰기`} onChange={(v) => void toggle(r, v)} /> },
   ] satisfies Col<OperatorProfile>[]);
 

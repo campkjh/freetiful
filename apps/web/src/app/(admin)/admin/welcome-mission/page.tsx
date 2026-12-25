@@ -84,7 +84,7 @@ export default function WelcomeMissionAdminPage() {
     { key: 'who', head: '회원', sk: 'two', cell: (x) => <Cell bold main={nameOf(x)} sub={[x.user?.email, x.user?.role === 'pro' && '사회자'].filter(Boolean).join(' · ')} sm={`${x.bankName} ${x.accountNumber}`} /> },
     { key: 'bank', head: '보낼 계좌', w: 220, p: 2, sk: 'two', cell: (x) => <Cell main={<button type="button" className="ad3-copy ad3-num" title="눌러서 복사" onClick={() => void copyText(`${x.bankName} ${x.accountNumber}`, '계좌를 복사했어요')}>{x.bankName} {x.accountNumber}<IcCopy size={13} /></button>} sub={<>{x.accountHolder}{differs(x) && <span className="ad3-red"> · 회원 이름과 달라요</span>}</>} /> },
     { key: 'phone', head: '연락처', w: 130, p: 4, cell: (x) => <Tel phone={x.phone} /> },
-    { key: 'at', head: '신청한 때', w: 122, p: 3, align: 'r', cell: (x) => <span className="ad3-num">{formatKstDateTime(x.createdAt)}</span> },
+    { key: 'at', head: '신청한 때', w: 134, p: 3, align: 'r', cell: (x) => <span className="ad3-num">{formatKstDateTime(x.createdAt)}</span> },
     { key: 'status', head: '상태', w: 124, sk: 'two', cell: (x) => <><Tag sm tone={STATUS[x.status][1]}>{STATUS[x.status][0]}</Tag>{x.status === 'paid' && x.paidAt ? <span className="ad3-c2 ad3-num">{formatKstDateTime(x.paidAt)}</span> : x.status === 'rejected' && x.adminNote ? <span className="ad3-c2" title={x.adminNote}>{x.adminNote}</span> : null}</> },
     {
       key: 'do', head: '', name: '처리 단추', w: 142, p: 4, align: 'r', sk: 'one', cell: (x) => (x.status === 'pending'
@@ -124,8 +124,8 @@ export default function WelcomeMissionAdminPage() {
             : <Foot><button type="button" disabled={busy} onClick={() => void undo(c)}>보낼 차례로 되돌리기</button></Foot>}
         >
           <div className="ad3-hero"><div><p className="ad3-hero-s">{nameOf(c)}</p><p className="ad3-hero-t ad3-num">{won(c.rewardAmount)}</p></div><Tag tone={STATUS[c.status][1]}>{STATUS[c.status][0]}</Tag></div>
-          {differs(c) && c.status === 'pending' && <p className="ad3-note warn" style={{ marginBottom: 16 }}>회원 이름({c.user?.name})과 예금주({c.accountHolder})가 달라요</p>}
-          {c.status === 'rejected' && c.adminNote && <p className="ad3-note bad" style={{ marginBottom: 16 }}><b>반려한 까닭</b><br />{c.adminNote}</p>}
+          {differs(c) && c.status === 'pending' && <p className="ad3-note warn">회원 이름({c.user?.name})과 예금주({c.accountHolder})가 달라요</p>}
+          {c.status === 'rejected' && c.adminNote && <p className="ad3-note bad"><b>반려한 까닭</b><br />{c.adminNote}</p>}
           <Sec title="보낼 계좌" right={<Hb size="sm" onClick={() => void copyText(`${c.bankName} ${c.accountNumber} ${c.accountHolder}`, '계좌를 복사했어요')}>한 번에 복사</Hb>}>
             <Info rows={[['은행', c.bankName], ['계좌번호', <button key="a" type="button" className="ad3-copy ad3-num" title="눌러서 복사" onClick={() => void copyText(c.accountNumber, '계좌번호를 복사했어요')}>{c.accountNumber}<IcCopy size={13} /></button>], ['예금주', c.accountHolder], ['보낸 때', c.paidAt && formatKstDateTime(c.paidAt)]]} />
           </Sec>

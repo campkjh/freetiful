@@ -7,6 +7,7 @@ import { adminFetch } from '../adminFetch';
 import { formatPhone } from '../adminEvent';
 import { Avatar, num } from './bits';
 import { canLeave } from './head';
+import { jumpHere } from './hooks';
 import { IcSearch } from './icons';
 import { SCREENS } from './nav';
 
@@ -103,7 +104,7 @@ export function Palette({ open, seed = '', onClose }: { open: boolean; seed?: st
   const go = async (h: Hit) => {
     onClose();
     if (!(await canLeave())) return;
-    router.push(h.href);
+    if (!jumpHere(h.href)) router.push(h.href);
   };
 
   useEffect(() => {

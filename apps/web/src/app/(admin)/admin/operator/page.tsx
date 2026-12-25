@@ -89,11 +89,11 @@ export default function AdminOperatorPostsPage() {
       key: 'post', head: '글', sk: 'who', cell: (x) => (
         <div className="ad3-postcell">
           <PostThumb src={x.image} n={x.imageCount} />
-          <div><span className="ad3-c1 b">{x.title}</span><span className="ad3-c2">{[x.group.name, x.excerpt].filter(Boolean).join(' · ')}</span></div>
+          <div><span className="ad3-c1 b">{x.title}</span><span className="ad3-c2">{[x.group.name, x.excerpt].filter(Boolean).join(' · ')}</span><span className="ad3-only"><span className="ad3-c2 ad3-num"><Tag sm tone={opStatus(x)[1]}>{opStatus(x)[0]}</Tag> {whenOf(x)}</span></span></div>
         </div>
       ),
     },
-    { key: 'status', head: '상태', w: 170, sk: 'two', cell: (x) => <><Tag sm tone={opStatus(x)[1]}>{opStatus(x)[0]}</Tag><span className="ad3-c2 ad3-num">{whenOf(x)}</span></> },
+    { key: 'status', head: '상태', w: 190, p: 2, sk: 'two', cell: (x) => <><Tag sm tone={opStatus(x)[1]}>{opStatus(x)[0]}</Tag><span className="ad3-c2 ad3-num">{whenOf(x)}</span></> },
     { key: 'profile', head: '운영 프로필', w: 170, p: 4, sk: 'who', cell: (x) => (x.profile ? <Who src={x.profile.avatarUrl} name={x.profile.nickname} size="sm" /> : '—') },
     { key: 'react', head: '반응', w: 140, p: 3, align: 'r', sk: 'two', cell: (x) => (shownOnce(x) ? <Cell main={<span className="ad3-num">좋아요 {num(x.stats.likes)} · 댓글 {num(x.stats.comments)}</span>} sub={<span className="ad3-num">조회 {num(x.stats.views)}{x.test ? ` · 테스트 +${num(x.test.views)}` : ''}</span>} /> : '—') },
     { key: 'do', head: '', name: '빠른 단추', w: 96, p: 5, align: 'r', sk: 'tag', cell: (x) => <Hb size="sm" tone={live(x) ? 'line' : 'blue'} disabled={!!busy} onClick={() => void run(x, main(x)[1])}>{live(x) ? '비공개로' : x.status === 'private' ? '다시 공개' : x.status === 'published' ? '다시 보이게' : '지금 게시'}</Hb> },

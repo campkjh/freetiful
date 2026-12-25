@@ -35,8 +35,16 @@ function SideNav({ pathname, badge, onNavigate }: { pathname: string; badge: Bad
   // 고른 줄 바탕 — 줄 사이를 스르르(처음 그릴 땐 제자리에 바로)
   const first = useRef(true);
   useLayoutEffect(() => {
-    const el = wrap.current?.querySelector<HTMLElement>(`[data-href="${activeHref}"]`);
-    setPill(el ? { y: el.offsetTop, h: el.offsetHeight } : null);
+    const nav = wrap.current;
+    if (!nav) return;
+    const put = () => {
+      const el = nav.querySelector<HTMLElement>(`[data-href="${activeHref}"]`);
+      setPill((p) => (!el ? null : p?.y === el.offsetTop && p.h === el.offsetHeight ? p : { y: el.offsetTop, h: el.offsetHeight }));
+    };
+    put();
+    const ro = new ResizeObserver(put); // 창 높이가 바뀌면 줄 사이가 달라진다
+    ro.observe(nav);
+    return () => ro.disconnect();
   }, [activeHref]);
   useEffect(() => { if (pill) first.current = false; }, [pill]);
   return (
@@ -273,7 +281,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     <b className="ad3-crumb-cur">{crumb?.label || title}</b>
                   </>
                 )}
-                {!here.tabs && !here.under && here.item?.desc && <Help label={title}>{here.item.desc}</Help>}
+                {!here.tabs && !here.under && !crumb && here.item?.desc && <Help label={title}>{here.item.desc}</Help>}
               </div>
               {here.tabs && <HeadTabs key={here.tabs[0].href} tabs={here.tabs} pathname={pathname} />}
               <div ref={setSlot} className="ad3-head-act" />

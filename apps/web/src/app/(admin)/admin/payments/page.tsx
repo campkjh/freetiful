@@ -131,7 +131,7 @@ export default function AdminPaymentsPage() {
 
   const { cols, control: colControl } = useCols<Payment>('payments', [
     { key: 'who', head: '사회자 · 고객', sk: 'two', cell: (p) => <PartyCell pro={p.proName} customer={p.userName} phone={p.customerPhone} sm={`${won(p.amount)} · ${formatYmd(kstYmd(paidAtOf(p)))}`} /> },
-    { key: 'event', head: '행사', w: '27%', p: 3, sk: 'two', sort: sortHead('event', sort, (v) => setUrl({ sort: v })), cell: (p) => <EventCell ev={p.event} /> },
+    { key: 'event', head: '행사', w: '23%', p: 3, sk: 'two', sort: sortHead('event', sort, (v) => setUrl({ sort: v })), cell: (p) => <EventCell ev={p.event} /> },
     { key: 'amount', head: '금액', w: 104, p: 2, align: 'r', sk: 'two', cell: (p) => <><span className="ad3-c1 b ad3-num">{won(p.amount)}</span>{p.method && <span className="ad3-c2">{p.method}</span>}</> },
     {
       key: 'paid', head: '결제일', w: 108, p: 2, sk: 'two', sort: sortHead('paid', sort, (v) => setUrl({ sort: v })),

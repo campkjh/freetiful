@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { formatKstDateTime, formatYmd, kstYmd } from '../_components/adminEvent';
 import { adminFetch } from '../_components/adminFetch';
 import { AdminCollapse } from '../_components/AdminCollapse';
 import { RollingNumber } from '../_components/AdminNumber';
-import { Cell, ErrorNote, Foot, Help, Info, num, Sec, Sk, Stats, Tag, won, type Tone } from '../_components/ad3/bits';
+import { Cell, ErrorNote, Foot, Help, Info, num, Sec, Sk, Stats, Tag, Tel, won, type Tone } from '../_components/ad3/bits';
 import { ChatLog, type ChatMsg } from '../_components/ad3/chat';
-import { Ctl, CtlRange, CtlRows, CtlSearch, rangeText } from '../_components/ad3/controls';
+import { Ctl, CtlRange, CtlRows, CtlSearch, CtlWide, rangeText } from '../_components/ad3/controls';
 import { useAdList, useAdOne, useOpenRow, useUrlState } from '../_components/ad3/hooks';
 import { IcChevDown } from '../_components/ad3/icons';
 import { Detail, Split } from '../_components/ad3/split';
@@ -48,10 +49,9 @@ const QUOTE: Record<string, string> = { pending: '견적 대기', accepted: '수
 const DEFAULTS = { status: 'all', q: '', from: '', to: '', mr: '', open: '' };
 const getId = (r: ConnRow) => r.id;
 
-const at = (s: string | null) => {
-  const d = s ? new Date(s) : null;
-  return d && !Number.isNaN(d.getTime()) ? d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' }) : '—';
-};
+const at = (s: string | null) => formatKstDateTime(s) || '—';
+/** 답장한 때 — 요청과 같은 날이면 시각만 */
+const replyAt = (asked: string, s: string) => (kstYmd(asked) === kstYmd(s) ? formatKstDateTime(s).split(' ').pop() : formatYmd(kstYmd(s)));
 function span(ms: number | null) {
   if (ms == null) return '—';
   const sec = Math.round(ms / 1000);
@@ -62,13 +62,13 @@ function span(ms: number | null) {
   if (hr < 24) return min % 60 ? `${hr}시간 ${min % 60}분` : `${hr}시간`;
   return hr % 24 ? `${Math.floor(hr / 24)}일 ${hr % 24}시간` : `${Math.floor(hr / 24)}일`;
 }
-/** 행사일 — 고객이 적은 값 그대로. 날짜만 있는 칸이라 UTC 로 읽어야 하루가 밀리지 않는다 */
-function eventDay(s: string | null, time: string | null) {
+/** 번호가 없는 고객은 이메일이 온다 */
+const contact = (s: string) => (s && !s.includes('@') ? <Tel phone={s} /> : s);
+/** 행사일 · 시각 — 고객이 적은 값 그대로. 날짜만 있는 칸이라 UTC 로 읽어야 하루가 밀리지 않는다 */
+function eventWhen(s: string | null, time: string | null): [string, string] {
   const d = s ? new Date(s) : null;
-  if (!d || Number.isNaN(d.getTime())) return '';
-  const md = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
   const t = time ? new Date(time) : null;
-  return t && !Number.isNaN(t.getTime()) ? `${md} ${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}` : md;
+  return [d && !Number.isNaN(d.getTime()) ? formatYmd(d.toISOString().slice(0, 10)) : '', t && !Number.isNaN(t.getTime()) ? t.toISOString().slice(11, 16) : ''];
 }
 /** 응답 등급(통상 시간 기준 · 사장 결정) */
 function grade(ms: number): [string, Tone] {
@@ -115,14 +115,14 @@ export default function ChatConnectionsPage() {
   const st = list.extra;
 
   const { cols, control: colControl } = useCols<ConnRow>('chats', [
-    { key: 'who', head: '고객', sk: 'two', cell: (r) => <Cell main={r.userName} sub={r.userContact} bold sm={<>{r.proName} · <Resp r={r} /></>} /> },
-    { key: 'pro', head: '사회자', w: 92, p: 2, cell: (r) => <span className="ad3-c1">{r.proName}</span> },
+    { key: 'who', head: '고객', sk: 'two', cell: (r) => <Cell main={r.userName} sub={contact(r.userContact)} bold sm={<>{r.proName} · <Resp r={r} /></>} /> },
+    { key: 'pro', head: '사회자', w: 78, p: 2, cell: (r) => <span className="ad3-c1">{r.proName}</span> },
     { key: 'kind', head: '문의', w: 92, p: 4, sk: 'tag', help: '모두에게 = 견적 요청 한 번으로 여러 사회자에게, 1:1 문의 = 고른 사회자에게만 보낸 거예요.', cell: (r) => <Tag tone={r.matchType === 'multi' ? 'blue' : 'orange'}>{r.matchType === 'multi' ? '모두에게' : '1:1 문의'}</Tag> },
     { key: 'src', head: '들어온 곳', w: 104, p: 5, cell: (r) => <span className={r.landingSource ? 'ad3-c1' : 'ad3-c2'} style={{ margin: 0 }} title={r.landingSource?.path || undefined}>{r.landingSource?.label || '기록 없음'}</span> },
-    { key: 'event', head: '행사', w: 168, p: 3, sk: 'two', cell: (r) => (r.eventDate || r.eventLabel ? <Cell main={[eventDay(r.eventDate, r.eventTime) || '날짜 미정', r.eventLabel].filter(Boolean).join(' · ')} sub={r.eventLocation} /> : '—') },
-    { key: 'when', head: '요청 · 답장', w: 138, p: 3, sk: 'two', cell: (r) => <Cell main={<span className="ad3-num">{at(r.firstCustomerAt || r.createdAt)}</span>} sub={r.firstProReplyAt ? `답장 ${at(r.firstProReplyAt)}` : '아직 답장 전'} /> },
-    { key: 'resp', head: '응답', w: 116, p: 2, sk: 'tag', help: GRADE_HELP, cell: (r) => <Resp r={r} /> },
-    { key: 'quote', head: '견적 · 결제', w: 112, align: 'r', sk: 'two', cell: (r) => (r.paid || r.quotationStatus ? <><Tag sm tone={r.paid ? 'green' : 'gray'}>{r.paid ? '결제 완료' : QUOTE[r.quotationStatus || ''] || r.quotationStatus}</Tag>{!!r.quotationAmount && <span className="ad3-c2 ad3-num">{won(r.quotationAmount)}</span>}</> : <span className="ad3-c2" style={{ margin: 0 }}>—</span>) },
+    { key: 'event', head: '행사', w: 146, p: 3, sk: 'two', cell: (r) => { const [day, time] = eventWhen(r.eventDate, r.eventTime); return day || r.eventLabel ? <Cell main={<span className="ad3-num">{day || '날짜 미정'}</span>} sub={[time, r.eventLabel, r.eventLocation].filter(Boolean).join(' · ')} /> : '—'; } },
+    { key: 'when', head: '요청 · 답장', w: 132, p: 3, sk: 'two', cell: (r) => <Cell main={<span className="ad3-num">{at(r.firstCustomerAt || r.createdAt)}</span>} sub={r.firstProReplyAt ? `답장 ${replyAt(r.firstCustomerAt || r.createdAt, r.firstProReplyAt)}` : '아직 답장 전'} /> },
+    { key: 'resp', head: '응답', w: 132, p: 2, sk: 'tag', help: GRADE_HELP, cell: (r) => <Resp r={r} /> },
+    { key: 'quote', head: '견적 · 결제', w: 98, align: 'r', sk: 'two', cell: (r) => (r.paid || r.quotationStatus ? <><Tag sm tone={r.paid ? 'green' : 'gray'}>{r.paid ? '결제 완료' : QUOTE[r.quotationStatus || ''] || r.quotationStatus}</Tag>{!!r.quotationAmount && <span className="ad3-c2 ad3-num">{won(r.quotationAmount)}</span>}</> : <span className="ad3-c2" style={{ margin: 0 }}>—</span>) },
   ] satisfies Col<ConnRow>[]);
 
   const r = view.row;
@@ -140,7 +140,7 @@ export default function ChatConnectionsPage() {
       ]}
       controls={
         <>
-          {mr && <Ctl title="퀵매칭 한 건만 보는 중" more={{ label: '모두 보기', onClick: () => setUrl({ mr: '' }) }}><p className="ad3-c2" style={{ margin: 0 }}>한 번의 견적 요청에서 생긴 대화만 모았어요</p></Ctl>}
+          {mr && <Ctl title="퀵매칭 한 건만" help="한 번의 견적 요청에서 생긴 대화만 모아 보고 있어요."><CtlWide onClick={() => setUrl({ mr: '' })}>모두 보기</CtlWide></Ctl>}
           <Ctl title="찾기"><CtlSearch value={q} onSearch={(v) => setUrl({ q: v })} placeholder="고객 이름 · 연락처 · 사회자" /></Ctl>
           <Ctl title="상태"><CtlRows label="대화 상태" value={status} options={STATUS} onChange={(v) => setUrl({ status: v })} /></Ctl>
           <Ctl title="요청한 날" help="기간을 바꾸면 맨 위 숫자도 같이 바뀌어요."><CtlRange value={range} onChange={(v) => setUrl(v)} /></Ctl>
@@ -161,12 +161,12 @@ export default function ChatConnectionsPage() {
               <div className="ad3-hero">
                 <div>
                   <p className="ad3-hero-t">{r.userName}<span className="ad3-to" aria-label="와"> ↔ </span>{r.proName}</p>
-                  <p className="ad3-hero-s">{[r.matchType === 'multi' ? '모두에게' : '1:1 문의', eventDay(r.eventDate, r.eventTime), r.eventLabel, r.eventLocation].filter(Boolean).join(' · ')}</p>
+                  <p className="ad3-hero-s">{[r.matchType === 'multi' ? '모두에게' : '1:1 문의', eventWhen(r.eventDate, r.eventTime).filter(Boolean).join(' '), r.eventLabel, r.eventLocation].filter(Boolean).join(' · ')}</p>
                 </div>
               </div>
               <Sec>
                 <Info rows={[
-                  ['고객 연락처', r.userContact],
+                  ['고객 연락처', contact(r.userContact)],
                   ['들어온 곳', r.landingSource?.label],
                   ['요청한 때', at(r.firstCustomerAt || r.createdAt)],
                   ['첫 답장', <span key="r" className="ad3-inline">{r.firstProReplyAt && at(r.firstProReplyAt)}<Resp r={r} /></span>],

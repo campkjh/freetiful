@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { popItemDelay } from '@/lib/pop-menu';
 import { adminFetch } from './adminFetch';
+import { jumpHere } from './ad3/hooks';
 
 /* ════════════════════════════════════════════════════════════════
  * 운영 이슈 서랍 — 프리티풀 홈 알림창(NotificationDrawer + NotificationsView) 그대로(261004 사장 '홈 알림창 UI 랑 완전 동일하게').
@@ -187,7 +188,10 @@ export function AdminIssuePanel({ open, onClose, onUnseen }: { open: boolean; on
       key={it.id}
       href={it.href}
       draggable={false}
-      onClick={onClose}
+      onClick={(e) => {
+        onClose();
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && jumpHere(it.href)) e.preventDefault();
+      }}
       className="ad3-iss-row flex gap-3 px-5 py-3.5 transition-colors hover:brightness-[0.985] active:bg-black/[0.03]"
       style={{ ...delay(), backgroundColor: isNew ? UNREAD_BG : '#FFFFFF' }}
     >

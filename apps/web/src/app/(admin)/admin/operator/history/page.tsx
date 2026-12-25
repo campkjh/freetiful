@@ -79,7 +79,7 @@ export default function AdminOperatorHistoryPage() {
     { key: 'what', head: '바꾼 것', sk: 'two', cell: (x) => <Cell bold main={actionOf(x)} sub={summary(x)} sm={`${whoOf(x)} · ${formatKstDateTime(x.createdAt)}`} /> },
     { key: 'why', head: '까닭', w: 220, p: 4, cell: (x) => <span className="ad3-c2 wrap2" title={x.reason || undefined}>{x.reason || '—'}</span> },
     { key: 'who', head: '관리자', w: 150, p: 2, sk: 'two', cell: (x) => <Cell main={whoOf(x)} sub={x.adminName ? x.adminEmail : undefined} /> },
-    { key: 'at', head: '때', w: 126, p: 3, align: 'r', cell: (x) => <span className="ad3-num">{formatKstDateTime(x.createdAt)}</span> },
+    { key: 'at', head: '때', w: 134, p: 3, align: 'r', cell: (x) => <span className="ad3-num">{formatKstDateTime(x.createdAt)}</span> },
   ] satisfies Col<AuditRow>[]);
 
   return (

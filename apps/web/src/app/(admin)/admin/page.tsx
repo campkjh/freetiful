@@ -93,7 +93,7 @@ function Money({ data }: { data: MoneySummary }) {
   const up = diff >= 0;
   return (
     <section className="ad3-block" aria-label="이번 달 수입">
-      <div className="ad3-money">
+      <div className="ad3-earn">
         <div>
           <p className="say">{man === 0 ? '지난달과 비슷하게 버는 중' : <>지난달보다 <b className={up ? 'ad3-blue' : 'ad3-red'}>{num(man)}만원</b> {up ? '더' : '덜'} 버는 중</>}</p>
           <Link href="/admin/payments">결제 · 정산 내역 보기<IcChev size={15} /></Link>

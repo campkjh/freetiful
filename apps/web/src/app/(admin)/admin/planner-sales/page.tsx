@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { formatKstDateTime, formatYmd } from '../_components/adminEvent';
+import { formatKstDateTime, formatYmd, kstYmd } from '../_components/adminEvent';
 import { adminFetch } from '../_components/adminFetch';
 import { adminConfirm } from '../_components/adminDialog';
 import { Area, Cell, copyText, ErrorNote, failText, Field, Foot, Hb, Info, Input, Modal, num, PopMenu, Sec, Select, Sk, Stats, Switch, Tag, Tel, toastUndo, won, type Tone } from '../_components/ad3/bits';
@@ -206,13 +206,13 @@ function Orders({ link, top, stats, month, partners, planners, onChanged }: {
   };
 
   const { cols, control: colControl } = useCols<Order>('planner-orders', [
-    { key: 'who', head: '고객', sk: 'two', cell: (x) => <Cell main={x.customerName} sub={x.depositorName ? `입금자 ${x.depositorName}` : x.customerPhone ? <Tel phone={x.customerPhone} /> : '연락처 없음'} bold sm={`${x.plannerName} · ${x.weddingDate || '예식일 미정'}`} /> },
-    { key: 'planner', head: '플래너', w: 118, p: 3, sk: 'two', cell: (x) => <Cell main={x.plannerName} sub={x.partnerName} /> },
-    { key: 'event', head: '예식', w: 176, p: 2, sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{x.weddingDate ? formatYmd(x.weddingDate) : '날짜 미정'}{x.weddingTime ? ` ${x.weddingTime}` : ''}</span>} sub={x.venue} /> },
-    { key: 'amount', head: '금액', w: 150, align: 'r', sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{won(x.amount)}</span>} sub={<span className="ad3-num">수수료 {won(cutOf(x))}{isPaid(x) ? '' : ' 예정'}</span>} bold /> },
-    { key: 'pay', head: '결제', w: 132, p: 2, sk: 'two', cell: (x) => { const [label, tone] = statusOf(x); return <><Tag sm tone={tone}>{label}</Tag><span className="ad3-c2">{x.refundAmount > 0 ? `환불 ${won(x.refundAmount)}` : x.paidAt ? `${x.payMethod || ''} ${formatKstDateTime(x.paidAt)}` : ''}</span></>; } },
-    { key: 'pro', head: '사회자', w: 104, p: 3, sk: 'two', cell: (x) => (isPaid(x) ? <><Tag sm tone={(ASSIGN_TAG[x.assignStatus] || ['', 'gray'])[1]}>{(ASSIGN_TAG[x.assignStatus] || [x.assignStatus])[0]}</Tag>{x.assignedProName && <span className="ad3-c2">{x.assignedProName}</span>}</> : <span className="ad3-c2" style={{ margin: 0 }}>결제 뒤 배정</span>) },
-    { key: 'made', head: '쓴 날', w: 104, p: 4, sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{formatKstDateTime(x.createdAt)}</span>} sub={x.adminNote ? '메모 있음' : undefined} /> },
+    { key: 'who', head: '고객', sk: 'two', cell: (x) => <Cell main={x.customerName} sub={x.depositorName ? `입금자 ${x.depositorName}` : x.customerPhone ? <Tel phone={x.customerPhone} /> : '연락처 없음'} bold sm={<><Tag sm tone={statusOf(x)[1]}>{statusOf(x)[0]}</Tag> {x.plannerName} · {x.weddingDate ? formatYmd(x.weddingDate) : '예식일 미정'}</>} /> },
+    { key: 'planner', head: '플래너', w: 100, p: 3, sk: 'two', cell: (x) => <Cell main={x.plannerName} sub={x.partnerName} /> },
+    { key: 'event', head: '예식', w: 132, p: 2, sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{x.weddingDate ? formatYmd(x.weddingDate) : '날짜 미정'}</span>} sub={[x.weddingTime, x.venue].filter(Boolean).join(' · ')} /> },
+    { key: 'amount', head: '금액', w: 138, align: 'r', sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{won(x.amount)}</span>} sub={<span className="ad3-num">수수료 {won(cutOf(x))}{isPaid(x) ? '' : ' 예정'}</span>} bold /> },
+    { key: 'pay', head: '결제', w: 118, p: 2, sk: 'two', cell: (x) => { const [label, tone] = statusOf(x); return <><Tag sm tone={tone}>{label}</Tag><span className="ad3-c2">{x.refundAmount > 0 ? `환불 ${won(x.refundAmount)}` : x.paidAt ? [x.payMethod, formatYmd(kstYmd(x.paidAt))].filter(Boolean).join(' ') : ''}</span></>; } },
+    { key: 'pro', head: '사회자', w: 88, p: 3, sk: 'two', cell: (x) => (isPaid(x) ? <><Tag sm tone={(ASSIGN_TAG[x.assignStatus] || ['', 'gray'])[1]}>{(ASSIGN_TAG[x.assignStatus] || [x.assignStatus])[0]}</Tag>{x.assignedProName && <span className="ad3-c2">{x.assignedProName}</span>}</> : <span className="ad3-c2" style={{ margin: 0 }}>결제 뒤 배정</span>) },
+    { key: 'made', head: '쓴 날', w: 104, p: 4, sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{formatYmd(kstYmd(x.createdAt))}</span>} sub={[formatKstDateTime(x.createdAt).split(' ').pop(), x.adminNote && '메모 있음'].filter(Boolean).join(' · ')} /> },
   ] satisfies Col<Order>[]);
 
   const shownPlanners = planners.filter((p) => !partner || p.partnerId === partner);

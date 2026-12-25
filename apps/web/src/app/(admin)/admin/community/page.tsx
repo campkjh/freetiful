@@ -69,7 +69,7 @@ export default function AdminCommunityPostsPage() {
     },
     { key: 'author', head: '쓴 사람', w: 200, p: 3, sk: 'who', cell: (r) => <Author a={r.author} onRename={nick.open} /> },
     { key: 'react', head: '반응', w: 132, p: 4, align: 'r', sk: 'two', cell: (r) => <Cell main={<span className="ad3-num">좋아요 {num(r.likeCount)} · 댓글 {num(r.commentCount)}</span>} sub={<span className="ad3-num">조회 {num(r.viewCount)}</span>} /> },
-    { key: 'at', head: '쓴 때', w: 116, p: 2, align: 'r', sk: 'two', cell: (r) => <Cell main={<span className="ad3-num">{formatKstDateTime(r.createdAt)}</span>} sub={ago(r.createdAt)} /> },
+    { key: 'at', head: '쓴 때', w: 134, p: 2, align: 'r', sk: 'two', cell: (r) => <Cell main={<span className="ad3-num">{formatKstDateTime(r.createdAt)}</span>} sub={ago(r.createdAt)} /> },
     { key: 'on', head: '보이기', w: 78, align: 'r', help: '끄면 앱에서 바로 사라져요. 걸려 있던 신고도 함께 처리돼요.', sk: 'tag', cell: (r) => <Switch on={r.isActive} label={`${r.title} 보이기`} onChange={(v) => void showIt('post', r.id, v, { reports: r.reportCount })} /> },
   ] satisfies Col<PostRow>[]);
 

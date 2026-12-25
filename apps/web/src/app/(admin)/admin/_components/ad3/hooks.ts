@@ -26,9 +26,24 @@ function readUrl<T extends UrlShape>(defaults: T, from: URLSearchParams | null):
 }
 const hereParams = () => new URLSearchParams(window.location.search);
 /** 지금 기록 칸의 우리 표시(상세 판이 만든 칸 · 저장 지킴이 끼워 둔 칸)를 지키며 주소만 고쳐 쓴다 */
-export function rewriteUrl(url: string) {
+export function rewriteUrl(url: string, sameJump = false) {
   const s = window.history.state;
-  window.history.replaceState({ adPushed: !!s?.adPushed, adGuard: !!s?.adGuard }, '', url);
+  window.history.replaceState({ adPushed: !!s?.adPushed, adGuard: !!s?.adGuard, adJump: sameJump && !!s?.adJump }, '', url);
+}
+
+/**
+ * 지금 화면 안의 주소(?open= 등)면 서버를 다녀오지 않고 바로 연다. 다른 화면이면 false.
+ * adJump = 건너뛰어 연 판 — 닫으면(또는 뒤로가기) 보던 거르기 그대로 돌아온다.
+ */
+export function jumpHere(href: string) {
+  const to = new URL(href, window.location.href);
+  if (to.pathname !== window.location.pathname) return false;
+  const url = `${to.pathname}${to.search}`;
+  const s = window.history.state;
+  const mark = to.searchParams.has('open') ? { adPushed: true, adJump: true } : {};
+  if (s?.adPushed) window.history.replaceState({ ...mark, adGuard: !!s.adGuard }, '', url);
+  else window.history.pushState(mark, '', url);
+  return true;
 }
 
 function urlOf(defaults: UrlShape, state: UrlShape) {
@@ -86,12 +101,13 @@ export function useUrlState<T extends UrlShape>(defaults: T) {
     const url = urlOf(base.current, next);
     // Next(14.1+) 가 자기 값(__NA 등)을 스스로 옮겨 붙인다 — 우리 표시만 넘긴다
     if (how === 'push') window.history.pushState({ adPushed: true }, '', url);
-    else rewriteUrl(url);
+    else rewriteUrl(url, Object.keys(patch).every((k) => k === 'open')); // 줄만 옮기면 건너뛴 표시를 지킨다
   }, []);
 
   /** 상세 판 닫기 — 열 때 만든 뒤로가기 칸이 있으면 그 칸을 되돌리고, 없으면 주소만 지운다 */
   const shut = useCallback((patch: Partial<T>) => {
     if (!window.history.state?.adPushed) { set(patch); return; }
+    if (window.history.state.adJump) { window.history.back(); return; } // 건너뛰기 앞의 거르기로
     const next = { ...live.current, ...patch } as T;
     live.current = next;
     setState(next);

@@ -70,14 +70,19 @@ export function Table<T>({ list, cols, getId, onOpen, openId, picks, isOff, empt
     tr?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, []);
 
-  // 판이 열리면 목록 폭이 줄며 높이가 달라진다 — 자리 잡힌 뒤 고른 줄이 화면 밖이면 데려온다
+  // 판이 열리면 목록 폭이 줄며 위 숫자 · 표가 다시 놓인다 — 폭이 멈춘 뒤 고른 줄이 화면 밖이면 데려온다
   const opened = openAt >= 0;
   const openRow = useRef(openAt);
   openRow.current = openAt;
   useEffect(() => {
-    if (!opened) return;
-    const t = window.setTimeout(() => { if (openRow.current >= 0) reveal(openRow.current); }, 480);
-    return () => window.clearTimeout(t);
+    const view = body.current?.closest('.ad3-view');
+    if (!opened || !view) return;
+    let t = 0;
+    const later = () => { window.clearTimeout(t); t = window.setTimeout(() => { if (openRow.current >= 0) reveal(openRow.current); }, 160); };
+    const ro = new ResizeObserver(later); // 지켜보기 시작할 때도 한 번 불린다
+    ro.observe(view);
+    const stop = window.setTimeout(() => ro.disconnect(), 2400);
+    return () => { ro.disconnect(); window.clearTimeout(t); window.clearTimeout(stop); };
   }, [opened, reveal]);
 
   useAdKeys((e) => {

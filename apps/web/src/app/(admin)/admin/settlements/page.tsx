@@ -260,7 +260,7 @@ export default function AdminSettlementsPage() {
               </div>
               <Tag tone={statusOf(it.status)[1]}>{statusOf(it.status)[0]}</Tag>
             </div>
-            {refunded(it) && <p className="ad3-note bad" style={{ marginBottom: 16 }}>고객에게 돌려준 결제예요 · {refundLine(it)}</p>}
+            {refunded(it) && <p className="ad3-note bad">고객에게 돌려준 결제예요 · {refundLine(it)}</p>}
             <Sec title="금액">
               <Info
                 rows={[

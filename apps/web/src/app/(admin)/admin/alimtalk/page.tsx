@@ -90,7 +90,7 @@ export default function AdminAlimtalkPage() {
     { key: 'role', head: '구분', w: 84, p: 4, sk: 'tag', cell: (x) => (x.user ? <Tag>{roleName(x.user.role)}</Tag> : '—') },
     { key: 'kind', head: '알림톡', w: 190, p: 2, sk: 'two', cell: (x) => <Cell main={x.label} sub={x.title && x.title !== x.label ? x.title : AUDIENCE[x.audience] ? `${AUDIENCE[x.audience]}에게` : x.templateCode} /> },
     { key: 'result', head: '결과', w: 200, sk: 'two', cell: (x) => <><Tag sm tone={RESULT[x.result][1]}>{RESULT[x.result][0]}</Tag><span className="ad3-c2" title={x.reason || undefined}>{x.result === 'success' ? `${clock(x.completedAt)} 도착` : x.result === 'fail' ? x.reason : '카카오 결과를 기다려요'}</span></> },
-    { key: 'at', head: '보낸 때', w: 118, p: 3, align: 'r', sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{formatKstDateTime(x.requestedAt)}</span>} sub={PROVIDER[x.provider]} /> },
+    { key: 'at', head: '보낸 때', w: 134, p: 3, align: 'r', sk: 'two', cell: (x) => <Cell main={<span className="ad3-num">{formatKstDateTime(x.requestedAt)}</span>} sub={PROVIDER[x.provider]} /> },
   ] satisfies Col<AlimRow>[]);
 
   const notes = m ? [

@@ -55,7 +55,7 @@ export default function AdminCommunityCommentsPage() {
       ),
     },
     { key: 'author', head: '쓴 사람', w: 210, p: 3, sk: 'who', cell: (r) => <Author a={r.author} onRename={nick.open} /> },
-    { key: 'at', head: '쓴 때', w: 116, p: 2, align: 'r', sk: 'two', cell: (r) => <Cell main={<span className="ad3-num">{formatKstDateTime(r.createdAt)}</span>} sub={ago(r.createdAt)} /> },
+    { key: 'at', head: '쓴 때', w: 134, p: 2, align: 'r', sk: 'two', cell: (r) => <Cell main={<span className="ad3-num">{formatKstDateTime(r.createdAt)}</span>} sub={ago(r.createdAt)} /> },
     { key: 'on', head: '보이기', w: 78, align: 'r', help: '끄면 앱에서 이 댓글만 사라져요. 걸려 있던 신고도 함께 처리돼요.', sk: 'tag', cell: (r) => <Switch on={r.isActive} label="댓글 보이기" onChange={(v) => void showIt('comment', r.id, v, { reports: r.reportCount })} /> },
   ] satisfies Col<CommentRow>[]);
 

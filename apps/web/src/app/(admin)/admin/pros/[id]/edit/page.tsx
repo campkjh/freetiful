@@ -140,7 +140,7 @@ function YoutubeFinder({ open, onClose, videos, onToggle }: { open: boolean; onC
                 {channels.map((c) => (
                   <button key={c.id} type="button" className="ad3-line" onClick={() => void enter(c)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={c.thumbnail} alt="" width={36} height={36} style={{ flex: 'none', borderRadius: 18, objectFit: 'cover' }} /><div><p className="ad3-c1">{c.title}</p><p className="ad3-c2">{c.description}</p></div>
+                    <img src={c.thumbnail} alt="" style={{ flex: 'none', width: 36, height: 36, borderRadius: 18, objectFit: 'cover' }} /><div><p className="ad3-c1">{c.title}</p><p className="ad3-c2">{c.description}</p></div>
                   </button>
                 ))}
               </div>

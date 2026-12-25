@@ -60,6 +60,25 @@ export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [open, data, load]);
 
+  // 목록을 내리면 구슬이 비켜나고(오른쪽 단추를 가리지 않게), 올리거나 끝에 닿으면 돌아온다
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (hidden) return;
+    let last: HTMLElement | null = null;
+    let at = 0;
+    const onScroll = (e: Event) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || !el.classList.contains('ad3-view')) return;
+      const y = el.scrollTop;
+      if (el !== last) { last = el; at = 0; }
+      if (Math.abs(y - at) < 6) return;
+      setAway(y > at && y > 24 && y + el.clientHeight < el.scrollHeight - 60);
+      at = y;
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', onScroll, { capture: true });
+  }, [hidden]);
+
   const close = useCallback((back = false) => { setOpen(false); if (back) trigger.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     if (!open) return;
@@ -76,7 +95,7 @@ export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
 
   if (hidden || typeof document === 'undefined') return null;
   return createPortal(
-    <div className="ad3 ad3-ai">
+    <div className="ad3 ad3-ai" data-away={(away && !open) || undefined}>
       <AdminAiAnnouncement key={scope} scope={scope} used={open} onOpen={() => setOpen(true)} trigger={trigger} />
       <AnimatePresence>
         {open && (

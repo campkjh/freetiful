@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { adminConfirm } from './adminDialog';
 import { formatKstDateTime } from './adminEvent';
 import { adminFetch } from './adminFetch';
-import { DetailSkeleton, Empty, ErrorNote, failText, Field, Foot, Input, Modal, num, PopMenu, Sec, Sk, Stats, Switch, Tag, toastUndo, Who, type Tone } from './ad3/bits';
+import { DetailSkeleton, Empty, ErrorNote, failText, Field, Foot, Input, Modal, num, PopMenu, ro, Sec, Sk, Stats, Switch, Tag, toastUndo, Who, type Tone } from './ad3/bits';
 import { useAdOne } from './ad3/hooks';
 import { IcEdit, IcMore } from './ad3/icons';
 import { AppPost } from './ad3/post';
@@ -180,7 +180,7 @@ export function useNickForm(userId: string | null, onDone?: () => void) {
     }
   };
   const save = () => { if (ok && info) void run(() => put(info.userId, nick, reason.trim()), (n) => `‘${n}’ 이름으로 바꿨어요`, '지금 닉네임과 같아요', nick); };
-  const restore = () => { if (info) void run(() => reset(info.userId, reason.trim()), (n) => `원래 이름 ‘${n}’ 으로 돌렸어요`, '이미 원래 닉네임이에요', info.autoNickname); };
+  const restore = () => { if (info) void run(() => reset(info.userId, reason.trim()), (n) => `원래 이름 ‘${n}’${ro(n)} 돌렸어요`, '이미 원래 닉네임이에요', info.autoNickname); };
   useCommunityNews((n) => { if (n.kind === 'nick' && n.id === userId) void one.reload(); });
 
   const body = one.error ? <ErrorNote error={one.error} what="회원 정보를" onRetry={one.reload} /> : !info ? <Sk h={210} style={{ borderRadius: 16 }} /> : (
@@ -191,7 +191,7 @@ export function useNickForm(userId: string | null, onDone?: () => void) {
       <Field label="새 닉네임" count={`${value.length}/12`} help="한글 · 영문 · 숫자로 2~12자. 운영진이나 사회자처럼 보이는 말은 쓸 수 없어요. 바꾸면 예전 글과 댓글까지 새 이름으로 보여요.">
         <Input data-autofocus="" value={value} maxLength={12} placeholder={info.autoNickname} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) save(); }} />
       </Field>
-      <div className="ad3-picks" style={{ margin: '-6px 0 18px' }}>
+      <div className="ad3-picks" style={{ margin: '8px 0 18px' }}>
         {suggest.map((x) => <button key={x} type="button" className={value === x ? 'on' : ''} onClick={() => setValue(x)}>{x}</button>)}
         <button type="button" onClick={more}><small>다른 추천</small></button>
       </div>
