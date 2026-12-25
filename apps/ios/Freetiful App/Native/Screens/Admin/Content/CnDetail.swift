@@ -8,15 +8,20 @@ struct CnRowDetail<Row: Identifiable, Content: View>: View where Row.ID == Strin
     let content: (Row, Binding<String>) -> Content
     @State private var at: String
     @State private var last = Last()
+    @Environment(\.adPane) private var pane
     private final class Last { var row: Row? }
 
     init(_ id: String, list: AdList<Row>, title: String, missing: String, @ViewBuilder content: @escaping (Row, Binding<String>) -> Content) {
         _at = State(initialValue: id); self.list = list; self.title = title; self.missing = missing; self.content = content
     }
     var body: some View {
-        if let row = look() { content(row, $at) } else {
-            AdDetail(title) { if list.loaded { FTEmpty(missing).frame(minHeight: 280) } else { AdDetailSkeleton() } }
+        Group {
+            if let row = look() { content(row, $at) } else {
+                AdDetail(title) { if list.loaded { FTEmpty(missing).frame(minHeight: 280) } else { AdDetailSkeleton() } }
+            }
         }
+        // 앞뒤로 넘기면 펼친 화면의 왼쪽 고른 표시도 따라간다
+        .onChange(of: at) { _, id in pane?.mark(id) }
     }
     private func look() -> Row? {
         if let now = list[at] { last.row = now; return now }
@@ -39,15 +44,11 @@ struct CnEditDetail<Content: View, Foot: View>: View {
     }
 
     /// 앞뒤 줄로 넘어가도 쓰던 것이 사라진다 — 나갈 때처럼 묻는다
-    private var steps: [FTBarItem] {
-        guard dirty else { return items }
-        return items.map { item in FTBarItem(item.id, item.look, item.label, enabled: item.enabled) { Task { if await CnText.leave() { item.action() } } } }
-    }
+    private var steps: [FTBarItem] { CnStep.asking(items, dirty) }
 
     var body: some View {
-        if let pane {
-            AdDetail(title, items: steps) { content } foot: { foot }
-                .environment(\.adPane, AdPane { if dirty { Task { if await CnText.leave() { pane.close() } } } else { pane.close() } })
+        if pane != nil {
+            AdDetail(title, items: steps) { content } foot: { foot }.adUnsaved(dirty, ask: CnText.leave)
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) { content }

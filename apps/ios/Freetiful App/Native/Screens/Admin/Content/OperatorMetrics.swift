@@ -96,11 +96,12 @@ private struct CnMetricDetail: View {
     private var next: Int? { Int(views) }
     private var cut: Int { next.map { metric.stats.views - $0 } ?? 0 }
     private var why: String { CnText.trim(reason) }
+    private var typing: Bool { !views.isEmpty || !why.isEmpty }
     private var ok: Bool { next != nil && cut > 0 && why.count >= 5 }
 
     var body: some View {
         let m = metric, shrinks = next != nil && cut > 0
-        AdDetail("반응 수치", items: CnStep.items(list, $at)) {
+        AdDetail("반응 수치", items: CnStep.asking(CnStep.items(list, $at), typing)) {
             CnHero(title: m.title, sub: CnText.join([m.author, m.group, CnText.stamp(m.createdAt)]), tag: m.tag)
             AdStats([
                 AdStat("좋아요", m.stats.likes, sub: (m.test?.likes ?? 0) > 0 ? "테스트 +\(m.test?.likes.comma ?? "")" : nil),
@@ -116,6 +117,7 @@ private struct CnMetricDetail: View {
             FTButton("글 보기", .secondary) { nav.push(m.isOperator ? "/admin/operator/posts/\(FTRoutes.escape(m.id))" : "/admin/community?open=\(FTRoutes.escape(m.id))") }
             FTButton("조회수 고치기", loading: busy, enabled: ok) { ftHideKeyboard(); Task { await cutViews() } }
         }
+        .adUnsaved(typing, ask: CnText.leave)
         .onChange(of: m.test, initial: true) { _, test in testLikes = test.map { "\($0.likes)" } ?? ""; testViews = test.map { "\($0.views)" } ?? "" }
     }
 

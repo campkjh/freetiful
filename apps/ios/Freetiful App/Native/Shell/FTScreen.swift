@@ -273,6 +273,14 @@ extension EnvironmentValues {
 
 /// 그릴 때마다 새것 — 단추는 모양만 견주므로(==) 이게 없으면 SwiftUI 가 '같다'고 보고 옛 값을 쥔 동작을 그대로 쓴다
 final class FTFresh {}
+/// 단추 · 메뉴 줄을 ForEach 로 늘어놓을 때 — 모양이 같은 줄은 ForEach 가 통째로 건너뛰어 옛 동작이 남는다. `ForEach(FTSlot.all(items)) { $0.item }`
+struct FTSlot<Item: Identifiable>: Identifiable {
+    let item: Item
+    private let fresh = FTFresh()
+    var id: Item.ID { item.id }
+    static func all(_ items: [Item]) -> [FTSlot] { items.map { FTSlot(item: $0) } }
+    private init(item: Item) { self.item = item }
+}
 
 private struct FTBarModifier: ViewModifier {
     let bar: FTBar

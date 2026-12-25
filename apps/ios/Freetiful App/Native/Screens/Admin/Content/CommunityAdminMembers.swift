@@ -53,8 +53,8 @@ private struct CnMemberDetail: View {
     @Environment(\.ftNav) private var nav
     init(member: CnMember, list: AdList<CnMember>, at: Binding<String>) { self.member = member; self.list = list; _at = at; _form = State(initialValue: CnNickForm(member.id)) }
     var body: some View {
-        let r = member
-        AdDetail("닉네임 바꾸기", items: CnStep.items(list, $at)) {
+        let r = member, typing = !form.value.isEmpty || !form.reason.isEmpty
+        AdDetail("닉네임 바꾸기", items: CnStep.asking(CnStep.items(list, $at), typing)) {
             CnNickFields(form: form) { Task { _ = await form.save() } }
             AdSec("이 회원") {
                 AdInfo([.init("실제 이름", r.realName), .init("구분", CnText.role(r.role)), .init("쓴 글", "\(r.posts.comma)개"), .init("쓴 댓글", "\(r.comments.comma)개"),
@@ -62,5 +62,6 @@ private struct CnMemberDetail: View {
                 FTPill(title: "회원 정보 보기", height: 38) { nav.push("/admin/users?open=\(FTRoutes.escape(r.id))") }
             }
         } foot: { CnNickFoot(form: form) }
+            .adUnsaved(typing, ask: CnText.leave)
     }
 }

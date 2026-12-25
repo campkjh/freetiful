@@ -23,7 +23,8 @@ struct CnOpPostsPage: View {
                    fetch: { page, limit in try await AdAPI.page("/operator/posts", q.merging(["page": page, "limit": limit]) { a, _ in a }, CnOpPost.init) },
                    unit: "개", search: ("제목 · 본문", $query), open: opening,
                    items: [FTBarItem("write", .symbol("square.and.pencil"), "글 쓰기", strong: true) { nav.push("/admin/operator/posts/new" + (profile.isEmpty ? "" : "?profile=\(FTRoutes.escape(profile))")) }],
-                   empty: filtered ? "여기에 맞는 글이 없어요" : "아직 운영 글이 없어요") {
+                   empty: filtered ? "여기에 맞는 글이 없어요" : "아직 운영 글이 없어요",
+                   blank: filtered ? nil : FTEmpty("아직 운영 글이 없어요", "글 쓰기를 눌러 첫 글을 올려 보세요")) {
             AdFilterBar {
                 CnResetChip(on: !profile.isEmpty || !query.isEmpty) { status = "all"; profile = ""; query = "" }
                 CnChoices(options: Self.states.map { s in (s.0, s.1, counts.exists ? (s.0 == "all" ? Self.states.dropFirst().reduce(0) { $0 + counts[$1.0].int } : counts[s.0].int) : nil) }, value: $status)

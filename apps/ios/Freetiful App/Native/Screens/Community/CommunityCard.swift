@@ -99,7 +99,8 @@ struct CommunityMenu: View {
         FTMenuItem("복사하기", symbol: "doc.on.doc") { UIPasteboard.general.string = text; FTHaptic.success(); FTToast.show("복사했어요") }
     }
     var body: some View {
-        ForEach(items) { item in
+        ForEach(FTSlot.all(items)) { slot in
+            let item = slot.item
             if item.separated { Divider() }
             Button(role: item.danger ? .destructive : nil, action: item.action) {
                 if item.on { Label(item.title, systemImage: "checkmark") }

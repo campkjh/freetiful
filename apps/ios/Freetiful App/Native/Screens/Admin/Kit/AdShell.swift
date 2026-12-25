@@ -133,6 +133,22 @@ struct AdPane {
     let close: () -> Void
     /// 상세가 스스로 앞뒤 줄로 넘어갔을 때 — 왼쪽 목록의 고른 표시도 따라간다
     var mark: (String) -> Void = { _ in }
+    var unsaved: AdUnsaved?
+}
+/// 오른쪽 칸에서 고치던 것이 있으면 다른 줄로 바꾸거나 닫기 전에 여기 적힌 대로 묻는다
+@MainActor final class AdUnsaved { var ask: (() async -> Bool)? }
+
+private struct AdUnsavedMark: ViewModifier {
+    let on: Bool
+    let ask: () async -> Bool
+    @Environment(\.adPane) private var pane
+    func body(content: Content) -> some View {
+        content.onChange(of: on, initial: true) { _, now in pane?.unsaved?.ask = now ? ask : nil }
+    }
+}
+extension View {
+    /// 고치던 것이 있는 상세 — 펼친 화면에서 왼쪽의 다른 줄을 누르거나 닫을 때 먼저 묻는다
+    func adUnsaved(_ on: Bool, ask: @escaping () async -> Bool) -> some View { modifier(AdUnsavedMark(on: on, ask: ask)) }
 }
 
 /// 화면 폭을 재서 adWide 를 알려 준다 — 어드민 화면 맨 바깥에 한 번

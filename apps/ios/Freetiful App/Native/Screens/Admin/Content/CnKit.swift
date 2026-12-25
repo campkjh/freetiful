@@ -69,6 +69,11 @@ extension View {
 
 @MainActor
 enum CnStep {
+    /// 쓰던 것이 있으면 앞뒤 줄로 넘어가기 전에도 묻는다
+    static func asking(_ items: [FTBarItem], _ dirty: Bool) -> [FTBarItem] {
+        guard dirty else { return items }
+        return items.map { item in FTBarItem(item.id, item.look, item.label, enabled: item.enabled) { Task { if await CnText.leave() { item.action() } } } }
+    }
     /// 상세 머리의 ⌃ ⌄ — 목록으로 돌아가지 않고 앞뒤 줄로
     static func items<Row>(_ list: AdList<Row>, _ at: Binding<String>) -> [FTBarItem] {
         items(list.rows.map(\.id), at) { Task { await list.more() } }

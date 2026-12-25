@@ -30,18 +30,20 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
     var items: [FTBarItem] = []
     var bulk: [AdBulk] = []
     var empty = "아직 아무것도 없어요"
+    /// 빈 화면에 설명이나 단추까지 둘 때
+    var blank: FTEmpty?
     @ViewBuilder let filters: () -> Filters
     @ViewBuilder let summary: () -> Summary
     @ViewBuilder let row: (Row) -> Cell
     @ViewBuilder let detail: (String) -> Detail
 
     init(_ title: String, list: AdList<Row>, key: String, fetch: @escaping AdList<Row>.Fetch, unit: String = "건",
-         search: (String, Binding<String>)? = nil, open: String = "", menu: [FTMenuItem] = [], items: [FTBarItem] = [], bulk: [AdBulk] = [], empty: String = "아직 아무것도 없어요",
+         search: (String, Binding<String>)? = nil, open: String = "", menu: [FTMenuItem] = [], items: [FTBarItem] = [], bulk: [AdBulk] = [], empty: String = "아직 아무것도 없어요", blank: FTEmpty? = nil,
          @ViewBuilder filters: @escaping () -> Filters = { EmptyView() }, @ViewBuilder summary: @escaping () -> Summary = { EmptyView() },
          @ViewBuilder row: @escaping (Row) -> Cell, @ViewBuilder detail: @escaping (String) -> Detail) {
         self.title = title; self.list = list; self.key = key; self.fetch = fetch; self.unit = unit
         self.search = search.map { (placeholder: $0.0, text: $0.1) }
-        opening = open; self.menu = menu; self.items = items; self.bulk = bulk; self.empty = empty
+        opening = open; self.menu = menu; self.items = items; self.bulk = bulk; self.empty = empty; self.blank = blank
         self.filters = filters; self.summary = summary; self.row = row; self.detail = detail
     }
 
@@ -53,6 +55,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
     /// 상세 안에서 앞뒤로 넘어가 지금 보고 있는 줄
     @State private var marked: String?
     @State private var turn = 0
+    @State private var unsaved = AdUnsaved()
     private var current: String? { marked ?? chosen }
     @State private var searching = false
     @State private var picking = false
@@ -130,7 +133,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
         } else if let error = list.error, list.rows.isEmpty {
             FTErrorView(message: error) { Task { await list.again() } }.frame(minHeight: 300)
         } else if list.rows.isEmpty {
-            FTEmpty(empty, key.contains("|") && search?.text.wrappedValue.isEmpty == false ? "찾는 말을 바꿔 보세요" : nil).frame(minHeight: 300)
+            (blank ?? FTEmpty(empty, key.contains("|") && search?.text.wrappedValue.isEmpty == false ? "찾는 말을 바꿔 보세요" : nil)).frame(minHeight: 300)
         } else {
             VStack(spacing: 8) {
                 HStack { Text("\(list.total.comma)\(unit)").ft(14, .semibold, .ftSub).contentTransition(.numericText()); Spacer() }.padding(.horizontal, 6)
@@ -166,7 +169,13 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
         if picking { FTHaptic.select(); if list.picked.contains(id) { list.picked.remove(id) } else { list.picked.insert(id) }; return }
         guard wide else { push(id); return }
         guard current != id else { return }
-        withAnimation(.easeOut(duration: 0.18)) { chosen = id; marked = nil; turn += 1 }
+        change { chosen = id; turn += 1 }
+    }
+    /// 오른쪽 칸을 다른 줄로 바꾸거나 닫는다 — 고치던 것이 있으면 먼저 묻는다
+    private func change(_ go: @escaping () -> Void) {
+        func move() { unsaved.ask = nil; withAnimation(.easeOut(duration: 0.18)) { marked = nil; go() } }
+        guard let ask = unsaved.ask else { return move() }
+        Task { if await ask() { move() } }
     }
     private func push(_ id: String) {
         nav.push("/admin/detail/\(FTRoutes.escape(id))", seed: AdDetailSeed(view: AnyView(detail(id))))
@@ -184,7 +193,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
     @ViewBuilder private var side: some View {
         if let chosen {
             detail(chosen).id("\(turn) \(chosen)")
-                .environment(\.adPane, AdPane(close: { withAnimation(.easeOut(duration: 0.18)) { self.chosen = nil; marked = nil } }, mark: { id in withAnimation(.easeOut(duration: 0.18)) { marked = id } }))
+                .environment(\.adPane, AdPane(close: { change { self.chosen = nil } }, mark: { id in withAnimation(.easeOut(duration: 0.18)) { marked = id } }, unsaved: unsaved))
                 .background(Color.white)
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 .padding(.trailing, 12).padding(.vertical, 10)
@@ -267,7 +276,7 @@ struct AdDetail<Content: View, Foot: View>: View {
                 HStack(spacing: 8) {
                     Text(title).ft(18, .bold, .ftInk).lineLimit(1)
                     Spacer(minLength: 8)
-                    ForEach(all) { AdGlassButton($0) }
+                    ForEach(FTSlot.all(all)) { AdGlassButton($0.item) }
                     AdGlassButton(FTBarItem("close", .symbol("xmark"), "닫기") { pane.close() })
                 }
                 .padding(.leading, 22).padding(.trailing, 12).padding(.vertical, 10)
@@ -298,7 +307,8 @@ struct AdGlassButton: View {
         Group {
             if item.menu.isEmpty { Button { FTHaptic.tap(); item.action() } label: { face } } else {
                 Menu {
-                    ForEach(item.menu) { m in
+                    ForEach(FTSlot.all(item.menu)) { slot in
+                        let m = slot.item
                         if m.separated { Divider() }
                         Button(role: m.danger ? .destructive : nil, action: m.action) {
                             if let symbol = m.on ? "checkmark" : m.symbol { Label(m.title, systemImage: symbol) } else { Text(m.title) }

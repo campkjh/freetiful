@@ -20,7 +20,8 @@ struct CnProfilesPage: View {
                    },
                    unit: "개", search: ("이름 · 소개", $query), open: opening,
                    items: [FTBarItem("new", .symbol("plus"), "프로필 만들기", strong: true) { create() }],
-                   empty: use != "all" || !query.isEmpty ? "여기에 맞는 프로필이 없어요" : "아직 운영 프로필이 없어요") {
+                   empty: use != "all" || !query.isEmpty ? "여기에 맞는 프로필이 없어요" : "아직 운영 프로필이 없어요",
+                   blank: use != "all" || !query.isEmpty ? nil : FTEmpty("아직 운영 프로필이 없어요", "이름을 하나 만들면 운영 글을 쓸 수 있어요", button: "프로필 만들기") { create() }) {
             AdFilterBar {
                 CnResetChip(on: !query.isEmpty) { self.use = "all"; self.query = "" }
                 CnChoices(options: [("all", "전체", all.loaded ? all.all.count : nil), ("on", "쓰는 중", all.loaded ? on : nil), ("off", "쉬는 중", all.loaded ? all.all.count - on : nil)], value: $use)
