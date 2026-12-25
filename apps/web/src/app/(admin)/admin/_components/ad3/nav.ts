@@ -30,6 +30,21 @@ export const NAV: Array<{ label: string; items: NavItem[] }> = [
       { href: '/admin/planner-partners', label: '플래너 업체', desc: '제휴 웨딩플래너 업체와 소속 플래너예요. 회원 관리에서 권한을 플래너로 고르면 업체를 골라 배정할 수 있어요.' },
     ],
   },
+  // (261226 사장 'freetiful-creator 어드민도 싹 연결') 따로 떠 있는 TM 서비스를 여기서 그대로 — 자료는 그쪽과 함께 쓴다
+  {
+    label: 'TM 상담',
+    items: [
+      { href: '/admin/tm', label: 'TM 홈', exact: true, desc: '웨딩MC 광고로 들어온 신청을 상담원이 직접 응대하는 TM 서비스의 오늘이에요.' },
+      { href: '/admin/tm/chat', label: '상담 채팅', desc: '상담원이 고객과 대화하는 곳이에요. 보낸 말은 고객에게 바로 가요.' },
+      { href: '/admin/tm/customers', label: '고객', desc: '가입 없이 신청서를 낸 고객(연락처 기준)과 등록 사회자예요.' },
+      { href: '/admin/tm/payments', label: '결제', desc: 'TM 상담으로 들어온 결제·환불 내역이에요.' },
+      { href: '/admin/tm/settlements', label: '정산', desc: '사회자에게 보낼 정산이에요. 월 1회, 예식이 끝난 달 기준으로 모아서 보내요.' },
+      { href: '/admin/tm/staff', label: '직원', desc: '이메일을 넣으면 그 이메일로 로그인할 수 있어요. 근무시간에 신규 고객이 들어오면 근무 중인 사람에게 알림톡·이메일 알림이 가요.' },
+      { href: '/admin/tm/alimtalk', label: '알림톡', desc: 'TM 상담에서 나간 카카오 알림톡이 누구에게 언제 갔는지, 실제로 도착했는지 대행사 기록으로 확인해요.' },
+      { href: '/admin/tm/bot', label: '챗봇', desc: '신청 고객에게 자동답변을 어디까지 할지 정해요.' },
+      { href: '/admin/tm/mcs', label: '사회자', desc: '사회자가 지원하고, 배정은 프리티풀이 해요(포인트 없음). 등록 사회자의 지원·선정·정산도 봐요.' },
+    ],
+  },
   {
     label: '운영',
     items: [
@@ -72,6 +87,26 @@ export const TAB_GROUPS: { href: string; label: string; desc?: string }[][] = [
     { href: '/admin/operator/history', label: '변경 이력' },
   ],
   [
+    { href: '/admin/tm', label: '운영 현황' },
+    { href: '/admin/tm?t=traffic', label: '페이지별 유입' },
+  ],
+  [
+    { href: '/admin/tm/customers', label: '고객' },
+    { href: '/admin/tm/customers?t=mc', label: '사회자' },
+  ],
+  [
+    { href: '/admin/tm/settlements', label: '사회자별' },
+    { href: '/admin/tm/settlements?t=deal', label: '계약별' },
+  ],
+  [
+    { href: '/admin/tm/alimtalk', label: '발송' },
+    { href: '/admin/tm/alimtalk?t=tpl', label: '템플릿' },
+  ],
+  [
+    { href: '/admin/tm/mcs', label: '응대 관리' },
+    { href: '/admin/tm/mcs?t=people', label: '현황' },
+  ],
+  [
     { href: '/admin/welcome-mission', label: '5,000원 신청' },
     { href: '/admin/welcome-mission/secret', label: '시크릿 미션' },
   ],
@@ -104,7 +139,7 @@ export function whereAmI(pathname: string) {
   const item = section?.items.find((it) => matchItem(it, pathname)) || null;
   const tabs = TAB_GROUPS.find((g) => g.some((t) => pathname === pathOf(t.href))) || null;
   // 상세 화면(/admin/pros/123/edit)이면 어느 탭 밑인지
-  const under = TAB_GROUPS.flat().filter((t) => !t.href.includes('?') && pathname.startsWith(`${t.href}/`)).sort((a, b) => b.href.length - a.href.length)[0] || null;
+  const under = TAB_GROUPS.flat().filter((t) => !t.href.includes('?') && pathname.startsWith(`${t.href}/`) && !!item && matchItem(item, t.href)).sort((a, b) => b.href.length - a.href.length)[0] || null;
   return { section: section?.label || '', item, tabs, under: tabs ? null : under };
 }
 
