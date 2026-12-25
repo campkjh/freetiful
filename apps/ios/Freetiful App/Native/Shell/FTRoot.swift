@@ -32,7 +32,7 @@ final class FTRootController: UIViewController {
         cluster.isHidden = true
         view.addSubview(cluster)
 
-        FTNav.shared.observeLogin()
+        FTNav.shared.observeLinks()
         FTPush.shared.start()
         FTSession.shared.start()
         FTBadges.shared.start()
@@ -172,6 +172,7 @@ final class FTRootController: UIViewController {
     private func layoutRail() {
         guard let side = rail else {
             cluster.isHidden = true
+            FTLayout.shared.setRailClear(0)
             return
         }
         let bar = tabs.bar
@@ -181,6 +182,7 @@ final class FTRootController: UIViewController {
         if #available(iOS 27.1, *) {
             for g in view.reservedRegions(kind: .occlusion) where g.isActive && g.frame.intersects(strip) { top = max(top, g.frame.maxY + 10) }
         }
+        FTLayout.shared.setRailClear(max(top, 150))
         let gap = max(safe.bottom, 8) + 4
         let avail = max(0, b.height - gap - top)
         // ← 가 없을 때도 그 몫(66)을 비워 두고 재서, 상세 ↔ 탭을 오갈 때 단추가 들락거리지 않는다

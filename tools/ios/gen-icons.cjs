@@ -38,7 +38,8 @@ const clean = (svg) => svg
 const isMono = (svg) => {
   if (/url\(|<image|<mask|<linearGradient|<radialGradient|<filter/i.test(svg)) return false;
   const colors = new Set();
-  for (const m of svg.matchAll(/(?:fill|stroke|stop-color)="([^"]+)"/g)) if (m[1] !== 'none') colors.add(m[1].toLowerCase());
+  // fill="#…" 도 style="fill:#…" 도 본다
+  for (const m of svg.matchAll(/(?:fill|stroke|stop-color)\s*(?:="|:)\s*([^";]+)/g)) if (m[1] !== 'none') colors.add(m[1].trim().toLowerCase());
   // 색이 하나뿐인 무채색 아이콘(검정 · 진회색 등)도 앱이 색을 입히는 템플릿으로 — 빨강 · 파랑처럼 색이 뜻인 것은 그대로
   const list = [...colors];
   if (list.length !== 1) return list.length === 0;

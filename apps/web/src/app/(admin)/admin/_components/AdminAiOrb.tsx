@@ -81,5 +81,5 @@ export function AdminAiOrb() {
     }).catch(() => { /* The CSS sphere remains available without WebGL. */ });
     return () => { disposed = true; cleanup?.(); };
   }, []);
-  return <span ref={host} className={`adm-ai-orb${ready ? ' ready' : ''}`} aria-hidden="true" />;
+  return <span ref={host} className={`ad3-ai-orb${ready ? ' ready' : ''}`} aria-hidden="true" />;
 }

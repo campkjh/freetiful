@@ -1,189 +1,141 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { AdminErrorPanel, extractAdminError, type AdminErrorInfo } from '../../_components/ErrorPanel';
-import { AdminInfiniteScroll, appendUniqueById } from '../../_components/AdminInfiniteScroll';
+import Link from 'next/link';
 import { adminFetch } from '../../_components/adminFetch';
-import { useAdminRefresh } from '../../_components/adminRefresh';
 import { formatKstDateTime } from '../../_components/adminEvent';
 import { ACTION_LABEL, FIELD_LABEL, STATUS_LABEL } from '../../_components/operatorAdmin';
-import { AdminListCard, AdminTableScroll } from '../../_components/AdminListCard';
-import { RollingNumber } from '../../_components/AdminNumber';
-import { AdminRadioGroup } from '../../_components/AdminRadioGroup';
-import { AdminSearchField } from '../../_components/AdminSearchField';
+import { Cell, copyText, ErrorNote, Foot, Hb, Info, num, Sec } from '../../_components/ad3/bits';
+import { Ctl, CtlRows, CtlSearch } from '../../_components/ad3/controls';
+import { useAdList, useOpenRow, useUrlState } from '../../_components/ad3/hooks';
+import { Detail, Split } from '../../_components/ad3/split';
+import { More, Table, useCols, type Col } from '../../_components/ad3/table';
 
-interface AuditRow {
-  id: string;
-  adminId: string;
-  adminName: string | null;
-  adminEmail: string | null;
-  action: string;
-  targetType: string | null;
-  targetId: string | null;
-  before: Record<string, any> | null;
-  after: Record<string, any> | null;
-  reason: string | null;
-  createdAt: string;
-}
+/** 운영 콘텐츠 · 변경 이력 — 누가 · 무엇을 · 어떻게 · 왜 바꿨는지(261004) */
+type State = Record<string, unknown> | null;
+interface AuditRow { id: string; adminId: string; adminName: string | null; adminEmail: string | null; action: string; targetType: string | null; targetId: string | null; before: State; after: State; reason: string | null; createdAt: string }
 
-const GROUPS: [string, string][] = [
-  ['', '전체'],
-  ['operator', '운영 프로필·글'],
-  ['metric', '조회수 보정'],
-  ['test', '테스트 수치'],
-  ['community', '커뮤니티 관리'],
-  ['pro', '사회자 설정'],
-];
+const GROUPS: Array<[string, string]> = [['', '전체'], ['operator', '운영 프로필 · 글'], ['metric', '조회수 고치기'], ['test', '테스트 수치'], ['community', '커뮤니티 관리'], ['pro', '사회자 설정']];
+const TARGET: Record<string, string> = { operator_profile: '운영 프로필', community_post: '글', community_comment: '댓글', community_test_metric: '글', user: '회원', pro: '사회자', pro_profile: '사회자' };
+const DEFAULTS = { group: '', q: '', open: '' };
+const getId = (r: AuditRow) => r.id;
+const whoOf = (r: AuditRow) => r.adminName || r.adminEmail || (r.adminId === 'admin-key' ? '관리자 키' : r.adminId);
+const actionOf = (r: AuditRow) => ACTION_LABEL[r.action] || '그 밖의 변경';
 
 /** 값 한 줄로 */
-function show(key: string, v: any): string {
+function show(key: string, v: unknown, long = false): string {
   if (v === null || v === undefined || v === '') return '없음';
   if (key === 'status' && typeof v === 'string') return STATUS_LABEL[v] || v;
   if (key === 'quickMatchGender' && typeof v === 'string') return v === 'male' ? '남' : v === 'female' ? '여' : v;
-  if (key === 'isActive' || typeof v === 'boolean') return v ? '켜짐' : '꺼짐';
-  if ((key === 'publishAt' || key === 'publishedAt' || key === 'createdAt') && typeof v === 'string') return formatKstDateTime(v);
+  if (typeof v === 'boolean') return v ? '켜짐' : '꺼짐';
+  if (/At$/.test(key) && typeof v === 'string') return formatKstDateTime(v);
   if (Array.isArray(v)) return key === 'imageUrls' ? `사진 ${v.length}장` : v.join(', ');
-  if (typeof v === 'object') return JSON.stringify(v);
+  if (typeof v === 'object') return Object.entries(v as Record<string, unknown>).map(([k, x]) => `${FIELD_LABEL[k] || k} ${show(k, x)}`).join(' · ');
+  if (typeof v === 'number') return num(v);
   const s = String(v);
-  return s.length > 80 ? `${s.slice(0, 80)}…` : s;
+  return !long && s.length > 60 ? `${s.slice(0, 60)}…` : s;
+}
+const keysOf = (r: AuditRow) => Array.from(new Set([...Object.keys(r.before || {}), ...Object.keys(r.after || {})])).filter((k) => k !== 'source');
+/** 앞뒤가 정말 달라진 칸이 먼저 */
+const changesOf = (r: AuditRow) => keysOf(r).map((k) => ({ k, b: r.before && k in r.before ? r.before[k] : undefined, a: r.after && k in r.after ? r.after[k] : undefined, both: !!r.before && !!r.after && k in r.before && k in r.after }))
+  .sort((x, y) => Number(JSON.stringify(y.b) !== JSON.stringify(y.a) && y.both) - Number(JSON.stringify(x.b) !== JSON.stringify(x.a) && x.both));
+const summary = (r: AuditRow) => {
+  const c = changesOf(r)[0];
+  if (!c) return '';
+  return `${FIELD_LABEL[c.k] || c.k} ${c.both ? `${show(c.k, c.b)} → ${show(c.k, c.a)}` : show(c.k, c.a !== undefined ? c.a : c.b)}`;
+};
+/** 바뀐 것을 볼 수 있는 화면 */
+function linkOf(r: AuditRow): string | null {
+  if (!r.targetId || r.action.endsWith('_delete') || r.action.endsWith('.delete')) return null;
+  if (r.action.startsWith('operator_post.')) return `/admin/operator/posts/${r.targetId}`;
+  if (r.targetType === 'operator_profile') return `/admin/operator/profiles?open=${r.targetId}`;
+  if (r.targetType === 'community_post' || r.targetType === 'community_test_metric') return `/admin/community?open=${r.targetId}`;
+  if (r.targetType === 'community_comment' && typeof r.before?.postId === 'string') return `/admin/community?open=${r.before.postId}`;
+  if (r.targetType === 'user') return `/admin/users?open=${r.targetId}`;
+  if (r.action.startsWith('pro.')) return `/admin/pros?open=${r.targetId}`;
+  return null;
 }
 
-/** 변경 전 → 후 (바뀐 칸만) */
-function Diff({ before, after }: { before: Record<string, any> | null; after: Record<string, any> | null }) {
-  const keys = Array.from(new Set([...Object.keys(before || {}), ...Object.keys(after || {})])).filter((k) => !['source'].includes(k));
-  if (!keys.length) return <span className="text-[#B0B8C1]">—</span>;
-  return (
-    <span className="adm-op-diff">
-      {keys.slice(0, 6).map((k) => {
-        const inB = !!before && k in before;
-        const inA = !!after && k in after;
-        return (
-          <span key={k} className="adm-op-diff-row">
-            <span className="adm-op-diff-key">{FIELD_LABEL[k] || k}</span>
-            {inB && inA ? (
-              <>
-                <span className="adm-op-diff-before">{show(k, before![k])}</span>
-                <span className="adm-op-diff-arrow">→</span>
-                <span className="adm-op-diff-after">{show(k, after![k])}</span>
-              </>
-            ) : inA ? (
-              <span className="adm-op-diff-after">{show(k, after![k])}</span>
-            ) : (
-              // 바뀐 값이 아니라 그때 상태(참고용)
-              <span className="adm-op-diff-ctx">{show(k, before![k])}</span>
-            )}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-/** 운영 콘텐츠 · 변경 이력 — 관리자 · 대상 · 변경 전후 · 사유 · 시각 */
 export default function AdminOperatorHistoryPage() {
-  const [rows, setRows] = useState<AuditRow[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [group, setGroup] = useState('');
-  const [q, setQ] = useState('');
-  const [lastError, setLastError] = useState<AdminErrorInfo | null>(null);
-  const LIMIT = 30;
+  const link = useUrlState(DEFAULTS);
+  const [url, setUrl] = link;
+  const { group, q } = url;
+  const key = `${group}|${q}`;
+  const list = useAdList<AuditRow>({
+    key,
+    getId,
+    load: async (page, limit) => {
+      const sp = new URLSearchParams({ page: String(page), limit: String(limit) });
+      if (group) sp.set('group', group);
+      if (q) sp.set('q', q);
+      const d = await adminFetch('GET', `/api/v1/admin/audit-logs?${sp}`, undefined, { cache: false });
+      return { rows: d.data || [], total: d.total || 0 };
+    },
+  });
+  const view = useOpenRow(list, getId, link);
+  const r = view.row;
+  const go = r && linkOf(r);
 
-  const fetchRows = async (p = 1, opts = { group, q }, append = false) => {
-    if (append) setLoadingMore(true);
-    else setLoading(true);
-    setLastError(null);
-    try {
-      const params = new URLSearchParams({ page: String(p), limit: String(LIMIT) });
-      if (opts.group) params.set('group', opts.group);
-      if (opts.q.trim()) params.set('q', opts.q.trim());
-      const data = await adminFetch('GET', `/api/v1/admin/audit-logs?${params.toString()}`, undefined, { cache: false });
-      const next: AuditRow[] = data.data || [];
-      setRows((prev) => (append ? appendUniqueById(prev, next) : next));
-      setTotal(data.total || 0);
-      setPage(p);
-    } catch (e: any) {
-      setLastError(extractAdminError(e));
-    } finally {
-      if (append) setLoadingMore(false);
-      else setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchRows(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useAdminRefresh(() => fetchRows(1));
-
-  const hasMore = rows.length < total;
+  const { cols, control: colControl } = useCols<AuditRow>('operator-history', [
+    { key: 'what', head: '바꾼 것', sk: 'two', cell: (x) => <Cell bold main={actionOf(x)} sub={summary(x)} sm={`${whoOf(x)} · ${formatKstDateTime(x.createdAt)}`} /> },
+    { key: 'why', head: '까닭', w: 220, p: 4, cell: (x) => <span className="ad3-c2 wrap2" title={x.reason || undefined}>{x.reason || '—'}</span> },
+    { key: 'who', head: '관리자', w: 150, p: 2, sk: 'two', cell: (x) => <Cell main={whoOf(x)} sub={x.adminName ? x.adminEmail : undefined} /> },
+    { key: 'at', head: '때', w: 134, p: 3, align: 'r', cell: (x) => <span className="ad3-num">{formatKstDateTime(x.createdAt)}</span> },
+  ] satisfies Col<AuditRow>[]);
 
   return (
-    <div className="space-y-5">
-      <AdminErrorPanel error={lastError} label="변경 이력" />
-
-      <AdminListCard
-        filter={<>
-          <div className="adm-toolbar">
-            <AdminRadioGroup
-              value={group}
-              options={GROUPS.map(([k, label]) => ({ value: k, label }))}
-              ariaLabel="변경 종류"
-              onChange={(k) => { setGroup(k); fetchRows(1, { group: k, q }); }}
+    <Split
+      viewKey={key}
+      count={list.total}
+      onReset={() => setUrl({ group: '', q: '' })}
+      chips={[
+        group && { key: 'g', label: GROUPS.find((g) => g[0] === group)?.[1], onClear: () => setUrl({ group: '' }) },
+        q && { key: 'q', label: `‘${q}’`, onClear: () => setUrl({ q: '' }) },
+      ]}
+      controls={
+        <>
+          <Ctl title="찾기"><CtlSearch value={q} onSearch={(v) => setUrl({ q: v })} placeholder="까닭 · 관리자 이메일" /></Ctl>
+          <Ctl title="종류"><CtlRows label="변경 종류" value={group} options={GROUPS.map(([value, label]) => ({ value, label }))} onChange={(v) => setUrl({ group: v })} /></Ctl>
+          {colControl}
+        </>
+      }
+      detail={r && (
+        <Detail id={r.id} title="변경 이력" onClose={view.close} onPrev={view.onPrev} onNext={view.onNext} foot={go && <Foot><Link className="main" href={go}>바뀐 화면 보기</Link></Foot>}>
+          <div className="ad3-hero"><div><p className="ad3-hero-t">{actionOf(r)}</p><p className="ad3-hero-s">{whoOf(r)} · {formatKstDateTime(r.createdAt)}</p></div></div>
+          {r.reason && <Sec title="까닭"><p className="ad3-note">{r.reason}</p></Sec>}
+          <Sec title="바뀐 것">
+            {keysOf(r).length === 0 ? <p className="ad3-c2" style={{ margin: 0 }}>남은 값이 없어요</p> : (
+              <div className="ad3-diff">
+                {changesOf(r).map((c) => (
+                  <div key={c.k}>
+                    <b>{FIELD_LABEL[c.k] || c.k}</b>
+                    {c.both && JSON.stringify(c.b) !== JSON.stringify(c.a) ? <><p className="was">{show(c.k, c.b, true)}</p><p className="now">{show(c.k, c.a, true)}</p></> : <p>{show(c.k, c.a !== undefined ? c.a : c.b, true)}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Sec>
+          <Sec title="기록">
+            <Info rows={[
+              ['관리자', whoOf(r)], ['이메일', r.adminName && r.adminEmail], ['대상', r.targetType && (TARGET[r.targetType] || r.targetType)],
+              ['대상 번호', r.targetId && <Hb key="id" size="sm" tone="line" title={r.targetId} onClick={() => void copyText(r.targetId as string, '번호를 복사했어요')}>{r.targetId.slice(0, 8)}… 복사</Hb>],
+            ]}
             />
-            <AdminSearchField className="grow" value={q} onChange={setQ} onSubmit={(q) => { fetchRows(1, { group, q }); }} placeholder="사유·대상 ID·관리자 이메일" />
-            <span className="adm-count">총 <b><RollingNumber value={total} /></b>건</span>
-          </div>
-        </>}
-      >
-        <AdminTableScroll>
-          <table className="adm-table">
-            <thead>
-              <tr>
-                <th>시각</th>
-                <th>관리자</th>
-                <th>동작</th>
-                <th>변경 전 → 후</th>
-                <th>사유</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={5}><div className="adm-skel h-[40px]" /></td></tr>)
-              ) : rows.length === 0 ? (
-                <tr><td colSpan={5} className="adm-empty">기록이 없어요</td></tr>
-              ) : rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="whitespace-nowrap"><span className="adm-cell-main adm-num">{formatKstDateTime(r.createdAt)}</span></td>
-                  <td className="whitespace-nowrap">
-                    <span className="adm-cell-main">{r.adminName || r.adminEmail || r.adminId}</span>
-                    <span className="adm-cell-sub" title={r.adminId}>{r.adminEmail && r.adminName ? r.adminEmail : r.adminId.slice(0, 18)}</span>
-                  </td>
-                  <td>
-                    <span className="adm-cell-main">{ACTION_LABEL[r.action] || r.action}</span>
-                    <span className="adm-cell-sub" title={r.targetId || ''}>{r.targetType || ''}{r.targetId ? ` · ${r.targetId.slice(0, 8)}` : ''}</span>
-                  </td>
-                  <td className="adm-op-diff-cell"><Diff before={r.before} after={r.after} /></td>
-                  <td className="adm-reason">{r.reason ? <span className="adm-cell-sub adm-wrap">{r.reason}</span> : <span className="text-[#D1D6DB]">—</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </AdminTableScroll>
-
-        <AdminInfiniteScroll
-          hasMore={hasMore}
-          loading={loadingMore}
-          loaded={rows.length}
-          total={total}
-          onLoadMore={() => {
-            if (!hasMore || loading || loadingMore) return;
-            fetchRows(page + 1, { group, q }, true);
-          }}
-        />
-      </AdminListCard>
-    </div>
+          </Sec>
+        </Detail>
+      )}
+    >
+      <ErrorNote error={list.error} what="변경 이력을" onRetry={list.reload} />
+      <div className="ad3-listtop"><p className="n"><b>{num(list.total)}</b>건</p></div>
+      <Table
+        list={list}
+        cols={cols}
+        getId={getId}
+        openId={view.id}
+        onOpen={view.open}
+        rowLabel={(x) => `${actionOf(x)} ${whoOf(x)}`}
+        empty={group || q ? { title: '여기에 맞는 기록이 없어요', action: '모두 보기', onAction: () => setUrl({ group: '', q: '' }) } : { title: '아직 바뀐 기록이 없어요' }}
+      />
+      <More list={list} />
+    </Split>
   );
 }

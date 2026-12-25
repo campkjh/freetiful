@@ -7,7 +7,8 @@
  *   두 모양 사이는 뿌리 --pc(0~1)로 이어진다(크기는 scale, 막대·점은 투명도) — 손가락이 시트를 끄는 동안에도 그대로 따라온다.
  * 좌우로 밀면 손가락을 따라 옆 달이 들어오고, 놓으면 속도·거리로 넘김/제자리. 다른 방법(바퀴·오늘)으로 달이 바뀌면 옆으로 미끄러져 들어온다.
  */
-import { memo, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { isDesk } from '@/lib/desk/env'
 import { TossIcon } from '@/office/components/employee/office-chat/TossIcon'
 import { addMonths, dowOf, layoutWeek, monthWeeks } from '@/office/lib/office-chat/calendar'
 import { hatch, type CalItem } from './items'
@@ -85,8 +86,42 @@ export default function MonthPager({ month, weekStart, items, holidays, today, s
     window.setTimeout(fin, 380)
   }
 
+  // PC 프로그램(/desk) — 휠·트랙패드로 한 번 굴릴 때 한 달, ←/→ 로도 넘긴다. 폰·앱·보통 웹에서는 아무것도 안 건다
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const commitRef = useRef(commit)
+  useLayoutEffect(() => { commitRef.current = commit })
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el || !isDesk()) return
+    let sum = 0
+    let lastAt = 0
+    let held = false // 한 번 넘긴 뒤 관성으로 따라오는 굴림은 버린다
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return
+      e.preventDefault()
+      const now = performance.now()
+      if (now - lastAt > 160) { sum = 0; held = false }
+      lastAt = now
+      if (held || busy.current) return
+      sum += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      if (Math.abs(sum) < 40) return
+      held = true
+      commitRef.current(sum > 0 ? 1 : -1, el.clientWidth)
+      sum = 0
+    }
+    const key = (e: KeyboardEvent) => {
+      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || busy.current) return
+      if (document.querySelector('.cal-layer') || (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')) return
+      e.preventDefault()
+      commitRef.current(e.key === 'ArrowRight' ? 1 : -1, el.clientWidth)
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('keydown', key)
+    return () => { el.removeEventListener('wheel', wheel); window.removeEventListener('keydown', key) }
+  }, [])
+
   return (
-    <div className="cal-pager" style={{ height: gridH }}
+    <div ref={rootRef} className="cal-pager" style={{ height: gridH }}
       onPointerDown={(e) => {
         if (busy.current || (e.pointerType === 'mouse' && e.button !== 0)) return
         drag.current = { x0: e.clientX, y0: e.clientY, id: e.pointerId, axis: 0, w: e.currentTarget.clientWidth }

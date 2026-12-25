@@ -1,10 +1,7 @@
 /**
  * 정산 내역 · 결제 조회 공용 칸 — 누가(사회자 · 고객) · 어떤 행사를 언제 어디서
  * (261004 사장 '정산내역에 어디서 어떤 고객과 행사' · '결제조회도 정산내역이랑 동일하게').
- * 전화 링크는 handleAppLinkClick — 안드로이드 앱(2.0.6)에서 tel: 이 오류 화면이 되지 않게 시트로(261012).
- * (쓰는 곳 payments·settlements 가 모두 'use client' 라 이벤트 처리기를 붙여도 된다)
  */
-import { handleAppLinkClick } from '@/components/AppLinkSheet';
 
 /** 서버(payment-event.ts)가 계산해 주는 행사 요약 */
 export interface AdminEvent {
@@ -62,51 +59,4 @@ export function formatPhone(raw?: string | null): string {
   if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
   if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
   return String(raw ?? '');
-}
-
-/** 사회자 · 고객(전화 걸기) */
-export function AdminPartyCell({ pro, customer, phone }: { pro?: string | null; customer?: string | null; phone?: string | null }) {
-  return (
-    <>
-      <span className="adm-cell-main">{pro || '—'}</span>
-      <span className="adm-cell-sub">
-        고객 {customer || '—'}
-        {phone && (
-          <>
-            {' · '}
-            <a href={`tel:${phone}`} onClick={handleAppLinkClick} className="font-semibold text-[#3182F6] tabular-nums hover:underline">{formatPhone(phone)}</a>
-          </>
-        )}
-      </span>
-    </>
-  );
-}
-
-/** 행사 — 종류 뱃지 · 제목 / 일시 · D-day · 장소 */
-export function AdminEventCell({ ev }: { ev: AdminEvent }) {
-  const when = formatEventWhen(ev.date, ev.time);
-  const left = ev.date ? daysBetween(kstToday(), ev.date) : null;
-  return (
-    <>
-      <span className="adm-ev-head">
-        {ev.kind && <span className="adm-badge blue">{ev.kind}</span>}
-        <span className={`adm-ev-title ${ev.title ? '' : 'none'}`}>{ev.title || '행사 정보 없음'}</span>
-      </span>
-      {(when || ev.location) && (
-        <span className="adm-ev-meta">
-          {when && (
-            <span className="adm-ev-when">
-              {when}
-              {left != null && (
-                <span className={`adm-ev-dday ${left < 0 ? 'past' : left === 0 ? 'today' : ''}`}>
-                  {left < 0 ? '끝남' : left === 0 ? '오늘' : `D-${left}`}
-                </span>
-              )}
-            </span>
-          )}
-          {ev.location && <span className="adm-ev-where">{ev.location}</span>}
-        </span>
-      )}
-    </>
-  );
 }

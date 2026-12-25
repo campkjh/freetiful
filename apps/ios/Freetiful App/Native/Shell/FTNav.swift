@@ -10,6 +10,9 @@ final class FTNav {
 
     private var last: (path: String, at: Date)?
     private var afterLogin: (() -> Void)?
+    /// 떠 있는 로그인 창을 닫는 손잡이
+    private var closeLogin: (((() -> Void)?) -> Void)?
+    private var goingEmail = false
     /// 뿌리 화면이 서기 전에 온 링크(푸시로 앱을 켠 경우)
     private var waiting: String?
 
@@ -126,34 +129,28 @@ final class FTNav {
 
     func presentLogin(then: (() -> Void)? = nil) {
         afterLogin = then
-        guard let top, !(top is UIHostingController<NativeLoginView>) else { return }
-        let host = UIHostingController(rootView: NativeLoginView())
-        host.modalPresentationStyle = .overFullScreen
-        host.view.backgroundColor = .clear
-        top.present(host, animated: false)
+        guard closeLogin == nil else { return }
+        FTDialog.present(onDismiss: { [weak self] in
+            self?.closeLogin = nil
+            if self?.goingEmail == false { self?.afterLogin = nil }
+        }) { close in
+            let _ = (closeLogin = close)
+            LoginSheet(close: close)
+        }
     }
 
-    /// 로그인 시트가 보내는 알림(성공 · 나중에 · 이메일로) — FTRootController 가 앱 시작 때 한 번 부른다
-    func observeLogin() {
+    /// 로그인 창의 '이메일로 로그인' — 창을 내리고 이메일 화면으로(하려던 일은 들고 간다)
+    func openEmailLogin() {
+        goingEmail = true
+        dismissLogin { [weak self] in
+            self?.goingEmail = false
+            self?.push("/email/login")
+        }
+    }
+
+    /// 알림을 눌러 들어온 주소 — FTRootController 가 앱 시작 때 한 번 부른다
+    func observeLinks() {
         let center = NotificationCenter.default
-        center.addObserver(forName: .loginCompleted, object: nil, queue: .main) { [weak self] note in
-            guard let info = note.userInfo, let access = info["accessToken"] as? String, let refresh = info["refreshToken"] as? String,
-                  let json = info["userJSON"] as? String else { return }
-            MainActor.assumeIsolated {
-                guard let user = FTUser(J.parse(json)) else { return }
-                Task { await self?.finishLogin(user: user, tokens: FTTokens(access: access, refresh: refresh)) }
-            }
-        }
-        center.addObserver(forName: .goHomeRequested, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.afterLogin = nil
-                self?.dismissLogin()
-            }
-        }
-        center.addObserver(forName: .openWebPathRequested, object: nil, queue: .main) { [weak self] note in
-            guard let path = note.userInfo?["path"] as? String else { return }
-            MainActor.assumeIsolated { self?.dismissLogin { self?.push(path) } }
-        }
         center.addObserver(forName: .pushDeepLinkRequested, object: nil, queue: .main) { [weak self] note in
             guard let path = note.object as? String else { return }
             MainActor.assumeIsolated {
@@ -166,6 +163,11 @@ final class FTNav {
     /// 로그인 성공(소셜 · 이메일 · 비회원 공통) — 창을 내리고 하려던 일을 이어 한다
     func finishLogin(user: FTUser, tokens: FTTokens) async {
         await FTSession.shared.signIn(user: user, tokens: tokens)
+        resumeAfterLogin()
+    }
+
+    /// 로그인은 이미 됐다(저장된 계정으로 계속 · 이메일 가입 완료 화면을 닫은 뒤) — 창을 내리고 하려던 일을 이어 한다
+    func resumeAfterLogin() {
         let next = afterLogin
         afterLogin = nil
         FTHaptic.success()
@@ -176,8 +178,8 @@ final class FTNav {
     }
 
     private func dismissLogin(_ then: @escaping () -> Void = {}) {
-        guard let shown = top as? UIHostingController<NativeLoginView> else { then(); return }
-        shown.dismiss(animated: true, completion: then)
+        guard let closeLogin else { then(); return }
+        closeLogin(then)
     }
 }
 
