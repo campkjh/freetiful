@@ -5,5 +5,9 @@ import SwiftUI
 enum DealsPages {
     static func register() {
         AdPages.add("/admin/payments") { PaymentsPage($0) }
+        AdPages.add("/admin/chat-connections") { ChatPage($0) }
+        AdPages.add("/admin/settlements") { SettlementsPage($0) }
+        AdPages.add("/admin/planner-sales") { SalesPage($0) }
+        AdPages.add("/admin/planner-partners") { PartnersPage($0) }
     }
 }

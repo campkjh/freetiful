@@ -64,7 +64,10 @@ struct PaymentsPage: View {
     @State private var range: AdRange
     @State private var query: String
     @State private var money: AdMoney?
+    /// 달력을 못 받았으면 달력만 안 보인다
+    @State private var noMoney = false
     private let opening: String
+    @Environment(\.ftNav) private var nav
 
     init(_ open: AdOpen) {
         _status = State(initialValue: open.or("status", "all"))
@@ -77,12 +80,19 @@ struct PaymentsPage: View {
         ["sort": sort, "status": status == "all" ? nil : status, "startDate": range.from.isEmpty ? nil : range.from, "endDate": range.to.isEmpty ? nil : range.to, "search": query.isEmpty ? nil : query]
     }
 
+    private var filtered: Bool { status != "all" || !range.isAll }
+    private var reset: DealReset? {
+        guard list.loaded, list.rows.isEmpty, filtered else { return nil }
+        let run = { status = "all"; range = .all }
+        return query.isEmpty ? DealReset(text: "다른 상태나 기간을 골라 보세요", run: run) : DealReset(text: "상태와 기간을 풀고 다시 찾아볼까요?", button: "전체에서 다시 찾기", run: run)
+    }
+
     var body: some View {
         let filters = filters
         AdListPage("결제 조회", list: list, key: [status, sort, range.from, range.to, query].joined(separator: "|"),
-                   fetch: { page, limit in try await AdAPI.page("/payments", filters.merging(["page": page, "limit": limit]) { a, _ in a }, AdPayment.init) },
+                   fetch: { page, limit in try await DealText.ask("결제를") { try await AdAPI.page("/payments", filters.merging(["page": page, "limit": limit]) { a, _ in a }, AdPayment.init) } },
                    search: ("이름 · 연락처 · 행사", $query), open: opening,
-                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }], empty: "결제가 없어요") {
+                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }], empty: query.isEmpty ? "결제가 없어요" : "‘\(query)’에 맞는 결제가 없어요") {
             AdFilterBar {
                 AdMenuChip("상태", $status, [("all", "전체")] + AdPayment.statuses.prefix(5))
                 AdRangeChip($range)
@@ -90,30 +100,72 @@ struct PaymentsPage: View {
             }
         } summary: {
             if let money {
-                AdCard("\(money.monthNo)월 결제 완료", note: range.day == nil ? nil : "\(FTDate.text(AdText.date(range.day ?? ""), "M월 d일")) 결제만 보는 중") {
+                AdCard("\(money.monthNo)월 결제 완료") {
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack(alignment: .firstTextBaseline, spacing: 1) { Text(money.monthSum.comma).ft(26, .bold, .ftInk).monospacedDigit(); Text("원").ft(18, .bold, .ftInk) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .firstTextBaseline, spacing: 1) { Text(money.monthSum.comma).ft(26, .bold, .ftInk).monospacedDigit(); Text("원").ft(18, .bold, .ftInk) }
+                            Text(range.day.map { "\(FTDate.text(AdText.date($0), "M월 d일")) 결제만 보는 중이에요" } ?? "날짜를 누르면 그날 결제만 봐요").ft(13, .medium, range.day == nil ? .ftHint : .ftBlueDeep).contentTransition(.opacity)
+                        }
                         AdMoneyCalendar(data: money, picked: range.day) { day in range = day.map(AdRange.day) ?? .all }
+                        sum
                     }
                 }
-            } else { FTSkeleton(nil, 190, radius: 22) }
+            } else if noMoney { if !list.rows.isEmpty { AdCard { sum } } } else { FTSkeleton(nil, 190, radius: 22) }
         } row: { p in
-            AdRow("\(p.pro ?? "—") ← \(p.customer ?? "—")", lines: [p.event.line, p.event.subline, [FTDate.text(p.paidAt, "yy.MM.dd HH:mm"), p.elapsedText, p.refundState?.label].compactMap { $0 }.joined(separator: " · ")],
-                  right: AdText.won(p.amount), off: p.status == "refunded" || p.status == "failed")
-                .overlay(alignment: .bottomTrailing) { p.tag }
+            PaymentRow(p: p).dealActs([DealAct("대화 보기", "bubble.left.and.bubble.right") { nav.push("/admin/chat-connections?q=\(DealText.q(p.customer))") }]
+                                      + (p.settle != nil ? [DealAct("정산 보기", "wonsign.circle", tint: .ftSub) { nav.push("/admin/settlements?status=all&q=\(DealText.q(p.customer))") }] : []))
         } detail: { id in PaymentDetail(id: id, list: list) }
-        .task { money = await AdMoney.load() ?? money }
+        .dealSwipes()
+        .dealReset(reset)
+        .task { money = await AdMoney.load() ?? money; noMoney = money == nil }
+    }
+
+    /// 지금까지 펼친 줄의 합
+    @ViewBuilder private var sum: some View {
+        if !list.rows.isEmpty {
+            HStack {
+                Text(list.hasMore ? "펼친 \(list.rows.count.comma)건 합쳐" : "모두 합쳐").ft(14, .medium, .ftSub)
+                Spacer(minLength: 8)
+                Text(AdText.won(list.rows.reduce(0) { $0 + $1.amount })).ft(15, .semibold, .ftInk).contentTransition(.numericText())
+            }
+            .monospacedDigit().padding(.top, 12)
+            .overlay(alignment: .top) { Color.ftFill.frame(height: 1) }
+        }
     }
 
     private func excel() async {
         FTToast.show("모두 모으고 있어요")
         guard let rows = try? await list.all() else { FTToast.show("내려받지 못했어요", error: true); return }
-        AdExcel.share("admin-payments", rows, [
-            .init("결제ID") { $0.id }, .init("사회자") { $0.pro }, .init("고객") { $0.customer }, .init("고객연락처") { $0.phone.map(AdText.phone) },
-            .init("행사") { $0.event.title }, .init("행사 종류") { $0.event.kind }, .init("행사일") { $0.event.date }, .init("행사 시간") { $0.event.time }, .init("행사 장소") { $0.event.place },
-            .init("금액") { "\($0.amount)" }, .init("결제 수단") { $0.method }, .init("상태") { $0.statusName }, .init("결제일") { FTDate.text($0.paidAt, "yyyy. M. d. HH:mm:ss") }, .init("경과일") { "\($0.elapsed)" },
-            .init("환불") { $0.refundState?.label }, .init("환불 기한·내역") { $0.refundState?.sub }, .init("환불 사유") { $0.refundReason }, .init("정산") { $0.settleName },
+        AdExcel.share("admin-payments", Array(rows.enumerated()), [
+            .init("순번") { "\($0.offset + 1)" }, .init("결제ID") { $0.element.id }, .init("사회자") { $0.element.pro }, .init("고객") { $0.element.customer }, .init("고객연락처") { $0.element.phone.map(AdText.phone) },
+            .init("행사") { $0.element.event.title }, .init("행사 종류") { $0.element.event.kind }, .init("행사일") { DealText.excel($0.element.event.date) },
+            .init("행사 시간") { $0.element.event.time }, .init("행사 장소") { $0.element.event.place },
+            .init("금액") { "\($0.element.amount)" }, .init("결제 수단") { $0.element.method }, .init("상태") { $0.element.statusName }, .init("결제일") { DealText.excel($0.element.paidAt) },
+            .init("경과일") { "\($0.element.elapsed)" }, .init("환불") { $0.element.refundState?.label }, .init("환불 기한·내역") { $0.element.refundState?.sub },
+            .init("환불 사유") { $0.element.refundReason }, .init("정산") { $0.element.settleName },
         ])
+    }
+}
+
+/// 목록 줄 — 사회자(금액 · 수단) / 고객 · 전화 / 행사 / 결제일 · 며칠 지남 / 상태 · 환불 · 정산
+struct PaymentRow: View {
+    let p: AdPayment
+    var body: some View {
+        DealCell(p.pro ?? "—", right: AdText.won(p.amount), lines: [
+            "고객 \(p.customer ?? "—")" + (p.phone.map { " · " + AdText.phone($0) } ?? ""), p.event.line, p.event.subline,
+            ["결제 " + AdText.time(p.paidAt), p.elapsedText, p.method].compactMap { $0 }.joined(separator: " · "),
+        ]) {
+            HStack(spacing: 5) {
+                p.tag
+                if let r = p.refundState {
+                    AdTag(r.label, r.tone)
+                    Text([r.sub, p.status == "refunded" ? p.refundReason : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).ft(13, .medium, .ftHint).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if let s = p.settleName, p.status != "refunded" { Text(s).ft(13, .medium, .ftSub).lineLimit(1).fixedSize() }
+            }
+        }
+        .opacity(p.status == "refunded" || p.status == "failed" ? 0.5 : 1)
     }
 }
 
@@ -131,7 +183,7 @@ struct PaymentDetail: View {
         AdDetail("결제 상세") {
             if let p = payment {
                 AdMoneyHero(amount: p.amount, sub: [p.method, AdText.time(p.paidAt), p.elapsedText].compactMap { $0 }.joined(separator: " · "), tag: p.tag)
-                AdSec("거래") { AdInfo([.init("사회자", p.pro ?? "—"), .init("고객", p.customer ?? "—"), .phone("고객 연락처", p.phone), .init("결제 수단", p.method), .init("결제 번호", p.id)]) }
+                AdSec("거래") { AdInfo([.init("사회자", p.pro ?? "—"), .init("고객", p.customer ?? "—"), .phone("고객 연락처", p.phone), .init("결제 수단", p.method), .init("결제 번호", p.id) { DealText.copy(p.id, "결제 번호를 복사했어요") }]) }
                 AdSec("행사") { AdEventInfo(p.event) }
                 if let r = p.refundState {
                     AdSec("환불", help: Self.rule) { AdInfo([.init("지금", r.label, tone: r.tone), .init(p.status == "refunded" ? "금액" : "기한", r.sub), .init("까닭", p.refundReason)]) }
