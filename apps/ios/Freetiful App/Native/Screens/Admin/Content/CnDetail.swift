@@ -38,9 +38,15 @@ struct CnEditDetail<Content: View, Foot: View>: View {
         self.title = title; self.items = items; self.dirty = dirty; self.content = content(); self.foot = foot()
     }
 
+    /// 앞뒤 줄로 넘어가도 쓰던 것이 사라진다 — 나갈 때처럼 묻는다
+    private var steps: [FTBarItem] {
+        guard dirty else { return items }
+        return items.map { item in FTBarItem(item.id, item.look, item.label, enabled: item.enabled) { Task { if await CnText.leave() { item.action() } } } }
+    }
+
     var body: some View {
         if let pane {
-            AdDetail(title, items: items) { content } foot: { foot }
+            AdDetail(title, items: steps) { content } foot: { foot }
                 .environment(\.adPane, AdPane { if dirty { Task { if await CnText.leave() { pane.close() } } } else { pane.close() } })
         } else {
             ScrollView {
@@ -50,7 +56,7 @@ struct CnEditDetail<Content: View, Foot: View>: View {
             .scrollDismissesKeyboard(.interactively)
             .ftBottomBar { HStack(spacing: FT.buttonGap) { foot } }
             .background(Color.white.ignoresSafeArea())
-            .ftBar(title, items: items, onBack: {
+            .ftBar(title, items: steps, onBack: {
                 guard dirty else { return true }
                 Task { if await CnText.leave() { nav.pop() } }
                 return false
