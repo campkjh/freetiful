@@ -294,6 +294,7 @@ struct ChatListScreen: View {
 
     private func open(_ room: ChatRoom, _ hit: ChatSearch.Hit?) {
         ftHideKeyboard()
+        if hit == nil, ChatRoomModel.isBeside(room.id) { return }   // 오른쪽에 이미 열려 있다
         nav.push(FTRoutes.path("/chat/\(room.id)", hit.map { ["q": search.term, "m": $0.messageId] } ?? [:]))
     }
 }

@@ -27,7 +27,11 @@ final class ChatStore {
     @ObservationIgnored private(set) var socket: FTSocket?
     @ObservationIgnored private var threads: [String: ChatThread] = [:]
     @ObservationIgnored private var recent: [String] = []
-    @ObservationIgnored private var visibleId: String?
+    /// 지금 보이는 방 화면들 — 넘어가는 중이나 같은 방이 두 겹일 때는 둘. 마지막 것이 보고 있는 방
+    @ObservationIgnored private var looking: [String] = []
+    private var visibleId: String? { looking.last }
+    /// 살아 있는 방 화면 수(가려진 것까지)
+    @ObservationIgnored private var alive: [String: Int] = [:]
     /// 방마다 내가 본 마지막 글의 서버 시각 — 목록이 늦게 와도 '새 메시지'로 되돌리지 않는다
     @ObservationIgnored private var seen: [String: Date] = [:]
     /// 방금 기기에서 바꾼 방(늦게 온 옛 목록이 덮지 않게)
@@ -76,7 +80,7 @@ final class ChatStore {
         refreshWork?.cancel(); readWork?.cancel(); saveWork?.cancel(); running?.cancel()
         running = nil
         threads = [:]; recent = []; seen = [:]; touched = [:]; typingUntil = [:]; gone = [:]; emptySince = nil
-        rooms = []; typing = []; openId = nil; visibleId = nil
+        rooms = []; typing = []; openId = nil; looking = []; alive = [:]
         loaded = false; failed = false; hasMore = false; fetchedAt = .distantPast
         flags.reload()
         FTBadges.shared.chat = 0
@@ -247,8 +251,8 @@ final class ChatStore {
         if let hit = threads[id] { return hit }
         let thread = ChatThread(id)
         threads[id] = thread
-        // 오래 안 본 방은 비운다(보내는 중인 것이 있으면 남긴다)
-        if recent.count > 12, let old = recent.first(where: { $0 != openId && $0 != id && threads[$0]?.isBusy != true }) {
+        // 오래 안 본 방은 비운다(밑에 깔려 있거나 보내는 중인 것이 있으면 남긴다)
+        if recent.count > 12, let old = recent.first(where: { $0 != openId && $0 != id && alive[$0] == nil && threads[$0]?.isBusy != true }) {
             recent.removeAll { $0 == old }
             threads[old] = nil
         }
@@ -257,12 +261,16 @@ final class ChatStore {
 
     func isReading(_ id: String) -> Bool { visibleId == id && UIApplication.shared.applicationState != .background }
 
-    func opened(_ id: String) { openId = id }
-    func closed(_ id: String) { if openId == id { openId = nil } }
+    func opened(_ id: String) { alive[id, default: 0] += 1 }
+    func closed(_ id: String) {
+        let left = (alive[id] ?? 1) - 1
+        alive[id] = left > 0 ? left : nil
+        if left <= 0, openId == id { openId = nil }
+    }
 
     /// 방이 화면에 보이기 시작했다
     func enter(_ id: String) {
-        visibleId = id
+        looking.append(id)
         openId = id
         socket?.emit("joinRoom", ["roomId": id])
         note(id)
@@ -270,10 +278,10 @@ final class ChatStore {
         Task { _ = try? await FTAPI.post("/chat/rooms/\(id)/read") }
     }
     func leave(_ id: String) {
-        guard visibleId == id else { return }
+        guard let at = looking.lastIndex(of: id) else { return }
         note(id)
-        visibleId = nil
-        socket?.emit("leaveRoom", ["roomId": id])
+        looking.remove(at: at)
+        if !looking.contains(id) { socket?.emit("leaveRoom", ["roomId": id]) }
     }
 
     private func note(_ id: String, _ at: Date? = nil) {

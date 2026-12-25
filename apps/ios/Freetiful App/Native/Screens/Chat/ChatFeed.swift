@@ -45,6 +45,7 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
         list.register(ChatDayCell.self, forCellWithReuseIdentifier: "day")
         list.register(ChatTypingCell.self, forCellWithReuseIdentifier: "typing")
         addSubview(list)
+        thread.warm = { [weak self] list in if let self { await self.builder.warm(list, self.thread) } }
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
@@ -136,6 +137,8 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
         // 자리의 기준 — 맨 아래를 보고 있으면 남아 있는 마지막 줄, 아니면 화면에 걸린 첫 줄
         let origin = self.origin(old, next, follow: follow)
         let changed = head + tail < old.count || head + tail < next.count
+        // 키만 달라졌으면(공감이 붙거나 사진 크기를 알게 됐을 때) 부드럽게 밀린다
+        let soft = !changed && !wasEmpty && window != nil && !UIAccessibility.isReduceMotionEnabled && zip(old, next).contains { $0.height != $1.height }
         let offset = list.contentOffset
         UIView.performWithoutAnimation {
             if changed, window != nil, !wasEmpty {
@@ -155,8 +158,9 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
             applyInsets()
             if list.contentOffset != offset { list.contentOffset = offset }
             refreshVisible()
-            list.layoutIfNeeded()
+            if !soft { list.layoutIfNeeded() }
         }
+        if soft { UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { self.list.layoutIfNeeded() } }
         if wasEmpty { list.contentOffset.y = floorOffset; recenter(); return }
 
         var mine = false
@@ -181,8 +185,13 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
             }
         }
         let y = list.contentOffset.y + Self.spare + top
-        let first = layout.index(at: max(y, layout.origin)) ?? 0
+        var first = layout.index(at: max(y, layout.origin)) ?? 0
+        // 화면 위쪽 반에서 키가 달라진 줄이 있으면 그 아래 줄을 붙잡는다 — 읽고 있던 아래쪽 글이 밀리지 않게
+        for i in first..<min(old.count, first + 40) where (layout.tops[i] + layout.tops[i + 1]) / 2 < y + window0.height / 2 {
+            if let j = places[old[i].id], next[j].height != old[i].height { first = i + 1 }
+        }
         for i in first..<min(old.count, first + 60) { if let j = places[old[i].id] { return layout.tops[i] - start(j) } }
+        for i in stride(from: first - 1, through: 0, by: -1) { if let j = places[old[i].id] { return layout.tops[i + 1] - start(j) - next[j].height } }
         return layout.origin
     }
 
@@ -311,7 +320,7 @@ final class ChatFeed: UIView, UICollectionViewDataSource, UICollectionViewDelega
         if gap < 40, missed > 0 { missed = 0 }
         onScroll?(gap)
         guard thread.hasMore, !thread.loadingOlder, list.contentOffset.y - minOffset < 1200, !rows.isEmpty else { return }
-        Task { await thread.loadOlder() }
+        Task { await thread.loadOlder(smooth: true) }
     }
 
     // MARK: 첫 등장

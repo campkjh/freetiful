@@ -39,6 +39,8 @@ final class ChatThread {
     /// 상대가 여기까지 읽었다(실시간으로 알게 된 것) — 다시 들어와도 남게 기억한다
     @ObservationIgnored private(set) var readUpTo: Date?
     @ObservationIgnored private var watchers: [ObjectIdentifier: (Change) -> Void] = [:]
+    /// 이어 받은 글을 붙이기 전에 목록이 미리 재 두는 일
+    @ObservationIgnored var warm: (([ChatMessage]) async -> Void)?
     @ObservationIgnored private var typingUntil = Date.distantPast
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var refreshing: Task<Void, Never>?
@@ -70,7 +72,11 @@ final class ChatThread {
     func watch(_ owner: AnyObject, _ run: @escaping (Change) -> Void) { watchers[ObjectIdentifier(owner)] = run }
     func unwatch(_ owner: AnyObject) { watchers[ObjectIdentifier(owner)] = nil }
     private func tell(_ change: Change) {
-        if case .progress = change {} else { revision += 1; save() }
+        switch change {
+        case .progress: break
+        case .older: revision += 1
+        default: revision += 1; save()
+        }
         watchers.values.forEach { $0(change) }
     }
 
@@ -150,9 +156,9 @@ final class ChatThread {
         Task { await refresh() }
     }
 
-    /// 위로 이어 받기. 받은 것이 있으면 true
+    /// 위로 이어 받기. 받은 것이 있으면 true. smooth = 밀고 있는 중이라 끊기지 않는 것이 먼저
     @discardableResult
-    func loadOlder() async -> Bool {
+    func loadOlder(smooth: Bool = false) async -> Bool {
         guard hasMore, !loadingOlder, olderPause < Date(), let oldest = messages.first(where: { !$0.isPending }) else { return false }
         loadingOlder = true
         defer { loadingOlder = false }
@@ -160,8 +166,10 @@ final class ChatThread {
             olderPause = Date().addingTimeInterval(2)
             return false
         }
+        let got = j.rows.compactMap(ChatMessage.init)
+        if smooth { await warm?(got) }
         let known = Set(messages.map(\.id))
-        let older = j.rows.compactMap(ChatMessage.init).filter { !known.contains($0.id) }
+        let older = got.filter { !known.contains($0.id) }
         hasMore = j.hasMore.bool && !older.isEmpty
         guard !older.isEmpty else { return false }
         messages = older + messages

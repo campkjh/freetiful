@@ -50,7 +50,7 @@ final class ChatRowBuilder {
     /// 시스템 카드 · 안내 카드의 높이(SwiftUI 로 재서 기억)
     var cardHeight: (ChatRow.Body, String) -> CGFloat = { _, _ in 60 }
 
-    private var sizes: [String: (text: String, width: CGFloat, size: CGSize)] = [:]
+    private var sizes: [String: (text: String, width: CGFloat, size: CGSize, phone: Bool)] = [:]
     /// 안전결제 안내를 끼우는 자리의 기준 글 — 옛 글을 이어 받아도 자리가 바뀌지 않게
     private var origin: String?
 
@@ -90,7 +90,7 @@ final class ChatRowBuilder {
             b.showsTime = !same(after) || minute(after!.at) != minute(m.at)
             b.tail = last && m.kind != .image && m.kind != .video && m.kind != .sticker
             b.read = mine && m.key == lastKey && m.phase == .sent && (thread.readUpTo.map { $0 >= m.at } ?? false)
-            if let reply = m.reply { b.replyName = reply.senderId == me ? "나" : (thread.partner.name.isEmpty ? "상대방" : thread.partner.name) }
+            b.replyName = Self.asked(m, thread)
             b.limit = bubbleMax
             b.size = size(b)
             let marked = !term.isEmpty && m.kind == .text
@@ -101,12 +101,32 @@ final class ChatRowBuilder {
             switch m.phase { case .sent: h.combine(0); case .sending: h.combine(1); case .failed: h.combine(2); case .uploading: h.combine(3) }
             out.append(ChatRow(id: m.key, body: .bubble(b), height: b.height, stamp: h.finalize()))
 
-            if m.kind == .text, ChatText.hasPhone(m.content) {
+            if m.kind == .text, sizes[m.key]?.phone == true {
                 out.append(card(.phone(senderIsPro: mine ? thread.isPro : !thread.isPro, viewerIsSender: mine), id: "phone-\(m.key)", thread.isPro ? 1 : 0))
             }
         }
         if thread.partnerTyping { out.append(ChatRow(id: "typing", body: .typing, height: 14 + 35, stamp: 0)) }
         return out
+    }
+
+    private static func asked(_ m: ChatMessage, _ thread: ChatThread) -> String? {
+        m.reply.map { $0.senderId == thread.me ? "나" : (thread.partner.name.isEmpty ? "상대방" : thread.partner.name) }
+    }
+
+    /// 이어 받은 글을 붙이기 전에 조금씩 나눠 재 둔다 — 한꺼번에 재면 밀던 화면이 한 번 멈칫한다
+    func warm(_ list: [ChatMessage], _ thread: ChatThread) async {
+        await ChatMediaSize.ready(list)
+        var began = CACurrentMediaTime()
+        for m in list.reversed() {
+            if m.kind == .system { _ = cardHeight(.card(m, latest: false), m.key) } else {
+                var b = ChatBubble(message: m, mine: m.senderId == thread.me)
+                b.replyName = Self.asked(m, thread)
+                _ = size(b)
+            }
+            guard CACurrentMediaTime() - began > 0.003 else { continue }
+            try? await Task.sleep(for: .milliseconds(6))
+            began = CACurrentMediaTime()
+        }
     }
 
     private func card(_ body: ChatRow.Body, id: String, _ flag: Int) -> ChatRow {
@@ -153,7 +173,7 @@ final class ChatRowBuilder {
         let key = b.message.key, tag = b.message.content + "\u{1}" + (b.replyName ?? "") + "\u{1}" + b.message.fileName
         if let hit = sizes[key], hit.width == limit, hit.text == tag { return hit.size }
         let size = make()
-        sizes[key] = (tag, limit, size)
+        sizes[key] = (tag, limit, size, b.message.kind == .text && ChatText.hasPhone(b.message.content))
         return size
     }
 }
@@ -167,6 +187,21 @@ enum ChatMediaSize {
         return out
     }()
     private static var saving = false
+
+    private static var tried: Set<String> = []
+    /// 크기를 모르는 사진은 줄을 붙이기 전에 미리 받아 둔다 — 보는 앞에서 키가 바뀌며 밀리지 않게(오래 걸리면 그냥 붙인다)
+    static func ready(_ list: [ChatMessage]) async {
+        let todo = list.filter { $0.kind == .image && natural($0) == nil && !tried.contains($0.content) }.suffix(12).map(\.content)
+        guard !todo.isEmpty else { return }
+        for src in todo {
+            Task {
+                if let url = FTAPI.asset(src), let got = await FTImageLoader.shared.load(url, px: 1020) { _ = learn(src, got.size) }
+                tried.insert(src)
+            }
+        }
+        let until = Date().addingTimeInterval(0.6)
+        while Date() < until, !tried.isSuperset(of: todo) { try? await Task.sleep(for: .milliseconds(25)) }
+    }
 
     static func natural(_ m: ChatMessage) -> CGSize? {
         if let w = m.meta.width.d, let h = m.meta.height.d, w > 0, h > 0 { return CGSize(width: w, height: h) }

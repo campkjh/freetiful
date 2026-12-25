@@ -24,7 +24,7 @@ final class ChatCardBox {
 
     func height(_ body: ChatRow.Body, _ id: String, width: CGFloat) -> CGFloat {
         let kind: String = switch body { case .safety: "safe"; case .phone(let a, let b): "phone\(a)\(b)"; default: id }
-        let key = "\(kind)|\(Int(width))"
+        let key = "\(kind)|\(Int(width))|\(model.thread.isPro)"
         if let hit = heights[key] { return hit }
         ruler.rootView = AnyView(view(body, width: width).frame(width: width))
         let h = ceil(ruler.sizeThatFits(in: CGSize(width: width, height: 6000)).height)

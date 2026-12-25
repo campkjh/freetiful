@@ -180,8 +180,13 @@ enum ChatText {
         return FTDate.text(date, "yy.M.d")
     }
 
+    private static let digits = CharacterSet.decimalDigits.union(CharacterSet(charactersIn: "공영일이삼사오육륙칠팔구"))
     /// 휴대전화 번호가 든 말(숫자 · 한글 숫자) — 대화 아래에 직거래 주의를 붙인다
     static func hasPhone(_ raw: String) -> Bool {
+        // 숫자로 읽을 글자가 열 개는 있어야 번호다 — 대부분의 말은 여기서 끝난다
+        var left = 10
+        for u in raw.unicodeScalars where digits.contains(u) { left -= 1; if left == 0 { break } }
+        guard left == 0 else { return false }
         let text = raw.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? raw
         return text.range(of: #"(?:^|\D)(?:\+?82[\s.-]*|0)1[016789][\s.)-]*\d{3,4}[\s.-]*\d{4}(?!\d)"#, options: .regularExpression) != nil
             || text.range(of: #"[공영]\s*일\s*[공영일육칠팔구]\s*[-.]?\s*(?:[공영일이삼사오육륙칠팔구0-9]\s*[-.]?\s*){7,8}"#, options: .regularExpression) != nil

@@ -28,6 +28,8 @@ final class ChatRoomModel {
     @ObservationIgnored private let query: [String: String]
     @ObservationIgnored private let pendingPro: String?
     @ObservationIgnored private var opened = false
+    /// 저장소에 '열림'으로 센 방(닫을 때 같은 방을 뺀다)
+    @ObservationIgnored private var counted: String?
     @ObservationIgnored private var shown = false
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var suggestTask: Task<Void, Never>?
@@ -48,7 +50,7 @@ final class ChatRoomModel {
         guard !opened else { return }
         opened = true
         watch()
-        guard let pendingPro else { thread.open(); startFromQuery(); return }
+        guard let pendingPro else { count(); thread.open(); startFromQuery(); return }
         // 아직 방이 없다 — 만들고 진짜 방으로 바꿔 끼운다
         Task {
             do {
@@ -61,8 +63,9 @@ final class ChatRoomModel {
                 watch()
                 readNotice()
                 stage?.swap()
+                count()
                 next.open()
-                if shown { ChatStore.shared.enter(id) }
+                if shown { ChatStore.shared.enter(id); settle() }
                 ChatStore.shared.refreshSoon()
             } catch {
                 if let text = error.ftMessage { FTToast.show(text, error: true) }
@@ -83,7 +86,7 @@ final class ChatRoomModel {
         guard on != shown else { return }
         shown = on
         guard !thread.isPending else { return }
-        if on { ChatStore.shared.enter(thread.roomId); if opened { Task { await thread.refresh() } } } else {
+        if on { ChatStore.shared.enter(thread.roomId); settle(); if opened { Task { await thread.refresh() } } } else {
             ChatStore.shared.leave(thread.roomId)
             ChatVoicePlayer.shared.stop()
         }
@@ -91,7 +94,31 @@ final class ChatRoomModel {
     func closed() {
         if shown { visible(false) }
         thread.unwatch(self)
-        ChatStore.shared.closed(thread.roomId)
+        if let counted { ChatStore.shared.closed(counted) }
+        counted = nil
+    }
+    private func count() {
+        guard counted == nil else { return }
+        counted = thread.roomId
+        ChatStore.shared.opened(thread.roomId)
+    }
+
+    /// 화면 → 그 화면이 보여 주는 방
+    private static let hosts = NSMapTable<UIViewController, NSString>(keyOptions: .weakMemory, valueOptions: .strongMemory)
+    /// 두 칸의 오른쪽 맨 위가 이 방인가
+    static func isBeside(_ id: String) -> Bool {
+        (FTNav.shared.root?.tabs.page?.detail?.topViewController).map { hosts.object(forKey: $0) as String? == id } ?? false
+    }
+    /// 알림을 눌러 같은 방을 또 연 때 — 밑에 깔린 같은 방과 그 사진 모아보기를 걷어 낸다(뒤로 갔는데 또 그 방이 나오지 않게)
+    private func settle() {
+        guard let me = nav?.host else { return }
+        let id = thread.roomId
+        Self.hosts.setObject(id as NSString, forKey: me)
+        guard let stack = me.navigationController, stack.topViewController === me else { return }
+        let rest = stack.viewControllers.filter { vc in
+            vc === me || (Self.hosts.object(forKey: vc) as String? != id && (vc as? FTScreenController)?.path != "/chat/\(id)/photos")
+        }
+        if rest.count < stack.viewControllers.count { stack.setViewControllers(rest, animated: false) }
     }
 
     // MARK: 상대 · 견적
