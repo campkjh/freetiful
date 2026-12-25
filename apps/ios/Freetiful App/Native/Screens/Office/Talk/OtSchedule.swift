@@ -88,11 +88,11 @@ private struct OtScheduleWrite: View {
             if let file { attachment(file) }
             ZStack(alignment: .topLeading) {
                 if text.isEmpty { Text("예약 메시지를 입력해 주세요.").ft(17, .regular, Color(uiColor: OtColor.ph)).padding(.horizontal, 20).padding(.top, 14).allowsHitTesting(false) }
-                TextEditor(text: $text).font(.ft(17)).lineSpacing(6).foregroundStyle(Color.ftInk).scrollContentBackground(.hidden).focused($typing).padding(.horizontal, 15).padding(.top, 6)
+                TextEditor(text: $text).font(.ft(17)).lineSpacing(6).foregroundStyle(Color.ftInk).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.always).focused($typing).padding(.horizontal, 15).padding(.top, 6)
                     .accessibilityLabel("예약 메시지")
                     .onChange(of: text) { _, t in if t.utf16.count > OtLimit.text { text = (t as NSString).substring(to: OtLimit.text) } }
             }
-            .frame(minHeight: 120)
+            .frame(minHeight: 96)
             if let busy {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text(busy).ft(14, .regular, Color(uiColor: OtColor.ink3)).monospacedDigit() }.padding(8).transition(.opacity)
             }
@@ -100,6 +100,7 @@ private struct OtScheduleWrite: View {
         }
         .animation(.ftOut(0.24), value: emoji)
         .animation(.ftOut(0.2), value: busy)
+        .animation(.ftOut(0.24), value: typing)
         .background(Color.white.ignoresSafeArea())
         .modifier(OtScheduleBar(title: "메시지 예약", close: close))
         .toolbar {
@@ -147,20 +148,23 @@ private struct OtScheduleWrite: View {
                 row("clock") { Text(OtFormat.schedule(at)).ft(16, .medium).monospacedDigit().contentTransition(.numericText()); Spacer(minLength: 0); OfIcon("arrowRight", 13, Color(uiColor: OtColor.ink4)) }
             }
             .buttonStyle(FTRowPress())
-            row("user") {
-                HStack(spacing: -6) { ForEach(model.room?.faces.prefix(4) ?? []) { OtFace($0, 24).overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(.white, lineWidth: 1.5)) } }
-                Text(model.room?.title ?? "").ft(16).lineLimit(1)
-                Spacer(minLength: 0)
+            // 쓰는 동안에는 자판 위에 시각 줄만 — 다 두면 도구 줄이 제목 밑으로 밀려 올라간다
+            if !typing {
+                row("user") {
+                    HStack(spacing: -6) { ForEach(model.room?.faces.prefix(4) ?? []) { OtFace($0, 24).overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(.white, lineWidth: 1.5)) } }
+                    Text(model.room?.title ?? "").ft(16).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                row("bell") { Text("미리 알림 받지 않음").ft(16); Spacer(minLength: 0) }
+                HStack(alignment: .top, spacing: 6) {
+                    OfIcon("info", 14, Color(uiColor: OtColor.ink3)).padding(.top, 2)
+                    Text("예약한 시각이 되면 대화방에 보여요. 그 전까지는 예약 목록에서만 보이고, 고치거나 취소할 수 있어요.").ft(13, .regular, Color(uiColor: OtColor.ink3), lh: 1.5).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 14)
+                if let list { FTButton("예약 목록 보기", .secondary) { typing = false; list() }.padding(.horizontal, 16) }
             }
-            row("bell") { Text("미리 알림 받지 않음").ft(16); Spacer(minLength: 0) }
-            HStack(alignment: .top, spacing: 6) {
-                OfIcon("info", 14, Color(uiColor: OtColor.ink3)).padding(.top, 2)
-                Text("예약한 시각이 되면 대화방에 보여요. 그 전까지는 예약 목록에서만 보이고, 고치거나 취소할 수 있어요.").ft(13, .regular, Color(uiColor: OtColor.ink3), lh: 1.5).frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 14)
-            if let list { FTButton("예약 목록 보기", .secondary) { typing = false; list() }.padding(.horizontal, 16) }
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, typing ? 0 : 12)
     }
     private func row<C: View>(_ icon: String, @ViewBuilder _ content: () -> C) -> some View {
         HStack(spacing: 12) { OfIcon(icon, 20, Color(uiColor: OtColor.ink2)); content() }

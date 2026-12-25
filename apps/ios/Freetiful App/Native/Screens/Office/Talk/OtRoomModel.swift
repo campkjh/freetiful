@@ -302,10 +302,11 @@ final class OtRoomModel {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
         stage?.mark(q)
         guard !q.isEmpty else { hits = []; searchBusy = false; return }
+        // 묻기 전 잠깐도 찾는 중 — 아직 모르는데 '결과 없음' 이 스치지 않게
+        searchBusy = true
         searchTask = Task { [weak self, id] in
             try? await Task.sleep(for: .milliseconds(320))
             guard !Task.isCancelled, let self else { return }
-            self.searchBusy = true
             let r = await OfficeAPI.call("search", ["room_id": id, "q": text], timeout: 15)
             guard !Task.isCancelled, self.searching else { return }
             self.searchBusy = false

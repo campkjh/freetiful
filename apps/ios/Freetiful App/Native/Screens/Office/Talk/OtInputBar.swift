@@ -1,7 +1,7 @@
 import UIKit
 
 /// 아래 입력 막대 — 유리 셋이 한 묶음이다: [+] 동그라미 · 글 알약(☺ #) · 파란 보내기 동그라미.
-/// 글이 생기면 알약이 물러나며 보내기가 갈라져 나오고, 답장 · 잠금이면 [+] 가 알약에 녹아든다. 쓰는 동안 아래로 도구 줄이 흘러나온다
+/// 글이 생기면 알약이 물러나며 보내기가 갈라져 나오고, 답장 · 잠금이면 [+] 가 알약에 녹아든다. 쓰는 동안 아래에 도구 줄이 맺힌다
 @MainActor
 final class OtInputBar: UIView, UITextViewDelegate {
     let field = ChatField(frame: .zero, textContainer: nil)
@@ -47,7 +47,8 @@ final class OtInputBar: UIView, UITextViewDelegate {
         toolGlass.contentView.addSubview(tools)
         field.hint.text = "메시지 입력"
         field.textColor = OtColor.ink
-        field.hint.textColor = OtColor.ink3
+        // 유리 뒤에 어두운 사진이 지나가도 읽히게 검정의 옅은 값으로
+        field.hint.textColor = UIColor.black.withAlphaComponent(0.5)
         let pad = (Self.round - ceil(field.font!.lineHeight)) / 2
         field.textContainerInset = UIEdgeInsets(top: pad, left: 0, bottom: pad, right: 0)
         field.delegate = self
@@ -66,7 +67,7 @@ final class OtInputBar: UIView, UITextViewDelegate {
     // MARK: 자리
 
     static let top: CGFloat = 6
-    private static let round: CGFloat = 48, gap: CGFloat = 8, side: CGFloat = 16
+    private static let round: CGFloat = 48, gap: CGFloat = 8, side: CGFloat = 16, tall: CGFloat = 220
     private var plusOn: Bool { reply == nil && !locked }
     private var sorting: Bool { plusOn && !sendOn }
     private var pillWidth: CGFloat { max(100, bounds.width - safe.left - safe.right - Self.side * 2 - (plusOn ? Self.round + Self.gap : 0) - (sendOn ? Self.round + Self.gap : 0)) }
@@ -93,13 +94,13 @@ final class OtInputBar: UIView, UITextViewDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        group.frame = bounds
-        let r = Self.round, h = pillHeight, w = pillWidth, left = safe.left + Self.side, right = bounds.width - safe.right - Self.side, floor = Self.top + h
+        let r = Self.round, h = pillHeight, w = pillWidth, left = safe.left + Self.side, right = bounds.width - safe.right - Self.side, floor = Self.tall
+        // 묶음은 알약의 아랫변에 붙는다 — 크기는 그대로인 유리가 묶음 안에서 자리만 옮기면 시스템이 옛 자리 모양으로 잘라 그린다
+        group.frame = CGRect(x: 0, y: Self.top + h - floor, width: bounds.width, height: floor + Self.gap + OtToolRow.height)
         plusGlass.frame = CGRect(x: left, y: floor - r, width: r, height: r)
         sendGlass.frame = CGRect(x: right - r, y: floor - r, width: r, height: r)
-        pill.frame = CGRect(x: left + (plusOn ? r + Self.gap : 0), y: Self.top, width: w, height: h)
-        // 쉴 때는 알약 뒤에 숨어 있다가 아래로 갈라져 나온다
-        toolGlass.frame = CGRect(x: left, y: toolsOn ? floor + Self.gap : floor - OtToolRow.height - 4, width: right - left, height: OtToolRow.height)
+        pill.frame = CGRect(x: left + (plusOn ? r + Self.gap : 0), y: floor - h, width: w, height: h)
+        toolGlass.frame = CGRect(x: left, y: floor + Self.gap, width: right - left, height: OtToolRow.height)
         for (v, box) in [(plus!, plusGlass), (send!, sendGlass), (tools, toolGlass)] as [(UIView, OtGlass)] { v.bounds = CGRect(origin: .zero, size: box.bounds.size); v.center = CGPoint(x: box.bounds.midX, y: box.bounds.midY) }
         lock.frame = CGRect(x: 0, y: 0, width: w, height: h)
         banner.frame = CGRect(x: 0, y: 0, width: w, height: OtReplyBar.height)
@@ -111,7 +112,10 @@ final class OtInputBar: UIView, UITextViewDelegate {
         if field.isScrollEnabled != scrolls { field.isScrollEnabled = scrolls }
     }
     // 유리 밖 빈 곳은 뒤의 대화가 눌리게
-    override func point(inside p: CGPoint, with event: UIEvent?) -> Bool { [pill, plusGlass, sendGlass, toolGlass].contains { $0.isOn && $0.frame.insetBy(dx: -2, dy: -4).contains(p) } }
+    override func point(inside p: CGPoint, with event: UIEvent?) -> Bool {
+        let q = convert(p, to: group)
+        return [pill, plusGlass, sendGlass, toolGlass].contains { $0.isOn && $0.frame.insetBy(dx: -2, dy: -4).contains(q) }
+    }
 
     // MARK: 글
 
