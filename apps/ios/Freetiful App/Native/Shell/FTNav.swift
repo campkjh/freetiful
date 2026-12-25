@@ -75,6 +75,7 @@ final class FTNav {
                 return
             }
             if nav.viewControllers.count > 1 { nav.popViewController(animated: animated); return }
+            if let root, root.closeDetail(nav) { return }   // 오른쪽 칸의 첫 화면 — 나가도 되는지는 화면이 이미 물었다
         }
         root?.goBack(animated: animated)
     }

@@ -22,6 +22,7 @@ enum RegisterRoutes {
     @discardableResult
     static func refreshPros(_ id: String?) -> Task<Void, Never> {
         FTCache.shared.remove("pros.top9")
+        if let id { ProDetailStore.edited[id] = Int(Date().timeIntervalSince1970) }
         Task { await FTPro.feed.load(force: true) }
         Task { await FTSession.shared.refreshProfile() }
         return Task {

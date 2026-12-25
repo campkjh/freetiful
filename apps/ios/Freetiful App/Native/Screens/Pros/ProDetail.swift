@@ -133,6 +133,8 @@ enum ProKeywords {
 @MainActor
 @Observable
 final class ProDetailStore {
+    /// 이 기기에서 방금 고친 사회자 → 고친 때. 서버 앞단이 들고 있는 옛 상세를 피한다(웹 cacheBust 와 같은 값)
+    @MainActor static var edited: [String: Int] = [:]
     let id: String
     let detail: FTResource<ProDetail>
     let reviews: FTReviewStore
@@ -141,7 +143,7 @@ final class ProDetailStore {
 
     init(_ id: String) {
         self.id = id
-        detail = FTResource("pro.detail.\(id)", fetch: { try await FTAPI.get("/discovery/pros/\(id)") }, map: ProDetail.init)
+        detail = FTResource("pro.detail.\(id)", fetch: { try await FTAPI.get("/discovery/pros/\(id)", Self.edited[id].map { ["_v": $0] } ?? [:]) }, map: ProDetail.init)
         reviews = .of(id)
     }
 

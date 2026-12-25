@@ -245,7 +245,7 @@ struct AdDetail<Content: View, Foot: View>: View {
 
     var body: some View {
         if let pane {
-            page.adTopBar {
+            page.adTopBar(.white) {
                 HStack(spacing: 8) {
                     Text(title).ft(18, .bold, .ftInk).lineLimit(1)
                     Spacer(minLength: 8)

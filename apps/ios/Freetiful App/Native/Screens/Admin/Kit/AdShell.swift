@@ -72,15 +72,15 @@ enum AdMenu {
         AdItem("/admin/wedding-run", "웨딩런 기록", icon: "ic-Crown", desc: "자동 보류된 판을 확인하고 랭킹에 반영하거나 보류를 유지해요."),
     ])
     static let tm = AdGroup(id: "tm", title: "TM 상담", items: [
-        AdItem("/admin/tm", "운영 현황", short: "현황", icon: "lu-Headphones", desc: "TM 상담 서비스와 같은 자료를 함께 써요."),
-        AdItem("/admin/tm/chat", "채팅 매칭", short: "채팅"),
-        AdItem("/admin/tm/customers", "고객 관리", short: "고객"),
-        AdItem("/admin/tm/payments", "결제 조회", short: "결제"),
-        AdItem("/admin/tm/settlements", "정산 내역", short: "정산"),
-        AdItem("/admin/tm/staff", "직원 관리", short: "직원"),
-        AdItem("/admin/tm/alimtalk", "알림톡", short: "알림톡"),
-        AdItem("/admin/tm/bot", "챗봇 설정", short: "챗봇"),
-        AdItem("/admin/tm/mcs", "사회자 현황", short: "사회자"),
+        AdItem("/admin/tm", "TM 홈", short: "홈", icon: "lu-Headphones", desc: "웨딩MC 광고로 들어온 신청을 상담원이 직접 응대하는 TM 서비스의 오늘이에요."),
+        AdItem("/admin/tm/chat", "상담 채팅", short: "채팅", icon: "lu-MessageCircle", desc: "상담원이 고객과 대화하는 곳이에요. 보낸 말은 고객에게 바로 가요."),
+        AdItem("/admin/tm/customers", "고객", icon: "lu-Users", desc: "가입 없이 신청서를 낸 고객(연락처 기준)과 등록 사회자예요."),
+        AdItem("/admin/tm/payments", "결제", icon: "chat-Card", desc: "TM 상담으로 들어온 결제·환불 내역이에요."),
+        AdItem("/admin/tm/settlements", "정산", icon: "lu-Wallet", desc: "사회자에게 보낼 정산이에요. 월 1회, 예식이 끝난 달 기준으로 모아서 보내요."),
+        AdItem("/admin/tm/staff", "직원", icon: "lu-Briefcase", desc: "이메일을 넣으면 그 이메일로 로그인할 수 있어요. 근무시간에 신규 고객이 들어오면 근무 중인 사람에게 알림톡·이메일 알림이 가요."),
+        AdItem("/admin/tm/alimtalk", "알림톡", icon: "lu-Megaphone", desc: "TM 상담에서 나간 카카오 알림톡이 누구에게 언제 갔는지, 실제로 도착했는지 대행사 기록으로 확인해요."),
+        AdItem("/admin/tm/bot", "챗봇", icon: "lu-Sparkles", desc: "신청 고객에게 자동답변을 어디까지 할지 정해요."),
+        AdItem("/admin/tm/mcs", "사회자", icon: "ic-User", desc: "사회자가 지원하고, 배정은 프리티풀이 해요(포인트 없음). 등록 사회자의 지원·선정·정산도 봐요."),
     ])
 
     /// '전체' 칸에 보이는 순서
@@ -177,14 +177,26 @@ extension View {
     func adMeasure() -> some View { modifier(AdMeasure()) }
 
     /// 목록 위에 붙는 유리 막대(칸 · 거르기) — 내용은 그 뒤로 부드럽게 사라진다
-    @ViewBuilder func adTopBar<Bar: View>(@ViewBuilder _ bar: @escaping () -> Bar) -> some View {
-        if #available(iOS 26.0, *) { safeAreaBar(edge: .top, spacing: 0, content: bar) }
-        else { safeAreaInset(edge: .top, spacing: 0) { bar().frame(maxWidth: .infinity).background(.ultraThinMaterial) } }
+    /// back = 화면 바탕색. 유리 칩 사이로 지나가는 글자가 비치지 않게 같은 색으로 옅게 덮는다
+    @ViewBuilder func adTopBar<Bar: View>(_ back: Color = .adBack, @ViewBuilder _ bar: @escaping () -> Bar) -> some View {
+        if #available(iOS 26.0, *) { safeAreaBar(edge: .top, spacing: 0) { bar().frame(maxWidth: .infinity).background { AdVeil(color: back) } } }
+        else { safeAreaInset(edge: .top, spacing: 0) { bar().frame(maxWidth: .infinity).background { AdVeil(color: back) } } }
     }
     /// 아래에 뜨는 유리 막대(고른 것 처리 등)
     @ViewBuilder func adBottomBar<Bar: View>(@ViewBuilder _ bar: @escaping () -> Bar) -> some View {
         if #available(iOS 26.0, *) { safeAreaBar(edge: .bottom, spacing: 0, content: bar) }
         else { safeAreaInset(edge: .bottom, spacing: 0, content: bar) }
+    }
+}
+
+/// 위 막대 뒤의 옅은 덮개 — 아래로 갈수록 사라진다
+private struct AdVeil: View {
+    let color: Color
+    var body: some View {
+        LinearGradient(stops: [.init(color: color, location: 0), .init(color: color.opacity(0.94), location: 0.72), .init(color: color.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+            .padding(.bottom, -12)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
     }
 }
 

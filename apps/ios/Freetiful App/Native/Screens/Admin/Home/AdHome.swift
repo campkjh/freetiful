@@ -309,8 +309,9 @@ struct AdTrendCard: View {
                         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5, style: .continuous))
                 }
                 .chartYAxis(.hidden)
-                .chartXAxis { AxisMarks(values: points.enumerated().filter { ($0.offset - points.count + 1) % 3 == 0 }.map(\.element.id)) { v in
-                    AxisValueLabel { if let id = v.as(String.self) { Text(Self.short(id)).ft(11, .medium, .ftHint) } }
+                .chartXAxis { AxisMarks { v in
+                    // 오늘부터 사흘 걸러 하나씩만 — 좁은 화면에서 날짜가 붙지 않게
+                    AxisValueLabel { if (v.index - points.count + 1) % 3 == 0, let id = v.as(String.self) { Text(Self.short(id)).ft(11, .medium, .ftHint).fixedSize() } }
                 } }
                 .chartXSelection(value: Binding(get: { chosen }, set: { if let next = $0, next != chosen { FTHaptic.select(); chosen = next } }))
                 .frame(height: 150)

@@ -129,6 +129,13 @@ final class FTRootController: UIViewController {
         if nav.viewControllers.count > 1 { nav.popViewController(animated: animated) } else { tabs.page?.clearDetail() }
     }
 
+    /// 두 칸 배치의 오른쪽 칸이면 비운다(화면이 스스로 닫을 때 — onBack 을 다시 묻지 않는다)
+    func closeDetail(_ nav: UINavigationController) -> Bool {
+        guard main.viewControllers.count == 1, let page = tabs.page, nav === page.detail else { return false }
+        page.clearDetail()
+        return true
+    }
+
     private var activeNav: UINavigationController {
         if main.viewControllers.count > 1 { return main }
         if let page = tabs.page, let detail = page.detail, !page.detailScreens.isEmpty { return detail }
