@@ -21,9 +21,6 @@ export function EditSplit({ controls, stage, controlsLabel = '고치기', stageL
   const width = useWidth();
   const [side, setSide] = useState<'edit' | 'view'>('edit');
   const view = useRef<HTMLDivElement>(null);
-  const [round, setRound] = useState(0);
-  // 폰에서 미리보기로 넘어오면 크기를 다시 재게 한다
-  useEffect(() => { if (side === 'view') setRound((n) => n + 1); }, [side]);
   return (
     <div className="ad3-body ad3-edit" data-side={width === 'slim' ? side : undefined}>
       {width === 'slim' && (
@@ -36,7 +33,7 @@ export function EditSplit({ controls, stage, controlsLabel = '고치기', stageL
         {plain ? (
           <div className="ad3-right"><div ref={view} className="ad3-view"><div className="ad3-view-in">{stage}</div></div>{bar}</div>
         ) : (
-          <div key={width === 'slim' ? round : 0} className="ad3-stage">{stage}{bar}</div>
+          <div className="ad3-stage">{stage}{bar}</div>
         )}
       </div>
     </div>
