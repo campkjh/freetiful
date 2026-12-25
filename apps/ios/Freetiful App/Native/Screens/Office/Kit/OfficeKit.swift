@@ -239,13 +239,6 @@ private struct OfficeWideKeeper: ViewModifier {
     private func later() { DispatchQueue.main.async { OfficeWide.take() } }
 }
 extension View {
-    /// 큰 시트(large)에 넣은 FTSheet 본문 — 내용이 짧으면 FTSheet 가 '시계 아래에서 시작하는 낮은 창'으로 보고 듀오 기둥 폭까지 써서
-    /// 오른쪽 글이 시계 밑으로 들어간다. 키를 채워 기둥 폭을 비워 두게 한다
-    @MainActor func officeTall() -> some View {
-        let clear = FTLayout.shared.railClear, height = FTNav.shared.root?.view.bounds.height ?? 0
-        return frame(minHeight: clear > 0 ? max(0, height - clear) : nil, alignment: .top)
-    }
-
     /// 펼침에서 칸 전체 폭 쓰기
     func officeFullWidth() -> some View { modifier(OfficeWideKeeper()) }
 

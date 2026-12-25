@@ -31,7 +31,6 @@ struct WsDriveBrowser: View {
                 if path.count > 2 { Text(path.map(\.title).joined(separator: " › ")).ft(12.5, .regular, .ftMute).lineLimit(1).truncationMode(.head).padding(.horizontal, 24).padding(.top, 6) }
                 list.padding(.top, 12)
             }
-            .officeTall()
         }
         .task(id: here) { await load() }
     }
