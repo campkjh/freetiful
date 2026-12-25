@@ -147,7 +147,7 @@ final class FTRootController: UIViewController {
                 tabs.bar.translatesAutoresizingMaskIntoConstraints = false
             }
             tabs.bar.setRailPillHidden(side != nil && keyboardUp)
-            screenChanged()
+            screenChanged(force: true)   // 맨 위 화면이 그대로여도 단추 자리(기둥 ↔ 머리줄)는 바뀌었다
         }
         layoutRail()
     }
