@@ -26,6 +26,7 @@ struct BizIntroWide: View {
         }
         .bizTrack(track)
         .bizAnchor("dock-intro")
+        .bizShade("intro") { rel in let f = FilmWindow.frame(rel, g, 0); return f.rect.minX < 24 && f.rect.maxY - f.lift > h / 2 }
     }
 }
 
@@ -132,12 +133,15 @@ private struct FilmStage: View {
 private struct FilmWindow: ViewModifier {
     let track: BizTrack, g: BizGeo, rail: CGFloat
     func body(content: Content) -> some View {
-        let p = progress(track.rel, g), k = 1 - p.hero
+        let f = Self.frame(track.rel, g, rail)
+        content.offset(y: f.lift).clipShape(BizRect(rect: f.rect, radius: f.radius)).offset(y: -f.lift)
+    }
+    static func frame(_ rel: CGFloat, _ g: BizGeo, _ rail: CGFloat) -> (rect: CGRect, radius: CGFloat, lift: CGFloat) {
+        let p = progress(rel, g), k = 1 - p.hero
         let small = BZ.outQuart(BZ.seg(p.t, 0.65, 0.78)), q = BZ.seg(p.t, 0.78, 1), top = g.vh * 148 / 900
-        let ix = 16 * k + g.vw * 160 / 1440 * small, iy = top * small, lift = (g.vh - top) * q * q * q * q
+        let ix = 16 * k + g.vw * 160 / 1440 * small, iy = top * small
         let wide = rail * p.hero * (1 - small), left = FTLayout.shared.rail == .left ? wide : 0
-        let rect = CGRect(x: ix - left, y: iy, width: g.vw - ix * 2 + wide, height: g.vh - iy * 2 - 24 * k)
-        content.offset(y: lift).clipShape(BizRect(rect: rect, radius: 40 * k + 80 * g.vh / 900 * small)).offset(y: -lift)
+        return (CGRect(x: ix - left, y: iy, width: g.vw - ix * 2 + wide, height: g.vh - iy * 2 - 24 * k), 40 * k + 80 * g.vh / 900 * small, (g.vh - top) * q * q * q * q)
     }
 }
 /// 자리를 바로 받는 둥근 네모(칸 밖으로 나가도 된다)

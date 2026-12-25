@@ -266,12 +266,15 @@ struct BizTicker<Content: View>: UIViewRepresentable {
     let live: Bool
     @ViewBuilder let content: () -> Content
 
-    func makeUIView(context: Context) -> Lane { Lane(UIHostingConfiguration { row }.margins(.all, 0).makeContentView()) }
+    func makeUIView(context: Context) -> Lane { Lane(config(context.environment).makeContentView()) }
     func updateUIView(_ v: Lane, context: Context) {
-        v.inner.configuration = UIHostingConfiguration { row.environment(\.self, context.environment) }.margins(.all, 0)
+        v.inner.configuration = config(context.environment)
         v.set(loop: loop, time: time, reverse: reverse, live: live && !UIAccessibility.isReduceMotionEnabled)
     }
-    private var row: some View { HStack(spacing: 0) { content(); content().accessibilityHidden(true) }.fixedSize() }
+    /// 만들 때와 갈아 끼울 때 형이 같아야 한다(다르면 iOS 가 앱을 멈춘다)
+    private func config(_ env: EnvironmentValues) -> some UIContentConfiguration {
+        UIHostingConfiguration { HStack(spacing: 0) { content(); content().accessibilityHidden(true) }.fixedSize().environment(\.self, env) }.margins(.all, 0)
+    }
 
     final class Lane: UIView {
         let inner: UIView & UIContentView
