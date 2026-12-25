@@ -5,7 +5,7 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import { createPublicKey, createVerify } from 'crypto';
+import { createHash, createPublicKey, createVerify } from 'crypto';
 import { generalProfileImage, isPlaceholderProfileImage, toSecureImageUrl } from '../common/default-avatar';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -15,6 +15,7 @@ import * as bcrypt from 'bcrypt';
 import { v4 as uuid } from 'uuid';
 import axios from 'axios';
 import { AuthProvider, User } from '@prisma/client';
+import { newRefreshToken, readRefreshToken } from './session-token';
 
 // 리프레시 토큰 TTL 60일 — 액세스 토큰(30일)보다 길게 둬서 만료 역전 방지
 const REFRESH_TOKEN_TTL_MS = 60 * 24 * 60 * 60 * 1000;
@@ -252,12 +253,12 @@ export class AuthService {
       { sub: userId },
       { expiresIn: '30d' },
     );
-    const refreshToken = uuid();
-    const refreshTokenHash = await bcrypt.hash(refreshToken, 10);
+    const { id, refreshToken, refreshTokenHash } = await newRefreshToken();
     const normalizedDeviceInfo = this.buildSessionDeviceInfo(deviceInfo);
 
     await this.prisma.session.create({
       data: {
+        id,
         userId,
         refreshTokenHash,
         deviceInfo: normalizedDeviceInfo,
@@ -269,20 +270,26 @@ export class AuthService {
     return { accessToken, refreshToken, expiresIn: 900 };
   }
 
-  // Finds and deletes a session matching the given refresh token; returns it or null.
-  private async popSession(refreshToken: string, userId?: string) {
-    const sessions = await this.prisma.session.findMany({
-      where: {
-        ...(userId ? { userId } : {}),
-        expiresAt: { gt: new Date() },
-      },
-      include: { user: !userId },
-    });
-
-    for (const session of sessions) {
-      if (await bcrypt.compare(refreshToken, session.refreshTokenHash)) {
-        await this.prisma.session.delete({ where: { id: session.id } });
-        return session;
+  // 갱신 토큰에 맞는 살아 있는 세션 번호(없으면 null). userId = 이 사람 것만 · owner = 이 사람 것부터
+  private async findSessionId(refreshToken: string, userId?: string, owner?: string): Promise<string | null> {
+    const alive = { expiresAt: { gt: new Date() } };
+    const pick = { id: true, refreshTokenHash: true };
+    const token = readRefreshToken(refreshToken);
+    if (!token) return null;
+    if (token !== 'old') {
+      const session = await this.prisma.session.findFirst({ where: { id: token.id, ...(userId ? { userId } : {}), ...alive }, select: pick });
+      return session && (await bcrypt.compare(token.secret, session.refreshTokenHash)) ? session.id : null;
+    }
+    // 번호 없는 옛 토큰(261225 전에 로그인한 기기 · 60일이면 사라진다) — 주인을 알면 그 사람 것부터 맞춰 본다.
+    // 갱신은 출입증(30일)이 끝난 뒤에 오므로 오래된 세션부터.
+    const scopes = userId ? [{ userId }] : owner ? [{ userId: owner }, { userId: { not: owner } }] : [{}];
+    for (const scope of scopes) {
+      const sessions = await this.prisma.session.findMany({ where: { ...scope, ...alive }, select: pick, orderBy: { createdAt: 'asc' } });
+      for (let i = 0; i < sessions.length; i += 8) {
+        const part = sessions.slice(i, i + 8);
+        const same = await Promise.all(part.map((s) => bcrypt.compare(refreshToken, s.refreshTokenHash)));
+        const hit = part[same.indexOf(true)];
+        if (hit) return hit.id;
       }
     }
     return null;
@@ -695,14 +702,43 @@ export class AuthService {
     return this.buildLoginResponse(user, await this.issueTokens(user.id, deviceInfo), false);
   }
 
-  async refresh(refreshToken: string, deviceInfo?: LoginDeviceInfo) {
-    const session = await this.popSession(refreshToken);
+  /**
+   * 방금 바꿔 준 토큰(2분) — 응답을 놓친 앱(뒤로 가며 끊김 · 시간 초과)이나 같이 부른 탭이 같은 옛 토큰으로 다시 오면
+   * 새로 만들지 않고 같은 답을 준다. 이게 없으면 옛 토큰은 이미 버려졌으니 로그인이 통째로 풀린다.
+   */
+  private readonly rotated = new Map<string, { at: number; userId?: string; answer: ReturnType<AuthService['rotate']> }>();
+  private readonly ROTATED_MS = 2 * 60 * 1000;
+
+  /** `expiredAccess` = 끝난 출입증(Authorization 머리글) — 옛 토큰의 세션을 빨리 찾는 데만 쓴다 */
+  async refresh(refreshToken: string, deviceInfo?: LoginDeviceInfo, expiredAccess?: string) {
+    const now = Date.now();
+    for (const [old, hit] of this.rotated) if (now - hit.at > this.ROTATED_MS) this.rotated.delete(old);
+    const key = createHash('sha256').update(refreshToken).digest('base64');
+    const hit = this.rotated.get(key);
+    if (hit) return hit.answer;
+
+    const next: { at: number; userId?: string; answer: ReturnType<AuthService['rotate']> } = { at: now, answer: this.rotate(refreshToken, deviceInfo, expiredAccess) };
+    this.rotated.set(key, next);
+    next.answer.then((r) => { next.userId = r.user?.id; }, () => this.rotated.delete(key));
+    return next.answer;
+  }
+
+  private async rotate(refreshToken: string, deviceInfo?: LoginDeviceInfo, expiredAccess?: string) {
+    // 회원 번호가 맞는지는 갱신 토큰으로 따지므로 서명은 보지 않아도 된다
+    const owner = expiredAccess ? (this.jwt.decode(expiredAccess) as { sub?: unknown } | null)?.sub : undefined;
+    const id = await this.findSessionId(refreshToken, undefined, typeof owner === 'string' ? owner : undefined);
+    const session = id ? await this.prisma.session.findUnique({ where: { id }, include: { user: true } }) : null;
     if (!session) throw new UnauthorizedException('Invalid or expired refresh token');
-    return { user: (session as any).user, tokens: await this.issueTokens(session.userId, deviceInfo || (session.deviceInfo as LoginDeviceInfo)) };
+    // 새 세션을 만든 다음에 옛것을 지운다 — 그 사이 DB 가 끊겨도 로그인이 사라지지 않게
+    const tokens = await this.issueTokens(session.userId, deviceInfo || (session.deviceInfo as LoginDeviceInfo));
+    await this.prisma.session.deleteMany({ where: { id: session.id } });
+    return { user: session.user, tokens };
   }
 
   async logout(userId: string, refreshToken: string) {
-    await this.popSession(refreshToken, userId);
+    for (const [old, hit] of this.rotated) if (hit.userId === userId) this.rotated.delete(old);
+    const id = await this.findSessionId(refreshToken, userId);
+    if (id) await this.prisma.session.deleteMany({ where: { id } });
   }
 
   // 매 인증 요청마다 도는 유저 검증 — DB 왕복(리전 간 지연) 절약용 단기 캐시.
