@@ -20,7 +20,7 @@ struct TmPage<Content: View>: View {
         Group {
             if store.token.isEmpty {
                 if store.switching { card("다른 TM 계정으로", "이 기기에서만 그 계정으로 봐요.") { TmLoginForm(share: false) } }
-                else { card("TM 상담 연결하기", store.why.isEmpty ? "TM 관리자 계정으로 한 번만 연결하면, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요." : store.why) { TmLoginForm(share: true) } }
+                else { card("TM 상담 연결하기", store.why.isEmpty ? "TM 관리자 계정으로 딱 한 번만 연결해 주세요. 계정은 잠가서 보관하고 끊겨도 스스로 다시 연결해서, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요." : store.why) { TmLoginForm(share: true) } }
             } else if let me, me.must {
                 card("새 비밀번호를 정해 주세요", "임시 비밀번호로 로그인하셨어요. 본인만 아는 비밀번호로 바꿔야 시작할 수 있어요.") { TmPasswordForm { store.passed() } }
             } else if let me, me.seat.isEmpty {

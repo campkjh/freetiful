@@ -1,21 +1,20 @@
 import SwiftUI
 
-/// TM 정산(웹 /admin/tm/settlements) — 사회자별(예식이 있는 달로 묶음) | 계약별
+/// TM 정산(웹 /admin/tm/settlements) — 사회자별(예식이 있는 달로 묶음) · 계약별(?t=deal)
 struct TmSettlementsPage: View {
     @State private var feed = TmFeed("settlements")
     @State private var people = AdList<TmRow>()
     @State private var deals = AdList<TmRow>()
-    @State private var t: String
     @State private var q: String
     @State private var m: String
     @State private var st: String
     @State private var range: AdRange
     @State private var sort: String
-    @State private var alone = false
     private let opening: String
+    private let deal: Bool
 
-    init(_ open: AdOpen) {
-        _t = State(initialValue: open["t"] == "deal" ? "deal" : ""); _q = State(initialValue: open["q"]); _m = State(initialValue: open["m"])
+    init(_ open: AdOpen, deal: Bool = false) {
+        self.deal = deal; _q = State(initialValue: open["q"]); _m = State(initialValue: open["m"])
         _st = State(initialValue: open.or("st", "wait")); _range = State(initialValue: AdRange(from: open["from"], to: open["to"])); _sort = State(initialValue: open.or("sort", "new"))
         opening = open["open"]
     }
@@ -28,11 +27,8 @@ struct TmSettlementsPage: View {
     }
 
     var body: some View {
-        TmPage("정산", feed) { if t == "deal" { byDeal } else { byMc } }
-            .tmTabs("/admin/tm/settlements", t, $alone) { t = $0; q = "" }
+        TmPage("TM 정산", feed) { if deal { byDeal } else { byMc } }
     }
-    private var tabs: [FTBarItem] { TmTab.items(alone, "/admin/tm/settlements", t) { t = $0; q = "" } }
-    private var segment: some View { TmSegment(Binding(get: { t }, set: { t = $0; q = "" }), [("", "사회자별"), ("deal", "계약별")]) }
 
     @ViewBuilder private var feeChip: some View {
         if let d = feed.data {
@@ -62,16 +58,13 @@ struct TmSettlementsPage: View {
     private var byMc: some View {
         let months = feed.data?.months.arr ?? [], now = feed.data.flatMap(month)
         let sum = people.rows.reduce(0) { $0 + $1.j.net.int }
-        return AdListPage("정산", list: people, key: "mc|\(now?.key.str ?? "")|\(q)",
+        return AdListPage("TM 정산", list: people, key: "mc|\(now?.key.str ?? "")|\(q)",
                           fetch: AdList.local(feed, "정산을") { d in (month(d)?.people.arr ?? []).filter { TmText.hit(q, $0.mc.str) }.map { TmRow($0, id: $0.mc.str) } },
-                          unit: "명", search: ("사회자 이름", $q), open: t == "deal" ? "" : opening, menu: TmAccount.menu(), items: tabs, empty: q.isEmpty ? "아직 정산할 내역이 없어요" : "찾는 사회자가 없어요",
+                          unit: "명", search: ("사회자 이름", $q), open: opening, menu: TmAccount.menu(), empty: q.isEmpty ? "아직 정산할 내역이 없어요" : "찾는 사회자가 없어요",
                           blank: AdLook.desk && !q.isEmpty ? FTEmpty("찾는 사회자가 없어요", button: "찾는 말 지우기") { q = "" } : nil, cols: AdLook.desk ? TmCols.months : []) {
-            VStack(spacing: 0) {
-                segment
-                AdFilterBar {
-                    if AdLook.desk { TmMonthPick(months: months, now: now) { m = $0 } } else if !months.isEmpty { AdMenuChip("예식이 있는 달", Binding(get: { now?.key.str ?? "" }, set: { m = $0 }), months.map { ($0.key.str, "\($0.label.str) 예식 · \($0.people.arr.count)명") }, always: true) }
-                    feeChip
-                }
+            AdFilterBar {
+                if AdLook.desk { TmMonthPick(months: months, now: now) { m = $0 } } else if !months.isEmpty { AdMenuChip("예식이 있는 달", Binding(get: { now?.key.str ?? "" }, set: { m = $0 }), months.map { ($0.key.str, "\($0.label.str) 예식 · \($0.people.arr.count)명") }, always: true) }
+                feeChip
             }
         } summary: {
             VStack(spacing: 12) {
@@ -101,24 +94,21 @@ struct TmSettlementsPage: View {
     private var byDeal: some View {
         let base = feed.data.map(found)
         func n(_ s: String) -> String { base.map { b in " \(b.filter { s == "all" || $0.done.bool == (s == "done") }.count)" } ?? "" }
-        return AdListPage("정산", list: deals, key: ["deal", st, sort, range.from, range.to, q].joined(separator: "|"),
+        return AdListPage("TM 정산", list: deals, key: ["deal", st, sort, range.from, range.to, q].joined(separator: "|"),
                           fetch: AdList.local(feed, "정산을") { d in
                               found(d).filter { st == "all" || $0.done.bool == (st == "done") }
                                   .sorted { a, b in sort == "amt" ? a.gross.int > b.gross.int : sort == "old" ? (a.at.d ?? 0) < (b.at.d ?? 0) : (a.at.d ?? 0) > (b.at.d ?? 0) }
                                   .map { TmRow($0) }
                           },
-                          search: ("고객 · 사회자 · 행사", $q), open: t == "deal" ? opening : "",
-                          menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down", action: excel)] + TmAccount.menu(separated: true), items: tabs,
+                          search: ("고객 · 사회자 · 행사", $q), open: opening,
+                          menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down", action: excel)] + TmAccount.menu(separated: true),
                           empty: !q.isEmpty || !range.isAll ? "찾는 정산이 없어요" : st == "done" ? "아직 끝난 정산이 없어요" : "기다리는 정산이 없어요",
                           blank: AdLook.desk && (!q.isEmpty || !range.isAll) ? FTEmpty("찾는 정산이 없어요", button: "거르기 풀기") { q = ""; range = .all; st = "wait" } : nil, cols: AdLook.desk ? TmCols.deals : []) {
-            VStack(spacing: 0) {
-                segment
-                AdFilterBar {
-                    AdMenuChip("상태", $st, [("wait", "정산 대기" + n("wait")), ("done", "정산 완료" + n("done")), ("all", "전체" + n("all"))], always: true, base: "wait")
-                    AdRangeChip($range, name: "결제일")
-                    TmQuiet { AdMenuChip("순서", $sort, TmPaymentsPage.sorts, always: true) }
-                    feeChip
-                }
+            AdFilterBar {
+                AdMenuChip("상태", $st, [("wait", "정산 대기" + n("wait")), ("done", "정산 완료" + n("done")), ("all", "전체" + n("all"))], always: true, base: "wait")
+                AdRangeChip($range, name: "결제일")
+                TmQuiet { AdMenuChip("순서", $sort, TmPaymentsPage.sorts, always: true) }
+                feeChip
             }
         } summary: { summary } row: { x in
             AdRow("\(x.j.customer.str)님", lines: [x.j.event.text ?? "—", "\(x.j.when.text ?? "—") · \(x.j.mc.text ?? "미배정") · 결제 \(AdText.won(x.j.gross.int))"], right: AdText.won(x.j.net.int))

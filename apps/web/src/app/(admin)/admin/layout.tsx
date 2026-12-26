@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
@@ -15,22 +15,28 @@ import { Help, PopMenu } from './_components/ad3/bits';
 import { HeadContext, type Crumb } from './_components/ad3/head';
 import { isTyping } from './_components/ad3/hooks';
 import { IcBell, IcChev, IcHome, IcMenu, IcSearch, IcUser, IcX } from './_components/ad3/icons';
-import { activeTab, ALL_ITEMS, matchItem, NAV, whereAmI } from './_components/ad3/nav';
+import { NAV, whereAmI, type NavTab } from './_components/ad3/nav';
 import { Palette, rememberScreen } from './_components/ad3/palette';
 import './ad3.css';
 
 /* ─────────────────────────────────────────────────────────────
  * 어드민 3.0 껍데기(261225 사장 '토스 결제 화면 편집기 디자인·인터랙션 똑같이')
- *  · 왼쪽 글자 메뉴(아이콘 없음 · 고른 줄 바탕이 미끄러짐) | 떠 있는 흰 판(머리 = 경로 · 탭 · 화면이 채우는 단추)
+ *  · 왼쪽 메뉴(컬러 아이콘 + 이름 · 고른 줄 바탕이 미끄러짐) | 떠 있는 흰 판(머리 = 경로 · 탭 · 화면이 채우는 단추)
  *  · 화면은 본문만 그린다 — 조절 칸 | 표 | 상세 판은 _components/ad3/split.tsx
  *  · 새로고침 단추는 두지 않는다(261005 사장). 메뉴에 없는 옛 화면은 파일째 지웠다(261225 '안 쓰는 기능 소거').
  * ──────────────────────────────────────────────────────────── */
 
 type Badge = { todayUsers: number; pendingPros: number; wrHeld: number };
 
+/** 지금 어느 메뉴 · 탭인지 — 로그인 확인이 끝난 뒤 브라우저에서만 그려지는 조각에서만 부른다(빌드 때 주소 뒤 값을 읽을 수 없다) */
+function useHere(pathname: string) {
+  const search = useSearchParams();
+  return useMemo(() => whereAmI(pathname, search), [pathname, search]);
+}
+
 function SideNav({ pathname, badge, onNavigate }: { pathname: string; badge: Badge; onNavigate?: () => void }) {
   const wrap = useRef<HTMLDivElement>(null);
-  const activeHref = ALL_ITEMS.find((it) => matchItem(it, pathname))?.href || '';
+  const activeHref = useHere(pathname)?.item.href || '';
   const [pill, setPill] = useState<{ y: number; h: number } | null>(null);
   // 고른 줄 바탕 — 줄 사이를 스르르(처음 그릴 땐 제자리에 바로)
   const first = useRef(true);
@@ -57,6 +63,8 @@ function SideNav({ pathname, badge, onNavigate }: { pathname: string; badge: Bad
             const on = item.href === activeHref;
             return (
               <Link key={item.href} href={item.href} data-href={item.href} onClick={onNavigate} className={`ad3-nav-item ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <i className="ic" style={{ background: item.tint }}><img src={`/images/admin-menu/${item.icon}.svg`} alt="" width={18} height={18} /></i>
                 <span>{item.label}</span>
                 {item.href === '/admin/users' && badge.pendingPros > 0 && <span className="ad3-nav-badge warn">승인 {badge.pendingPros}</span>}
                 {item.href === '/admin/users' && badge.pendingPros === 0 && badge.todayUsers > 0 && <span className="ad3-nav-badge">+{badge.todayUsers}</span>}
@@ -71,26 +79,59 @@ function SideNav({ pathname, badge, onNavigate }: { pathname: string; badge: Bad
 }
 
 /** 경로 끝 탭 — 고른 탭 바탕이 옆으로 미끄러진다 */
-function HeadTabs({ tabs, pathname }: { tabs: { href: string; label: string }[]; pathname: string }) {
+function HeadTabs({ tabs, activeHref }: { tabs: NavTab[]; activeHref: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [ind, setInd] = useState<{ x: number; w: number } | null>(null);
   const first = useRef(true);
-  // 로그인 확인이 끝난 뒤 브라우저에서만 그려져서 빌드 때 불릴 일이 없다
-  const search = useSearchParams();
-  const activeHref = activeTab(tabs, pathname, search as unknown as URLSearchParams);
   useLayoutEffect(() => {
     const el = wrap.current?.querySelector<HTMLElement>(`[data-tab="${activeHref}"]`);
     setInd(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
-    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    el?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [activeHref, tabs]);
   useEffect(() => { if (ind) first.current = false; }, [ind]);
   return (
     <div ref={wrap} className="ad3-tabs" role="tablist">
-      {ind && <span className="ad3-tab-pill" aria-hidden style={{ transform: `translateX(${ind.x}px)`, width: ind.w, transition: first.current ? 'none' : undefined }} />}
+      {ind && <span className="ad3-tab-line" aria-hidden style={{ transform: `translateX(${ind.x}px)`, width: ind.w, transition: first.current ? 'none' : undefined }} />}
       {tabs.map((t) => (
-        <Link key={t.href} href={t.href} data-tab={t.href} role="tab" aria-selected={t.href === activeHref} className={`ad3-tab ${t.href === activeHref ? 'on' : ''}`}>{t.label}</Link>
+        <Link key={t.href} href={t.href} data-tab={t.href} data-label={t.label} role="tab" aria-selected={t.href === activeHref} className={`ad3-tab ${t.href === activeHref ? 'on' : ''}`}>{t.label}</Link>
       ))}
     </div>
+  );
+}
+
+/** 판 머리 — 원라인 사규관리 머리와 같다(261226 사장): 제목 20 ⓘ + 밑줄 메뉴, 탭 밑의 상세면 메뉴 › 탭 › 이름 */
+function PanelHead({ pathname, crumb, onMenu, setSlot, tools }: { pathname: string; crumb: Crumb | null; onMenu: () => void; setSlot: (el: HTMLElement | null) => void; tools: ReactNode }) {
+  const here = useHere(pathname);
+  const tab = here?.tab || null;
+  const tabs = here && !here.under ? here.item.tabs : undefined;
+  const title = here?.item.label || '관리자';
+  const desc = tab?.desc || here?.item.desc;
+  // 최근 본 화면으로 적어 둔다(⌘K 첫 목록)
+  const seen = here && !here.under ? here.href : '';
+  useEffect(() => { if (seen) rememberScreen(seen); }, [seen]);
+  return (
+    <header className={`ad3-head ${tabs ? 'tabs' : ''}`}>
+      <button type="button" className="ad3-ib ad3-head-menu" aria-label="메뉴 열기" onClick={onMenu}><IcMenu size={20} /></button>
+      <div className="ad3-crumb">
+        {tabs ? (
+          <><b className="ad3-crumb-cur">{title}</b>{desc && <Help label={tab?.label || title}>{desc}</Help>}</>
+        ) : here?.under && tab ? (
+          <>
+            <span className="up">{title}</span><IcChev size={14} className="up" />
+            <Link href={tab.href} className="up">{tab.label}</Link><IcChev size={14} className="up" />
+            <b className="ad3-crumb-cur">{crumb?.label || tab.label}</b>
+          </>
+        ) : (
+          <>
+            <b className="ad3-crumb-cur">{crumb?.label || title}</b>
+            {!crumb && desc && <Help label={title}>{desc}</Help>}
+          </>
+        )}
+      </div>
+      {tabs && <HeadTabs key={tabs[0].href} tabs={tabs} activeHref={here!.href} />}
+      <div ref={setSlot} className="ad3-head-act" />
+      <div className="ad3-head-ic">{tools}</div>
+    </header>
   );
 }
 
@@ -150,11 +191,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     window.setTimeout(() => setDrawer((d) => (d === 'closing' ? 'closed' : d)), 400);
   }, []);
 
-  // 화면을 옮기면 서랍을 닫고, 최근 본 화면으로 적어 둔다(⌘K 첫 목록)
-  useEffect(() => {
-    closeDrawer();
-    if (checked && !isLoginPage && ALL_ITEMS.some((it) => it.href === pathname)) rememberScreen(pathname);
-  }, [pathname, checked, isLoginPage, closeDrawer]);
+  // 화면을 옮기면 서랍을 닫는다
+  useEffect(() => { closeDrawer(); }, [pathname, closeDrawer]);
 
   // ⌘K(Ctrl+K) · / 로 전체 찾기
   useEffect(() => {
@@ -211,7 +249,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [checked, isLoginPage, loadAi]);
   const aiAlert = ai && AI_TEXT[ai.status] ? { ...AI_TEXT[ai.status], status: ai.status, code: ai.code } : null;
 
-  const here = useMemo(() => whereAmI(pathname), [pathname]);
   const closeIssues = useCallback(() => setIssueOpen(false), []);
   const closePalette = useCallback(() => setPalette(false), []);
 
@@ -250,9 +287,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     </div>
   );
 
-  const title = here.item?.label || '관리자';
-  const isHome = pathname === '/admin';
-
   return (
     <HeadContext.Provider value={bridge}>
       <div className="ad3 ad3-shell" data-no-natural-reveal="">
@@ -264,29 +298,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         <div className="ad3-main">
           <main className="ad3-panel">
-            <header className={`ad3-head ${here.tabs ? 'tabs' : ''}`}>
-              <button type="button" className="ad3-ib ad3-head-menu" aria-label="메뉴 열기" onClick={() => setDrawer('open')}><IcMenu size={20} /></button>
-              <div className="ad3-crumb">
-                {here.tabs ? (
-                  <><span className="up">{title}</span><b className="ad3-crumb-cur ad3-crumb-slim">{title}</b><IcChev size={14} className="up" /></>
-                ) : here.under ? (
-                  <>
-                    <span className="up">{title}</span><IcChev size={14} className="up" />
-                    <Link href={here.under.href} className="up">{here.under.label}</Link><IcChev size={14} className="up" />
-                    <b className="ad3-crumb-cur">{crumb?.label || here.under.label}</b>
-                  </>
-                ) : (
-                  <>
-                    {here.section && !isHome && <><span className="up">{here.section}</span><IcChev size={14} className="up" /></>}
-                    <b className="ad3-crumb-cur">{crumb?.label || title}</b>
-                  </>
-                )}
-                {!here.tabs && !here.under && !crumb && here.item?.desc && <Help label={title}>{here.item.desc}</Help>}
-              </div>
-              {here.tabs && <HeadTabs key={here.tabs[0].href} tabs={here.tabs} pathname={pathname} />}
-              <div ref={setSlot} className="ad3-head-act" />
-              <div className="ad3-head-ic">{tools}</div>
-            </header>
+            <PanelHead pathname={pathname} crumb={crumb} onMenu={() => setDrawer('open')} setSlot={setSlot} tools={tools} />
             {aiAlert && (
               <div className={`ad3-alert ${aiAlert.status}`} role="alert">
                 <p><b>{aiAlert.title}</b> {aiAlert.body}{aiAlert.code ? ` (${aiAlert.code})` : ''}</p>

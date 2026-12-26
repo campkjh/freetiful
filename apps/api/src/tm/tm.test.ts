@@ -84,13 +84,13 @@ test('저장 답이 끊기면 다시 보내지 않고 unsure', async () => {
 /* ── 함께 쓰는 연결 ── */
 
 const fakeDb = (table = true) => {
-  const db = { row: null as null | { id: string; sealed: string }, table, made: 0 };
+  const db = { rows: {} as Record<string, { id: string; sealed: string }>, get row() { return this.rows.main ?? null; }, table, made: 0 };
   const need = () => { if (!db.table) throw Object.assign(new Error('표 없음'), { code: 'P2021' }); };
   const prisma = {
     tmLink: {
-      findUnique: async () => { need(); return db.row && { ...db.row }; },
-      upsert: async ({ create }: any) => { need(); db.row = { ...create }; },
-      deleteMany: async ({ where }: any) => { need(); if (db.row?.sealed === where.sealed) db.row = null; },
+      findUnique: async ({ where }: any) => { need(); const r = db.rows[where.id]; return r ? { ...r } : null; },
+      upsert: async ({ create }: any) => { need(); db.rows[create.id] = { ...create }; },
+      deleteMany: async ({ where }: any) => { need(); if (db.rows[where.id]?.sealed === where.sealed) delete db.rows[where.id]; },
     },
     $executeRawUnsafe: async () => { db.table = true; db.made++; },
   };
@@ -115,6 +115,7 @@ test('한 번 연결하면 다른 관리자도 로그인 없이 — 토큰은 �
   await assert.rejects(new TmShared(prisma, t.tm).run(SHARED, { action: 'load' }), { code: 'tm_auth' });
   const first = await new TmShared(prisma, t.tm).login({ email: 'a', password: 'good', share: true });
   assert.deepEqual([first.shared, db.made, db.row?.sealed.includes('t1')], [true, 2, false]);
+  assert.ok(!('password' in first) && !JSON.stringify(db.rows).includes('good')); // 계정도 잠겨서만
   await new TmShared(prisma, t.tm).run(SHARED, { action: 'load' }); // 서버가 다시 떠도
   assert.deepEqual(t.seen, ['t1:load']);
   await assert.rejects(new TmShared(prisma, t.tm).run(SHARED, { action: 'password', password: '12345678' }), { code: 'denied' });
@@ -130,13 +131,27 @@ test('함께 쓰기를 고르지 않았거나 상담원 · 임시 비밀번호�
   }
 }));
 
-test('끊기면 지우고, 내 토큰은 그대로 지나간다', () => withEnv({}, async () => {
+test('한 번 연결하면 끊겨도 잠가 둔 계정으로 스스로 다시 — 서버가 다시 떠도', () => withEnv({}, async () => {
+  const { db, prisma } = fakeDb(), t = fakeTm(new Set());
+  await new TmShared(prisma, t.tm).login({ email: 'a', password: 'good', share: true });
+  for (let i = 0; i < 3; i++) {
+    t.live.clear();
+    const s = new TmShared(prisma, t.tm);
+    await Promise.all([s.run(SHARED, { action: 'load' }), s.run(SHARED, { action: 'load' })]);
+  }
+  assert.equal(t.live.size, 1); // 한꺼번에 와도 로그인은 한 번씩
+  assert.ok(db.row);
+}));
+
+test('비밀번호가 바뀌면 지우고 연결 카드로, 내 토큰은 그대로 지나간다', () => withEnv({}, async () => {
   const { db, prisma } = fakeDb(), t = fakeTm(new Set()), s = new TmShared(prisma, t.tm);
   await s.login({ email: 'a', password: 'good', share: true });
   t.live.clear();
   t.live.add('mine');
-  await assert.rejects(s.run(SHARED, { action: 'load' }), { code: 'tm_auth' });
-  assert.equal(db.row, null);
+  let tries = 0;
+  t.tm.login = async () => { tries++; throw new TmError('login', '틀림'); };
+  for (let i = 0; i < 3; i++) await assert.rejects(s.run(SHARED, { action: 'load' }), { code: 'tm_auth' });
+  assert.deepEqual([db.rows, tries], [{}, 1]);
   await s.run('mine', { action: 'password' });
   assert.equal(t.seen.slice(-1)[0], 'mine:password');
 }));

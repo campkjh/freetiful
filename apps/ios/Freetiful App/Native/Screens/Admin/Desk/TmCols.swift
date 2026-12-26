@@ -38,14 +38,6 @@ enum TmCols {
         AdCol("st", "상태", .px(96)) { AdTag(tm: $0.j["last"].status).small() },
         AdCol("at", "첫 신청일", .px(110), p: 3, align: .trailing) { num(TmText.day($0.j.firstAt)) },
     ]
-    static let hosts: [AdCol<TmRow>] = still([
-        AdCol("who", "사회자") { DAWho($0.j.name.str, $0.j.area.str, photo: $0.j.photo.text) },
-        AdCol("y", "경력", .px(80), p: 3, align: .trailing) { num("\($0.j.years.int)년") },
-        AdCol("r", "평점", .px(90), align: .trailing) { star($0.j.rate.str) },
-        AdCol("v", "후기", .px(80), p: 3, align: .trailing) { num("\($0.j.reviews.int.comma)건") },
-        AdCol("t", "분야", p: 2) { m in let tags = m.j.tags.strings.joined(separator: " · "); DA1(tags).help(tags) },
-    ])
-
     static func payments(_ feed: TmFeed, confirm: @escaping (J) -> Void) -> [AdCol<TmRow>] {
         [
             AdCol("who", "고객", .px(150)) { x, narrow in

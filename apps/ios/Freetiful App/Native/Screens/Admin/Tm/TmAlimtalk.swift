@@ -1,39 +1,36 @@
 import SwiftUI
 
-/// TM 알림톡(웹 /admin/tm/alimtalk) — 발송(카카오 · 이메일 기록) | 템플릿
+/// TM 알림톡(웹 /admin/tm/alimtalk) — 발송(카카오 · 이메일 기록) · 템플릿(?t=tpl)
 struct TmAlimtalkPage: View {
     @State private var feed = TmFeed("alimtalk")
     @State private var list = AdList<TmRow>()
-    @State private var t: String
     @State private var review: String
     @State private var use: String
-    @State private var alone = false
     /// 맥 — 종류를 고를 때마다 발송 기록으로 내려간다
     @State private var down = 0
     @Environment(\.adTop) private var top
     private let opening: String
+    private let tpl: Bool
 
-    init(_ open: AdOpen) {
-        _t = State(initialValue: open["t"] == "tpl" ? "tpl" : ""); _review = State(initialValue: open.or("rv", "all")); _use = State(initialValue: open.or("use", "all"))
-        _feed = State(initialValue: TmFeed("alimtalk", kind: open["t"] == "tpl" ? "" : open["kind"]))
+    init(_ open: AdOpen, tpl: Bool = false) {
+        self.tpl = tpl; _review = State(initialValue: open.or("rv", "all")); _use = State(initialValue: open.or("use", "all"))
+        _feed = State(initialValue: TmFeed("alimtalk", kind: tpl ? "" : open["kind"]))
         opening = open["open"]
     }
     static func tone(_ review: String) -> AdTone { review == "승인" ? .green : review == "심사중" ? .blue : .orange }
 
     var body: some View {
-        TmPage("알림톡", feed) { if t == "tpl" { templates } else if AdLook.desk { desk } else { sent } }
-            .tmTabs("/admin/tm/alimtalk", t, $alone) { t = $0 }
+        TmPage(title, feed) { if tpl { templates } else if AdLook.desk { desk } else { sent } }
     }
-    private var tabs: [FTBarItem] { TmTab.items(alone, "/admin/tm/alimtalk", t) { t = $0 } }
+    private var title: String { tpl ? "TM 템플릿" : "TM 알림톡" }
     private var desk: some View {
-        AdDeskSplit(title: "알림톡", items: tabs, jump: down == 0 ? nil : "기록\(down % 2)", refresh: { await feed.pull() }) { EmptyView() } content: {
+        AdDeskSplit(title: title, jump: down == 0 ? nil : "기록\(down % 2)", refresh: { await feed.pull() }) { EmptyView() } content: {
             TmFail(feed: feed, what: "알림톡을")
             if feed.data != nil || feed.error == nil { TmSent(feed: feed) { down += 1 } }
         }
     }
     private static let reviewHelp = "‘승인’은 2026-12-01에 솔라피에서 조회한 상태, ‘심사중’은 2026-12-22에 카카오 심사를 요청한 것, ‘미등록’은 아직 솔라피에 올리지 않은 초안이에요."
     private static let useHelp = "‘사용’은 우리 서비스에서 쓰기로 한 것, ‘미사용’은 쓰지 않기로 한 것이에요."
-    private var segment: some View { TmSegment($t, [("", "발송"), ("tpl", "템플릿")]) }
 
     private var sent: some View {
         ScrollViewReader { reader in
@@ -48,28 +45,24 @@ struct TmAlimtalkPage: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .ftRefresh { await feed.pull() }
-            .adTopBar { segment }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
         }
-        .adBar("알림톡", items: [.more(TmAccount.menu())])
+        .adBar(title, items: [.more(TmAccount.menu())])
     }
 
     private var templates: some View {
         let all = feed.data?.templates.arr
         func n(_ f: (J) -> Bool) -> Int? { all?.filter(f).count }
         func label(_ s: String, _ f: (J) -> Bool) -> String { n(f).map { "\(s) \($0)" } ?? s }
-        return AdListPage("알림톡", list: list, key: "\(review)|\(use)",
+        return AdListPage(title, list: list, key: "\(review)|\(use)",
                           fetch: AdList.local(feed, "알림톡을") { d in
                               d.templates.arr.filter { (review == "all" || $0.review.str == review) && (use == "all" || $0.used.bool == (use == "on")) }.map { TmRow($0, id: $0.name.str) }
                           },
-                          unit: "종", open: t == "tpl" ? opening : "", menu: TmAccount.menu(), items: tabs, empty: "여기에 맞는 템플릿이 없어요",
+                          unit: "종", open: opening, menu: TmAccount.menu(), empty: "여기에 맞는 템플릿이 없어요",
                           blank: AdLook.desk ? FTEmpty("여기에 맞는 템플릿이 없어요", button: "모두 보기") { review = "all"; use = "all" } : nil, cols: AdLook.desk ? TmCols.templates : []) {
-            VStack(spacing: 0) {
-                segment
-                AdFilterBar {
-                    AdMenuChip("솔라피 심사", $review, [("all", label(AdLook.desk ? "전체" : "전체 심사") { _ in true })] + ["승인", "심사중", "미등록"].map { r in (r, label(r) { $0.review.str == r }) }, help: Self.reviewHelp)
-                    AdMenuChip("사용", $use, [("all", label("전체") { _ in true }), ("on", label("사용") { $0.used.bool }), ("off", label("미사용") { !$0.used.bool })], help: Self.useHelp)
-                }
+            AdFilterBar {
+                AdMenuChip("솔라피 심사", $review, [("all", label(AdLook.desk ? "전체" : "전체 심사") { _ in true })] + ["승인", "심사중", "미등록"].map { r in (r, label(r) { $0.review.str == r }) }, help: Self.reviewHelp)
+                AdMenuChip("사용", $use, [("all", label("전체") { _ in true }), ("on", label("사용") { $0.used.bool }), ("off", label("미사용") { !$0.used.bool })], help: Self.useHelp)
             }
         } summary: {
             // 맥은 도움말이 조절 칸 제목에 있다

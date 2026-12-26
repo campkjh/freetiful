@@ -10,10 +10,8 @@ enum PE {
     static let head: CGFloat = 56
     static let side: CGFloat = 20
     static let width: CGFloat = 760
-}
-extension Animation {
-    /// 웹 cubic-bezier(.22, .8, .2, 1) — 머리 제목 ↔ 메뉴 · 밑줄
-    static let peHead = Animation.timingCurve(0.22, 0.8, 0.2, 1, duration: 0.32)
+    /// 마지막 장 아래 [회원 탈퇴] 칸
+    static let quit: CGFloat = 60
 }
 
 /// 묶음 — 위 메뉴 카드 · 머리 밑줄 메뉴 · 본문이 같은 차례. 주소 끝 #pe-<이름>
@@ -52,12 +50,16 @@ final class ProEditGuide {
     private(set) var away = false
     /// 열린 ⓘ 말풍선
     private(set) var tip: ProEditPart?
+    /// 한 장의 높이 = 머리 밑부터 [저장하기] 위까지. 묶음은 적어도 이만큼 차지해 한 화면에 하나씩 선다
+    private(set) var page: CGFloat = 640
 
     /// 본문 안에서의 자리(내린 정도와 상관없다)
     @ObservationIgnored var tops: [ProEditPart: CGFloat] = [:]
     @ObservationIgnored var menuEnd: CGFloat = .infinity
     /// 글칸을 쓰는 동안은 착 붙지 않는다
-    @ObservationIgnored var typing = false
+    @ObservationIgnored var typing = false { didSet { if !typing { fit(seen) } } }
+    @ObservationIgnored private var seen: CGFloat = 0
+    @ObservationIgnored private var fitting: Task<Void, Never>?
     /// 메뉴를 눌러 가는 동안은 누른 묶음 그대로
     @ObservationIgnored private var going = Date.distantPast
     @ObservationIgnored private var last: CGFloat = 0
@@ -65,6 +67,19 @@ final class ProEditGuide {
     @ObservationIgnored private var tipAt = Date.distantPast
     @ObservationIgnored private var closed: (ProEditPart, Date)?
 
+    /// 자판이 올라온 동안에는 장 높이를 그대로 둔다(쓰는 칸이 밀리지 않게). 자판 소식보다 높이가 먼저 줄어들어 잠깐 기다려 본다
+    func fit(_ height: CGFloat) {
+        guard height > 200 else { return }
+        let first = seen == 0
+        seen = height
+        if first { set(\.page, height - PE.head); return }
+        fitting?.cancel()
+        fitting = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(60))
+            guard let self, !Task.isCancelled, !self.typing else { return }
+            self.set(\.page, self.seen - PE.head)
+        }
+    }
     func move(_ y: CGFloat, end: Bool) {
         set(\.stuck, y > 4)
         set(\.menu, y > 4 && menuEnd - y <= PE.head + 4)
@@ -92,17 +107,33 @@ final class ProEditGuide {
     }
 }
 
-/// 멈출 때 가까운 묶음 첫머리가 머리 밑에 착 붙는다(웹 scroll-snap proximity)
+/// 묶음은 한 면으로 이어지고, 손을 떼면 한 묶음이 한 화면에 딱 맞춰 선다 — 한 번에 한 장(261226 사장 · 웹 scroll-snap mandatory).
+/// 한 화면보다 긴 묶음은 그 안에서 자유롭게 넘기고 끝에서 한 번 선다
 struct ProEditSnap: ScrollTargetBehavior {
     let guide: ProEditGuide
+    /// 이만큼은 넘쳐야 긴 묶음으로 본다
+    private static let tall: CGFloat = 48
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        let end = context.contentSize.height - context.containerSize.height, y = target.rect.minY, from = context.originalTarget.rect.minY
+        let y = target.rect.minY, from = context.originalTarget.rect.minY
         MainActor.assumeIsolated {
-            guard !guide.typing, y > 0, y < end - 1 else { return }
-            let stops = [0] + guide.tops.values.map { $0 - PE.head }
-            guard let near = stops.min(by: { abs($0 - y) < abs($1 - y) }), abs(near - y) < 90, near < end else { return }
-            if abs(near - from) < 2, abs(y - near) > 20 { return }   // 조금만 옮겼을 때 떠나온 첫머리로 도로 끌어당기지 않는다
-            target.rect.origin.y = near
+            guard guide.tops.count == ProEditPart.allCases.count else { return }
+            let page = guide.page, bottom = max(0, context.contentSize.height - PE.head - page)
+            let tops = [0] + ProEditPart.allCases.compactMap { guide.tops[$0].map { min($0 - PE.head, bottom) } }
+            // 메뉴로 갈 때(닻이 있다)는 머리 높이만큼 어긋날 수 있어 그 장 첫머리에 정확히 세운다
+            if target.anchor != nil {
+                if let near = tops.min(by: { abs($0 - y) < abs($1 - y) }), abs(near - y) <= PE.head + 2 { target.rect.origin.y = near }
+                return
+            }
+            guard !guide.typing else { return }
+            func end(_ i: Int) -> CGFloat { i + 1 < tops.count ? max(tops[i], tops[i + 1] - page) : max(tops[i], bottom) }
+            let i = tops.lastIndex { $0 <= from + 4 } ?? 0, first = tops[i], last = end(i)
+            if y >= first, y <= last { return }
+            let turn = min(90, page * 0.14)   // 이만큼은 밀어야 넘어간다
+            if y > last {
+                target.rect.origin.y = last - from > Self.tall || y - last < turn || i + 1 == tops.count ? last : tops[i + 1]
+            } else {
+                target.rect.origin.y = from - first > Self.tall || first - y < turn || i == 0 ? first : end(i - 1)
+            }
         }
     }
 }
@@ -130,62 +161,19 @@ struct ProEditHead: View {
                     .padding(.leading, rail ? PE.side : 10)
                     .opacity(menu ? 0 : 1).offset(y: menu ? -14 : 0)
                     .accessibilityHidden(menu)
-                ProEditTabs(now: guide.now, inset: rail ? PE.side : 10, pick: pick)
+                FTUnderTabs(items: ProEditPart.allCases.map { ($0, $0.label) }, now: guide.now, height: PE.head, inset: rail ? PE.side : 10, pick: pick)
                     .opacity(menu ? 1 : 0).offset(y: menu ? 0 : 14)
                     .allowsHitTesting(menu).accessibilityHidden(!menu)
             }
-            .animation(.peHead, value: menu)
+            .animation(.ftUnder, value: menu)
         }
         .frame(height: PE.head)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            Rectangle().fill(.ultraThinMaterial).overlay(PE.ground.opacity(0.7))
-                .overlay(alignment: .bottom) { Color(ft: 0xE6E9EE).frame(height: 1) }
+            FTHeadGlass(ground: PE.ground)
                 .opacity(guide.stuck ? 1 : 0)
                 .animation(.easeOut(duration: 0.2), value: guide.stuck)
-                .ignoresSafeArea(edges: [.top, .horizontal])
         }
-    }
-}
-
-/// 밑줄 메뉴 — 고른 것이 줄 가운데로 온다
-private struct ProEditTabs: View {
-    let now: ProEditPart
-    let inset: CGFloat
-    let pick: (ProEditPart) -> Void
-    @State private var at = ScrollPosition(idType: ProEditPart.self)
-    @Namespace private var line
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 22) {
-                ForEach(ProEditPart.allCases, id: \.self) { part in
-                    let on = part == now
-                    Button { pick(part) } label: {
-                        ZStack {
-                            Text(part.label).ft(18, .semibold, .ftInk).opacity(on ? 1 : 0)   // 굵기가 바뀌어도 자리는 그대로
-                            Text(part.label).ft(18, .medium, .ftHint).opacity(on ? 0 : 1)
-                        }
-                        .lineLimit(1).fixedSize()
-                        .padding(.horizontal, 1).frame(height: PE.head)
-                        .overlay(alignment: .bottom) { if on { Capsule().fill(Color.ftInk).frame(height: 2).matchedGeometryEffect(id: "line", in: line) } }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
-            .scrollTargetLayout()
-            .padding(.leading, inset).padding(.trailing, 28)
-            .animation(.peHead, value: now)
-        }
-        .scrollPosition($at)
-        .onChange(of: now) { _, next in withAnimation(.peHead) { at.scrollTo(id: next, anchor: .center) } }
-        .mask { HStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: min(12, inset))
-            Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 28)
-        } }
     }
 }
 
@@ -245,7 +233,7 @@ struct ProEditMenu: View {
     }
 }
 
-// MARK: - 묶음 한 칸 — 제목 20 · ⓘ · 오른쪽 개수 + 내용 + 아래 선
+// MARK: - 묶음 한 장 — 제목 20 · ⓘ · 오른쪽 개수 + 내용 · 적어도 한 화면 높이
 
 struct ProEditSection<Content: View>: View {
     let part: ProEditPart
@@ -289,9 +277,8 @@ struct ProEditSection<Content: View>: View {
             .padding(.top, 28).padding(.bottom, 14)
             content()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 26)
-        .overlay(alignment: .bottom) { if part != ProEditPart.allCases.last { Color.ftLine.frame(height: 1) } }
+        .frame(maxWidth: .infinity, minHeight: guide.page - (part == ProEditPart.allCases.last ? PE.quit : 0), alignment: .topLeading)
         .zIndex(open ? 1 : 0)
     }
 

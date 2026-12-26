@@ -4,7 +4,6 @@ import SwiftUI
 struct AdMenuPage: View {
     @Environment(\.adWide) private var wide
     @Environment(\.adTop) private var top
-    @Environment(\.adTab) private var tab
     @Environment(\.ftNav) private var nav
 
     var body: some View {
@@ -15,9 +14,8 @@ struct AdMenuPage: View {
                     ForEach(AdMenu.sections, id: \.title) { section in
                         VStack(alignment: .leading, spacing: 8) {
                             Text(section.title).ft(14, .semibold, .ftSub).padding(.horizontal, 8)
-                            let rows = section.groups.flatMap(rows)
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: wide ? 2 : 1), spacing: 0) {
-                                ForEach(rows, id: \.item.path) { row($0.item, $0.badge) }
+                                ForEach(section.groups) { row($0) }
                             }
                             .modifier(AdPanel())
                         }
@@ -37,25 +35,16 @@ struct AdMenuPage: View {
         .adBar("전체", items: [.bell(dot: AdIssues.shared.unseen > 0) { nav.push("/admin/issues") }])
     }
 
-    /// 회원 · 거래 · TM 은 칸마다 한 줄, 나머지는 묶음마다 한 줄
-    private func rows(_ group: AdGroup) -> [(item: AdItem, badge: String?)] {
-        if ["members", "deals", "tm"].contains(group.id) {
-            return group.items.map { item in (item, item.path == "/admin/pros" && AdBadge.shared.pendingPros > 0 ? "승인 \(AdBadge.shared.pendingPros)" : item.path == "/admin/users" && AdBadge.shared.todayUsers > 0 ? "+\(AdBadge.shared.todayUsers)" : nil) }
-        }
-        let first = group.items[0]
-        return [(AdItem(first.path, group.title, icon: first.icon, desc: first.desc), AdBadge.shared.text(group))]
-    }
-
-    private func row(_ item: AdItem, _ badge: String?) -> some View {
-        Button { nav.push(item.path) } label: {
+    private func row(_ group: AdGroup) -> some View {
+        Button { nav.push(group.items[0].path) } label: {
             HStack(spacing: 14) {
-                FTIcon(item.icon, 22, .ftInk3).frame(width: 26)
-                Text(item.title).ft(16, .semibold, .ftInk).lineLimit(1)
-                if let badge { AdTag(badge, badge.hasPrefix("+") ? .blue : .orange) }
+                AdMenuIcon(group, 36)
+                Text(group.title).ft(16, .semibold, .ftInk).lineLimit(1)
+                if let badge = AdBadge.shared.text(group) { AdTag(badge, badge.hasPrefix("+") ? .blue : .orange) }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ftMute)
             }
-            .padding(.horizontal, 18).frame(height: 54).contentShape(Rectangle())
+            .padding(.horizontal, 16).frame(height: 58).contentShape(Rectangle())
         }
         .buttonStyle(FTRowPress())
     }
@@ -72,10 +61,10 @@ enum AdFinder {
         let key = query.replacingOccurrences(of: " ", with: "")
         if key.isEmpty {
             let recent = FTStore.list("ad-recent")
-            return recent.compactMap { path in all.first { $0.2.path == path } }.map { AdHit(id: "s" + $0.2.path, title: $0.2.title, right: $0.1.title, path: $0.2.path) }
+            return recent.compactMap { path in all.first { $0.2.path == path } }.map { AdHit(id: "s" + $0.2.path, title: $0.2.alone, right: $0.1.title, path: $0.2.path) }
         }
-        return all.filter { "\($0.0)\($0.1.title)\($0.2.title)".replacingOccurrences(of: " ", with: "").localizedCaseInsensitiveContains(key) }
-            .prefix(6).map { AdHit(id: "s" + $0.2.path, title: $0.2.title, right: $0.1.title, path: $0.2.path) }
+        return all.filter { "\($0.0)\($0.1.title)\($0.2.title)\($0.2.alone)\($0.2.keys)".replacingOccurrences(of: " ", with: "").localizedCaseInsensitiveContains(key) }
+            .prefix(6).map { AdHit(id: "s" + $0.2.path, title: $0.2.alone, right: $0.1.title, path: $0.2.path) }
     }
     /// 그새 글이 바뀌었으면 nil
     @MainActor static func people(_ query: String) async -> [(title: String, hits: [AdHit])]? {

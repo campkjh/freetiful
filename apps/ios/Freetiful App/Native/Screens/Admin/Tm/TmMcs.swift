@@ -1,39 +1,35 @@
 import SwiftUI
 
-/// TM 사회자(웹 /admin/tm/mcs) — 응대 관리(지원 → 배정) | 현황(지원 · 선정 · 정산 · 프로필 카드)
+/// 사회자 배정(웹 /admin/tm/mcs) — 지원 → 배정. TM 사회자(?t=people) — 지원 · 선정 · 정산 · 프로필 카드
 struct TmMcsPage: View {
     @State private var feed = TmFeed("mcs")
     @State private var list = AdList<TmRow>()
-    @State private var t: String
     @State private var q: String
     @State private var sort: String
     @State private var naming = false
-    @State private var alone = false
     @Environment(\.adTop) private var top
     private let opening: String
+    private let roster: Bool
     private static let sorts = [("won", "선정 많은순"), ("applied", "지원 많은순"), ("pend", "정산 대기 금액순"), ("rate", "평점순")]
 
-    init(_ open: AdOpen) {
-        _t = State(initialValue: open["t"] == "people" ? "people" : ""); _q = State(initialValue: open["q"]); _sort = State(initialValue: open.or("sort", "won"))
+    init(_ open: AdOpen, people: Bool = false) {
+        roster = people; _q = State(initialValue: open["q"]); _sort = State(initialValue: open.or("sort", "won"))
         opening = open["open"]
     }
     var body: some View {
-        TmPage("사회자", feed) { if t == "people" { people } else if AdLook.desk { manage } else { desk } }
-            .tmTabs("/admin/tm/mcs", t, $alone) { t = $0 }
+        TmPage(roster ? "TM 사회자" : "사회자 배정", feed) { if roster { people } else if AdLook.desk { manage } else { desk } }
     }
-    private var tabs: [FTBarItem] { TmTab.items(alone, "/admin/tm/mcs", t) { t = $0 } }
     /// 맥 — 왼쪽 설정 칸(정원 · 실명 · 선점 화면) | 배정
     private var manage: some View {
-        AdDeskSplit(title: "사회자", rail: "설정", items: tabs, refresh: { await feed.pull() }) {
+        AdDeskSplit(title: "사회자 배정", rail: "설정", refresh: { await feed.pull() }) {
             TmDeskFilters(feed: feed) { cap($0, was: $1) }
         } content: {
             TmFail(feed: feed, what: "사회자를")
             if feed.data != nil || feed.error == nil { TmDeskView(d: feed.data?.desk, feed: feed) }
         }
     }
-    private var segment: some View { TmSegment($t, [("", "응대 관리"), ("people", "현황")]) }
 
-    // MARK: 응대 관리
+    // MARK: 배정
 
     private var desk: some View {
         let d = feed.data?.desk
@@ -48,7 +44,6 @@ struct TmMcsPage: View {
             .ftRefresh { await feed.pull() }
             .adTopBar {
                 VStack(spacing: 0) {
-                    segment
                     if let d {
                         AdFilterBar {
                             TmSetChip("응대 정원", d.cap.str, d.caps.arr.map { ($0.str, "정원 \($0.str)명") }) { cap(Int($0) ?? 0, was: d.cap.int) }
@@ -60,7 +55,7 @@ struct TmMcsPage: View {
             }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
         }
-        .adBar("사회자", items: [.more(TmAccount.menu())])
+        .adBar("사회자 배정", items: [.more(TmAccount.menu())])
         .ftSheet(isPresented: $naming) { TmNamesSheet(feed: feed) }
     }
     private func cap(_ value: Int, was: Int) {
@@ -72,18 +67,18 @@ struct TmMcsPage: View {
         }
     }
 
-    // MARK: 현황
+    // MARK: 사회자
 
     private var people: some View {
-        AdListPage("사회자", list: list, key: "\(sort)|\(q)",
+        AdListPage("TM 사회자", list: list, key: "\(sort)|\(q)",
                    fetch: AdList.local(feed, "사회자를") { d in
                        func by(_ x: J) -> Double { sort == "applied" ? x.applied.d ?? 0 : sort == "pend" ? x.pending.amount.d ?? 0 : sort == "rate" ? x.rate.d ?? 0 : x.won.d ?? 0 }
                        return d.people.arr.filter { TmText.hit(q, $0.name.str + $0.area.str + $0.tags.strings.joined()) }.enumerated()
                            .sorted { a, b in by(a.element) == by(b.element) ? a.offset < b.offset : by(a.element) > by(b.element) }.map { TmRow($0.element) }
                    },
-                   unit: "명", search: ("이름 · 지역 · 분야", $q), open: t == "people" ? opening : "", menu: TmAccount.menu(), items: tabs, empty: "찾는 사회자가 없어요",
+                   unit: "명", search: ("이름 · 지역 · 분야", $q), open: opening, menu: TmAccount.menu(), empty: "찾는 사회자가 없어요",
                    blank: AdLook.desk ? FTEmpty("찾는 사회자가 없어요", button: "찾는 말 지우기") { q = "" } : nil, cols: AdLook.desk ? TmCols.people : []) {
-            VStack(spacing: 0) { segment; AdFilterBar { TmSortChip(value: $sort, options: Self.sorts) } }
+            AdFilterBar { TmSortChip(value: $sort, options: Self.sorts) }
         } summary: {
             let all = feed.data?.people.arr
             func total(_ f: (J) -> Int) -> Int? { all.map { $0.reduce(0) { $0 + f($1) } } }

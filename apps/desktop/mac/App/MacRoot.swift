@@ -12,7 +12,7 @@ enum MacPlace {
     static let calendar = FTTab(id: "calendar", title: "캘린더", path: "/mac/calendar", icon: "lu-CalendarCheck", login: true)
     static let workspace = FTTab(id: "workspace", title: "워크스페이스", path: "/mac/workspace", icon: "lu-Briefcase", login: true)
     static let home = FTTab(id: "/admin", title: "어드민 홈", path: "/admin", icon: "nav-home", login: true)
-    static func page(_ item: AdItem) -> FTTab { FTTab(id: item.path, title: item.title, path: item.path, icon: item.icon, login: true) }
+    static func page(_ item: AdItem) -> FTTab { FTTab(id: item.path, title: item.alone, path: item.path, icon: "lu-ListChecks", login: true) }
 
     static func register() {
         FTRoutes.register("/mac/talk", login: true) { _ in MacTalk() }
@@ -377,7 +377,7 @@ final class FTTabsController: UIViewController {
         if office.contains(.office) { list.append(MacPlace.talk) }
         if office.contains(.schedule) { list.append(MacPlace.calendar) }
         if office.contains(.workspace) { list.append(MacPlace.workspace) }
-        if user.isAdmin { list.append(MacPlace.home); list += AdMenu.groups.flatMap(\.items).map(MacPlace.page) }
+        if user.isAdmin { list.append(MacPlace.home); list += AdMenu.items.map(MacPlace.page) }
         return list
     }
     /// 권한이 뒤늦게 왔다 — 보던 칸은 그대로 두고 목록만 맞춘다

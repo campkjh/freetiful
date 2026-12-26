@@ -49,7 +49,7 @@ enum TmText {
     static func percent(_ v: Double, _ digits: Int = 1) -> String { String(format: "%.\(digits)f%%", v) }
 }
 
-/// 한 화면 안의 두 칸(운영 현황 | 페이지별 유입 …) — 맥은 판 머리의 탭이 대신한다(TmTab)
+/// 한 화면 안의 두 칸(상담 채팅 · 챗봇) — 메뉴의 칸은 AdShell 이 그린다
 struct TmSegment: View {
     let items: [(id: String, title: String)]
     @Binding var value: String
@@ -64,74 +64,6 @@ struct TmSegment: View {
         .pickerStyle(.segmented)
         .frame(maxWidth: 420)
         .padding(.horizontal, FT.gutter).padding(.top, 2).padding(.bottom, 6)
-    }
-}
-
-/// 맥 — 판 머리의 탭과 화면 안의 칸을 잇는다. 탭 주소의 ?t= 뒤가 칸 이름이고, 화면은 새로 만들지 않고 칸만 바뀐다(← 로 되돌아갈 자리가 늘지 않게)
-@MainActor @Observable
-final class TmTab {
-    static let shared = TmTab()
-    /// 두 칸짜리 메뉴 — 웹 nav 의 TM 탭과 같은 이름 · 차례
-    nonisolated static let all: [String: [(String, String)]] = [
-        "/admin/tm": [("", "운영 현황"), ("traffic", "페이지별 유입")],
-        "/admin/tm/customers": [("", "고객"), ("mc", "사회자")],
-        "/admin/tm/settlements": [("", "사회자별"), ("deal", "계약별")],
-        "/admin/tm/alimtalk": [("", "발송"), ("tpl", "템플릿")],
-        "/admin/tm/mcs": [("", "응대 관리"), ("people", "현황")],
-    ]
-    struct Wish: Equatable { let path: String; let t: String; let n: Int }
-    /// 판에 보이는 화면의 지금 칸(메뉴 주소 → 칸)
-    private(set) var now: [String: String] = [:]
-    /// 머리에서 누른 탭 — 보이는 그 화면이 받아 간다
-    private(set) var wish: Wish?
-    fileprivate func show(_ path: String, _ t: String) { if now[path] != t { withAnimation(DA.ease) { now[path] = t } } }
-
-    private static func split(_ tab: String) -> (path: String, t: String) {
-        guard let r = tab.range(of: "?t=") else { return (tab, "") }
-        return (String(tab[..<r.lowerBound]), String(tab[r.upperBound...]))
-    }
-    /// 이 탭이 켜져 있나(now = 지금 메뉴 주소)
-    static func on(_ tab: String, _ now: String) -> Bool { let s = split(tab); return s.path == now && (shared.now[s.path] ?? "") == s.t }
-    /// 보이는 화면 안의 칸이면 그 칸으로 바꾸고 true
-    static func tap(_ tab: String, _ now: String) -> Bool {
-        let s = split(tab)
-        guard s.path == now, shared.now[s.path] != nil else { return false }
-        shared.wish = Wish(path: s.path, t: s.t, n: (shared.wish?.n ?? 0) + 1)
-        return true
-    }
-    /// 따로 띄운 창에는 판 머리가 없다 — 도구 막대의 메뉴로
-    static func items(_ alone: Bool, _ path: String, _ t: String, _ set: @escaping (String) -> Void) -> [FTBarItem] {
-        guard alone, let all = all[path] else { return [] }
-        return [FTBarItem("tab", .text(all.first { $0.0 == t }?.1 ?? all[0].1), "보기", menu: all.map { x in FTMenuItem(x.1, on: x.0 == t) { set(x.0) } })]
-    }
-}
-extension View {
-    /// 두 칸짜리 TM 화면 — 맥의 머리 탭과 잇는다. alone = 따로 띄운 창(판 머리가 없다)
-    func tmTabs(_ path: String, _ t: String, _ alone: Binding<Bool>, _ set: @escaping (String) -> Void) -> some View { modifier(TmTabLink(path: path, t: t, alone: alone, set: set)) }
-}
-private struct TmTabLink: ViewModifier {
-    let path: String
-    let t: String
-    @Binding var alone: Bool
-    let set: (String) -> Void
-    @Environment(\.ftScreen) private var screen
-    private struct Seen: Equatable { let on: Bool; let t: String }
-    func body(content: Content) -> some View {
-        #if targetEnvironment(macCatalyst)
-        content
-            .onChange(of: Seen(on: screen?.isVisible ?? false, t: t), initial: true) { _, seen in
-                guard seen.on else { return }
-                let framed = FTNav.shared.root?.adminTop?.model === screen
-                if alone == framed { alone = !framed }
-                if framed { TmTab.shared.show(path, seen.t) }
-            }
-            .onChange(of: TmTab.shared.wish) { _, w in
-                guard let w, w.path == path, w.t != t, !alone, screen?.isVisible == true else { return }
-                withAnimation(DA.ease) { set(w.t) }
-            }
-        #else
-        content
-        #endif
     }
 }
 

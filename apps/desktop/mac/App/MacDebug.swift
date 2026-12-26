@@ -54,7 +54,7 @@ enum MacDebug {
         case "open": FTNav.shared.open(link: arg); done("")
         case "room": MacWindows.room(arg); done("")
         case "settings": MacWindows.settings(); done("")
-        case "page": MacWindows.open(path: arg, title: AdMenu.groups.flatMap(\.items).first { $0.path == arg }?.title ?? ""); done("")
+        case "page": MacWindows.open(path: arg, title: AdMenu.items.first { $0.path == arg }?.alone ?? ""); done("")
         case "mainwin": MacWindows.main(); done("")
         case "type":
             guard let r = (sheet ?? target).flatMap({ responder($0) }) else { return done("입력칸 없음") }

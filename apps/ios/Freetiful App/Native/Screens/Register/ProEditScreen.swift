@@ -26,7 +26,8 @@ struct ProEditScreen: View {
                         VStack(spacing: 0) {
                             ProEditMenu(wide: size.width >= 600) { slide(proxy, to: $0) }
                                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("pe")).maxY } action: { guide.menuEnd = $0 }
-                                .padding(.bottom, 20).background { ground }
+                                .padding(.bottom, 20)
+                                .frame(minHeight: guide.page - 4, alignment: .top).background { ground }
                             parts
                         }
                         .transition(.opacity)
@@ -39,17 +40,17 @@ struct ProEditScreen: View {
             }
             .scrollTargetBehavior(ProEditSnap(guide: guide))
             .scrollDismissesKeyboard(.interactively)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0; guide.fit($0.height) }
             .onScrollGeometryChange(for: Place.self) { Place(y: $0.contentOffset.y + $0.contentInsets.top, end: $0.visibleRect.maxY >= $0.contentSize.height - 2) } action: { _, now in guide.move(now.y, end: now.end) }
             .simultaneousGesture(TapGesture().onEnded { guide.close() })
             .onChange(of: screen?.scrollToTop) { top(proxy) }
             .overlay(alignment: .bottomTrailing) { up(proxy) }
             .overlay(alignment: .top) { ProEditHead(guide: guide, back: { if leave() { nav.pop() } }) { slide(proxy, to: $0) } }
         }
-        // 위로 더 당기면 회색, 아래로 더 당기면 흰 면이 이어진다
-        .background { VStack(spacing: 0) { PE.ground; Color.white }.ignoresSafeArea() }
+        // 위로 더 당기면 회색, 아래로 더 당기면 흰 면이 이어진다(메뉴 카드 장에서는 [저장하기] 뒤까지 회색)
+        .background { VStack(spacing: 0) { PE.ground; guide.menu ? Color.white : PE.ground }.ignoresSafeArea() }
         .environment(guide)
-        .registerBar { FTButton("저장하기", loading: model.saving, enabled: model.dirty && model.upload.progress == nil, action: save) }
+        .registerBar(ground: guide.menu ? .white : PE.ground) { FTButton("저장하기", loading: model.saving, enabled: model.dirty && model.upload.progress == nil, action: save) }
         .ftBar("프로필 수정", style: .hidden, onBack: leave)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in guide.typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in guide.typing = false }
@@ -75,31 +76,23 @@ struct ProEditScreen: View {
             ProEditSection(.detail, "상세설명", info: "프로필 상세페이지에 보이는 자기소개예요.") { RegisterEditor(model: model.editor, edit: true) }
             Button { Task { await withdraw() } } label: { Text("회원 탈퇴").ft(15, .medium, .ftHint).padding(.horizontal, 16).frame(height: 48).contentShape(Rectangle()) }
                 .buttonStyle(FTPress(scale: 0.96))
+                .frame(height: PE.quit, alignment: .top)
         }
         .frame(maxWidth: PE.width)
-        .padding(.horizontal, PE.side).padding(.bottom, 40)
+        .padding(.horizontal, PE.side)
         .frame(maxWidth: .infinity)
         .background { Color.white.ignoresSafeArea(edges: .horizontal) }
         .registerTapAway()
     }
 
-    /// 처음 받는 동안의 뼈대 — 메뉴 카드 여섯 칸 + 흰 면
+    /// 처음 받는 동안의 뼈대 — 첫 장(메뉴 카드 여섯 칸)
     private var waiting: some View {
         let wide = size.width >= 600
-        return VStack(spacing: 0) {
-            ProEditGrid(columns: wide ? 3 : 2, gap: wide ? 12 : 10) {
-                ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white).frame(height: 104) }
-            }
-            .padding(.horizontal, FT.gutter).frame(maxWidth: PE.width + FT.gutter * 2)
-            .padding(.bottom, 20).frame(maxWidth: .infinity).background { ground }
-            VStack(alignment: .leading, spacing: 32) {
-                ForEach(0..<4, id: \.self) { _ in VStack(alignment: .leading, spacing: 16) { FTSkeleton(96, 20); FTSkeleton(nil, 44, radius: 12) } }
-            }
-            .frame(maxWidth: PE.width, minHeight: max(300, size.height - 420), alignment: .topLeading)
-            .padding(.horizontal, PE.side).padding(.vertical, 28)
-            .frame(maxWidth: .infinity)
-            .background { Color.white.ignoresSafeArea(edges: .horizontal) }
+        return ProEditGrid(columns: wide ? 3 : 2, gap: wide ? 12 : 10) {
+            ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white).frame(height: 104) }
         }
+        .padding(.horizontal, FT.gutter).frame(maxWidth: PE.width + FT.gutter * 2)
+        .frame(maxWidth: .infinity, minHeight: guide.page - 4, alignment: .top).background { ground }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("불러오는 중")
     }
@@ -114,7 +107,7 @@ struct ProEditScreen: View {
         .padding(.trailing, 16).padding(.bottom, 12)
         .opacity(guide.away ? 1 : 0).scaleEffect(guide.away ? 1 : 0.9).offset(y: guide.away ? 0 : 12)
         .allowsHitTesting(guide.away).accessibilityHidden(!guide.away)
-        .animation(.peHead, value: guide.away)
+        .animation(.ftUnder, value: guide.away)
     }
 
     // MARK: 묶음으로 가기

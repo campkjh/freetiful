@@ -1,42 +1,33 @@
 import SwiftUI
 
-/// TM 고객(웹 /admin/tm/customers) — 가입 없이 신청서를 낸 고객(연락처 기준) | 등록 사회자
+/// TM 고객(웹 /admin/tm/customers) — 가입 없이 신청서를 낸 고객(연락처 기준)
 struct TmCustomersPage: View {
     @State private var feed = TmFeed("customers")
     @State private var people = AdList<TmRow>()
-    @State private var mcs = AdList<TmRow>()
-    @State private var t: String
     @State private var q: String
     @State private var range: AdRange
-    @State private var alone = false
     @Environment(\.ftNav) private var nav
     private let opening: String
 
     init(_ open: AdOpen) {
-        _t = State(initialValue: open["t"] == "mc" ? "mc" : ""); _q = State(initialValue: open["q"])
+        _q = State(initialValue: open["q"])
         _range = State(initialValue: AdRange(from: open["from"], to: open["to"]))
         opening = open["open"]
     }
     var body: some View {
-        TmPage("고객", feed) { if t == "mc" { hosts } else { customers } }
-            .tmTabs("/admin/tm/customers", t, $alone) { t = $0; q = "" }
+        TmPage("TM 고객", feed) { customers }
     }
-    private var tabs: [FTBarItem] { TmTab.items(alone, "/admin/tm/customers", t) { t = $0; q = "" } }
-    private var segment: some View { TmSegment(Binding(get: { t }, set: { t = $0; q = "" }), [("", "고객"), ("mc", "사회자")]) }
 
     private var customers: some View {
-        AdListPage("고객", list: people, key: ["c", range.from, range.to, q].joined(separator: "|"),
+        AdListPage("TM 고객", list: people, key: ["c", range.from, range.to, q].joined(separator: "|"),
                    fetch: AdList.local(feed, "고객을") { d in
                        d.customers.arr.filter { TmText.hit(q, $0.name.str + $0.phone.str) && TmText.inside($0.firstAt, range) }.map { TmRow($0, id: $0.phone.str) }
                    },
-                   unit: "명", search: ("이름 · 연락처", $q), open: t == "mc" ? "" : opening,
-                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down", action: excel)] + TmAccount.menu(separated: true), items: tabs,
+                   unit: "명", search: ("이름 · 연락처", $q), open: opening,
+                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down", action: excel)] + TmAccount.menu(separated: true),
                    empty: q.isEmpty && range.isAll ? "아직 신청한 고객이 없어요" : "찾는 고객이 없어요",
                    blank: AdLook.desk && !(q.isEmpty && range.isAll) ? FTEmpty("찾는 고객이 없어요", button: "거르기 풀기") { q = ""; range = .all } : nil, cols: AdLook.desk ? TmCols.customers : []) {
-            VStack(spacing: 0) {
-                segment
-                AdFilterBar { AdRangeChip($range, presets: [(AdLook.desk ? "전체 기간" : "첫 신청일 전체", .all)] + AdRange.presets.dropFirst(), name: "첫 신청일") }
-            }
+            AdFilterBar { AdRangeChip($range, presets: [(AdLook.desk ? "전체 기간" : "첫 신청일 전체", .all)] + AdRange.presets.dropFirst(), name: "첫 신청일") }
         } row: { c in
             AdRow(c.j.name.str, tags: [AdTag(tm: c.j["last"].status)],
                   lines: [c.id, [c.j["last"].ev.text, c.j["last"].region.text].compactMap { $0 }.joined(separator: " · "), "첫 신청 \(TmText.day(c.j.firstAt)) · 마지막 답장 \(c.j["last"].lastBy.text ?? "—")"],
@@ -50,24 +41,6 @@ struct TmCustomersPage: View {
             .init("이름") { $0.j.name.str }, .init("연락처") { $0.id }, .init("신청") { "\($0.j.count.int)" }, .init("계약") { "\($0.j.paid.int)" },
             .init("최근 예식일") { $0.j["last"].ev.str }, .init("최근 지역") { $0.j["last"].region.str }, .init("마지막 답장") { $0.j["last"].lastBy.str }, .init("첫 신청일") { TmText.day($0.j.firstAt) },
         ])
-    }
-
-    private var hosts: some View {
-        AdListPage("고객", list: mcs, key: "mc|" + q,
-                   fetch: AdList.local(feed, "사회자를") { d in d.mcs.arr.filter { TmText.hit(q, $0.name.str + $0.area.str) }.map { TmRow($0) } },
-                   unit: "명", search: ("사회자 이름 · 활동 지역", $q), menu: TmAccount.menu(), items: tabs, empty: "찾는 사회자가 없어요",
-                   blank: AdLook.desk ? FTEmpty("찾는 사회자가 없어요", button: "찾는 말 지우기") { q = "" } : nil, cols: AdLook.desk ? TmCols.hosts : []) { segment } row: { m in TmMcRow(m: m.j) } detail: { id in TmMcDetail(id: id) }
-        .desk(tap: { m in nav.push("/admin/tm/mcs?t=people&open=\(FTRoutes.escape(m.id))") })
-        .tmFresh(feed, mcs)
-    }
-}
-
-/// 사회자 한 줄 — 사진 · 이름 · 지역 · 평점
-struct TmMcRow: View {
-    let m: J
-    var body: some View {
-        AdRow(m.name.str, photo: .some(m.photo.text), lines: ["\(m.area.str) · 경력 \(m.years.int)년", m.tags.strings.joined(separator: " · ")],
-              right: "★ \(m.rate.str)", rightSub: "후기 \(m.reviews.int.comma)건")
     }
 }
 

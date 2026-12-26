@@ -294,6 +294,7 @@ struct RegisterChoice: View {
 /// 아래 고정 버튼 줄 — 공용 .ftBottomBar 와 같은 모양. 글을 쓰는 동안은 줄을 걷어 쓰는 칸에 자리를 내준다
 private struct RegisterBar<Bar: View>: ViewModifier {
     let shown: Bool
+    let ground: Color
     @ViewBuilder let bar: () -> Bar
     @State private var typing = false
     func body(content: Content) -> some View {
@@ -307,8 +308,8 @@ private struct RegisterBar<Bar: View>: ViewModifier {
                     .padding(.bottom, 10)
                     .background(alignment: .top) {
                         VStack(spacing: 0) {
-                            LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14)
-                            Color.white
+                            LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                            ground
                         }
                         .ignoresSafeArea(edges: [.bottom, .horizontal])
                     }
@@ -328,7 +329,7 @@ private struct RegisterBar<Bar: View>: ViewModifier {
 }
 
 extension View {
-    func registerBar<Bar: View>(shown: Bool = true, @ViewBuilder _ bar: @escaping () -> Bar) -> some View { modifier(RegisterBar(shown: shown, bar: bar)) }
+    func registerBar<Bar: View>(shown: Bool = true, ground: Color = .white, @ViewBuilder _ bar: @escaping () -> Bar) -> some View { modifier(RegisterBar(shown: shown, ground: ground, bar: bar)) }
     /// 가로로 넘기는 줄이 끝에서 옅어진다 — 듀오에서 칩이 기둥(시계 · 단추) 밑으로 흐르지 않게
     func registerFade() -> some View { mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 24) } } }
     /// 빈 곳을 누르면 자판을 내린다(숫자 자판에는 '완료' 가 없다)

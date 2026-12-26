@@ -26,7 +26,7 @@ function LoginCard() {
     try { await login(email, password, !switching); } catch (x) { setBad(failText(x, '로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요')); setBusy(false); }
   };
   return (
-    <Card title={switching ? '다른 TM 계정으로' : 'TM 상담 연결하기'} desc={switching ? '이 브라우저에서만 그 계정으로 봐요.' : why || 'TM 관리자 계정으로 한 번만 연결하면, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요.'}>
+    <Card title={switching ? '다른 TM 계정으로' : 'TM 상담 연결하기'} desc={switching ? '이 브라우저에서만 그 계정으로 봐요.' : why || 'TM 관리자 계정으로 딱 한 번만 연결해 주세요. 계정은 잠가서 보관하고 끊겨도 스스로 다시 연결해서, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요.'}>
       <form onSubmit={(e) => void submit(e)}>
         <Field label="이메일"><Input type="email" autoComplete="username" value={email} placeholder="name@gmail.com" onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
         <Field label="비밀번호"><Input type="password" autoComplete="current-password" value={password} placeholder="비밀번호" onChange={(e) => setPassword(e.target.value)} /></Field>

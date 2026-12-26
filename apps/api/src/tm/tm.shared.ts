@@ -1,7 +1,8 @@
-/* 우리 어드민이면 TM 로그인 없이(261226 사장) — TM 관리자가 한 번 연결해 두면 그 토큰을 서버가 갖고 있다가 대신 쓴다.
+/* 우리 어드민이면 TM 로그인 없이(261226 사장) — TM 관리자가 딱 한 번 연결해 두면 서버가 대신 쓴다.
  *  · 앱 · 웹은 머리글 x-tm-token 에 SHARED 를 보낸다. 우리 관리자인지는 AdminGuard 가 이미 봤다.
- *  · 비밀번호는 갖고 있지 않는다. 토큰은 JWT_SECRET 으로 잠가서 한 줄만 둔다(DB 만 새어 나가서는 못 연다).
- *  · 토큰이 끊기면 줄을 지우고 연결 카드로. Railway 에 TM_LOGIN_EMAIL · TM_LOGIN_PASSWORD 를 넣어 두면 스스로 다시 연결한다. */
+ *  · 토큰(main)과 그 계정(account)을 JWT_SECRET 으로 잠가서 두 줄로 둔다(DB 만 새어 나가서는 못 연다). 계정은 밖으로 내보내지 않는다.
+ *  · 토큰이 끊기면 그 계정으로 스스로 다시 연결한다. 비밀번호가 바뀌어 안 되면 계정 줄을 지우고 연결 카드로.
+ *  · Railway 에 TM_LOGIN_EMAIL · TM_LOGIN_PASSWORD 를 넣어 두면 그것을 먼저 쓴다(카드도 필요 없다). */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,11 +12,13 @@ import { TmService } from './tm.service';
 
 export const SHARED = 'freetiful-shared';
 const ROW = 'main';
+const ACCOUNT = 'account';
 /** 서버가 여럿이어도 이만큼 안에는 새 연결을 따라간다 */
 const KEEP_MS = 30_000;
 /** 스스로 다시 연결하다 안 되면 이만큼 쉰다 — 틀린 비밀번호로 계속 두드리지 않게 */
 const REST_MS = 10 * 60_000;
 type Body = Record<string, unknown>;
+type Account = { email: string; password: string; sealed?: string };
 
 const key = () => {
   const secret = process.env.JWT_SECRET;
@@ -39,7 +42,7 @@ export function unseal(sealed: string): string | null {
   } catch { return null; }
 }
 
-const none = () => new TmError('tm_auth', 'TM 관리자 계정으로 한 번만 연결하면, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요');
+const none = () => new TmError('tm_auth', 'TM 관리자 계정으로 딱 한 번만 연결해 주세요. 계정은 잠가서 보관하고 끊겨도 스스로 다시 연결해서, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요');
 const lost = (e: unknown) => e instanceof TmError && e.code === 'tm_auth';
 const noTable = (e: unknown) => (e as { code?: string })?.code === 'P2021';
 
@@ -56,7 +59,11 @@ export class TmShared {
   async login(body: Body): Promise<TmLoginResult> {
     const r = await this.tm.login(body);
     if (body?.share !== true || !r.me.admin || r.me.must) return { ...r, shared: false };
-    try { await this.save(r.token); return { ...r, shared: true }; } catch (e) {
+    try {
+      await this.save(r.token);
+      await this.put(ACCOUNT, seal(JSON.stringify([body.email, body.password])));
+      return { ...r, shared: true };
+    } catch (e) {
       this.log.error(`연결을 저장하지 못했어요: ${(e as Error)?.name || '오류'}`); // 이 기기만이라도 쓰게 한다
       return { ...r, shared: false };
     }
@@ -92,18 +99,32 @@ export class TmShared {
     return token;
   }
 
-  /** 넣어 둔 계정이 있으면 스스로 다시 — 여럿이 한꺼번에 불러도 한 번만 */
-  private relink(): Promise<string | null> {
+  /** 다시 연결할 계정 — Railway 에 넣어 둔 것 먼저, 없으면 연결할 때 잠가 둔 것 */
+  private async account(): Promise<Account | null> {
     const email = process.env.TM_LOGIN_EMAIL, password = process.env.TM_LOGIN_PASSWORD;
-    if (!email || !password || this.restUntil > Date.now()) return Promise.resolve(null);
+    if (email && password) return { email, password };
+    const row = await this.prisma.tmLink.findUnique({ where: { id: ACCOUNT }, select: { sealed: true } }).catch(() => null);
+    const open = row && unseal(row.sealed);
+    if (!row || !open) return null;
+    const [e, p] = JSON.parse(open) as string[];
+    return { email: e, password: p, sealed: row.sealed };
+  }
+
+  /** 스스로 다시 — 여럿이 한꺼번에 불러도 한 번만 */
+  private relink(): Promise<string | null> {
+    if (this.restUntil > Date.now()) return Promise.resolve(null);
     this.linking ??= (async () => {
+      const who = await this.account();
+      if (!who) return null;
       try {
-        const r = await this.tm.login({ email, password });
+        const r = await this.tm.login({ email: who.email, password: who.password });
         if (!r.me.admin || r.me.must) { this.restUntil = Date.now() + REST_MS; this.log.warn('넣어 둔 TM 계정은 관리자 자리가 아니에요'); return null; }
         await this.save(r.token).catch(() => undefined);
         return r.token;
       } catch (e) {
-        this.restUntil = Date.now() + REST_MS;
+        // 비밀번호가 바뀌었다 — 틀린 것을 갖고 있지 않는다
+        if (who.sealed && e instanceof TmError && e.code === 'login') await this.prisma.tmLink.deleteMany({ where: { id: ACCOUNT, sealed: who.sealed } }).catch(() => undefined);
+        else this.restUntil = Date.now() + REST_MS;
         this.log.warn(`TM 다시 연결 실패: ${e instanceof TmError ? e.code : (e as Error)?.name || '오류'}`);
         return null;
       }
@@ -112,8 +133,12 @@ export class TmShared {
   }
 
   private async save(token: string) {
-    const sealed = seal(token);
-    const put = () => this.prisma.tmLink.upsert({ where: { id: ROW }, create: { id: ROW, sealed }, update: { sealed } });
+    await this.put(ROW, seal(token));
+    this.held = { token, until: Date.now() + KEEP_MS };
+    this.restUntil = 0;
+  }
+  private async put(id: string, sealed: string) {
+    const put = () => this.prisma.tmLink.upsert({ where: { id }, create: { id, sealed }, update: { sealed } });
     try { await put(); } catch (e) {
       if (!noTable(e)) throw e;
       // 배포 때 표를 만들지 않으므로(Dockerfile) 처음 저장할 때 만든다. 공개 API(PostgREST)로는 못 보게 잠근다
@@ -121,8 +146,6 @@ export class TmShared {
       await this.prisma.$executeRawUnsafe('ALTER TABLE "tm_link" ENABLE ROW LEVEL SECURITY');
       await put();
     }
-    this.held = { token, until: Date.now() + KEEP_MS };
-    this.restUntil = 0;
   }
 
   /** 끊긴 토큰만 지운다 — 그사이 누가 새로 연결했으면 그대로 둔다 */

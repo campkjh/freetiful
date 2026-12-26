@@ -1,54 +1,52 @@
 import SwiftUI
 import Charts
 
-/// TM 홈 — 운영 현황 | 페이지별 유입(웹 /admin/tm). 숫자는 TM 서비스 자료를 서버가 계산해 준다
+/// TM 현황(웹 /admin/tm) · TM 유입(?t=traffic). 숫자는 TM 서비스 자료를 서버가 계산해 준다
 struct TmHomePage: View {
     @State private var feed = TmFeed("home")
-    @State private var t: String
     @State private var kind: String
-    @State private var alone = false
     @Environment(\.adTop) private var top
     @Environment(\.adWide) private var wide
     @Environment(\.ftNav) private var nav
 
-    init(_ open: AdOpen) {
-        _t = State(initialValue: open["t"] == "traffic" ? "traffic" : "")
+    private let traffic: Bool
+
+    init(_ open: AdOpen, traffic: Bool = false) {
+        self.traffic = traffic
         _kind = State(initialValue: open.or("kind", "all"))
     }
 
     var body: some View {
-        TmPage("TM 홈", feed) { if AdLook.desk { desk } else { phone } }
-            .tmTabs("/admin/tm", t, $alone) { t = $0 }
+        TmPage(title, feed) { if AdLook.desk { desk } else { phone } }
     }
+    private var title: String { traffic ? "TM 유입" : "TM 현황" }
     private var phone: some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 12) {
                     TmFail(feed: feed, what: "TM 현황을").id("위")
-                    if t == "traffic" { TmTraffic(d: feed.data?.traffic, kind: $kind) } else { now }
+                    if traffic { TmTraffic(d: feed.data?.traffic, kind: $kind) } else { now }
                 }
                 .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 32)
             }
             .ftRefresh { await feed.pull() }
-            .adTopBar { TmSegment($t, [("", "운영 현황"), ("traffic", "페이지별 유입")]) }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
         }
-        .adBar("TM 홈", items: [.more(TmAccount.menu())])
+        .adBar(title, items: [.more(TmAccount.menu())])
     }
 
     // MARK: 맥 — 웹과 같은 배치
 
     @ViewBuilder private var desk: some View {
-        let tabs = TmTab.items(alone, "/admin/tm", t) { t = $0 }
-        if t == "traffic" {
-            AdDeskSplit(title: "TM 홈", items: tabs, key: kind, refresh: { await feed.pull() }) {
+        if traffic {
+            AdDeskSplit(title: title, key: kind, refresh: { await feed.pull() }) {
                 TmKindFilter(kind: $kind, pages: feed.data?.traffic.pages.arr)
             } content: {
                 TmFail(feed: feed, what: "TM 현황을")
                 if feed.data != nil || feed.error == nil { TmTraffic(d: feed.data?.traffic, kind: $kind) }
             }
         } else {
-            AdDeskSplit(title: "TM 홈", items: tabs, refresh: { await feed.pull() }) { EmptyView() } content: {
+            AdDeskSplit(title: title, refresh: { await feed.pull() }) { EmptyView() } content: {
                 TmFail(feed: feed, what: "TM 현황을")
                 TmNow()
                 if feed.data != nil || feed.error == nil { board(feed.data) }

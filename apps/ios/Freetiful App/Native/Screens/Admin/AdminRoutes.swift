@@ -12,11 +12,11 @@ enum AdminRoutes {
         }
         pages()
         // 메뉴의 주소마다 한 번 — 채워지지 않은 화면은 저절로 웹으로 열린다
-        for group in AdMenu.groups {
-            for item in group.items where !item.path.contains("?") && AdPages.has(item.path) {
-                FTRoutes.register(item.path, login: true, full: true) { c in
-                    let p = c["p"]
-                    let path = p.isEmpty ? item.path : group.items.first { $0.path == item.path + "?p=" + p }?.path ?? item.path
+        for item in AdMenu.items where !item.path.contains("?") && AdPages.has(item.path) {
+            FTRoutes.register(item.path, login: true, full: true) { c in
+                // 한 화면을 ?p= · ?t= 로 나눈 칸이면 그 칸으로(다른 메뉴에 있을 수도 있다)
+                let path = ["p", "t"].lazy.map { "\(item.path)?\($0)=\(c[$0])" }.first { p in AdMenu.items.contains { $0.path == p } } ?? item.path
+                if let group = AdMenu.group(of: path) {
                     AdPageScreen(group: group, path: path, open: AdOpen(query: c.query))
                         .onAppear { FTStore.set("ad-recent", Array(([path] + FTStore.list("ad-recent").filter { $0 != path }).prefix(6))) }
                 }

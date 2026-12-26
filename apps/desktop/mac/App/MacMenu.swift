@@ -2,44 +2,16 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// 어드민 메뉴 — 웹 _components/ad3/nav.ts 의 NAV · TAB_GROUPS 와 같은 묶음(메뉴 하나 = 넓은 화면 한 장, 그 안의 화면은 머리의 탭)
-struct MacMenu: Identifiable {
-    let title: String
-    let desc: String?
-    let tabs: [AdItem]
-    /// 메뉴 숫자(승인 5 · 보류 2)
-    var badge: AdGroup?
-    var id: String { tabs[0].path }
-    func has(_ path: String) -> Bool { tabs.contains { $0.path == path } }
-
-    static let home = MacMenu(title: "홈", desc: "", tabs: [AdItem("/admin", "홈")])
-    static let sections: [(title: String, menus: [MacMenu])] = [
-        ("", [home]),
-        ("회원", [MacMenu(title: "회원 관리", desc: "가입한 고객과 사회자를 한곳에서 관리해요.", tabs: AdMenu.members.items, badge: AdMenu.members)]),
-        ("거래", AdMenu.deals.items.map(one)),
-        ("TM 상담", AdMenu.tm.items.map(tm)),
-        ("운영", [
-            MacMenu(title: "알림톡 발송", desc: AdMenu.alimtalk.items[0].desc, tabs: AdMenu.alimtalk.items),
-            MacMenu(title: "신규 가입 미션", desc: AdMenu.mission.items[0].desc, tabs: AdMenu.mission.items),
-        ]),
-        ("분석 · 콘텐츠", [
-            MacMenu(title: "페이지별 유입 분석", desc: AdMenu.landing.items[0].desc, tabs: AdMenu.landing.items),
-            MacMenu(title: "리뷰 관리", desc: AdMenu.reviews.items[0].desc, tabs: AdMenu.reviews.items),
-            MacMenu(title: "커뮤니티 관리", desc: AdMenu.community.items[0].desc, tabs: AdMenu.community.items),
-            MacMenu(title: "운영 콘텐츠", desc: AdMenu.operator.items[0].desc, tabs: AdMenu.operator.items),
-            MacMenu(title: "웨딩런 기록", desc: AdMenu.run.items[0].desc, tabs: AdMenu.run.items, badge: AdMenu.run),
-        ]),
-    ]
-    private static func one(_ i: AdItem) -> MacMenu { MacMenu(title: i.title, desc: i.desc, tabs: [i]) }
-    /// TM 메뉴 — 한 화면 안의 두 칸(운영 현황 | 페이지별 유입 …)도 머리의 탭으로(TmTab)
-    private static func tm(_ i: AdItem) -> MacMenu {
-        guard let all = TmTab.all[i.path] else { return one(i) }
-        return MacMenu(title: i.title, desc: i.desc, tabs: all.map { t, title in AdItem(t.isEmpty ? i.path : "\(i.path)?t=\(t)", title) })
-    }
-    static func at(_ path: String) -> (section: String, menu: MacMenu)? {
-        for s in sections { if let m = s.menus.first(where: { $0.has(path) }) { return (s.title, m) } }
+/// 왼쪽 메뉴 — 공용 AdMenu 에 홈을 얹은 것(메뉴 하나 = 넓은 화면 한 장, 그 안의 화면은 머리의 탭)
+enum MacMenu {
+    static let sections: [(title: String, groups: [AdGroup])] = [("", [AdMenu.home])] + AdMenu.sections
+    static func at(_ path: String) -> (section: String, menu: AdGroup)? {
+        for s in sections { if let m = s.groups.first(where: { $0.has(path) }) { return (s.title, m) } }
         return nil
     }
+}
+private extension AdGroup {
+    func has(_ path: String) -> Bool { items.contains { $0.path == path } }
 }
 
 /// 어드민 틀이 그릴 지금 상태 — FTRootController 가 화면이 바뀔 때마다 적는다
@@ -59,10 +31,10 @@ final class MacAdmin {
         if self.items != items { self.items = items }
         if let m = MacMenu.at(path)?.menu { last[m.id] = path }
     }
-    func target(_ m: MacMenu) -> String { last[m.id] ?? m.id }
+    func target(_ m: AdGroup) -> String { last[m.id] ?? m.items[0].path }
 }
 
-/// 어드민 틀 — 왼쪽 글자 메뉴 242 | 떠 있는 흰 판(머리 54). 화면은 판 안에 따로 얹힌다(MacWell)
+/// 어드민 틀 — 왼쪽 메뉴 242 | 떠 있는 흰 판(머리 54). 화면은 판 안에 따로 얹힌다(MacWell)
 struct MacAdminFrame: View {
     static let side: CGFloat = 242, gap: CGFloat = 13, head: CGFloat = 54, corner: CGFloat = 20
     let pick: (String) -> Void
@@ -90,9 +62,10 @@ private struct MacAdminSide: View {
     let tall: CGFloat
     let pick: (String) -> Void
     @Namespace private var pill
-    private var row: CGFloat { tall <= 720 ? 28 : tall <= 831 ? 30 : 32 }
-    private var gap: CGFloat { tall <= 720 ? 9 : tall <= 831 ? 14 : 20 }
-    private var inner: CGFloat { tall <= 720 ? 0 : tall <= 831 ? 2 : 4 }
+    private var row: CGFloat { tall <= 720 ? 31 : tall <= 831 ? 34 : 38 }
+    private var foot: CGFloat { tall <= 720 ? 28 : tall <= 831 ? 30 : 32 }
+    private var gap: CGFloat { tall <= 720 ? 9 : tall <= 831 ? 13 : 18 }
+    private var inner: CGFloat { tall <= 720 ? 0 : 2 }
     private var top: CGFloat { tall <= 720 ? 54 : tall <= 831 ? 60 : 68 }
 
     var body: some View {
@@ -119,8 +92,8 @@ private struct MacAdminSide: View {
                     ForEach(MacMenu.sections, id: \.title) { s in
                         VStack(alignment: .leading, spacing: inner) {
                             if !s.title.isEmpty { Text(s.title).ft(12, .medium, DA.mute).padding(.horizontal, 8).frame(height: 16).padding(.bottom, tall <= 720 ? 0 : tall <= 831 ? 2 : 4) }
-                            ForEach(s.menus) { m in
-                                MacMenuRow(menu: m, on: m.has(now), height: row, pill: pill) { pick(m.has(now) ? now : MacAdmin.shared.target(m)) }
+                            ForEach(s.groups) { m in
+                                MacMenuRow(menu: m, on: m.has(now), height: row, icon: tall <= 720 ? 24 : tall <= 831 ? 26 : 28, pill: pill) { pick(m.has(now) ? now : MacAdmin.shared.target(m)) }
                             }
                         }
                     }
@@ -131,36 +104,38 @@ private struct MacAdminSide: View {
             .mask { VStack(spacing: 0) { Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 16) } }
             VStack(spacing: tall <= 831 ? 2 : 4) {
                 foot("home", "서비스 홈") { if let u = URL(string: "https://freetiful.com/main") { UIApplication.shared.open(u) } }
-                MacMeRow(height: row)
+                MacMeRow(height: foot)
             }
             .padding(.leading, 16).padding(.trailing, 17).padding(.bottom, tall <= 831 ? 10 : 16)
         }
     }
-    private func foot(_ icon: String, _ title: String, _ tap: @escaping () -> Void) -> some View { MacFootRow(icon: icon, title: title, height: row, tap: tap) }
+    private func foot(_ icon: String, _ title: String, _ tap: @escaping () -> Void) -> some View { MacFootRow(icon: icon, title: title, height: foot, tap: tap) }
 }
 
 private struct MacMenuRow: View {
-    let menu: MacMenu
+    let menu: AdGroup
     let on: Bool
     let height: CGFloat
+    let icon: CGFloat
     let pill: Namespace.ID
     let tap: () -> Void
     @State private var over = false
     var body: some View {
         Button(action: tap) {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
+                AdMenuIcon(menu, icon)
                 Text(menu.title).ft(14, .medium, on ? DA.ink : DA.text).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                if let g = menu.badge, let t = AdBadge.shared.text(g) { Text(t).ft(12, .semibold, t.hasPrefix("+") ? DA.mute : AdTone.orange.fg).monospacedDigit().fixedSize() }
+                if let t = AdBadge.shared.text(menu) { Text(t).ft(12, .semibold, t.hasPrefix("+") ? DA.mute : AdTone.orange.fg).monospacedDigit().fixedSize() }
             }
-            .padding(.horizontal, 8).frame(height: height)
+            .padding(.leading, 6).padding(.trailing, 8).frame(height: height)
             .background {
-                if on { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(DA.on).matchedGeometryEffect(id: "pill", in: pill) }
-                else if over { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(DA.ink.opacity(0.035)) }
+                if on { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(DA.on).matchedGeometryEffect(id: "pill", in: pill) }
+                else if over { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(DA.ink.opacity(0.035)) }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { over = $0 }
-        .contextMenu { Button("새 창으로 열기", image: .init(name: "mo-window-right", bundle: .main)) { MacWindows.open(path: menu.id, title: menu.title) } }
+        .contextMenu { Button("새 창으로 열기", image: .init(name: "mo-window-right", bundle: .main)) { MacWindows.open(path: menu.items[0].path, title: menu.title) } }
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -174,7 +149,7 @@ private struct MacFootRow: View {
         Button(action: tap) { face }.buttonStyle(.plain).onHover { over = $0 }
     }
     var face: some View {
-        HStack(spacing: 8) { Mo(icon, 16, DA.text); Text(title).ft(14, .medium, DA.text).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
+        HStack(spacing: 14) { Mo(icon, 16, DA.text).padding(.leading, 4); Text(title).ft(14, .medium, DA.text).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
             .padding(.horizontal, 8).frame(height: height).background(DA.ink.opacity(over ? 0.035 : 0), in: RoundedRectangle(cornerRadius: 9, style: .continuous)).contentShape(Rectangle())
     }
 }
@@ -191,23 +166,22 @@ private struct MacMeRow: View {
 }
 private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
 
-/// 판 머리 54 — 묶음 › 메뉴 ⓘ, 탭이 있는 메뉴면 메뉴 › [탭들], 오른쪽에 화면 단추
+/// 판 머리 54 — 제목 20 ⓘ, 칸이 있는 메뉴면 그 옆에 밑줄 메뉴(원라인 사규관리 머리 · 웹 PanelHead 와 같다), 오른쪽에 화면 단추
 private struct MacAdminHead: View {
     let pick: (String) -> Void
     let pop: () -> Void
-    @Namespace private var pill
     var body: some View {
         let m = MacAdmin.shared, at = MacMenu.at(m.path)
-        HStack(spacing: 12) {
+        HStack(spacing: 22) {
             if let at {
                 if let deep = m.deep {
                     // 웹과 같이 — 탭이 있는 메뉴 밑이면 메뉴 › 탭 › 이름
-                    if at.menu.tabs.count > 1, let tab = at.menu.tabs.first(where: { $0.path == m.path }) { crumb([(at.menu.title, nil), (tab.title, pop), (deep, nil)], help: nil) }
+                    if at.menu.items.count > 1, let tab = at.menu.items.first(where: { $0.path == m.path }) { crumb([(at.menu.title, nil), (tab.title, pop), (deep, nil)], help: nil) }
                     else { crumb([(at.section, nil), (deep, nil)], help: nil) }
-                } else if at.menu.tabs.count > 1 {
-                    HStack(spacing: 5) { Text(at.menu.title).ft(14, .regular, DA.sub); Mo("arrow-right", 16, Color(ft: 0xA5A5AF)) }.fixedSize()
+                } else if at.menu.items.count > 1 {
+                    HStack(spacing: 5) { Text(at.menu.title).ft(20, .bold, DA.ink); if let help = desc(at.menu, m.path) { AdHelp(help).padding(.leading, 2) } }.fixedSize()
                     tabs(at.menu, m.path)
-                } else { crumb(at.section.isEmpty ? [(at.menu.title, nil)] : [(at.section, nil), (at.menu.title, nil)], help: at.menu.desc) }
+                } else { crumb([(at.menu.title, nil)], help: desc(at.menu, m.path)) }
             }
             Spacer(minLength: 0)
             HStack(spacing: 8) { ForEach(FTSlot.all(m.items)) { DABarButton(item: $0.item) } }
@@ -215,29 +189,20 @@ private struct MacAdminHead: View {
         .padding(.leading, 22).padding(.trailing, 16).frame(height: MacAdminFrame.head)
         .overlay(alignment: .bottom) { Rectangle().fill(DA.line).frame(height: 1) }
     }
+    private func desc(_ menu: AdGroup, _ path: String) -> String? { menu.items.first { $0.path == path }?.desc }
     private func crumb(_ list: [(String, (() -> Void)?)], help: String?) -> some View {
         HStack(spacing: 5) {
             ForEach(list.indices, id: \.self) { i in
                 if i > 0 { Mo("arrow-right", 16, Color(ft: 0xA5A5AF)) }
                 let last = i == list.count - 1
                 if let tap = list[i].1 { Button(action: tap) { Text(list[i].0).ft(14, .regular, DA.sub) }.buttonStyle(.plain) }
-                else { Text(list[i].0).ft(14, last ? .medium : .regular, last ? DA.ink : DA.sub).lineLimit(1) }
+                else { Text(list[i].0).ft(last ? 20 : 14, last ? .bold : .regular, last ? DA.ink : DA.sub).lineLimit(1) }
             }
             if let help, !help.isEmpty { AdHelp(help).padding(.leading, 2) }
         }
     }
-    private func tabs(_ menu: MacMenu, _ now: String) -> some View {
-        HStack(spacing: 2) {
-            ForEach(menu.tabs) { t in
-                let on = TmTab.all[now] == nil ? t.path == now : TmTab.on(t.path, now)
-                Button { if !TmTab.tap(t.path, now) { pick(t.path) } } label: {
-                    Text(t.title).ft(14, .medium, on ? DA.ink : DA.mute).lineLimit(1).fixedSize().padding(.horizontal, 9).frame(height: 30)
-                        .background { if on { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(DA.on).matchedGeometryEffect(id: "tab", in: pill) } }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
+    private func tabs(_ menu: AdGroup, _ now: String) -> some View {
+        FTUnderTabs(items: menu.items.map { ($0.path, $0.title) }, now: now, size: 16, height: MacAdminFrame.head, inset: 0, pick: pick)
     }
 }
 
