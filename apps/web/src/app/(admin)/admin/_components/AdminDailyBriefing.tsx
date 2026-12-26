@@ -26,7 +26,7 @@ const clock = (value: string) => new Date(value).toLocaleTimeString('ko-KR', { h
 const dayText = (ymd: string) => `${Number(ymd.slice(5, 7))}월 ${Number(ymd.slice(8, 10))}일`;
 
 export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
-  const scope = useAuthStore((state) => state.user?.id || 'admin-key');
+  const scope = useAuthStore((state) => state.user?.id || 'anonymous');
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<Briefing | null>(null);
   const [loading, setLoading] = useState(false);

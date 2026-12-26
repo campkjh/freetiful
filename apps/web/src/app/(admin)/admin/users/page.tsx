@@ -12,7 +12,7 @@ import { Ctl, CtlExcel, CtlRange, CtlSearch, rangeText } from '../_components/ad
 import { exportRowsToXls, fetchAllAdminRows, formatExportDate } from '../_components/ad3/excel';
 import { useAdList, useAdOne, useOpenRow, useUrlState } from '../_components/ad3/hooks';
 import { IcMore } from '../_components/ad3/icons';
-import { deviceOf, proStatus, providerName, roleName, ROLES } from '../_components/ad3/people';
+import { deviceOf, proStatus, providerName, roleName, rolesFor } from '../_components/ad3/people';
 import type { RelData } from '../_components/ad3/relations';
 import { Detail, Split } from '../_components/ad3/split';
 import { openPalette } from '../_components/ad3/palette';
@@ -108,13 +108,13 @@ export default function AdminUsersPage() {
       } catch (e) { toast.error(failText(e, '권한을 바꾸지 못했어요')); }
       return;
     }
-    const heavy = role === 'pro' || role === 'admin' || u.role === 'admin' || u.role === 'pro';
+    const heavy = role === 'pro' || u.role === 'admin' || u.role === 'pro';
     if (heavy) {
       const ok = await adminConfirm({
         title: `${name}님을 ${ro(roleName(role))} 바꿀까요?`,
         description: role === 'pro'
           ? '사회자 프로필이 없으면 승인된 프로필이 저절로 만들어져요.'
-          : role === 'admin' ? '모든 관리자 화면을 쓸 수 있게 돼요.' : `지금은 ${roleName(u.role)}예요.`,
+          : `지금은 ${roleName(u.role)}예요.`,
         confirmText: '바꾸기',
       });
       if (!ok) return;
@@ -128,7 +128,7 @@ export default function AdminUsersPage() {
   };
   const roleSelect = (u: UserItem) => (
     <span className="ad3-mini" data-stop="">
-      <Select value={u.role === 'user' ? 'general' : u.role} options={ROLES} ariaLabel={`${nameOf(u)} 권한`} onChange={(v) => void changeRole(u, v)} />
+      <Select value={u.role === 'user' ? 'general' : u.role} options={rolesFor(u.role)} ariaLabel={`${nameOf(u)} 권한`} onChange={(v) => void changeRole(u, v)} />
     </span>
   );
 

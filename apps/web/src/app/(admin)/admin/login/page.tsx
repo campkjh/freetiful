@@ -1,98 +1,60 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { useForm } from 'react-hook-form';
-import { z } from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
-import toast from 'react-hot-toast';
-import { isAdminUser } from '@/lib/admin-access';
-import { authApi } from '@/lib/api/auth.api';
+import { KakaoMark, NaverMark } from '@/components/icons/SocialMarks';
+import { checkAdminAccess, useAdminAccess } from '@/lib/admin-access';
+import { startOAuth } from '@/lib/auth/oauth';
 import { useAuthStore } from '@/lib/store/auth.store';
-import { AdminCollapse } from '../_components/AdminCollapse';
-import { failText } from '../_components/ad3/bits';
-import { IcChevDown } from '../_components/ad3/icons';
 
-/* 관리자 로그인 — 껍데기 밖. 견본의 '한가운데 떠 있는 카드' 그대로, 줄이 차례로 떠오른다. */
-
-const schema = z.object({
-  email: z.string().email('이메일 주소를 다시 확인해 주세요'),
-  password: z.string().min(1, '비밀번호를 써 주세요'),
-});
-type FormData = z.infer<typeof schema>;
+/* 관리자 로그인(261226 사장) — 소셜 계정만. 최고 관리자가 사내 계정 관리에서 '어드민'을 켜 준 계정이면 바로 들어간다. */
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [busy, setBusy] = useState<'' | 'email' | 'key'>('');
-  const [adminKey, setAdminKey] = useState('');
-  const [keyOpen, setKeyOpen] = useState(false);
-  const [show, setShow] = useState(false);
-  const setAuth = useAuthStore((s) => s.setAuth);
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) });
+  const hydrated = useAuthStore((s) => s.hasHydrated);
+  const user = useAuthStore((s) => s.user);
+  const access = useAdminAccess(hydrated);
+  const [busy, setBusy] = useState(false);
+  const [still, setStill] = useState('');
 
-  const withEmail = async (data: FormData) => {
-    setBusy('email');
-    try {
-      const res = await authApi.emailLogin(data.email.trim().toLowerCase(), data.password);
-      if (!isAdminUser(res.user)) { toast.error('관리자 권한이 없는 계정이에요'); return; }
-      setAuth(res.user, res.tokens.accessToken, res.tokens.refreshToken);
-      router.replace('/admin');
-    } catch (e) {
-      toast.error(failText(e, '로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요'));
-    } finally {
-      setBusy('');
-    }
-  };
+  useEffect(() => { if (access) router.replace('/admin'); }, [access, router]);
 
-  const withKey = async () => {
-    const key = adminKey.trim();
-    if (!key) { toast.error('관리자 키를 써 주세요'); return; }
-    setBusy('key');
-    try {
-      const res = await fetch('/api/v1/admin/stats', { headers: { 'x-admin-key': key }, cache: 'no-store' });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.message || '관리자 키를 다시 확인해 주세요');
-      }
-      localStorage.setItem('admin-key', key);
-      window.dispatchEvent(new Event('freetiful:admin-key-changed'));
-      router.replace('/admin');
-    } catch (e) {
-      toast.error((e as Error)?.message || '들어가지 못했어요');
-    } finally {
-      setBusy('');
-    }
+  const recheck = async () => {
+    setBusy(true);
+    const ok = await checkAdminAccess();
+    setBusy(false);
+    if (!ok) setStill(ok === null ? '연결이 불안정해요. 잠시 뒤 다시 눌러 주세요.' : '아직 켜지지 않았어요. 카카오 · 네이버로 로그인한 계정인지도 확인해 주세요.');
   };
+  const go = (provider: 'kakao' | 'naver') => { setBusy(true); startOAuth(provider); window.setTimeout(() => setBusy(false), 6000); };
+
+  const waiting = !hydrated || access === null || access;
+  const denied = !waiting && !!user;
 
   return (
     <main className="ad3 ad3-login" data-no-natural-reveal="">
-      <div className="card">
+      <div className="card" aria-busy={waiting}>
         <div className="brand"><Image src="/images/logo-freetiful-wordmark.svg" alt="Freetiful" width={110} height={32} priority /><span>관리자</span></div>
-        <h1>운영 계정으로 들어가요</h1>
-        <form onSubmit={handleSubmit(withEmail)} noValidate>
-          <label>
-            <span>이메일</span>
-            <input {...register('email')} type="email" inputMode="email" autoComplete="email" autoFocus aria-invalid={!!errors.email} className={errors.email ? 'bad' : ''} />
-            {errors.email && <em role="alert">{errors.email.message}</em>}
-          </label>
-          <label>
-            <span>비밀번호</span>
-            <div className="pw">
-              <input {...register('password')} type={show ? 'text' : 'password'} autoComplete="current-password" aria-invalid={!!errors.password} className={errors.password ? 'bad' : ''} />
-              <button type="button" aria-pressed={show} onClick={() => setShow((v) => !v)}>{show ? '숨기기' : '보기'}</button>
+        {waiting ? <div className="wait"><div className="ad3-spin" aria-label="확인하는 중" /></div> : denied ? (
+          <>
+            <h1>아직 허락 전이에요</h1>
+            <p><b>{user?.name || '이 계정'}</b>님은 어드민 허락을 받지 않았어요. 최고 관리자가 사내 계정 관리에서 ‘어드민’을 켜 주면 바로 들어올 수 있어요.</p>
+            {still && <p className="still" role="status">{still}</p>}
+            <div className="btns two">
+              <button type="button" className="sub" disabled={busy} onClick={() => useAuthStore.getState().logout()}>다른 계정으로</button>
+              <button type="button" className="main" disabled={busy} onClick={() => void recheck()}>{busy ? '확인하는 중' : '다시 확인'}</button>
             </div>
-            {errors.password && <em role="alert">{errors.password.message}</em>}
-          </label>
-          <button type="submit" className="go" disabled={!!busy}>{busy === 'email' ? '들어가는 중' : '로그인'}</button>
-        </form>
-        <button type="button" className="alt" aria-expanded={keyOpen} onClick={() => setKeyOpen((v) => !v)}>관리자 키로 들어가기<IcChevDown size={15} /></button>
-        <AdminCollapse open={keyOpen}>
-          <form className="key" onSubmit={(e) => { e.preventDefault(); void withKey(); }}>
-            <input value={adminKey} onChange={(e) => setAdminKey(e.target.value)} type="password" autoComplete="off" aria-label="관리자 키" placeholder="관리자 키" />
-            <button type="submit" disabled={!!busy}>{busy === 'key' ? '확인하는 중' : '들어가기'}</button>
-          </form>
-        </AdminCollapse>
+          </>
+        ) : (
+          <>
+            <h1>쓰던 계정으로 들어가요</h1>
+            <p>어드민 허락을 받은 계정만 들어올 수 있어요.</p>
+            <div className="btns">
+              <button type="button" className="kakao" disabled={busy} onClick={() => go('kakao')}><KakaoMark />카카오로 로그인</button>
+              <button type="button" className="naver" disabled={busy} onClick={() => go('naver')}><NaverMark />네이버로 로그인</button>
+            </div>
+          </>
+        )}
       </div>
     </main>
   );

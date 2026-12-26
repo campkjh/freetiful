@@ -230,9 +230,8 @@ export default function AdminProEditPage({ params }: { params: { id: string } })
       const data = new FormData();
       data.append('file', f, f.name || 'video');
       const token = useAuthStore.getState().accessToken;
-      const key = localStorage.getItem('admin-key') || '';
       const direct = process.env.NEXT_PUBLIC_DIRECT_API_URL || 'https://affectionate-smile-production-6535.up.railway.app';
-      const res = await axios.post<{ url: string }>(`${direct}/api/v1/admin/upload/video`, data, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(key ? { 'x-admin-key': key } : {}) }, timeout: 300000, onUploadProgress: (e) => { if (e.total) setPct(Math.round((e.loaded / e.total) * 100)); } });
+      const res = await axios.post<{ url: string }>(`${direct}/api/v1/admin/upload/video`, data, { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 300000, onUploadProgress: (e) => { if (e.total) setPct(Math.round((e.loaded / e.total) * 100)); } });
       const src = res.data?.url;
       if (!src) throw new Error('영상 주소를 받지 못했어요');
       setForm((x) => (x && !x.videos.includes(src) ? { ...x, videos: [...x.videos, src] } : x));

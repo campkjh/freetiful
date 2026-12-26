@@ -25,10 +25,8 @@ export function buildForwardHeaders(request: NextRequest) {
     'Content-Type': 'application/json',
   };
   const auth = request.headers.get('authorization');
-  const adminKey = request.headers.get('x-admin-key');
   const platform = request.headers.get('x-platform');
   if (auth) headers.Authorization = auth;
-  if (adminKey) headers['x-admin-key'] = adminKey;
   if (platform) headers['x-platform'] = platform;
   return headers;
 }

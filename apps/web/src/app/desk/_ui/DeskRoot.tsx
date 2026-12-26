@@ -138,7 +138,7 @@ export default function DeskRoot({ page, children }: { page: DeskPage; children:
       post({
         type: 'perms', name: me.nickname || me.login_id,
         talk: me.is_root || me.perms.chat, calendar: me.is_root || me.perms.calendar, workspace: me.is_root || !!me.exec_role,
-        admin: isAdminUser(user) || hasAdminKey(),
+        admin: isAdminUser(user),
       })
     } else post({ type: 'unread', count: 0 })
   }, [env, hydrated, user, me, signedIn, page])
@@ -162,7 +162,7 @@ export default function DeskRoot({ page, children }: { page: DeskPage; children:
   return (
     <div className="desk-app" style={{ ['--oneline-native-nav-h' as string]: '0px' }}>
       <Toaster position="top-center" duration={2000} offset={{ top: 18 }} />
-      {!env.program && !env.framed && page !== 'room' && <WebRail me={me} page={page} admin={isAdminUser(user) || hasAdminKey()} />}
+      {!env.program && !env.framed && page !== 'room' && <WebRail me={me} page={page} admin={isAdminUser(user)} />}
       <div className="desk-body">
         <OfficeSessionProvider me={me}>
           <OfficeGate feature={feature}>{(s) => children(s, me)}</OfficeGate>
@@ -170,10 +170,6 @@ export default function DeskRoot({ page, children }: { page: DeskPage; children:
       </div>
     </div>
   )
-}
-
-function hasAdminKey(): boolean {
-  try { return !!window.localStorage.getItem('admin-key') } catch { return false }
 }
 
 function NotMember({ name }: { name: string }) {

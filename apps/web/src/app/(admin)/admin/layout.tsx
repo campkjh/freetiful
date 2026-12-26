@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useAuthStore } from '@/lib/store/auth.store';
 import { forgetSavedAccount } from '@/lib/store/accounts.store';
-import { isAdminUser } from '@/lib/admin-access';
+import { useAdminAccess } from '@/lib/admin-access';
 import { AdminIssuePanel } from './_components/AdminIssuePanel';
 import { AdminDailyBriefing } from './_components/AdminDailyBriefing';
 import { AdminDialogHost } from './_components/adminDialog';
@@ -148,7 +148,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const logout = useAuthStore((s) => s.logout);
   const [checked, setChecked] = useState(false);
   const [hydrated, setHydrated] = useState(false);
-  const [hasAdminKey, setHasAdminKey] = useState(false);
   const [badge, setBadge] = useState<Badge>({ todayUsers: 0, pendingPros: 0, wrHeld: 0 });
   const [drawer, setDrawer] = useState<'closed' | 'closing' | 'open'>('closed');
   const [palette, setPalette] = useState(false);
@@ -171,20 +170,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return () => { unsubscribe?.(); clearTimeout(timeout); };
   }, []);
 
+  // 소셜로 로그인했고 어드민 허락이 켜진 계정만(261226) — 아니면 로그인 화면이 까닭을 알려 준다
+  const access = useAdminAccess(hydrated);
   useEffect(() => {
-    const read = () => { try { setHasAdminKey(!!localStorage.getItem('admin-key')); } catch { setHasAdminKey(false); } };
-    read();
-    window.addEventListener('storage', read);
-    window.addEventListener('freetiful:admin-key-changed', read);
-    return () => { window.removeEventListener('storage', read); window.removeEventListener('freetiful:admin-key-changed', read); };
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    if (isLoginPage || hasAdminKey) { setChecked(true); return; }
-    if (!authUser || !isAdminUser(authUser)) { setChecked(false); router.replace('/admin/login'); return; }
-    setChecked(true);
-  }, [hydrated, authUser, router, isLoginPage, hasAdminKey]);
+    if (isLoginPage) { setChecked(true); return; }
+    if (access === null) return;
+    setChecked(access);
+    if (!access) router.replace('/admin/login');
+  }, [access, router, isLoginPage]);
 
   const closeDrawer = useCallback(() => {
     setDrawer((d) => (d === 'open' ? 'closing' : d));
@@ -253,7 +246,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const closePalette = useCallback(() => setPalette(false), []);
 
   const handleLogout = async () => {
-    try { localStorage.removeItem('admin-key'); } catch { /* 없어도 그만 */ }
     forgetSavedAccount(useAuthStore.getState().user?.id); // 계정 전환 목록에서도 뺀다
     try { await logout?.(); } catch { /* 서버 응답과 상관없이 나간다 */ }
     router.replace('/admin/login');
@@ -281,7 +273,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const foot = (onNavigate?: () => void) => (
     <div className="ad3-side-foot">
       <Link href="/main" className="ad3-foot-item" onClick={onNavigate}><IcHome size={16} /><span>서비스 홈</span></Link>
-      <PopMenu label="내 계정" align="left" className="ad3-foot-item" title={authUser?.email || (hasAdminKey ? '관리자 키로 들어왔어요' : undefined)} items={[{ key: 'out', label: '로그아웃', onClick: () => void handleLogout() }]}>
+      <PopMenu label="내 계정" align="left" className="ad3-foot-item" title={authUser?.email || undefined} items={[{ key: 'out', label: '로그아웃', onClick: () => void handleLogout() }]}>
         <IcUser size={16} /><span>{authUser?.name || '관리자'}</span>
       </PopMenu>
     </div>

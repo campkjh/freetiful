@@ -33,10 +33,9 @@ const clean = (html: string) => (html === '<p></p>' ? '' : html);
 
 async function upload(file: File): Promise<string> {
   const token = useAuthStore.getState().accessToken;
-  const key = localStorage.getItem('admin-key') || '';
   const body = new FormData();
   body.append('file', file);
-  const res = await fetch('/api/v1/admin/editor-images', { method: 'POST', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(key ? { 'x-admin-key': key } : {}) }, body });
+  const res = await fetch('/api/v1/admin/editor-images', { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body });
   if (!res.ok) throw new Error(`사진을 올리지 못했어요 (${res.status})`);
   const json = (await res.json()) as { url?: string };
   if (!json?.url) throw new Error('사진 주소를 받지 못했어요');

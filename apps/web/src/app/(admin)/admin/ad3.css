@@ -1215,22 +1215,15 @@ a.ad3-line:hover .ad3-c1, button.ad3-line:hover .ad3-c1 { color: var(--a-blue); 
 
 /* ── 로그인(껍데기 밖) — 견본의 한가운데 떠 있는 카드 ── */
 .ad3-login { display: grid; place-items: center; min-height: 100dvh; box-sizing: border-box; padding: calc(24px + var(--ft-sat, 0px)) 20px calc(24px + var(--ft-sab, 0px)); background: var(--a-bg); }
-.ad3-login .card { width: min(400px, 100%); box-sizing: border-box; border: 1px solid var(--a-frame); border-radius: 28px; padding: 32px 28px 22px; background: #fff; box-shadow: 0 24px 70px rgba(20, 24, 60, .10), 0 2px 8px rgba(20, 24, 60, .04); animation: ad3In .55s var(--a-ease) both; }
+.ad3-login .card { width: min(400px, 100%); box-sizing: border-box; border: 1px solid var(--a-frame); border-radius: 28px; padding: 32px 28px 28px; background: #fff; box-shadow: 0 24px 70px rgba(20, 24, 60, .10), 0 2px 8px rgba(20, 24, 60, .04); animation: ad3In .55s var(--a-ease) both; }
 .ad3-login .brand { display: flex; align-items: center; gap: 7px; } .ad3-login .brand img { width: auto; height: 26px; } .ad3-login .brand span { color: var(--a-mute); font-size: 13px; font-weight: 500; }
-.ad3-login h1 { margin: 22px 0 20px; color: var(--a-ink); font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
-.ad3-login label { display: block; } .ad3-login label + label { margin-top: 14px; }
-.ad3-login label > span { display: block; margin-bottom: 6px; color: var(--a-sub); font-size: 13px; }
-.ad3-login input { box-sizing: border-box; width: 100%; height: 48px; border: 1px solid var(--a-box); border-radius: 12px; padding: 0 14px; background: #fff; color: var(--a-ink); font-size: 16px; outline: none; transition: border-color .18s ease; }
-.ad3-login input::placeholder { color: var(--a-dis); } .ad3-login input:hover { border-color: #DCDCE2; } .ad3-login input:focus { border-color: var(--a-dark); } .ad3-login input.bad { border-color: var(--a-red); }
-.ad3-login em { display: block; margin-top: 6px; color: var(--a-red); font-size: 13px; font-style: normal; animation: ad3In .3s var(--a-ease) both; }
-.ad3-login .pw { position: relative; } .ad3-login .pw input { padding-right: 70px; }
-.ad3-login .pw button { position: absolute; top: 8px; right: 8px; height: 32px; border-radius: 9px; padding: 0 10px; color: var(--a-sub); font-size: 13px; font-weight: 600; transition: background-color .15s ease; } .ad3-login .pw button:hover { background: var(--a-fill); }
-.ad3-login .go { width: 100%; height: 48px; margin-top: 22px; border-radius: 14px; background: var(--a-blue); color: #fff; font-size: 17px; font-weight: 600; transition: background-color .15s ease, transform .2s var(--a-ease), opacity .15s ease; }
-.ad3-login .go:hover:not(:disabled) { background: var(--a-blue-press); } .ad3-login .go:active:not(:disabled) { transform: scale(.98); } .ad3-login button:disabled { opacity: .55; }
-.ad3-login .alt { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 40px; margin-top: 12px; border-radius: 12px; color: var(--a-sub); font-size: 13.5px; font-weight: 500; transition: background-color .15s ease; } .ad3-login .alt:hover { background: #F7F7F9; }
-.ad3-login .alt svg { transition: transform .3s var(--a-ease); } .ad3-login .alt[aria-expanded='true'] svg { transform: rotate(180deg); }
-.ad3-login .key { display: flex; gap: 8px; padding: 6px 0 8px; } .ad3-login .key input { flex: 1; min-width: 0; }
-.ad3-login .key button { flex: none; height: 48px; border-radius: 14px; padding: 0 16px; background: var(--a-blue-weak); color: var(--a-blue-press); font-size: 15px; font-weight: 600; }
+.ad3-login h1 { margin: 22px 0 8px; color: var(--a-ink); font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+.ad3-login p { margin: 0; color: var(--a-sub); font-size: 15px; line-height: 1.6; word-break: keep-all; } .ad3-login p b { color: var(--a-ink); font-weight: 600; } .ad3-login .still { margin-top: 10px; color: var(--a-orange); font-size: 14px; animation: ad3In .3s var(--a-ease) both; }
+.ad3-login .wait { display: grid; place-items: center; height: 190px; }
+.ad3-login .btns { display: grid; gap: 8px; margin-top: 26px; } .ad3-login .btns.two { grid-template-columns: 1fr 1fr; }
+.ad3-login .btns button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; border-radius: 14px; font-size: 17px; font-weight: 600; transition: filter .15s ease, transform .2s var(--a-ease), opacity .15s ease; }
+.ad3-login .btns button:hover:not(:disabled) { filter: brightness(.97); } .ad3-login .btns button:active:not(:disabled) { transform: scale(.98); } .ad3-login .btns button:disabled { opacity: .55; }
+.ad3-login .kakao { background: #FEE500; color: #191919; } .ad3-login .naver { background: #03C75A; color: #fff; } .ad3-login .main { background: var(--a-blue); color: #fff; } .ad3-login .sub { background: var(--a-blue-weak); color: var(--a-blue-press); }
 
 /* ── TM 상담 ── */
 .ad3-tm-gate { flex: 1; min-height: 0; display: grid; place-items: center; overflow-y: auto; padding: 24px 16px 60px; }

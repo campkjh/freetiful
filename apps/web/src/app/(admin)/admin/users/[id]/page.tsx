@@ -13,7 +13,7 @@ import { Ctl, CtlBox, CtlChecks, CtlRows, CtlSwitch } from '../../_components/ad
 import { AdminHeadActions, useAdminCrumb, useLeaveGuard, useSaveKey } from '../../_components/ad3/head';
 import { useAdOne } from '../../_components/ad3/hooks';
 import { IcMore } from '../../_components/ad3/icons';
-import { phoneDigits, proStatus, providerName, roleName, ROLES, typePhone } from '../../_components/ad3/people';
+import { phoneDigits, proStatus, providerName, roleName, rolesFor, typePhone } from '../../_components/ad3/people';
 import { EditSplit } from '../../_components/ad3/phone';
 import { Relations, type RelData } from '../../_components/ad3/relations';
 import { FaceZoom } from '../../_components/ad3/viewer';
@@ -83,7 +83,6 @@ export default function AdminUserDetailPage() {
     if ('phone' in body) body.phone = phoneDigits(form.phone);
     if (JSON.stringify(form.noti) !== JSON.stringify(saved.noti)) body.notificationSettings = Object.fromEntries(NOTI.map(([k]) => [k, form.noti.includes(k)]));
     if (body.role === 'pro' && !(await adminConfirm({ title: '사회자로 바꿀까요?', description: '사회자 프로필이 없으면 승인된 프로필이 저절로 만들어져요.', confirmText: '바꾸기' }))) return;
-    if (body.role === 'admin' && !(await adminConfirm({ title: '관리자로 바꿀까요?', description: '모든 관리자 화면을 쓸 수 있게 돼요.', confirmText: '바꾸기' }))) return;
     setBusy(true);
     try {
       put(await adminFetch('PATCH', `/api/v1/admin/users/${id}`, body));
@@ -148,7 +147,7 @@ export default function AdminUserDetailPage() {
               </CtlBox>
             </Ctl>
             <Ctl title="권한" help="플래너는 오른쪽 ‘플래너 업체’에서 배정하면 바뀌어요.">
-              <CtlRows label="권한" value={form.role} options={ROLES.filter((r) => r.value !== 'planner' || form.role === 'planner' || saved?.role === 'planner')} onChange={(v) => edit({ role: v })} />
+              <CtlRows label="권한" value={form.role} options={rolesFor(saved?.role).filter((r) => r.value !== 'planner' || form.role === 'planner' || saved?.role === 'planner')} onChange={(v) => edit({ role: v })} />
             </Ctl>
             <Ctl title="계정">
               <CtlSwitch label="로그인할 수 있어요"><Switch on={form.isActive} label="로그인할 수 있어요" onChange={(v) => edit({ isActive: v })} /></CtlSwitch>

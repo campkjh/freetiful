@@ -2,7 +2,10 @@
 import type { Tone } from './bits';
 
 export const ROLE_NAME: Record<string, string> = { general: '고객', user: '고객', pro: '사회자', business: '비즈', admin: '관리자', planner: '플래너' };
-export const ROLES = ['general', 'pro', 'business', 'admin', 'planner'].map((value) => ({ value, label: ROLE_NAME[value] }));
+/** 고를 수 있는 권한 — '관리자'는 없다. 어드민은 사내 계정 관리에서 켠다(261226) */
+export const ROLES = ['general', 'pro', 'business', 'planner'].map((value) => ({ value, label: ROLE_NAME[value] }));
+/** 지금 값이 목록에 없으면(옛 관리자 역할) 그 값도 보이게 */
+export const rolesFor = (now?: string | null) => (now && now !== 'user' && !ROLES.some((r) => r.value === now) ? [{ value: now, label: ROLE_NAME[now] || now }, ...ROLES] : ROLES);
 export const roleName = (r?: string | null) => ROLE_NAME[r || ''] || r || '고객';
 
 export const PRO_STATUS: Record<string, [string, Tone]> = {

@@ -22,10 +22,8 @@ const getCache = new Map<string, { data: any; expires: number }>();
 const inFlightGets = new Map<string, Promise<any>>();
 
 function getCacheKey(path: string) {
-  const adminKey = (typeof window !== 'undefined' && localStorage.getItem('admin-key')) || '';
   const user = useAuthStore.getState().user;
-  const scope = adminKey ? 'admin-key' : `jwt:${user?.id || user?.email || 'anonymous'}`;
-  return `${scope}:${path}`;
+  return `jwt:${user?.id || user?.email || 'anonymous'}:${path}`;
 }
 
 function detectAdminClientPlatform() {
@@ -42,9 +40,7 @@ function buildAdminHeaders() {
     'Content-Type': 'application/json',
     'x-platform': detectAdminClientPlatform(),
   };
-  const adminKey = (typeof window !== 'undefined' && localStorage.getItem('admin-key')) || '';
   const token = useAuthStore.getState().accessToken;
-  if (adminKey) headers['x-admin-key'] = adminKey;
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 }
@@ -84,7 +80,6 @@ export function clearAdminFetchCache(prefix?: string) {
 /**
  * 어드민 API 요청 헬퍼
  * - 관리자 화면에서는 전역 apiClient 401 리다이렉트를 타지 않도록 직접 Authorization 헤더를 붙임
- * - localStorage.admin-key 있으면 x-admin-key 헤더도 함께 전송 (구 백엔드 호환)
  * - 404 발생 시 `/api/v1/<path>` → `/api/v1/api/v1/<path>` 로 자동 재시도 (구 백엔드가 double-prefix로 서빙 중일 때)
  * - GET 요청은 짧게 메모리 캐싱 + in-flight dedupe 하여 페이지 왕복/필터 재진입 체감 속도를 줄임
  */
@@ -117,8 +112,7 @@ export async function adminFetch(method: string, path: string, body?: any, optio
       return await performRequest(path, headers);
     } catch (e: any) {
       const status = e?.response?.status;
-      const hasAdminKey = !!headers['x-admin-key'];
-      if (status === 401 && !hasAdminKey && headers.Authorization) {
+      if (status === 401 && headers.Authorization) {
         const refreshedToken = await refreshAdminAccessToken();
         if (refreshedToken) {
           return performRequest(path, { ...headers, Authorization: `Bearer ${refreshedToken}` });

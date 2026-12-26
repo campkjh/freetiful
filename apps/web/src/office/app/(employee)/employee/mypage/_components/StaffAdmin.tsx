@@ -2,7 +2,7 @@
 /**
  * 사내 계정 관리 — 프리티풀 판(261208). 원라인 StaffAdmin(사내 계정 · 권한) 화면 어법 그대로, 계정 만들기 대신 **프리티풀 회원 찾아서 넣기**.
  * 서버 = POST /api/v1/office-chat 의 staff_* 액션(최종 관리자만 — 화면이 숨겨도 서버가 다시 막는다).
- *  · 목록(사내 멤버) · + 추가(이름·이메일·번호 뒤 4자리로 회원 찾기 → 넣기) · 권한(사내 채팅 · 캘린더) 켜고 끄기 · 빼기(한 번 더 누르기 확인)
+ *  · 목록(사내 멤버) · + 추가(이름·이메일·번호 뒤 4자리로 회원 찾기 → 넣기) · 권한(사내 채팅 · 캘린더 · 어드민) 켜고 끄기 · 빼기(한 번 더 누르기 확인)
  * ⚠ 안드 WebView 는 window.confirm 이 안 먹는다 → 빼기는 '한 번 더 누르기' 확인.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -12,7 +12,7 @@ import { MasterSubShell, MusHeadText } from '@/office/components/employee/master
 import { officeCall } from '@/office/lib/office-chat/client'
 
 type Api = Record<string, unknown> & { ok?: boolean; error?: string }
-type OfficePerms = { chat: boolean; calendar: boolean }
+type OfficePerms = { chat: boolean; calendar: boolean; admin: boolean }
 type Member = {
   id: string; login_id: string; nickname: string | null; is_root: boolean; is_active: boolean
   perms: OfficePerms; profile_image: string | null; role: string | null; created_at: string | null
@@ -32,7 +32,11 @@ const ROLE_LABEL: Record<string, string> = { pro: '사회자', business: '업체
 const PERM_ROWS: ReadonlyArray<{ key: keyof OfficePerms; label: string; desc: string }> = [
   { key: 'chat', label: '사내 채팅', desc: '사내 채팅방 · 1:1 · 푸리링 정리' },
   { key: 'calendar', label: '캘린더', desc: '사내 캘린더 보기 · 일정 등록' },
+  { key: 'admin', label: '어드민', desc: '회원 · 결제 · 정산 · 결제 링크까지 모두' },
 ]
+/** 어드민만은 켜 준 사람만(나머지는 끄지 않으면 켜짐) */
+const permsOf = (p?: Partial<OfficePerms> | null): OfficePerms => ({ chat: p?.chat !== false, calendar: p?.calendar !== false, admin: p?.admin === true })
+const sameAs = (a: OfficePerms, b: OfficePerms) => a.chat === b.chat && a.calendar === b.calendar && a.admin === b.admin
 const inputCls = 'h-[52px] w-full rounded-[14px] border-[1.5px] border-solid border-[#E5E8EB] bg-[#FFFFFF] px-4 text-[16px] text-[#191F28] outline-none placeholder:text-[#B0B8C1] focus:border-[#3182F6]'
 const btnPrimary = 'flex h-[52px] w-full items-center justify-center rounded-[14px] bg-[#3182F6] text-[16px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] disabled:opacity-40'
 const btnSub = 'flex h-[40px] items-center justify-center rounded-[10px] bg-[#F2F4F6] px-3 text-[14px] font-semibold text-[#4E5968] active:bg-[#E5E8EB] disabled:opacity-40'
@@ -92,7 +96,7 @@ export default function StaffAdmin({ employeeId, onClose }: { employeeId: string
   const [busy, setBusy] = useState(false)
   const [mode, setMode] = useState<'list' | 'add'>('list')
   const [openId, setOpenId] = useState<string | null>(null)
-  const [draftPerms, setDraftPerms] = useState<OfficePerms>({ chat: true, calendar: true })
+  const [draftPerms, setDraftPerms] = useState<OfficePerms>(permsOf(null))
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [found, setFound] = useState<Found[] | null>(null)
@@ -133,7 +137,7 @@ export default function StaffAdmin({ employeeId, onClose }: { employeeId: string
 
   const openMember = (a: Member) => {
     setOpenId(openId === a.id ? null : a.id)
-    setDraftPerms({ chat: a.perms?.chat !== false, calendar: a.perms?.calendar !== false })
+    setDraftPerms(permsOf(a.perms))
     setConfirmRemove(null)
   }
   const run = async (action: string, extra: Record<string, unknown>, done: string) => {
@@ -198,7 +202,8 @@ export default function StaffAdmin({ employeeId, onClose }: { employeeId: string
           <ul className="flex flex-col gap-2.5">
             {data.members.map((a) => {
               const name = a.nickname || a.login_id
-              const permCount = (a.perms?.chat !== false ? 1 : 0) + (a.perms?.calendar !== false ? 1 : 0)
+              const has = permsOf(a.perms)
+              const permCount = PERM_ROWS.filter((p) => has[p.key]).length
               const manageable = isRoot && !a.is_root && a.id !== data.me.id
               return (
                 <li key={a.id} data-staff-account={a.id} className="mus-a-item overflow-hidden rounded-[16px] border-[1.5px] border-solid border-[#E5E8EB] bg-[#FFFFFF]">
@@ -209,6 +214,7 @@ export default function StaffAdmin({ employeeId, onClose }: { employeeId: string
                         <span className="truncate text-[16px] font-bold text-[#191F28]">{name}</span>
                         {a.exec_role && <span className="shrink-0 rounded-[6px] bg-[#191F28] px-1.5 py-0.5 text-[11px] font-bold text-[#FFFFFF]">{a.exec_role}</span>}
                         {a.is_root && <span className="shrink-0 rounded-[6px] bg-[#E8F3FF] px-1.5 py-0.5 text-[11px] font-bold text-[#3182F6]">최종 관리자</span>}
+                        {!a.is_root && has.admin && <span className="shrink-0 rounded-[6px] bg-[#E8F3FF] px-1.5 py-0.5 text-[11px] font-bold text-[#3182F6]">어드민</span>}
                         {a.role && ROLE_LABEL[a.role] && <span className="shrink-0 rounded-[6px] bg-[#F2F4F6] px-1.5 py-0.5 text-[11px] font-bold text-[#4E5968]">{ROLE_LABEL[a.role]}</span>}
                         {a.id === data.me.id && <span className="shrink-0 rounded-[6px] bg-[#F2F4F6] px-1.5 py-0.5 text-[11px] font-bold text-[#4E5968]">나</span>}
                       </span>
@@ -222,12 +228,12 @@ export default function StaffAdmin({ employeeId, onClose }: { employeeId: string
                           {a.is_root ? '최종 관리자는 늘 모든 권한이고 바꿀 수 없어요.' : a.id === data.me.id ? '내 계정 권한은 최종 관리자가 바꿔요.' : '최종 관리자만 바꿀 수 있어요.'}
                         </p>
                       )}
-                      <PermPicker value={a.is_root ? { chat: true, calendar: true } : draftPerms} onChange={setDraftPerms} disabled={!manageable} />
+                      <PermPicker value={a.is_root ? { chat: true, calendar: true, admin: true } : draftPerms} onChange={setDraftPerms} disabled={!manageable} />
                       {isRoot && <RolePicker value={a.exec_role} disabled={busy} onPick={(r) => void run('staff_set_role', { id: a.id, exec_role: r ?? '' }, r ? `${r}(으)로 정했어요` : '직함을 뺐어요')} />}
                       {manageable && (
                         <div className="mt-3 flex flex-col gap-2">
                           <button type="button" className={btnPrimary}
-                            disabled={busy || (draftPerms.chat === (a.perms?.chat !== false) && draftPerms.calendar === (a.perms?.calendar !== false))}
+                            disabled={busy || sameAs(draftPerms, has)}
                             onClick={() => void run('staff_set_perms', { id: a.id, perms: draftPerms }, '권한을 저장했어요')}>권한 저장</button>
                           <button type="button" className={`${btnSub} ${confirmRemove === a.id ? 'bg-[#F04452] text-[#FFFFFF] active:bg-[#D9303E]' : 'text-[#F04452]'}`} disabled={busy}
                             onClick={() => { if (confirmRemove !== a.id) { setConfirmRemove(a.id); return } setConfirmRemove(null); void run('staff_remove', { id: a.id }, '사내에서 뺐어요') }}>

@@ -64,10 +64,9 @@ export async function uploadAdminImage(file: File): Promise<string> {
   const form = new FormData();
   form.append('file', file, file.name || 'image');
   const token = useAuthStore.getState().accessToken;
-  const adminKey = typeof window !== 'undefined' ? localStorage.getItem('admin-key') || '' : '';
   const DIRECT = process.env.NEXT_PUBLIC_DIRECT_API_URL || 'https://affectionate-smile-production-6535.up.railway.app';
   const res = await axios.post<{ url: string }>(`${DIRECT}/api/v1/admin/editor-images`, form, {
-    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(adminKey ? { 'x-admin-key': adminKey } : {}) },
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
     timeout: 60000,
   });
   if (!res.data?.url) throw new Error('서버가 사진 주소를 주지 않았어요');

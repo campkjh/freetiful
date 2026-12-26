@@ -23,6 +23,8 @@ export interface User {
   referralCode: string;
   isActive: boolean;
   createdAt: string;
+  /** 이 로그인으로 어드민에 들어올 수 있는가(서버가 정한다) */
+  adminAccess?: boolean;
 }
 
 export interface AuthTokens {
