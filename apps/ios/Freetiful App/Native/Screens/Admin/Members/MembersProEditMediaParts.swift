@@ -19,7 +19,7 @@ struct MbPhotoGrid: View {
                             Text(edit.adding ? "올리는 중" : "더하기").ft(12, .semibold, .ftSub)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit)
-                        .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+                        .ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
                     }
                     .buttonStyle(FTPress()).disabled(edit.adding).accessibilityLabel("사진 더하기")
                 }
@@ -58,7 +58,7 @@ struct MbPhotoGrid: View {
         .accessibilityAction(named: "뒤로") { edit.movePhoto(src, to: i + 1) }
         .overlay(alignment: .topTrailing) {
             Button { FTHaptic.tap(); edit.removePhoto(src); look() } label: {
-                Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).background(.black.opacity(0.5), in: Circle()).padding(5).contentShape(Rectangle())
+                Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).ftPhotoGlass(.black.opacity(0.5), in: Circle()).padding(5).contentShape(Rectangle())
             }
             .buttonStyle(FTPress()).accessibilityLabel("\(i + 1)번째 사진 빼기")
         }

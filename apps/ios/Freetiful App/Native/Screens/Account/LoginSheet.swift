@@ -207,7 +207,7 @@ private struct LoginButton: View {
         private let shape = RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous)
         func body(content: Content) -> some View {
             if brand { content.background(bg, in: shape).overlay { if line { shape.strokeBorder(Color.ftLine) } } }
-            else { content.ftButtonGlass(bg, in: shape) }
+            else { content.ftButtonGlass(.ftFill, in: shape) }
         }
     }
     let title: String

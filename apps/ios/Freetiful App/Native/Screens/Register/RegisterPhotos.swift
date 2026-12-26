@@ -38,7 +38,7 @@ struct RegisterPhotosScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .aspectRatio(1, contentMode: .fit)
-            .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(FTPress(scale: 0.98))
@@ -67,14 +67,14 @@ struct RegisterPhotosScreen: View {
                 HStack(spacing: 8) {
                     if !main {
                         Button { FTHaptic.select(); withAnimation(.ftSpring) { draft.r.main = name } } label: {
-                            Text("대표설정").ft(12, .semibold, .ftInk2).padding(.horizontal, 12).frame(height: 28).background(.white.opacity(0.95), in: Capsule())
+                            Text("대표설정").ft(12, .semibold, .ftInk2).padding(.horizontal, 12).frame(height: 28).ftButtonGlass(.white.opacity(0.95), in: Capsule())
                                 .padding(.vertical, 8).contentShape(Rectangle())
                         }
                         .buttonStyle(FTPress(scale: 0.95))
                         .transition(.scale(scale: 0.8).combined(with: .opacity))
                     }
                     Button { crop(name) } label: {
-                        FTIcon("lu-Crop", 13, .ftInk2).frame(width: 28, height: 28).background(.white.opacity(0.95), in: Circle())
+                        FTIcon("lu-Crop", 13, .ftInk2).frame(width: 28, height: 28).ftButtonGlass(.white.opacity(0.95), in: Circle())
                             .padding(8).contentShape(Rectangle())
                     }
                     .buttonStyle(FTPress(scale: 0.95))
@@ -113,7 +113,7 @@ struct RegisterCross: View {
     var body: some View {
         Button { FTHaptic.tap(); action() } label: {
             Image(systemName: "xmark").font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(.white)
-                .frame(width: size, height: size).background(.black.opacity(0.55), in: Circle())
+                .frame(width: size, height: size).ftPhotoGlass(.black.opacity(0.55), in: Circle())
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(FTPress(scale: 0.9))

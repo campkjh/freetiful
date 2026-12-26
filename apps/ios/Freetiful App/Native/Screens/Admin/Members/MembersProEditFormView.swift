@@ -113,6 +113,7 @@ struct MbChecks: View {
                 }
             }
         }
+        .ftGlassGroup(4)
     }
 }
 

@@ -66,7 +66,7 @@ private struct RegisterCropView: View {
                     let on = ratio == nil ? model.free : !model.free && model.ratio == ratio
                     Button { FTHaptic.select(); withAnimation(.easeOut(duration: 0.15)) { model.pick(ratio) } } label: {
                         Text(title).ft(12, .bold, on ? .white : Color(ft: 0x9CA3AF)).padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(on ? Color.ftBlue : .white.opacity(0.1), in: Capsule())
+                            .ftPhotoGlass(on ? Color.ftBlue : .white.opacity(0.1), in: Capsule())
                             .padding(.vertical, 6).contentShape(Rectangle())
                     }
                     .buttonStyle(FTPress(scale: 0.9))

@@ -118,7 +118,7 @@ struct MbMenu: View {
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.ftBlueDeep)
             }
             .padding(.horizontal, 12).frame(height: 34)
-            .background(Color.ftBlueSoft, in: Capsule())
+            .ftButtonGlass(Color.ftBlueSoft, in: Capsule())
             .contentShape(Capsule())
         }
         .accessibilityLabel(title)

@@ -84,7 +84,7 @@ private struct SalesAssign: View {
                                 Spacer(minLength: 4)
                                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ftHint)
                             }
-                            .padding(.horizontal, 16).frame(height: 46).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .padding(.horizontal, 16).frame(height: 46).ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .accessibilityLabel("진행 단계")
                         FTPill(title: "배정 풀기", height: 46) { Task { await desk.assign(o, ["assignedProProfileId": ""], "\(o.proName ?? "사회자")님 배정을 풀었어요") } }
@@ -104,11 +104,12 @@ private struct SalesAssign: View {
                                             Text(p.name).ft(15, .semibold, on ? .ftBlueDeep : .ftInk3)
                                             if let sex = p.sex { Text(sex).ft(12, .medium, on ? .ftBlueDeep : .ftHint) }
                                         }
-                                        .padding(.horizontal, 14).frame(height: 38).background(on ? Color.ftBlueSoft : .ftFill, in: Capsule())
+                                        .padding(.horizontal, 14).frame(height: 38).ftButtonGlass(on ? Color.ftBlueSoft : .ftFill, in: Capsule())
                                     }
                                     .buttonStyle(FTPress(scale: 0.96)).disabled(desk.busy)
                                 }
                             }
+                            .ftGlassGroup(4)
                         } else if failed { Text("사회자를 불러오지 못했어요").ft(14, .medium, .ftHint) } else { FTSkeleton(nil, 38, radius: 19) }
                     }
                     .transition(.opacity)

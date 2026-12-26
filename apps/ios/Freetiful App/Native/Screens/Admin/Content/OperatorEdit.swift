@@ -242,7 +242,7 @@ struct CnPhotos: View {
         .accessibilityLabel("\(i + 1)번째 사진\(i == 0 ? " (대표)" : ", 눌러서 대표로")")
         .overlay(alignment: .topTrailing) {
             Button { FTHaptic.tap(); items.removeAll { $0 == src } } label: {
-                Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(Color(ft: 0x191F28, 0.62), in: Circle()).padding(6).contentShape(Rectangle())
+                Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).frame(width: 24, height: 24).ftPhotoGlass(Color(ft: 0x191F28, 0.62), in: Circle()).padding(6).contentShape(Rectangle())
             }
             .buttonStyle(FTPress(scale: 0.88)).accessibilityLabel("\(i + 1)번째 사진 빼기")
         }

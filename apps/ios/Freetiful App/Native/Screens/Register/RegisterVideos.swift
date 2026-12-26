@@ -115,7 +115,7 @@ struct RegisterVideoSection: View {
                 Text(title).ft(15, .semibold, .ftBlue).monospacedDigit()
             }
             .frame(maxWidth: .infinity).frame(height: 52)
-            .background(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .ftButtonGlass(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(FTPress(scale: 0.97))
@@ -186,7 +186,7 @@ struct RegisterVideoSection: View {
                 Text(url.count > 35 ? url.prefix(35) + "..." : url).ft(13, .regular, .ftHint).lineLimit(1)
                 Spacer(minLength: 0)
                 Button { FTHaptic.tap(); withAnimation(.mySoft(0.28)) { draft.r.videos.removeAll { $0 == url } } } label: {
-                    Text("삭제").ft(13, .semibold, .ftInk3).padding(.horizontal, 12).frame(height: 32).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    Text("삭제").ft(13, .semibold, .ftInk3).padding(.horizontal, 12).frame(height: 32).ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .padding(.vertical, 6).contentShape(Rectangle())
                 }
                 .buttonStyle(FTPress(scale: 0.95))

@@ -67,7 +67,7 @@ struct RegisterYouTube: View {
             HStack(spacing: 8) {
                 RegisterInput(placeholder: "채널명을 검색하세요", text: $query, key: true, focus: $focus, submit: .search, onSubmit: find)
                 Button(action: find) {
-                    Text("검색").ft(17, .semibold, .white).padding(.horizontal, 20).frame(height: 52).background(Color.ftBlue, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Text("검색").ft(17, .semibold, .white).padding(.horizontal, 20).frame(height: 52).ftButtonGlass(Color.ftBlue, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(FTPress(scale: 0.97))
             }
