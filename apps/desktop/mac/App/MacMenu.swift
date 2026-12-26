@@ -34,9 +34,9 @@ final class MacAdmin {
     func target(_ m: AdGroup) -> String { last[m.id] ?? m.items[0].path }
 }
 
-/// 어드민 틀 — 왼쪽 메뉴 242 | 떠 있는 흰 판(머리 54). 화면은 판 안에 따로 얹힌다(MacWell)
+/// 어드민 틀 — 왼쪽 메뉴 242 | 떠 있는 흰 판(머리 56). 화면은 판 안에 따로 얹힌다(MacWell)
 struct MacAdminFrame: View {
-    static let side: CGFloat = 242, gap: CGFloat = 13, head: CGFloat = 54, corner: CGFloat = 20
+    static let side: CGFloat = 242, gap: CGFloat = 13, head: CGFloat = 56, corner: CGFloat = 20
     let pick: (String) -> Void
     let pop: () -> Void
     @State private var tall: CGFloat = 800
@@ -166,7 +166,7 @@ private struct MacMeRow: View {
 }
 private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
 
-/// 판 머리 54 — 제목 20 ⓘ, 칸이 있는 메뉴면 그 옆에 밑줄 메뉴(원라인 사규관리 머리 · 웹 PanelHead 와 같다), 오른쪽에 화면 단추
+/// 판 머리 56 — 제목 20 ⓘ, 칸이 있는 메뉴면 그 옆에 밑줄 메뉴(원라인 사규관리 머리 · 웹 PanelHead 와 같다), 오른쪽에 화면 단추
 private struct MacAdminHead: View {
     let pick: (String) -> Void
     let pop: () -> Void
@@ -187,7 +187,7 @@ private struct MacAdminHead: View {
             HStack(spacing: 8) { ForEach(FTSlot.all(m.items)) { DABarButton(item: $0.item) } }
         }
         .padding(.leading, 22).padding(.trailing, 16).frame(height: MacAdminFrame.head)
-        .overlay(alignment: .bottom) { Rectangle().fill(DA.line).frame(height: 1) }
+        .background(alignment: .bottom) { Rectangle().fill(DA.line).frame(height: 1) }
     }
     private func desc(_ menu: AdGroup, _ path: String) -> String? { menu.items.first { $0.path == path }?.desc }
     private func crumb(_ list: [(String, (() -> Void)?)], help: String?) -> some View {

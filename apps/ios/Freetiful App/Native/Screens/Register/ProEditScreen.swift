@@ -27,7 +27,7 @@ struct ProEditScreen: View {
                             ProEditMenu(wide: size.width >= 600) { slide(proxy, to: $0) }
                                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("pe")).maxY } action: { guide.menuEnd = $0 }
                                 .padding(.bottom, 20)
-                                .frame(minHeight: guide.page - 4, alignment: .top).background { ground }
+                                .frame(minHeight: guide.page + 10, alignment: .top).background { ground }
                             parts
                         }
                         .transition(.opacity)
@@ -92,7 +92,7 @@ struct ProEditScreen: View {
             ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white).frame(height: 104) }
         }
         .padding(.horizontal, FT.gutter).frame(maxWidth: PE.width + FT.gutter * 2)
-        .frame(maxWidth: .infinity, minHeight: guide.page - 4, alignment: .top).background { ground }
+        .frame(maxWidth: .infinity, minHeight: guide.page + 10, alignment: .top).background { ground }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("불러오는 중")
     }

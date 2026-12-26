@@ -22,7 +22,7 @@ struct MacPalette: View {
         if term.isEmpty {
             if !screens.isEmpty { out.append(("최근 본 화면", screens)) }
             let seen = Set(screens.map(\.path))
-            let rest = MacMenu.sections.flatMap { s in s.menus.flatMap { m in m.tabs.map { (s.title, m, $0) } } }.filter { !seen.contains($0.2.path) }.prefix(max(0, 9 - screens.count))
+            let rest = MacMenu.sections.flatMap { s in s.groups.flatMap { m in m.items.map { (s.title, m, $0) } } }.filter { !seen.contains($0.2.path) }.prefix(max(0, 9 - screens.count))
             out.append(("화면", rest.map { AdHit(id: "s" + $0.2.path, title: $0.2.title, right: $0.1.title == $0.2.title ? $0.0 : $0.1.title, path: $0.2.path) }))
         } else if !screens.isEmpty { out.append(("화면", screens)) }
         return out + found
