@@ -27,7 +27,7 @@ const loadGoogle = () => (script ??= new Promise<void>((ok, no) => {
   document.head.append(s);
 }));
 
-/** 구글이 그려 주는 단추 — 우리 주소가 등록돼 있지 않으면 빈 칸으로 남아서, 그때는 까닭을 보여 준다 */
+/** 구글이 그려 주는 단추 — 구글을 못 불러와 빈 칸으로 남으면 알려 준다(주소가 등록되지 않은 경우는 누른 뒤 구글 창이 알려 준다) */
 function GoogleButton({ onPass }: { onPass: (google: string, nonce: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const pass = useRef(onPass);
@@ -48,7 +48,8 @@ function GoogleButton({ onPass }: { onPass: (google: string, nonce: string) => v
         let left = 20;
         const look = () => {
           if (stop) return;
-          if ((box.current?.querySelector('iframe')?.getBoundingClientRect().height || 0) > 10) { setState('ok'); return; }
+          // 구글은 먼저 보통 단추([role=button])를 그리고, 브라우저에 따라 iframe 은 끝까지 높이 0 이다 — 둘 중 하나만 보이면 된 것
+          if ([...(box.current?.querySelectorAll('iframe, [role="button"]') ?? [])].some((x) => x.getBoundingClientRect().height > 10)) { setState('ok'); return; }
           left -= 1;
           if (left) timer = window.setTimeout(look, 300); else setState('off');
         };
@@ -60,7 +61,7 @@ function GoogleButton({ onPass }: { onPass: (google: string, nonce: string) => v
   return (
     <>
       <div ref={box} className="google" hidden={state === 'off'} aria-busy={state === 'wait'} />
-      {state === 'off' && <p className="bad" role="alert">구글 버튼을 띄우지 못했어요. TM 구글 로그인 설정의 ‘승인된 자바스크립트 원본’에 {window.location.origin} 주소가 있어야 해요.</p>}
+      {state === 'off' && <p className="bad" role="alert">구글 버튼을 띄우지 못했어요. 새로고침하거나 아래 ‘이메일로 연결’을 눌러 주세요.</p>}
     </>
   );
 }
