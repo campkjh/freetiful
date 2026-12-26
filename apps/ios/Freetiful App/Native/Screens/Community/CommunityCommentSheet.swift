@@ -250,7 +250,7 @@ private struct CommunitySheetInput: View {
                                     if thread.sending { ProgressView().controlSize(.small).tint(.white) }
                                     else { Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(.white) }
                                 }
-                                .frame(width: 49, height: 30).background(Color(ft: 0x465EFF), in: Capsule())
+                                .frame(width: 49, height: 30).ftButtonGlass(Color(ft: 0x465EFF), in: Capsule())
                             }
                             .buttonStyle(FTPress(scale: 0.92))
                             .disabled(!thread.canSend)

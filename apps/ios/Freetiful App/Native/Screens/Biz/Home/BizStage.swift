@@ -100,7 +100,7 @@ enum BizVideo {
                         .scaleEffect(on || still ? 1 : 0.96).animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.5), value: on)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Button { FTHaptic.tap(); close() } label: {
-                        BizGlyph(d: "M6 6l12 12M18 6 6 18", box: 24, size: 22, line: 2).frame(width: 48, height: 48).background(.white.opacity(0.12), in: .circle).contentShape(.circle)
+                        BizGlyph(d: "M6 6l12 12M18 6 6 18", box: 24, size: 22, line: 2).frame(width: 48, height: 48).ftPhotoGlass(.white.opacity(0.12), in: .circle).contentShape(.circle)
                     }
                     .buttonStyle(FTPress()).padding(16).accessibilityLabel(BizCopy.Stage.close.now)
                 }

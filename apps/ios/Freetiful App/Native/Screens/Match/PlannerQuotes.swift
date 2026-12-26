@@ -38,7 +38,7 @@ struct PlannerQuotes: View {
                     Button { withAnimation(.ftSnappy) { filter = f; opened = nil } } label: {
                         Text(f.label).ft(13, .semibold, on ? Color(ft: 0x1B64DA) : Color(ft: 0x6B7684)).fixedSize()
                             .padding(.horizontal, 12).frame(height: 30)
-                            .background(on ? Color.ftBlueSoft : .white, in: Capsule())
+                            .ftButtonGlass(on ? Color.ftBlueSoft : .white, in: Capsule())
                     }
                     .buttonStyle(FTPress(scale: 0.95))
                     .accessibilityAddTraits(on ? .isSelected : [])

@@ -99,7 +99,7 @@ struct FTBubble<Icon: View, Title: View, Sub: View>: View {
             if let onClose {
                 Button { FTHaptic.tap(); onClose() } label: {
                     Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Color(ft: 0x9398A3))
-                        .frame(width: 20, height: 20).background(Color(ft: 0xE0E3E9), in: Circle())
+                        .frame(width: 20, height: 20).ftButtonGlass(Color(ft: 0xE0E3E9), in: Circle())
                         .padding(10).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

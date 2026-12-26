@@ -136,7 +136,7 @@ struct ProReviewWriteScreen: View {
                                 Text("\(photos.count)/\(Self.limit)").ft(12, .medium, .ftHint).monospacedDigit()
                             }
                             .frame(width: 76, height: 76)
-                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.ftDash, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                            .ftButtonGlass(.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(FTPress())
@@ -147,7 +147,7 @@ struct ProReviewWriteScreen: View {
                             Image(uiImage: photo.image).resizable().scaledToFill().frame(width: 76, height: 76).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 .overlay(alignment: .topTrailing) {
                                     Button { FTHaptic.tap(); withAnimation(.ftSnappy) { photos.removeAll { $0.id == photo.id } } } label: {
-                                        Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).background(Color.black.opacity(0.6), in: Circle())
+                                        Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).ftPhotoGlass(Color.black.opacity(0.6), in: Circle())
                                             .padding(4).contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)

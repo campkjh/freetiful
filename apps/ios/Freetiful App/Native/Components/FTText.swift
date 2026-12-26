@@ -156,7 +156,7 @@ struct FTVideo: View {
                     else { FTImage(poster ?? id.map { "https://i.ytimg.com/vi/\($0)/hqdefault.jpg" }, side: 800) }
                     Button { FTHaptic.tap(); playing = true } label: {
                         Image(systemName: "play.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(.white).frame(width: 60, height: 60)
-                            .background(Color.black.opacity(0.45), in: Circle())
+                            .ftPhotoGlass(Color.black.opacity(0.45), in: Circle())
                     }
                     .buttonStyle(FTPress(scale: 0.92))
                     .accessibilityLabel("영상 재생")

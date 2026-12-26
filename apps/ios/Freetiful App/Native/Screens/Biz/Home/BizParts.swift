@@ -156,18 +156,18 @@ struct BizPill: View {
             }
             .padding(.leading, tone == .white ? 20 : 18).padding(.trailing, 10)
             .frame(height: 48)
-            .background { background(on) }
+            .ftButtonGlass(tint(on), in: Capsule()).environment(\.colorScheme, tone == .night ? .dark : .light)
             .contentShape(.capsule)
             .scaleEffect(on && tone == .white ? 0.97 : 1)
             .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.42), value: on)
         }
         private var word: some View { Text(label).ft(size, .semibold, tone == .night ? .white : Color(ft: 0x1C1F25), lh: 1.6, ls: -0.02 * size).lineLimit(1).fixedSize() }
         private var arrow: some View { BizGlyph(d: "M2.2 7h9.4M7.6 2.9 11.7 7l-4.1 4.1", color: tone == .night ? .black : .white, line: 1.6) }
-        @ViewBuilder private func background(_ on: Bool) -> some View {
+        private func tint(_ on: Bool) -> Color {
             switch tone {
-            case .soft: Capsule().fill(Color(ft: 0x07194C, on ? 0.09 : 0.05)).overlay { Capsule().strokeBorder(Color(ft: 0x0D194A, 0.04), lineWidth: 0.66) }
-            case .night: Capsule().fill(Color(ft: 0xD6E0EF, on ? 0.18 : 0.11))
-            case .white: Capsule().fill(on ? Color.ftFill : .white).shadow(color: .black.opacity(0.18), radius: 14, y: 8)
+            case .soft: Color(ft: 0x07194C, on ? 0.09 : 0.05)
+            case .night: Color(ft: 0xD6E0EF, on ? 0.18 : 0.11)
+            case .white: on ? .ftFill : .white
             }
         }
     }
@@ -365,8 +365,7 @@ struct BizArrowButton: View {
         func makeBody(configuration: Configuration) -> some View {
             let on = configuration.isPressed
             HStack(spacing: 0) { arrow; arrow }.offset(x: on ? 24 : -24).frame(width: 48, height: 48).clipShape(.circle)
-                .background { Circle().fill(.ultraThinMaterial).opacity(0.6) }
-                .background(fill, in: .circle).overlay { Circle().strokeBorder(fill, lineWidth: 1) }
+                .ftButtonGlass(fill, in: Circle())
                 .contentShape(.circle.inset(by: -6))
                 .animation(.timingCurve(0.7, 0, 0.3, 1, duration: on ? 0.42 : 0.4), value: on)
         }

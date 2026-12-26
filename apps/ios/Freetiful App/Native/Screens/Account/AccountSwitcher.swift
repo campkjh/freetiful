@@ -94,7 +94,7 @@ private struct AccountSheet: View {
                 else if busy == account.id { ProgressView().frame(width: 40, height: 44) }
                 else if asking == account.id {
                     Button { remove(account, user) } label: {
-                        Text("빼기").ft(14, .semibold, .ftRed).padding(.horizontal, 12).frame(height: 32).background(Color.ftRedSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        Text("빼기").ft(14, .semibold, .ftRed).padding(.horizontal, 12).frame(height: 32).ftButtonGlass(Color.ftRedSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .buttonStyle(FTPress())
                     .transition(.scale(scale: 0.8).combined(with: .opacity))

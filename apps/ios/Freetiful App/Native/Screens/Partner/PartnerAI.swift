@@ -58,8 +58,7 @@ private struct PartnerAskBar: View {
                         .shadow(color: Color(ft: 0x5064F0, 0.3), radius: 6, y: 4)
                 }
                 .padding(.leading, 18).padding(.trailing, 8).frame(height: 56)
-                .background(Color(ft: 0xFAFBFD), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color(ft: 0xE3E7EE)))
+                .ftButtonGlass(Color(ft: 0xFAFBFD), in: Capsule())
             }
             .buttonStyle(FTPress(scale: 0.985))
             .accessibilityLabel("문의하기 — \(question)")

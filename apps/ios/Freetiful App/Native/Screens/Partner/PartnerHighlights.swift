@@ -138,8 +138,7 @@ struct PartnerManagerBand: View {
                     Button { FTHaptic.tap(); action() } label: {
                         HStack(spacing: 1) { Text("문의 남기기").ft(14, .bold, Color(ft: 0x3B5BF0), ls: -0.2); FTIcon("tm-TossChevronRight", 16, Color(ft: 0x3B5BF0)) }
                             .padding(.leading, 14).padding(.trailing, 10).frame(height: 38)
-                            .background(.white, in: Capsule())
-                            .shadow(color: Color(ft: 0x3C50C8, 0.16), radius: 7, y: 5)
+                            .ftButtonGlass(.white, in: Capsule())
                     }
                     .buttonStyle(FTPress(scale: 0.96))
                     .padding(.top, max(12, width * 0.036))

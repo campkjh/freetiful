@@ -31,8 +31,10 @@ struct PlannerCustomers: View {
                     chip("전체", home.customers.count, nil)
                     ForEach(PlannerCustomer.Stage.allCases) { s in chip(s.label, home.customers.count { $0.stage == s }, s) }
                 }
+                .ftGlassGroup(4)
                 .padding(.horizontal, 20)
             }
+            .ftChipScroll()
             .scrollIndicators(.hidden)
             .padding(.horizontal, -20)
             .padding(.top, 10)
@@ -73,7 +75,7 @@ struct PlannerCustomers: View {
             }
             .fixedSize()
             .padding(.horizontal, 12).frame(height: 34)
-            .background(on ? Color.ftInk : .white, in: Capsule())
+            .ftButtonGlass(on ? Color.ftInk : .white, in: Capsule())
         }
         .buttonStyle(FTPress(scale: 0.95))
         .accessibilityAddTraits(on ? .isSelected : [])

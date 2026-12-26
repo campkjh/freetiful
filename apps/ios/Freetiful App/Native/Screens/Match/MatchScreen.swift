@@ -167,7 +167,7 @@ struct MatchQuickButton: View {
     var body: some View {
         Button { FTHaptic.tap(); nav.push("/quick-match") } label: {
             Text("프리티풀 퀵매칭").ft(16, .bold, .ftBlue, ls: -0.3).padding(.horizontal, side).frame(height: height)
-                .background(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .ftButtonGlass(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
         .buttonStyle(FTPress())
     }
@@ -206,7 +206,7 @@ private struct MatchProRow: View {
             .accessibilityLabel("\(card.name) 사회자 · \(card.status.rawValue)\(card.reason.map { " · 거절 사유 \($0)" } ?? "")")
             if cancelable {
                 Button { FTHaptic.tap(); onCancel() } label: {
-                    Text("요청 취소").ft(13.5, .semibold, .ftSub).padding(.horizontal, 12).frame(height: 36).background(.white, in: Capsule())
+                    Text("요청 취소").ft(13.5, .semibold, .ftSub).padding(.horizontal, 12).frame(height: 36).ftButtonGlass(.white, in: Capsule())
                 }
                 .buttonStyle(FTPress(scale: 0.95))
                 .padding(.trailing, 8)
@@ -216,7 +216,7 @@ private struct MatchProRow: View {
                     ZStack {
                         if busy { ProgressView().controlSize(.small).tint(.ftBlue) } else { FTIcon("ic-ChatBubble", 20, .ftBlue) }
                     }
-                    .frame(width: 40, height: 40).background(.white, in: Circle())
+                    .frame(width: 40, height: 40).ftButtonGlass(.white, in: Circle())
                 }
                 .buttonStyle(FTPress(scale: 0.9))
                 .disabled(busy)

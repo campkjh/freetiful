@@ -160,7 +160,7 @@ struct ChatRoomHead: View {
                                 Text(chip.title).ft(15, .bold)
                             }
                             .padding(.horizontal, 14).frame(height: 44)
-                            .ftButtonGlass(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(FTPress(scale: 0.97))
                     }

@@ -102,7 +102,7 @@ struct BizFileCard: View {
                 Button(action: save) {
                     HStack(spacing: 6) { FTIcon("lu-Download", 14, .white); Text(C.download.now).ft(13, .bold, .white, lh: 1.5) }
                         .opacity(saving ? 0 : 1).overlay { if saving { ProgressView().tint(.white).controlSize(.small) } }
-                        .padding(.horizontal, 16).frame(height: 36).background(Color.ftBlue, in: .rect(cornerRadius: 10, style: .continuous))
+                        .padding(.horizontal, 16).frame(height: 36).ftButtonGlass(Color.ftBlue, in: .rect(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(FTPress()).disabled(saving)
                 Button { FTHaptic.tap(); close() } label: { FTIcon("lu-X", 20, .ftHint).frame(width: 36, height: 36).contentShape(.rect) }.buttonStyle(FTPress()).accessibilityLabel(C.close.now)

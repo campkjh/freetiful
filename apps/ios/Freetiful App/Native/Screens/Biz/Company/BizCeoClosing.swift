@@ -36,20 +36,20 @@ struct BizCeoClosing: View {
                                 .frame(width: 32, height: 32).background(Color(ft: 0x1C1F25), in: Circle())
                         }
                         .padding(.leading, 22).padding(.trailing, 10).frame(height: 52)
-                        .background(.white, in: Capsule())
-                        .shadow(color: .black.opacity(0.25), radius: 15, y: 10)
+                        .ftButtonGlass(.white, in: Capsule())
                     }
                     .buttonStyle(FTPress(scale: 0.97))
                     FTFlow(gap: 8, lineGap: 8) {
                         ForEach(BizCeoCopy.links, id: \.href) { l in
                             Button { FTHaptic.tap(); if l.href == "/biz/news" { tab.select("news") } else { nav.push(l.href) } } label: {
                                 Text(l.label.now).ft(14, .semibold, .white.opacity(0.86)).padding(.horizontal, 16).frame(height: 40)
-                                    .background(.white.opacity(0.08), in: Capsule()).overlay { Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1) }
+                                    .ftPhotoGlass(.white.opacity(0.08), in: Capsule())
                                     .contentShape(Capsule())
                             }
                             .buttonStyle(FTPress())
                         }
                     }
+                    .ftGlassGroup(4)
                 }
                 .opacity(lit ? 1 : 0).offset(y: lit ? 0 : 16)
                 .animation(.timingCurve(0.33, 1, 0.68, 1, duration: 0.6), value: on)

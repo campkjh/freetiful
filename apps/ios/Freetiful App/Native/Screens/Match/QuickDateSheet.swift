@@ -146,7 +146,9 @@ struct QuickDateSheet: View {
                             .id(h)
                     }
                 }
+                .ftGlassGroup(4)
             }
+            .ftChipScroll()
             .contentMargins(.horizontal, 24, for: .scrollContent)
             .scrollIndicators(.hidden)
             .onAppear { reader.scrollTo(hour, anchor: .leading) }
@@ -165,7 +167,7 @@ struct QuickDateSheet: View {
             Text(title).ft(16, on ? .bold : .semibold, on ? .ftBlue : ok ? Color(ft: 0x6B7684) : Color(ft: 0xD1D6DB), ls: -0.2)
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity).frame(height: 40)
-                .background(on ? Color.ftBlueSoft : ok ? .ftFill : Color(ft: 0xF9FAFB), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .ftButtonGlass(on ? Color.ftBlueSoft : ok ? .ftFill : Color(ft: 0xF9FAFB), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.95))
         .disabled(!ok)

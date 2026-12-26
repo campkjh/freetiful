@@ -300,7 +300,7 @@ struct PartnerQuickRow: View {
             ForEach(items) { item in
                 Button { FTHaptic.tap(); item.run() } label: {
                     VStack(spacing: 6) {
-                        FTIcon(item.icon, 24, .ftInk3).frame(width: 52, height: 52).background(fill, in: Circle())
+                        FTIcon(item.icon, 24, .ftInk3).frame(width: 52, height: 52).ftButtonGlass(fill, in: Circle())
                         Text(item.id).ft(13, .medium, .ftInk3, ls: -0.2)
                     }
                     .padding(.vertical, 4).frame(maxWidth: .infinity).contentShape(Rectangle())

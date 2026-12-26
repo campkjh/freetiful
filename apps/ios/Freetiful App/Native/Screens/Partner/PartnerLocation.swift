@@ -54,7 +54,7 @@ struct PartnerLocation: View {
                 Text(partner.address).ft(15, .regular, .ftInk3, lh: 1.6, ls: -0.2).frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: copy) {
                     HStack(spacing: 4) { FTIcon("tm-TossCopy", 15, .ftInk3); Text("복사").ft(13, .semibold, .ftInk3) }
-                        .padding(.horizontal, 10).frame(height: 32).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .padding(.horizontal, 10).frame(height: 32).ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(FTPress(scale: 0.95))
                 .accessibilityLabel("주소 복사")
@@ -132,7 +132,7 @@ struct PartnerMapCard: View {
             .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: 3) { Text(chip).ft(13, .semibold, .ftInk2, ls: -0.2); FTIcon("tm-TossChevronRight", 15, .ftInk2) }
                     .padding(.leading, 10).padding(.trailing, 6).frame(height: 32)
-                    .background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.95)).shadow(color: .black.opacity(0.12), radius: 4, y: 2) }
+                    .ftButtonGlass(.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .padding(10)
             }
             .contentShape(Rectangle())

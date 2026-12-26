@@ -69,7 +69,7 @@ struct MyPaymentCard: View {
                     Button { FTHaptic.tap(); nav.open("tel:\(phone)") } label: {
                         Text("\(FTPhone.pretty(phone)) 전화하기").ft(15, .bold, .ftBlue)
                             .frame(maxWidth: .infinity).frame(height: 44)
-                            .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .ftButtonGlass(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(FTPress())
                     .padding(.top, 12)

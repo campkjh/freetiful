@@ -59,7 +59,7 @@ struct BizLangPill: View {
             }
         }
         .padding(3)
-        .background(Color.ftFill, in: .capsule)
+        .ftButtonGlass(Color.ftFill, in: .capsule)
         .contextMenu {
             ForEach(BizLang.allCases, id: \.self) { lang in
                 Button { language.now = lang } label: { if language.now == lang { Label(lang.label, systemImage: "checkmark") } else { Text(lang.label) } }

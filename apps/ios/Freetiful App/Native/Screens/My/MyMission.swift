@@ -342,7 +342,7 @@ struct MySecretScreen: View {
                     Task { try? await Task.sleep(for: .seconds(1.6)); withAnimation { copied = false } }
                 } label: {
                     Text(copied ? "복사됨" : "@\(Self.account) 복사").ft(14, .semibold, copied ? .ftBlue : .ftInk2).contentTransition(.opacity)
-                        .padding(.horizontal, 12).frame(height: 34).background(copied ? Color.ftBlueSoft : .ftFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .padding(.horizontal, 12).frame(height: 34).ftButtonGlass(copied ? Color.ftBlueSoft : .ftFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(FTPress())
                 .padding(.leading, 52)

@@ -282,8 +282,7 @@ struct ProReviewsSection: View {
             if total > 0 {
                 Button { FTHaptic.tap(); nav.push("/pros/\(pro.id)/reviews", seed: pro) } label: {
                     Text("리뷰 전체보기").ft(wide ? 15 : 14, .semibold, .ftInk3).frame(maxWidth: .infinity).frame(height: 50)
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.ftLine))
-                        .contentShape(Rectangle())
+                        .ftButtonGlass(.ftFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(FTPress(scale: 0.985))
                 .padding(.top, 16)

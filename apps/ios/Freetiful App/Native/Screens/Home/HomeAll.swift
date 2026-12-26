@@ -269,8 +269,7 @@ struct HomeShortcuts: View {
                             Image(systemName: "chevron.right").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.white)
                         }
                         .padding(.leading, 12).padding(.trailing, 10).frame(height: 28)
-                        .background { Capsule().fill(.ultraThinMaterial).environment(\.colorScheme, .dark).opacity(0.35) }
-                        .background(Color.white.opacity(0.2), in: Capsule())
+                        .ftPhotoGlass(Color.white.opacity(0.2), in: Capsule())
                         .anchorPreference(key: HomeCTAKey.self, value: .bounds) { anchor ? $0 : nil }
                         .padding(.top, 10)
                     }
@@ -356,7 +355,7 @@ struct HomeHero: View {
                         Image(systemName: "chevron.right").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.white)
                     }
                     .padding(.leading, 13).padding(.trailing, 11).frame(height: 32)
-                    .background { Capsule().fill(.ultraThinMaterial).environment(\.colorScheme, .dark).opacity(0.6) }
+                    .ftPhotoGlass(.black.opacity(0.18), in: Capsule())
                     .padding(16)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))

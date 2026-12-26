@@ -159,15 +159,17 @@ struct PartnerListScreen: View {
                         Button { pick(name) } label: {
                             Text(name).ft(16, .semibold, on ? .white : .ftSub, ls: -0.3)
                                 .padding(.horizontal, 14).frame(height: 42)
-                                .background(on ? Color.ftInk3 : Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .ftButtonGlass(on ? Color.ftInk3 : Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(FTPress())
                         .accessibilityAddTraits(on ? .isSelected : [])
                         .id(name)
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.horizontal, FT.gutter)
             }
+            .ftChipScroll()
             .onAppear { if category != PartnerStore.all { proxy.scrollTo(category, anchor: .center) } }
             .onChange(of: category) { _, next in withAnimation(.ftOut(0.4)) { proxy.scrollTo(next, anchor: .center) } }
         }
@@ -220,7 +222,7 @@ struct PartnerListScreen: View {
                         Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.ftBlue)
                     }
                     .padding(.horizontal, 14).frame(height: 44)
-                    .background(Color(ft: 0xF2F7FF), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .ftButtonGlass(Color(ft: 0xF2F7FF), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(FTPress())
                 .padding(.top, 12)
@@ -267,7 +269,7 @@ struct PartnerListScreen: View {
                     }
                     .foregroundStyle(on ? Color.white : .ftInk2)
                     .padding(.horizontal, 14).frame(height: 42)
-                    .background(on ? Color.ftInk3 : Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .ftButtonGlass(on ? Color.ftInk3 : Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(FTPress())
             }
@@ -283,7 +285,7 @@ struct PartnerListScreen: View {
             Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ftHint)
         }
         .padding(.horizontal, 14).frame(height: 42)
-        .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -336,13 +338,14 @@ struct PartnerFilterSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).ft(15, .semibold, .ftInk3, ls: -0.2)
             FTFlow(gap: 6, lineGap: 8) { chips() }
+            .ftGlassGroup(4)
         }
     }
     private func chip(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
         Button { FTHaptic.select(); withAnimation(.ftSnappy) { action() } } label: {
             Text(title).ft(15, .semibold, on ? .white : .ftSub, ls: -0.2)
                 .padding(.horizontal, 13).frame(height: 38)
-                .background(on ? Color.ftInk3 : Color.ftFill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .ftButtonGlass(on ? Color.ftInk3 : Color.ftFill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(FTPress())
         .accessibilityAddTraits(on ? .isSelected : [])

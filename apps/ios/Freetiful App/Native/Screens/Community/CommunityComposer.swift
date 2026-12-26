@@ -44,7 +44,7 @@ struct CommunityComposer: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text("의견 남기기").ft(big ? 16 : 14.5, .semibold, .ftInk2, ls: -0.3).fixedSize()
                     .padding(.horizontal, big ? 16 : 12).frame(height: big ? 44 : 38)
-                    .background(Color.ftFill, in: RoundedRectangle(cornerRadius: big ? 12 : 10, style: .continuous))
+                    .ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: big ? 12 : 10, style: .continuous))
             }
             .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 8))
             .contentShape(Rectangle())
@@ -156,7 +156,7 @@ struct CommunitySmallButton: View {
         Button(action: action) {
             Text(title).ft(15, .semibold, primary ? .white : .ftBlueDeep).fixedSize()
                 .padding(.horizontal, primary ? 18 : 14).frame(height: 40)
-                .background(primary ? Color.ftBlue : .ftBlueSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .ftButtonGlass(primary ? Color.ftBlue : .ftBlueSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.96))
     }
@@ -194,7 +194,7 @@ struct CommunityGroupButton: View {
                 Image(systemName: "chevron.down").font(.system(size: 9.5, weight: .bold)).foregroundStyle(sub == nil ? Color.ftSub : .ftBlue).rotationEffect(.degrees(open ? 180 : 0))
             }
             .padding(.leading, 9).padding(.trailing, 8).frame(height: 28)
-            .background(sub == nil ? Color.ftFill : .ftBlueSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .ftButtonGlass(sub == nil ? Color.ftFill : .ftBlueSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.97))
         .accessibilityLabel(sub.map { "카테고리 \($0.name)" } ?? "카테고리 선택")
@@ -218,13 +218,13 @@ struct CommunityGroupPicker: View {
                             let on = draft.groupId == sub.id
                             Button { FTHaptic.select(); draft.choose(group: sub.id); onPick() } label: {
                                 Text(sub.name).ft(13.5, .semibold, on ? .white : .ftInk3).padding(.horizontal, 12).frame(height: 34)
-                                    .background(on ? Color.ftInk : .white, in: Capsule())
-                                    .overlay { Capsule().strokeBorder(on ? Color.ftInk : .ftLine, lineWidth: 1) }
+                                    .ftButtonGlass(on ? Color.ftInk : .ftFill, in: Capsule())
                             }
                             .buttonStyle(FTPress(scale: 0.95))
                             .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
+                    .ftGlassGroup(4)
                 }
             }
         }
@@ -248,7 +248,7 @@ struct CommunityTagLine: View {
                         Text("#\(tag.name)").ft(13.5, .semibold, .ftBlue)
                         Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold)).foregroundStyle(Color.ftBlue.opacity(0.6))
                     }
-                    .padding(.leading, 10).padding(.trailing, 9).frame(height: 28).background(Color.ftBlueSoft, in: Capsule())
+                    .padding(.leading, 10).padding(.trailing, 9).frame(height: 28).ftButtonGlass(Color.ftBlueSoft, in: Capsule())
                 }
                 .buttonStyle(FTPress(scale: 0.94))
                 .transition(.scale(scale: 0.86).combined(with: .opacity))
@@ -261,6 +261,7 @@ struct CommunityTagLine: View {
                 Text(draft.trimmed.count < 8 ? "글을 쓰면 AI가 태그를 달아드려요" : "어울리는 태그가 없어요").ft(13, .regular, .ftMute).frame(height: 28)
             }
         }
+        .ftGlassGroup(4)
         .animation(.ftSpring, value: draft.analyzing)
     }
 }
@@ -329,7 +330,7 @@ struct CommunityPollEditor: View {
                         .onChange(of: line.text) { _, next in if next.count > 40 { line.text = String(next.prefix(40)) } }
                     if draft.poll.count > 2 {
                         Button { FTHaptic.tap(); withAnimation(.ftSpring) { draft.poll.removeAll { $0.id == line.id } } } label: {
-                            Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).background(Color.ftLine, in: Circle())
+                            Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).ftButtonGlass(Color.ftLine, in: Circle())
                                 .contentShape(Rectangle().inset(by: -8))
                         }
                         .buttonStyle(FTPress(scale: 0.9))
@@ -349,8 +350,7 @@ struct CommunityPollEditor: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { at = line.id }
                 } label: {
                     Text("+ 항목 추가").ft(14.5, .semibold, .ftSub).frame(maxWidth: .infinity).frame(height: 44)
-                        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.ftDash, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
-                        .contentShape(Rectangle())
+                        .ftButtonGlass(.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(FTPress(scale: 0.98))
             }
@@ -412,7 +412,7 @@ struct CommunityPhotoThumb: View {
             .clipShape(shape)
             .overlay(alignment: .topTrailing) {
                 Button { FTHaptic.tap(); draft.remove(photo: photo.id) } label: {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).background(Color(ft: 0x191F28, 0.62), in: Circle())
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).ftPhotoGlass(Color(ft: 0x191F28, 0.62), in: Circle())
                         .padding(5).contentShape(Rectangle())
                 }
                 .buttonStyle(FTPress(scale: 0.88))

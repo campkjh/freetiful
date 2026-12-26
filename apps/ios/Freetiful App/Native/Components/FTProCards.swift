@@ -217,7 +217,7 @@ struct FTInquiryButton: View {
             action()
         } label: {
             Text(title).ft(15, .semibold, .ftBlue, ls: -0.2).padding(.horizontal, 12).frame(height: 34)
-                .background(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .ftButtonGlass(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.95))
     }

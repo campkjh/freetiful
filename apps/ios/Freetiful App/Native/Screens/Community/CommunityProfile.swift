@@ -108,7 +108,7 @@ struct CommunityIdentitySheet: View {
                             FTAiIcon(size: 20, spin: suggesting).id(suggesting)
                             Text(suggestions.isEmpty ? "AI 추천" : "다시 추천").ft(14.5, .semibold, .ftBlueDeep)
                         }
-                        .padding(.horizontal, 12).frame(height: 38).background(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .padding(.horizontal, 12).frame(height: 38).ftButtonGlass(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .buttonStyle(FTPress(scale: 0.96))
                     .disabled(suggesting)

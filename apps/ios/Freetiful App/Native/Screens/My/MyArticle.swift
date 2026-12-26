@@ -79,8 +79,7 @@ struct MyArticleScreen: View {
                         Text(copied ? "복사됨" : "복사").ft(13, .semibold, copied ? .ftBlue : .ftInk3).contentTransition(.opacity)
                     }
                     .padding(.horizontal, 10).frame(height: 32)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.ftLine))
+                    .ftButtonGlass(.ftFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(FTPress())
             }

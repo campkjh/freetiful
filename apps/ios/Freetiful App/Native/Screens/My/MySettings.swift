@@ -47,7 +47,7 @@ struct MySettingsScreen: View {
                 .clipShape(Circle())
                 Image(systemName: "camera.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 34, height: 34)
-                    .background(Color.ftBlue, in: Circle())
+                    .ftButtonGlass(Color.ftBlue, in: Circle())
                     .overlay(Circle().strokeBorder(.white, lineWidth: 2.5))
             }
         }
@@ -239,7 +239,7 @@ struct MyPickTile: View {
             Text(title).ft(15, .semibold, on ? .ftBlue : .ftInk3).lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity).frame(height: 48)
-                .background(on ? Color.ftBlueSoft : .ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .ftButtonGlass(on ? Color.ftBlueSoft : .ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(on ? Color.ftBlue : .clear, lineWidth: 1.5))
         }
         .buttonStyle(FTPress())
@@ -311,7 +311,7 @@ struct MyNotifySettingsScreen: View {
             Button { Task { await allow() } } label: {
                 Text(on ? "활성화됨" : permission == .denied ? "설정 열기" : "허용").ft(14, .semibold, on ? .ftBlue : .white)
                     .padding(.horizontal, 14).frame(height: 36)
-                    .background(on ? Color(ft: 0xDCEBFF) : .ftBlue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .ftButtonGlass(on ? Color(ft: 0xDCEBFF) : .ftBlue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(FTPress(scale: 0.95))
             .disabled(on)

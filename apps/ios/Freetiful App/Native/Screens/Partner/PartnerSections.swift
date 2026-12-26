@@ -131,7 +131,7 @@ struct PartnerGallery: View {
             if images.count > 1 {
                 Button { FTHaptic.tap(); open(0) } label: {
                     HStack(spacing: 2) { Text("사진 전체보기").ft(15, .semibold, .ftInk2, ls: -0.2); FTIcon("tm-TossChevronRight", 18, .ftInk2) }
-                        .padding(.leading, 20).padding(.trailing, 16).frame(height: 46).background(.white, in: Capsule()).overlay(Capsule().strokeBorder(Color.ftLine))
+                        .padding(.leading, 20).padding(.trailing, 16).frame(height: 46).ftButtonGlass(.ftFill, in: Capsule())
                 }
                 .buttonStyle(FTPress())
                 .padding(.top, 22)

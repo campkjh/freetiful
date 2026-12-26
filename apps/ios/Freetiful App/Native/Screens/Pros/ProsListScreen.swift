@@ -73,7 +73,7 @@ struct ProsListScreen: View {
                     Image(systemName: "arrow.up.arrow.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.ftHint)
                 }
                 .padding(.horizontal, 14).frame(height: 42)
-                .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .accessibilityLabel("정렬 \(filter.sort.title)")
             if wide { Rectangle().fill(Color.ftLine).frame(width: 1, height: 20).padding(.horizontal, 2) }
@@ -88,14 +88,16 @@ struct ProsListScreen: View {
                         } label: {
                             Text(g.title).ft(16, .semibold, on ? .white : .ftSub, ls: -0.3)
                                 .padding(.horizontal, 14).frame(height: 42)
-                                .background(on ? Color.ftInk3 : Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .ftButtonGlass(on ? Color.ftInk3 : Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(FTPress())
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.trailing, FT.gutter)
             }
+            .ftChipScroll()
             .mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 24) } }
         }
         .padding(.leading, FT.gutter)

@@ -85,7 +85,7 @@ struct BizFaqScreen: View {
                         } label: {
                             Text(c.label.now).ft(15, .semibold, on ? .white : .ftInk3, ls: -0.2).lineLimit(1)
                                 .padding(.horizontal, 16).frame(height: 40)
-                                .background(on ? Color.ftInk : .ftFill, in: .capsule)
+                                .ftButtonGlass(on ? Color.ftInk : .ftFill, in: .capsule)
                                 .animation(.easeOut(duration: 0.2), value: on)
                         }
                         .buttonStyle(FTPress(scale: 0.96))
@@ -93,9 +93,11 @@ struct BizFaqScreen: View {
                         .id(c.id)
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.horizontal, BizWidth.roomy ? 32 : 24)
                 .padding(.vertical, 12)
             }
+            .ftChipScroll()
         }
         .frame(maxWidth: 880)
         .frame(maxWidth: .infinity)

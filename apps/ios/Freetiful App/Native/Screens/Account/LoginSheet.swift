@@ -201,6 +201,15 @@ struct LoginSheet: View {
 }
 
 private struct LoginButton: View {
+    /// 카카오 · 네이버 · 구글 · 애플은 회사가 정한 색 그대로, 우리 버튼(이메일)만 유리
+    private struct Plate: ViewModifier {
+        let brand: Bool, bg: Color, line: Bool
+        private let shape = RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous)
+        func body(content: Content) -> some View {
+            if brand { content.background(bg, in: shape).overlay { if line { shape.strokeBorder(Color.ftLine) } } }
+            else { content.ftButtonGlass(bg, in: shape) }
+        }
+    }
     let title: String
     var icon: String?
     var symbol: String?
@@ -222,8 +231,7 @@ private struct LoginButton: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: FT.buttonHeight)
-            .background(bg, in: RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous))
-            .overlay { if line { RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous).strokeBorder(Color.ftLine) } }
+            .modifier(Plate(brand: icon != nil, bg: bg, line: line))
         }
         .buttonStyle(FTPress(scale: 0.975))
         .animation(.easeOut(duration: 0.18), value: loading)

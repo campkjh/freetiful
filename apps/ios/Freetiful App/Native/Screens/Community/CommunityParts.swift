@@ -67,7 +67,7 @@ struct CommunityAuthor: View {
                 .fixedSize()
                 .padding(.horizontal, big ? 14 : 12)
                 .frame(height: big ? 38 : 34)
-                .background(post.following ? Color.ftFill : .ftBlueSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .ftButtonGlass(post.following ? Color.ftFill : .ftBlueSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(FTPress())
         .accessibilityLabel("\(post.nickname)님 \(post.following ? "팔로우 취소" : "팔로우")")

@@ -59,7 +59,7 @@ struct CommunityEditSheet: View {
                         .onChange(of: option.text) { _, next in if next.count > 80 { option.text = String(next.prefix(80)) } }
                     if options.count > 2 {
                         Button { FTHaptic.tap(); withAnimation(.ftSpring) { options.removeAll { $0.id == option.id } } } label: {
-                            Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).background(Color.ftLine, in: Circle()).contentShape(Rectangle().inset(by: -8))
+                            Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).ftButtonGlass(Color.ftLine, in: Circle()).contentShape(Rectangle().inset(by: -8))
                         }
                         .buttonStyle(FTPress(scale: 0.9))
                         .accessibilityLabel("선택지 빼기")
@@ -71,7 +71,7 @@ struct CommunityEditSheet: View {
             if options.count < 4 {
                 Button { FTHaptic.tap(); withAnimation(.ftSpring) { options.append(Option(text: "")) } } label: {
                     Text("선택지 추가").ft(14.5, .semibold, .ftSub).frame(maxWidth: .infinity).frame(height: 44)
-                        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.ftDash, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }.contentShape(Rectangle())
+                        .ftButtonGlass(.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(FTPress(scale: 0.98))
             }

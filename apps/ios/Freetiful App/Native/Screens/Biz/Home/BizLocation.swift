@@ -35,8 +35,7 @@ struct BizLocationScene: View {
                 if !free {
                     // 그냥 두면 손가락이 지도로 빨려 들어가 페이지가 안 내려간다
                     Button { FTHaptic.tap(); withAnimation(.easeOut(duration: 0.25)) { free = true } } label: {
-                        Text(C.hint.now).ft(13, .semibold, .white, lh: 1.4, ls: -0.26).padding(.horizontal, 14).frame(height: 34).background(Color.ftInk.opacity(0.92), in: .capsule)
-                            .shadow(color: .black.opacity(0.25), radius: 8, y: 5)
+                        Text(C.hint.now).ft(13, .semibold, .white, lh: 1.4, ls: -0.26).padding(.horizontal, 14).frame(height: 34).ftButtonGlass(Color.ftInk.opacity(0.92), in: .capsule)
                             .padding(.bottom, 40).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).contentShape(.rect)
                     }
                     .buttonStyle(.plain).transition(.opacity)
@@ -45,9 +44,7 @@ struct BizLocationScene: View {
             .overlay(alignment: .topLeading) {
                 Button { FTHaptic.tap(); nav.open(place.naverURL) } label: {
                     HStack(spacing: 3) { Text(C.openMap.now).ft(13, .semibold, .ftInk2, lh: 1.4, ls: -0.26); FTIcon("lu-ArrowUpRight", 15, .ftHint) }
-                        .padding(.leading, 13).padding(.trailing, 10).frame(height: 34).background(.white, in: .capsule)
-                        .overlay { Capsule().strokeBorder(Color(ft: 0x001B37, 0.06), lineWidth: 1) }
-                        .shadow(color: Color(ft: 0x001B37, 0.16), radius: 6, y: 4)
+                        .padding(.leading, 13).padding(.trailing, 10).frame(height: 34).ftButtonGlass(.white, in: .capsule)
                 }
                 .buttonStyle(FTPress()).padding(pad)
             }

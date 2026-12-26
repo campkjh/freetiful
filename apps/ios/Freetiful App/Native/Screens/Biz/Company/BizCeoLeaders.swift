@@ -264,9 +264,7 @@ private struct BizCeoArrow: View {
         Button { if !off { action() } } label: {
             Image(systemName: back ? "chevron.left" : "chevron.right").font(.system(size: 16, weight: .semibold)).foregroundStyle(back ? Color.ftInk2 : .white)
                 .frame(width: size, height: size)
-                .background(back ? Color.white.opacity(0.74) : .ftBlue, in: Circle())
-                .overlay { if back { Circle().strokeBorder(.white.opacity(0.95), lineWidth: 1) } }
-                .shadow(color: off ? .clear : back ? Color(ft: 0x1E468C, 0.18) : Color.ftBlue.opacity(0.3), radius: 9, y: 6)
+                .ftButtonGlass(back ? Color.white.opacity(0.74) : .ftBlue, in: Circle())
         }
         .buttonStyle(FTPress(scale: 0.94))
         .opacity(off ? 0.55 : 1).animation(.easeOut(duration: 0.2), value: off)

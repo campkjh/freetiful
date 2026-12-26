@@ -188,7 +188,7 @@ struct OtFileSheet: View {
             Spacer(minLength: 8)
             Button { FTHaptic.tap(); OtRecentFiles.clear(); withAnimation(.ftOut(0.2)) { recent = [] } } label: {
                 Text("전체 삭제").ft(12.5, .semibold, Color(uiColor: OtColor.ink3)).padding(.horizontal, 11).frame(height: 28)
-                    .ftButtonGlass(.white, in: Capsule()).padding(.vertical, 8).contentShape(Rectangle())
+                    .ftButtonGlass(.ftFill, in: Capsule()).padding(.vertical, 8).contentShape(Rectangle())
             }
             .buttonStyle(FTPress(scale: 0.95)).disabled(recent.isEmpty).opacity(recent.isEmpty ? 0.6 : 1)
         }

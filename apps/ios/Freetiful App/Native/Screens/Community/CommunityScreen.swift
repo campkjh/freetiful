@@ -207,7 +207,7 @@ struct CommunityScreen: View {
                 FTIcon("wf-SortArrows", 20, .ftInk2)
             }
             .padding(.horizontal, 14).frame(height: 42)
-            .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .accessibilityLabel("정렬 \(feed.sortTitle)")
         .padding(.top, 10)

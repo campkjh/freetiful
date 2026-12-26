@@ -107,7 +107,6 @@ struct MyFaqScreen: View {
     @State private var search = ""
     @State private var category = ""
     @State private var openId: String?
-    @Namespace private var pill
 
     private var groups: [(name: String, items: [Item])] {
         func rank(_ c: String) -> Int { Self.order.firstIndex(of: c) ?? Self.order.count }
@@ -168,37 +167,7 @@ struct MyFaqScreen: View {
         VStack(spacing: 8) {
             FTSearchField("궁금한 내용을 검색해보세요", text: $search).padding(.horizontal, 24)
             if !names.isEmpty {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 4) {
-                            ForEach([""] + names, id: \.self) { name in
-                                let on = category == name
-                                Button {
-                                    FTHaptic.select()
-                                    withAnimation(.ftSnappy) { category = name; openId = nil }
-                                    withAnimation(.ftOut(0.3)) { proxy.scrollTo(name, anchor: .center) }
-                                } label: {
-                                    Text(name.isEmpty ? "전체" : name).ft(14, on ? .bold : .semibold, on ? Color(ft: 0x2B313D) : .ftHint)
-                                        .padding(.horizontal, 13).frame(height: 36)
-                                        .background {
-                                            if on {
-                                                RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white).shadow(color: .black.opacity(0.07), radius: 3, y: 1)
-                                                    .matchedGeometryEffect(id: "faq-pill", in: pill)
-                                            }
-                                        }
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .id(name)
-                                .accessibilityAddTraits(on ? .isSelected : [])
-                            }
-                        }
-                        .padding(4)
-                    }
-                    .background(Color.ftFill)
-                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    .padding(.horizontal, 24)
-                }
+                FTChipRow(items: ([""] + names).map { ($0, $0.isEmpty ? "전체" : $0) }, selection: Binding { category } set: { category = $0; openId = nil }, inset: 24)
             }
         }
         .padding(.top, 6)

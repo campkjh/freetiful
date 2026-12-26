@@ -10,7 +10,6 @@ struct BizNewsPage: View {
     @State private var filter = BizNews.filter
     /// 칩을 바꾼 뒤엔 기다림 없이 바로 차례 등장
     @State private var changed = false
-    @Namespace private var pill
 
     var body: some View {
         let wide = BizWidth.wide, roomy = BizWidth.roomy
@@ -60,19 +59,17 @@ struct BizNewsPage: View {
                         } label: {
                             Text(c.label.now).ft(wide ? 16 : 15, .semibold, on ? .white : .ftInk3, ls: -0.2).lineLimit(1)
                                 .padding(.horizontal, wide ? 18 : 14).frame(height: wide ? 42 : 38)
-                                .background {
-                                    Capsule().fill(Color.ftFill).opacity(on ? 0 : 1)
-                                    if on { Capsule().fill(Color.ftInk).matchedGeometryEffect(id: "biz-news-chip", in: pill) }
-                                }
+                                .ftButtonGlass(on ? .ftInk : .ftFill, in: Capsule())
                         }
                         .buttonStyle(FTPress(scale: 0.96))
                         .accessibilityAddTraits(on ? .isSelected : [])
                         .id(c.id)
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.horizontal, BizWidth.gutter)
             }
-            .scrollClipDisabled()
+            .ftChipScroll()
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(BizNewsCopy.filter.now)

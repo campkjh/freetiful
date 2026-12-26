@@ -100,12 +100,13 @@ struct CommunityWriteScreen: View {
             }
             if draft.quizOn { CommunityQuizEditor(draft: draft).padding(.top, 12).transition(.opacity.combined(with: .offset(y: -6))) }
             FTFlow(gap: 8, lineGap: 10) {
-                Button { FTHaptic.tap(); Task { await draft.addPhotos() } } label: { Image("icon-toss-picture").resizable().scaledToFit().frame(width: 26, height: 26).frame(width: 40, height: 40).contentShape(Circle()) }
+                Button { FTHaptic.tap(); Task { await draft.addPhotos() } } label: { Image("icon-toss-picture").resizable().scaledToFit().frame(width: 24, height: 24).frame(width: 40, height: 40).ftButtonGlass(.ftFill, in: Circle()) }
                     .buttonStyle(FTPress(scale: 0.92)).accessibilityLabel("사진")
                 CommunityAttachChip(title: "투표", icon: "icon-compose-vote", on: draft.pollOn) { withAnimation(.ftOut(0.45)) { draft.togglePoll(free: true) } }
                 CommunityAttachChip(title: "OX퀴즈", icon: "icon-compose-ox", on: draft.quizOn) { withAnimation(.ftOut(0.45)) { draft.toggleQuiz() } }
                 CommunityBlindChip(draft: draft)
             }
+            .ftGlassGroup(4)
             .padding(.top, 14)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -129,13 +130,14 @@ struct CommunityWriteScreen: View {
                             withAnimation(.ftSnappy) { draft.toggle(tag: tag) }
                         } label: {
                             Text("#\(tag.name)").ft(13, .semibold, on ? .ftBlue : .ftInk3).padding(.horizontal, 10).frame(height: 30)
-                                .background(on ? Color.ftBlueSoft : .white, in: Capsule())
-                                .overlay { Capsule().strokeBorder(on ? Color.ftBlue : .ftLine, lineWidth: 1) }
+                                .ftButtonGlass(on ? Color.ftBlueSoft : .ftFill, in: Capsule())
+                                .overlay { Capsule().strokeBorder(on ? Color.ftBlue : .clear, lineWidth: 1) }
                         }
                         .buttonStyle(FTPress(scale: 0.95))
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
+                .ftGlassGroup(4)
             }
             .padding(.top, 10)
             .transition(.opacity)
@@ -196,8 +198,7 @@ struct CommunityAttachChip: View {
                 Text(title).ft(14, .bold, on ? .ftBlue : .ftInk3)
             }
             .padding(.leading, 12).padding(.trailing, 15).frame(height: 40)
-            .background(on ? Color.ftBlueSoft : .white, in: Capsule())
-            .overlay { Capsule().strokeBorder(on ? .clear : Color.ftLine, lineWidth: 1) }
+            .ftButtonGlass(on ? Color.ftBlueSoft : .ftFill, in: Capsule())
         }
         .buttonStyle(FTPress(scale: 0.96))
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -227,7 +228,7 @@ struct CommunityQuizEditor: View {
                             .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(at == item.id ? Color.ftBlue : .ftLine, lineWidth: at == item.id ? 1.5 : 1) }
                         if draft.quiz.count > 1 {
                             Button { FTHaptic.tap(); withAnimation(.ftSpring) { draft.quiz.removeAll { $0.id == item.id } } } label: {
-                                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).background(Color.ftLine, in: Circle()).contentShape(Rectangle().inset(by: -8))
+                                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.ftSub).frame(width: 24, height: 24).ftButtonGlass(Color.ftLine, in: Circle()).contentShape(Rectangle().inset(by: -8))
                             }
                             .buttonStyle(FTPress(scale: 0.9))
                             .accessibilityLabel("문제 \(i + 1) 빼기")
@@ -238,7 +239,7 @@ struct CommunityQuizEditor: View {
                             let on = item.answer == o, tint = Color(ft: o ? 0x3182F6 : 0xF04452)
                             Button { FTHaptic.select(); withAnimation(.ftSnappy) { item.answer = o } } label: {
                                 CommunityOXMark(o: o, color: tint).frame(width: 20, height: 20).frame(width: 44, height: 44)
-                                    .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                    .ftButtonGlass(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                                     .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(tint.opacity(on ? 0.55 : 0), lineWidth: 2) }
                                     .opacity(on ? 1 : 0.45)
                             }

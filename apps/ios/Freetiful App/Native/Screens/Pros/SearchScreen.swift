@@ -135,13 +135,15 @@ struct SearchScreen: View {
                                     .accessibilityLabel("최근 검색어 \(word) 지우기")
                             }
                             .buttonStyle(.plain)
-                            .overlay(Capsule().strokeBorder(Color.ftLine))
+                            .ftButtonGlass(.ftFill, in: Capsule())
                             .modifier(FromRight(delay: 0.14 + Double(i) * 0.045))
                             .transition(.scale(scale: 0.8).combined(with: .opacity))
                         }
                     }
+                    .ftGlassGroup(4)
                     .padding(.horizontal, 20)
                 }
+                .ftChipScroll()
                 .padding(.top, 10)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -151,16 +153,17 @@ struct SearchScreen: View {
                     chip(word).modifier(FromRight(delay: 0.24 + Double(i) * 0.04))
                 }
             }
+            .ftGlassGroup(4)
             .padding(.horizontal, 20).padding(.top, 12)
         }
         .padding(.top, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func chip(_ word: String, line: Bool = false) -> some View {
+    private func chip(_ word: String) -> some View {
         Button { pick(word) } label: {
             Text(word).ft(15, .medium, .ftInk3).padding(.horizontal, 16).frame(height: 40)
-                .background(line ? Color.white : .ftFill, in: Capsule()).overlay { if line { Capsule().strokeBorder(Color.ftLine) } }
+                .ftButtonGlass(.ftFill, in: Capsule())
         }
         .buttonStyle(FTPress(scale: 0.95))
     }
@@ -211,7 +214,7 @@ struct SearchScreen: View {
             Pop { Image("co-EmptySearch").resizable().scaledToFit().frame(width: 72, height: 72) }
             Text("‘\(text.trimmingCharacters(in: .whitespaces))’ 검색 결과가 없어요").ft(18, .bold, .ftInk).multilineTextAlignment(.center).padding(.top, 20).ftRise(0.05)
             Text("이름·행사·지역으로 다시 찾아보세요").ft(15, .regular, .ftHint).padding(.top, 6).ftRise(0.1)
-            FTFlow(gap: 8, lineGap: 8, centered: true) { ForEach(Array(Self.words.prefix(6).enumerated()), id: \.element) { i, word in chip(word, line: true).modifier(FromRight(delay: 0.2 + Double(i) * 0.05)) } }
+            FTFlow(gap: 8, lineGap: 8, centered: true) { ForEach(Array(Self.words.prefix(6).enumerated()), id: \.element) { i, word in chip(word).modifier(FromRight(delay: 0.2 + Double(i) * 0.05)) } }
                 .frame(maxWidth: 320).padding(.top, 28)
         }
         .padding(.horizontal, 32).padding(.top, 64).frame(maxWidth: .infinity)

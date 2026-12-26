@@ -101,8 +101,7 @@ struct QuickScreen: View {
                 Text(flow.rerolled ? "다시 찾기 완료" : "다른 사회자 보기").ft(13.5, .semibold, Color(ft: 0x4E5968), ls: 0)
             }
             .padding(.leading, 11).padding(.trailing, 13).frame(height: 34)
-            .background(.white, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color(ft: 0xE5E8EB), lineWidth: 1))
+            .ftButtonGlass(.ftFill, in: Capsule())
             .contentShape(Rectangle().inset(by: -6))
         }
         .buttonStyle(FTPress(scale: 0.95))

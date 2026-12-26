@@ -157,8 +157,7 @@ struct HomePopup: View {
     private func pill(_ title: String, _ delay: Double, _ action: @escaping () -> Void) -> some View {
         Button { FTHaptic.tap(); action() } label: {
             Text(title).ft(15, .semibold, .white.opacity(0.95), ls: -0.2).padding(.horizontal, 16).frame(height: 44)
-                .background { Capsule().fill(.ultraThinMaterial).environment(\.colorScheme, .dark).opacity(0.5) }
-                .background(Color.black.opacity(0.45), in: Capsule())
+                .ftPhotoGlass(Color.black.opacity(0.45), in: Capsule())
         }
         .buttonStyle(FTPress())
         .opacity(pills && !out ? 1 : 0).offset(y: pills ? 0 : 12)

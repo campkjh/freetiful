@@ -222,10 +222,10 @@ struct FTChipRow<ID: Hashable>: View {
                         .id(item.id)
                     }
                 }
-                .ftGlassGroup(8)
+                .ftGlassGroup(4)
                 .padding(.horizontal, inset)
             }
-            .scrollClipDisabled()   // 유리 그림자가 위아래에서 잘리지 않게
+            .ftChipScroll()   // 위아래 그림자는 살리고, 옆 메뉴 칸으로는 넘치지 않게
             .onChange(of: selection) { _, next in withAnimation(.ftOut(0.4)) { proxy.scrollTo(next, anchor: .center) } }
         }
     }

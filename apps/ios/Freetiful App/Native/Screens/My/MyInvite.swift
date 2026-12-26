@@ -108,7 +108,7 @@ struct MyInviteScreen: View {
                     withAnimation(.easeOut(duration: 0.15)) { copied = true }
                     Task { try? await Task.sleep(for: .seconds(1.5)); withAnimation { copied = false } }
                 } label: {
-                    Text(copied ? "완료" : "복사").ft(17, .bold, .ftInk2).contentTransition(.opacity).padding(.horizontal, 18).frame(height: 46).background(Color(ft: 0xF1F3F6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Text(copied ? "완료" : "복사").ft(17, .bold, .ftInk2).contentTransition(.opacity).padding(.horizontal, 18).frame(height: 46).ftButtonGlass(Color(ft: 0xF1F3F6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(FTPress())
                 .disabled(code == nil)
@@ -189,7 +189,7 @@ private struct InviteButton: View {
             .font(.ft(font, .bold)).tracking(-0.5).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
             .padding(.horizontal, 10)
             .frame(minWidth: size.width).frame(height: size.height)
-            .background(Color(ft: state == .ready ? 0x4482FF : state == .done ? 0x8FAEFF : 0xD6E1FF), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .ftButtonGlass(Color(ft: state == .ready ? 0x4482FF : state == .done ? 0x8FAEFF : 0xD6E1FF), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
         .buttonStyle(FTPress())
         .disabled(state != .ready || loading)

@@ -127,8 +127,7 @@ struct BizAskScreen: View {
                         FTIcon("ic-ChevronRight", 18, .ftMute)
                     }
                     .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 10).frame(minHeight: 48)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color(ft: 0xEEF0F3), lineWidth: 1) }
+                    .ftButtonGlass(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(FTPress(scale: 0.98))
                 .mySlide(i, from: 0.07, step: 0.035)
@@ -267,8 +266,8 @@ private struct BizAskFooter: View {
                             }
                             .fixedSize()
                             .padding(.horizontal, 20).frame(height: 44)
-                            .background(c.strong ? Color.ftBlue : .white, in: Capsule())
-                            .overlay { Capsule().strokeBorder(c.on || c.strong ? Color.ftBlue : Color(ft: 0xEEF0F3), lineWidth: 1) }
+                            .ftButtonGlass(c.strong ? Color.ftBlue : .white, in: Capsule())
+                            .overlay { Capsule().strokeBorder(c.on ? Color.ftBlue : .clear, lineWidth: 1) }
                         }
                         .buttonStyle(FTPress())
                         .accessibilityAddTraits(c.on ? .isSelected : [])
@@ -276,8 +275,10 @@ private struct BizAskFooter: View {
                         .id(c.id)
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.top, 10).padding(.bottom, 8)
             }
+            .ftChipScroll()
             .contentMargins(.horizontal, max(24, (FTLayout.shared.width - 680) / 2 + 8), for: .scrollContent)
             // 유형 고치기 — 지금 고른 유형이 화면 밖에 있으면 데려온다
             .onAppear { if let on = chips.first(where: \.on) { reader.scrollTo(on.id, anchor: .center) } }

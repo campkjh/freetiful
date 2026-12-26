@@ -161,7 +161,7 @@ struct CommunityQuizView: View {
             CommunityOXMark(o: value, color: color)
                 .frame(width: 20, height: 20)
                 .frame(width: side, height: side)
-                .background(value ? Color.ftBlue.opacity(0.16) : Color.ftRed.opacity(0.16), in: shape)
+                .ftButtonGlass(value ? Color.ftBlue.opacity(0.16) : Color.ftRed.opacity(0.16), in: shape)
                 .overlay { if answer { shape.strokeBorder(value ? Color.ftBlue : .ftRed, lineWidth: 2) } }
         }
         .buttonStyle(FTPress(scale: 0.9))

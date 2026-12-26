@@ -140,9 +140,7 @@ struct BizAskPros: View {
             }
             .fixedSize()
             .padding(.leading, 16).padding(.trailing, 12).frame(height: 44)
-            .background(.white, in: Capsule())
-            .overlay { Capsule().strokeBorder(Color(ft: 0x0F172A, 0.05), lineWidth: 1) }
-            .shadow(color: Color(ft: 0x0F172A, 0.08), radius: 5, y: 2)
+            .ftButtonGlass(.white, in: Capsule())
         }
         .buttonStyle(FTPress())
         .accessibilityLabel(total > 0 ? "\(BizAskProsCopy.more.now) · \(BizAskProsCopy.total.now.replacingOccurrences(of: "{n}", with: "\(total)"))" : BizAskProsCopy.more.now)
@@ -221,9 +219,7 @@ private struct BizAskProCard: View {
                         Image(systemName: "chevron.right").font(.system(size: 8.5, weight: .heavy)).foregroundStyle(.white).frame(width: 13)
                     }
                     .padding(.leading, 10).padding(.trailing, 6).frame(height: 26)
-                    .background { Capsule().fill(.ultraThinMaterial).environment(\.colorScheme, .dark).opacity(0.75) }
-                    .background(Color.black.opacity(0.26), in: Capsule())
-                    .overlay { Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
+                    .ftPhotoGlass(Color.black.opacity(0.26), in: Capsule())
                     .contentShape(.rect.inset(by: -6))
                 }
                 .buttonStyle(FTPress(scale: 0.95))

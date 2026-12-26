@@ -148,7 +148,7 @@ struct CommunityFilterBar: View {
                     ForEach(major.tags) { tag in
                         let on = feed.filter.tag == tag.id
                         Button { feed.pick(tag: tag.id) } label: {
-                            Text("#\(tag.name)").ft(12.5, .semibold, on ? .ftBlue : .ftSub).padding(.horizontal, 11).frame(height: 30).background(on ? Color.ftBlueSoft : .ftFill, in: Capsule())
+                            Text("#\(tag.name)").ft(12.5, .semibold, on ? .ftBlue : .ftSub).padding(.horizontal, 11).frame(height: 30).ftButtonGlass(on ? Color.ftBlueSoft : .ftFill, in: Capsule())
                         }
                         .buttonStyle(FTPress(scale: 0.95))
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -164,7 +164,9 @@ struct CommunityFilterBar: View {
 
     private func line(@ViewBuilder _ content: @escaping () -> some View) -> some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal) { HStack(spacing: 6) { content() } }
+            ScrollView(.horizontal) { HStack(spacing: 6) { content() }
+ .ftGlassGroup(4) }
+            .ftChipScroll()
                 .scrollIndicators(.hidden)
                 .contentMargins(.horizontal, FT.gutter, for: .scrollContent)
                 .padding(.horizontal, -FT.gutter)
@@ -179,8 +181,7 @@ struct CommunityFilterBar: View {
     private func chip(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).ft(13.5, .semibold, on ? .white : .ftInk2).padding(.horizontal, 13).frame(height: 33)
-                .background(on ? Color.ftInk : .white, in: Capsule())
-                .overlay { Capsule().strokeBorder(on ? Color.ftInk : .ftLine, lineWidth: 1) }
+                .ftButtonGlass(on ? Color.ftInk : .ftFill, in: Capsule())
         }
         .buttonStyle(FTPress(scale: 0.95))
         .accessibilityAddTraits(on ? .isSelected : [])

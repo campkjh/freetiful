@@ -158,7 +158,7 @@ private struct RequestCard: View {
                             Text(busy ? "연결 중" : "채팅으로 답하기").ft(16, .semibold, .white).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity).frame(height: 44)
-                        .background(Color.ftBlue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .ftButtonGlass(Color.ftBlue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(FTPress())
                 }
@@ -177,7 +177,7 @@ private struct RequestCard: View {
 
     private func label(_ text: String, _ fg: Color, _ bg: Color) -> some View {
         Text(text).ft(16, .semibold, fg).lineLimit(1).frame(maxWidth: .infinity).frame(height: 44)
-            .background(bg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .ftButtonGlass(bg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     /// 퀵매칭으로 나를 고른 고객의 번호 — 누르면 바로 전화

@@ -224,9 +224,7 @@ struct QuickCard: View, Equatable {
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).frame(width: 15)
             }
             .padding(.leading, 13).padding(.trailing, 9).frame(height: 32)
-            .background { Capsule().fill(.ultraThinMaterial).environment(\.colorScheme, .dark).opacity(0.75) }
-            .background(Color.black.opacity(0.3), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.5))
+            .ftPhotoGlass(Color.black.opacity(0.3), in: Capsule())
             .contentShape(Rectangle().inset(by: -8))
         }
         .buttonStyle(FTPress(scale: 0.94))
