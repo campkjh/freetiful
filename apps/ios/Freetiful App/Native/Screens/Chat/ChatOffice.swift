@@ -87,7 +87,7 @@ struct ChatSectionChips: View {
                             }
                         }
                         .padding(.horizontal, 16).frame(height: 38)
-                        .background(on ? Color.ftInk : Color.ftFill, in: Capsule())
+                        .ftButtonGlass(on ? Color.ftInk : Color.ftFill, in: Capsule())
                     }
                     .buttonStyle(FTPress(scale: 0.96))
                     .accessibilityAddTraits(on ? .isSelected : [])

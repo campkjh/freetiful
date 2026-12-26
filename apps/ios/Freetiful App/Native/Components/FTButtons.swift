@@ -23,6 +23,7 @@ struct FTRowPress: ButtonStyle {
     }
 }
 
+// 261226 사장: "버튼이나 그런거 전부 다 네이티브 리퀴드 글래스" — 크기 · 색 · 글씨는 그대로, 재질만 시스템 유리(.ftButtonGlass)
 // MARK: - 하단 버튼(높이 48 · 모서리 14 · 17/600 · 주 #3182F6 · 보조 #E8F3FF + #2272EB — 사장 지정)
 
 struct FTButton: View {
@@ -54,20 +55,22 @@ struct FTButton: View {
             .frame(height: FT.buttonHeight)
             .padding(.horizontal, 12)
         }
-        .buttonStyle(Style(kind: kind))
+        .buttonStyle(Style(kind: kind, enabled: enabled))
         .disabled(!enabled || loading)
-        .opacity(enabled ? 1 : 0.5)
         .animation(.easeOut(duration: 0.18), value: loading)
         .animation(.easeOut(duration: 0.18), value: enabled)
     }
 
     private struct Style: ButtonStyle {
         let kind: Kind
+        let enabled: Bool
         func makeBody(configuration: Configuration) -> some View {
-            let down = configuration.isPressed
+            let down = configuration.isPressed, shape = RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous)
             configuration.label
-                .background(kind == .primary ? (down ? Color.ftBlueDeep : .ftBlue) : (down ? Color(ft: 0xD6E9FF) : .ftBlueSoft),
-                            in: RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous))
+                .opacity(enabled ? 1 : kind == .primary ? 0.9 : 0.5)
+                .ftButtonGlass(kind == .primary ? (enabled ? .ftBlue : Color(ft: 0x98C0FB)) : .ftBlueSoft, in: shape)
+                // 아직 못 누르는 버튼은 비쳐 보이면 뒤 글과 겹쳐 읽힌다 — 유리 밑에 흰 판
+                .background(enabled ? .clear : .white, in: shape)
                 .scaleEffect(down ? 0.975 : 1)
                 .animation(.spring(response: 0.24, dampingFraction: 0.75), value: down)
         }
@@ -91,7 +94,7 @@ struct FTPill: View {
             }
             .padding(.horizontal, height * 0.42)
             .frame(height: height)
-            .background(bg, in: Capsule())
+            .ftButtonGlass(bg, in: Capsule())
         }
         .buttonStyle(FTPress(scale: 0.95))
     }
@@ -100,22 +103,39 @@ struct FTPill: View {
 extension View {
     /// 화면 아래 고정 버튼 줄 — 목록이 그 뒤로 옅게 사라진다
     ///   .ftBottomBar { FTButton("저장") { … } }
-    func ftBottomBar<Bar: View>(@ViewBuilder _ bar: @escaping () -> Bar) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) {
-            bar()
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, FT.gutter)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
-                .background(alignment: .top) {
-                    VStack(spacing: 0) {
-                        LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14)
-                        Color.white
+    @ViewBuilder func ftBottomBar<Bar: View>(@ViewBuilder _ bar: @escaping () -> Bar) -> some View {
+        if #available(iOS 26.0, *) {
+            // 버튼만 유리로 떠 있고, 밑으로 지나가는 글은 시스템이 부드럽게 흐려 준다
+            safeAreaBar(edge: .bottom, spacing: 0) {
+                bar().frame(maxWidth: 640).frame(maxWidth: .infinity).padding(.horizontal, FT.gutter).padding(.top, 10).padding(.bottom, 10)
+            }
+        } else {
+            safeAreaInset(edge: .bottom, spacing: 0) {
+                bar()
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, FT.gutter)
+                    .padding(.top, 14)
+                    .padding(.bottom, 10)
+                    .background(alignment: .top) {
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.white.opacity(0), .white], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                            Color.white
+                        }
+                        .ignoresSafeArea(edges: [.bottom, .horizontal])   // 듀오 기둥 밑까지
                     }
-                    .ignoresSafeArea(edges: [.bottom, .horizontal])   // 듀오 기둥 밑까지
-                }
+            }
         }
+    }
+
+    /// 버튼 바탕 — 시스템 리퀴드 글래스(누르면 빛이 번진다). color = 물들일 색. iOS 26 전에는 같은 색 판
+    @ViewBuilder func ftButtonGlass<S: Shape>(_ color: Color, in shape: S) -> some View {
+        if #available(iOS 26.0, *) { contentShape(shape).glassEffect(.regular.tint(color).interactive(), in: shape) }
+        else { background(color, in: shape) }
+    }
+    /// 가까이 붙은 유리 여럿 — 한 묶음으로 그려야 서로 비치지 않고 가볍다
+    @ViewBuilder func ftGlassGroup(_ spacing: CGFloat = 8) -> some View {
+        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: spacing) { self } } else { self }
     }
 
     /// 유리(iOS 26 리퀴드 글래스 · 그 전은 흐림)
@@ -167,7 +187,7 @@ struct FTChip: View {
             }
             .padding(.horizontal, 14)
             .frame(height: height)
-            .background(bg, in: Capsule())
+            .ftButtonGlass(bg, in: Capsule())
             .animation(.easeOut(duration: 0.18), value: on)
         }
         .buttonStyle(FTPress(scale: 0.96))
@@ -193,8 +213,10 @@ struct FTChipRow<ID: Hashable>: View {
                         .id(item.id)
                     }
                 }
+                .ftGlassGroup(8)
                 .padding(.horizontal, inset)
             }
+            .scrollClipDisabled()   // 유리 그림자가 위아래에서 잘리지 않게
             .onChange(of: selection) { _, next in withAnimation(.ftOut(0.4)) { proxy.scrollTo(next, anchor: .center) } }
         }
     }

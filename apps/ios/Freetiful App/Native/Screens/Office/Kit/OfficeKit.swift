@@ -80,8 +80,7 @@ struct OfLinePill: View {
                 if let icon, trailing { OfIcon(icon, size, .ftInk2) }
             }
             .padding(.horizontal, height > 30 ? 14 : 9).frame(height: height)
-            .background(Color.white.opacity(0.01), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.ftDash, lineWidth: 1))
+            .ftButtonGlass(.white.opacity(0.6), in: Capsule())
         }
         .buttonStyle(FTPress(scale: 0.95))
     }

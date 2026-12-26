@@ -202,7 +202,7 @@ struct FTSearchField: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 46)
-        .background(Color.ftFill, in: Capsule())
+        .ftButtonGlass(Color.ftFill.opacity(0.7), in: Capsule())
         .contentShape(Capsule())
         .onTapGesture { focused = true }
         .animation(.easeOut(duration: 0.15), value: text.isEmpty)
