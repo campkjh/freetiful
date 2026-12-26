@@ -1,14 +1,14 @@
 {
   "mac": {
-    "version": "2.3.0",
-    "url": "/download/FreetifulAdmin-mac-2.3.0.zip",
-    "sha256": "eceb8c721cf24a1083d60bc9a1d27b4074cd511357612079c148fa613c292467",
-    "size": 43530605,
+    "version": "2.3.1",
+    "url": "/download/FreetifulAdmin-mac-2.3.1.zip",
+    "sha256": "6d73c9c03902c561dfe05303405aab0265a8bb7ff1ac891c6414254314f32e34",
+    "size": 43845544,
     "min": "15.0",
     "dmg": {
-      "url": "/download/FreetifulAdmin-mac-2.3.0.dmg",
-      "sha256": "d2afe4702089f8b800e1ebaf6a0d0950b2167127c521203dc612acd21758202f",
-      "size": 35402523
+      "url": "/download/FreetifulAdmin-mac-2.3.1.dmg",
+      "sha256": "40bc91dada98652c20bd673fb0812b54f68ce121a53c5a439ee5c29b3f0d341b",
+      "size": 35689694
     }
   },
   "windows": {
@@ -17,5 +17,5 @@
     "sha256": "35cecb85973e880b930fdf5d7d7a67759453ce780455d678267b1c9c7a5c129e",
     "size": 2495935
   },
-  "notes": "AI 이름이 푸리링으로 바뀌고, 살아 움직이는 구슬로 새로 그렸어요"
+  "notes": "결제 링크를 어드민에서 만들어 보낼 수 있어요. 카카오·네이버·구글·애플 계정으로 로그인하고, 허락받은 계정만 어드민이 열려요. 가만히 있어도 컴퓨터가 바빠지던 문제를 고쳤어요."
 }
