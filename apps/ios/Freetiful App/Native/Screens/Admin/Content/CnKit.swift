@@ -294,12 +294,13 @@ struct CnBars: View {
 
 // MARK: - 되돌리기
 
-/// 되돌리기가 달린 알림 띠 — 6초 떠 있고, 띠 밖의 누름은 모두 아래 화면으로 지나간다(FTToast 는 누를 수 없어 따로 둔다)
+/// 되돌리기가 달린 알림 띠 — 폰은 위, 넓은 화면(맥 · 펼친 듀오)은 화면 제목을 덮지 않게 아래 가운데. 6초 떠 있고, 띠 밖의 누름은 모두 아래 화면으로 지나간다(FTToast 는 누를 수 없어 따로 둔다)
 @MainActor
 enum CnUndo {
     private static var window: PassWindow?
     private static var pill: UIView?
     private static var later: Task<Void, Never>?
+    private static var low = false
     #if targetEnvironment(macCatalyst)
     private static var keep: UIViewController?
     #endif
@@ -331,8 +332,9 @@ enum CnUndo {
         root.addChild(band)
         #endif
         host.addSubview(band.view)
+        low = host.bounds.width >= 700
         NSLayoutConstraint.activate([
-            band.view.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 10),
+            low ? band.view.bottomAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor, constant: -22) : band.view.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 10),
             band.view.centerXAnchor.constraint(equalTo: host.safeAreaLayoutGuide.centerXAnchor),
             band.view.widthAnchor.constraint(lessThanOrEqualTo: host.safeAreaLayoutGuide.widthAnchor, constant: -32),
         ])
@@ -343,7 +345,7 @@ enum CnUndo {
         FTHaptic.success()
         UIAccessibility.post(notification: .announcement, argument: text)
         band.view.alpha = 0
-        band.view.transform = CGAffineTransform(translationX: 0, y: -28).scaledBy(x: 0.9, y: 0.9)
+        band.view.transform = CGAffineTransform(translationX: 0, y: low ? 28 : -28).scaledBy(x: 0.9, y: 0.9)
         UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.7, initialSpringVelocity: 0.4) { band.view.alpha = 1; band.view.transform = .identity }
         later = Task {
             try? await Task.sleep(for: .seconds(6))
@@ -357,7 +359,7 @@ enum CnUndo {
         pill = nil
         UIView.animate(withDuration: 0.26, delay: 0, options: .curveEaseIn) {
             gone.alpha = 0
-            gone.transform = CGAffineTransform(translationX: 0, y: -20).scaledBy(x: 0.96, y: 0.96)
+            gone.transform = CGAffineTransform(translationX: 0, y: low ? 20 : -20).scaledBy(x: 0.96, y: 0.96)
         } completion: { _ in
             #if targetEnvironment(macCatalyst)
             gone.superview?.removeFromSuperview()

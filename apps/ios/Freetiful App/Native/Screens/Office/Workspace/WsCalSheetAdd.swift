@@ -19,12 +19,8 @@ struct WsCalSheetAdd: View {
 
     var body: some View {
         if let picked {
-            WsRowEditor(file: picked.target.id, url: picked.target.url, sheet: picked.sheet, row: nil, editable: true, canDelete: false,
-                        preset: picked.sheet.col(.date).map { [$0: day.ymd] } ?? [:],
-                        kicker: picked.target.title + (picked.target.tabs.count > 1 ? " › \(picked.sheet.name)" : ""), addTitle: "새 일정", added: "구글 시트에 \(when) 일정을 넣었어요") { act in
-                if case .saved = act { added() }
-                close()
-            }
+            WsNewRow(file: picked.target.id, sheet: picked.sheet, side: false, preset: picked.sheet.col(.date).map { [$0: day.ymd] } ?? [:],
+                     kicker: picked.target.title + (picked.target.tabs.count > 1 ? " › \(picked.sheet.name)" : ""), title: "새 일정", added: "구글 시트에 \(when) 일정을 넣었어요", saved: { _ in added() }, close: close)
             .transition(.opacity)
         } else { choose.transition(.opacity) }
     }

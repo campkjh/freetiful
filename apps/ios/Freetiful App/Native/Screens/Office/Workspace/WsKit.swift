@@ -1,50 +1,5 @@
 import SwiftUI
 
-/// 상태 알약(글이 길면 120 에서 줄인다)
-struct WsStatus: View {
-    let text: String?
-    var body: some View {
-        if let t = text?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty {
-            let tone = WsText.tone(t)
-            Text(Self.fit(t)).ft(12.5, .bold, tone.fg, ls: -0.2).lineLimit(1).fixedSize()
-                .padding(.horizontal, 9).frame(height: 24).background(tone.bg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .accessibilityLabel(t)
-        }
-    }
-    private static let font = UIFont.ft(12.5, .bold)
-    private static func fit(_ t: String) -> String {
-        func wide(_ s: String) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
-        guard wide(t) > 102 else { return t }
-        var s = t
-        while s.count > 1, wide(s + "…") > 102 { s.removeLast() }
-        return s + "…"
-    }
-}
-
-/// 섹션 — 제목 17/700 + 파란 작은 글 + 오른쪽 단추
-struct WsSection<Content: View>: View {
-    let title: String
-    var sub: String?
-    var more: (title: String, action: () -> Void)?
-    @ViewBuilder let content: () -> Content
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(title).ft(17, .bold, .ftInk, ls: -0.3)
-                if let sub { Text(sub).ft(15, .bold, .ftPrimary, ls: -0.3) }
-                Spacer(minLength: 8)
-                if let more {
-                    Button { FTHaptic.tap(); more.action() } label: { Text(more.title).ft(14, .semibold, .ftHint, ls: -0.2).frame(height: 32).contentShape(Rectangle()) }.buttonStyle(FTPress(scale: 0.95))
-                }
-            }
-            .padding(.horizontal, 2)
-            content()
-        }
-        .padding(.top, 28)
-        .ftRise()
-    }
-}
-
 /// 목록 줄 — 앞 그림 · 제목 두 줄 · 작은 글 · 뒤
 struct WsLine<Lead: View, Sub: View, Tail: View>: View {
     let title: String
@@ -68,23 +23,6 @@ struct WsLine<Lead: View, Sub: View, Tail: View>: View {
         }
         .buttonStyle(FTRowPress())
         .overlay(alignment: .top) { if divider { Color(ft: 0xEEF0F3).frame(height: 1) } }
-    }
-}
-
-/// 날짜 칸(12.24 / 수) — 지난 일 빨강 · 오늘 파랑
-struct WsDateBox: View {
-    let day: CalDay?
-    var late = false
-    var body: some View {
-        let today = day == .today
-        let fg: Color = late ? .ftRed : today ? .ftPrimary : .ftInk, bg: Color = late ? .ftRedSoft : today ? Color(ft: 0xEDF4FF) : .ftFill
-        VStack(spacing: 2) {
-            if let day {
-                Text(day.dot).ft(16, .bold, fg, ls: -0.4)
-                Text(CalDate.dow[day.dow]).ft(11.5, .semibold, late || today ? fg : .ftHint)
-            } else { OfIcon("memo", 18, .ftHint) }
-        }
-        .frame(width: 46, height: 50).background(bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -159,10 +97,11 @@ struct WsChip: View {
     }
 }
 
-/// 찾기 칸(높이 46 · r14)
+/// 찾기 칸(r14)
 struct WsSearch: View {
     let hint: String
     @Binding var text: String
+    var height: CGFloat = 46
     @FocusState private var typing: Bool
     var body: some View {
         HStack(spacing: 9) {
@@ -170,13 +109,49 @@ struct WsSearch: View {
             TextField("", text: $text, prompt: Text(hint).font(.ft(16)).foregroundStyle(Color.ftHint))
                 .font(.ft(16)).foregroundStyle(Color.ftInk).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.search).focused($typing)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(Color.ftMute).frame(width: 32, height: 44).contentShape(Rectangle()) }
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(Color.ftMute).frame(width: 32, height: min(44, height)).contentShape(Rectangle()) }
                     .buttonStyle(.plain).padding(.trailing, -8).accessibilityLabel("지우기").transition(.opacity)
             }
         }
-        .padding(.horizontal, 13).frame(height: 46)
+        .padding(.horizontal, 13).frame(height: height)
         .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contentShape(Rectangle()).onTapGesture { typing = true }
         .animation(.easeOut(duration: 0.15), value: text.isEmpty)
+    }
+}
+
+/// 입력칸 — 높이 52 · 쓰는 중 파랑. 시트가 자판 위로 끌어 올린다
+struct WsInput: View {
+    @Binding var text: String
+    var hint = ""
+    var lines = 1
+    var height: CGFloat = 52
+    var weight: FTWeight = .regular
+    var keyboard: UIKeyboardType = .default
+    var bad = false
+    /// 열리자마자 커서
+    var start = false
+    /// 주소처럼 글자 그대로여야 하는 칸
+    var plain = false
+    @FocusState private var typing: Bool
+    @State private var spot = UUID()
+    @Environment(\.ftReveal) private var reveal
+
+    var body: some View {
+        TextField("", text: $text, prompt: Text(hint).font(.ft(16)).foregroundStyle(Color.ftMute), axis: lines > 1 ? .vertical : .horizontal)
+            .font(.ft(16, weight)).foregroundStyle(Color.ftInk).lineSpacing(lines > 1 ? 4 : 0).lineLimit(lines > 1 ? lines...14 : 1...1)
+            .keyboardType(keyboard).autocorrectionDisabled(plain).textInputAutocapitalization(.never).submitLabel(.done).focused($typing)
+            .padding(.horizontal, 16).padding(.vertical, lines > 1 ? 14 : 0).frame(minHeight: height)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(bad ? Color.ftRed : typing ? .ftBlue : .ftLine, lineWidth: 1.5))
+            .contentShape(Rectangle()).onTapGesture { typing = true }
+            .animation(.easeOut(duration: 0.15), value: typing)
+            .padding(.vertical, 10).id(spot).padding(.vertical, -10)
+            .onChange(of: typing) { _, on in reveal?(spot, on) }
+            .task {
+                guard start else { return }
+                try? await Task.sleep(for: .milliseconds(480))
+                typing = true
+            }
     }
 }

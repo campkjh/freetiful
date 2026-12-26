@@ -21,8 +21,8 @@ final class WsStore {
 
     var me: WsMe { home?.me ?? WsMe() }
     var view: WsRoleView? { role.flatMap { views[$0] } }
-    /// 볼 수 있는 직함 + 사람 · 시트가 있는 직함(흐리게)
-    var tabs: [WsRoleCard] { (home?.roles ?? []).filter { $0.canView || !$0.names.isEmpty || $0.files > 0 } }
+    /// 볼 수 있는 직함만 — 사람도 시트도 없는 빈 직함은 뺀다
+    var tabs: [WsRoleCard] { (home?.roles ?? []).filter { $0.canView && (!$0.names.isEmpty || $0.files > 0 || $0.role == role) } }
 
     func begin() {
         let id = FTSession.shared.user?.id ?? ""
@@ -95,4 +95,10 @@ final class WsStore {
         for a in j.albums.arr { albums[a.source_id.str] = WsAlbum(a) }
     }
     func stop() { poll?.cancel() }
+    @ObservationIgnored private var later: Task<Void, Never>?
+    /// 줄을 고쳤다 — 목록도 뒤에서 조용히 맞춘다
+    func soon() {
+        later?.cancel()
+        later = Task { try? await Task.sleep(for: .seconds(1.5)); if !Task.isCancelled { await loadRole(quiet: true) } }
+    }
 }

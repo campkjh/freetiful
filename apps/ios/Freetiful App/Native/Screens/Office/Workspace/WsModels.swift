@@ -7,6 +7,25 @@ import SwiftUI
 /// 칸 뜻(서버가 머리글로 짐작)
 enum WsKind: String { case title, date, endDate = "end_date", time, status, owner, priority, notes, location, amount, text }
 
+/// 칸 쓰임(서버가 실제로 쓰던 값을 보고 정한다) — 화면은 이것만 보고 무엇으로 고칠지 고른다
+enum WsUse: Equatable {
+    case check(on: String, off: String), choice([String]), day(String), phone, link, auto
+    /// 머리글도 값도 없는 칸 — 그리지 않는다
+    case skip
+    init?(_ j: J) {
+        switch j.use.str {
+        case "check": self = .check(on: j.on.str, off: j.off.str)
+        case "choice": self = .choice(j.options.strings)
+        case "day": self = .day(j.fmt.str)
+        case "phone": self = .phone
+        case "link": self = .link
+        case "auto": self = .auto
+        case "none": self = .skip
+        default: return nil
+        }
+    }
+}
+
 struct WsMe: Equatable {
     var role: String?
     var name = ""
@@ -42,13 +61,21 @@ struct WsFile: Identifiable, Equatable {
         updated = j.updated_at.date; fetched = j.fetched_at.date; error = j.error.text
     }
 }
+/// 할 일 줄의 체크 하나(대본 전달 …)
+struct WsStep: Identifiable, Equatable {
+    let c: Int, label: String, done: Bool
+    var id: Int { c }
+    init(_ j: J) { c = j.c.int; label = j.label.str; done = j.done.bool }
+}
 /// 다른 화면이 시트 한 줄을 가리킬 때
 struct WsRef: Identifiable, Equatable {
     let file: String, fileTitle: String, role: String, sheet: String, r: Int, title: String, date: CalDay?, time: String?, status: String?, owner: String?
+    let steps: [WsStep], place: String?
     var id: String { "\(file):\(sheet):\(r)" }
     init(_ j: J) {
         file = j.file_id.str; fileTitle = j.file_title.str; role = j.role.str; sheet = j.sheet.str; r = j.r.int; title = j.title.str
         date = CalDay(j["date"].s); time = j.time.text; status = j.status.text; owner = j.owner.text
+        steps = j.steps.arr.map(WsStep.init); place = j.place.text
     }
 }
 struct WsRoleView: Equatable {
@@ -80,13 +107,14 @@ struct WsRow: Identifiable, Equatable {
     func trimmed(_ c: Int) -> String { cell(c).trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 struct WsSheet: Identifiable, Equatable {
-    let name: String, headers: [String], kinds: [Int: WsKind], formulas: Set<String>, statuses: [String], truncated: Bool, canEdit: Bool
+    let name: String, headers: [String], kinds: [Int: WsKind], uses: [Int: WsUse], formulas: Set<String>, statuses: [String], truncated: Bool, canEdit: Bool
     var rows: [WsRow]
     var id: String { name }
     init(_ j: J) {
         name = j.name.str; headers = j.headers.arr.map(\.str); rows = j["rows"].arr.map(WsRow.init); formulas = Set(j.formulas.strings)
         statuses = j.statuses.strings; truncated = j.truncated.bool; canEdit = j.can_edit.bool
         kinds = Dictionary(j.kinds.dict.compactMap { k, v in Int(k).flatMap { c in WsKind(rawValue: v.str).map { (c, $0) } } }, uniquingKeysWith: { a, _ in a })
+        uses = Dictionary(j.uses.dict.compactMap { k, v in Int(k).flatMap { c in WsUse(v).map { (c, $0) } } }, uniquingKeysWith: { a, _ in a })
     }
     /// 그 뜻의 첫 칸
     func col(_ k: WsKind) -> Int? { kinds.filter { $0.value == k }.keys.min() }
@@ -101,8 +129,9 @@ struct WsSheet: Identifiable, Equatable {
 struct WsFileView: Equatable {
     let file: WsFile
     var sheets: [WsSheet]
-    let checking: Bool
-    init(_ j: J) { file = WsFile(j.file); sheets = j.sheets.arr.map(WsSheet.init); checking = j.checking.bool }
+    /// 내 담당 줄만 받았다 — 받은 줄은 고칠 수 있지만 줄을 넣거나 지우지는 못한다
+    let checking: Bool, limited: Bool
+    init(_ j: J) { file = WsFile(j.file); sheets = j.sheets.arr.map(WsSheet.init); checking = j.checking.bool; limited = j.limited.bool }
 }
 
 /// 줄 하나의 대표 값(카드 제목 · 상태 · 날짜 …)
@@ -185,12 +214,19 @@ enum WsText {
     /// 시트에 보이는 날짜 글 → 'YYYY-MM-DD'(시각이 있으면 뒤에 'THH:mm')
     static func date(_ text: String?) -> String? {
         let t = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let m = t.firstMatch(of: /^(\d{4})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*[.일]?(?:\s*\([^)]*\))?(?:\s+(?:(오전|오후)\s*)?(\d{1,2}):(\d{2}))?/), let mm = Int(m.2), let dd = Int(m.3) else { return nil }
+        guard let m = t.firstMatch(of: /^(\d{4})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})(?:\s*[.일])?(?:\s*\([^)]*\))?(?:[\sT]+(?:(오전|오후)\s*)?(\d{1,2}):(\d{2}))?/), let mm = Int(m.2), let dd = Int(m.3) else { return nil }
         let day = "\(m.1)-\(String(format: "%02d-%02d", mm, dd))"
         guard let hs = m.5, var h = Int(hs), let mi = m.6 else { return day }
         if m.4 == "오후", h < 12 { h += 12 }
         if m.4 == "오전", h == 12 { h = 0 }
         return "\(day)T\(String(format: "%02d", h)):\(mi)"
+    }
+    /// 12월 26일 (토) 오후 1:00 · 짧게 12.26 (토) — 올해가 아니면 해까지
+    static func day(_ iso: String, short: Bool = false, _ today: CalDay = .today) -> String {
+        guard let d = CalDay(iso) else { return iso }
+        let p = d.parts, w = CalDate.dow[d.dow], far = p.y != today.parts.y
+        let t = iso.count > 10 ? " " + (time(String(iso.dropFirst(11).prefix(5))) ?? "") : ""
+        return (short ? "\(far ? "\(p.y % 100)." : "")\(p.m).\(p.d) (\(w))" : "\(far ? "\(p.y)년 " : "")\(p.m)월 \(p.d)일 (\(w))") + t
     }
     /// 상태 색 — 끝남 초록 · 보류/취소 빨강 · 진행 파랑 · 대기/확인 주황 · 그 밖 회색
     static func tone(_ s: String) -> (fg: Color, bg: Color) {

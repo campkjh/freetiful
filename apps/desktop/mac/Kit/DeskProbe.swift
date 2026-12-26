@@ -19,7 +19,7 @@ enum DeskProbe {
                 guard let m = n.object as? NSMenu else { return }
                 RunLoop.main.add(Timer(timeInterval: 0.35, repeats: false) { _ in
                     m.update()
-                    out = m.items.map { $0.isSeparatorItem ? "—" : $0.title + ($0.submenu.map { "{" + $0.items.map(\.title).joined(separator: ",") + "}" } ?? "") + ($0.isEnabled ? "" : "(꺼짐)") }.joined(separator: " | ")
+                    out = m.items.map { $0.isSeparatorItem ? "—" : $0.title + ($0.submenu.map { "{" + $0.items.map(\.title).joined(separator: ",") + "}" } ?? "") + ($0.isEnabled ? "" : "(꺼짐)") + ($0.isHidden ? "(숨김)" : "") }.joined(separator: " | ")
                     m.cancelTrackingWithoutAnimation()
                     if !want.isEmpty, let i = m.items.firstIndex(where: { $0.title == want }) { m.performActionForItem(at: i) }
                 }, forMode: .common)
