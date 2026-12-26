@@ -7,6 +7,9 @@ struct CnProfilesPage: View {
     @State private var query: String
     private let opening: String
     private var all: CnProfiles { .shared }
+    /// 맥 — 오른쪽 상세 판에 새 프로필을 연다
+    @State private var ask: String?
+    private static let about = "운영 프로필은 운영팀만 쓰는 이름이에요. 이 이름으로 쓴 글과 댓글에는 늘 ‘운영팀’ 표시가 붙어요."
     @Environment(\.ftNav) private var nav
 
     init(_ open: AdOpen) { _use = State(initialValue: open.or("use", "all")); _query = State(initialValue: open["q"]); opening = open["open"] }
@@ -19,15 +22,18 @@ struct CnProfilesPage: View {
                        return try await CnProfiles.shared.part("\(use)|\(query)") { p in (use == "all" || (use == "on") == p.isActive) && (query.isEmpty || "\(p.nickname) \(p.bio ?? "")".contains(query)) }
                    },
                    unit: "개", search: ("이름 · 소개", $query), open: opening,
-                   items: [FTBarItem("new", .symbol("plus"), "프로필 만들기", strong: true) { create() }],
+                   items: [FTBarItem("new", AdLook.desk ? .text("프로필 만들기") : .symbol("plus"), "프로필 만들기", strong: true) { create() }],
                    empty: use != "all" || !query.isEmpty ? "여기에 맞는 프로필이 없어요" : "아직 운영 프로필이 없어요",
-                   blank: use != "all" || !query.isEmpty ? nil : FTEmpty("아직 운영 프로필이 없어요", "이름을 하나 만들면 운영 글을 쓸 수 있어요", button: "프로필 만들기") { create() }) {
+                   blank: use != "all" || !query.isEmpty ? (AdLook.desk ? FTEmpty("여기에 맞는 프로필이 없어요", button: "모두 보기") { self.use = "all"; self.query = "" } : nil)
+                       : FTEmpty("아직 운영 프로필이 없어요", "이름을 하나 만들면 운영 글을 쓸 수 있어요", button: "프로필 만들기") { create() },
+                   cols: AdLook.desk ? ContentCols.profiles(list) : []) {
             AdFilterBar {
                 CnResetChip(on: !query.isEmpty) { self.use = "all"; self.query = "" }
-                CnChoices(options: [("all", "전체", all.loaded ? all.all.count : nil), ("on", "쓰는 중", all.loaded ? on : nil), ("off", "쉬는 중", all.loaded ? all.all.count - on : nil)], value: $use)
+                CnChoices(options: [("all", "전체", all.loaded ? all.all.count : nil), ("on", "쓰는 중", all.loaded ? on : nil), ("off", "쉬는 중", all.loaded ? all.all.count - on : nil)], value: $use, help: Self.about)
                 CnChipHelp("운영 프로필은 운영팀만 쓰는 이름이에요. 이 이름으로 쓴 글과 댓글에는 늘 ‘운영팀’ 표시가 붙어요. 줄의 스위치를 끄면 이 이름으로 새 글을 쓸 수 없어요. 이미 올린 글은 그대로 보여요.")
             }
         } row: { p in row(p) } detail: { id in detail(id) }
+            .dim { !$0.isActive }.panel(ask: $ask)
             .onCnNews { news in
                 switch news {
                 case .operProfile, .operPost: Task { await list.again() }
@@ -35,7 +41,8 @@ struct CnProfilesPage: View {
                 }
             }
     }
-    private func create() { nav.push("/admin/detail/new", seed: AdDetailSeed(view: AnyView(CnProfileDetail(profile: nil, list: list, at: .constant("new"))))) }
+    private func create() { if AdLook.desk { ask = "new" } else { push() } }
+    private func push() { nav.push("/admin/detail/new", seed: AdDetailSeed(view: AnyView(CnProfileDetail(profile: nil, list: list, at: .constant("new"))))) }
 
     @ViewBuilder private func detail(_ id: String) -> some View {
         if id == "new" { CnProfileDetail(profile: nil, list: list, at: .constant("new")) } else {
@@ -87,6 +94,7 @@ private struct CnProfileDetail: View {
     @State private var uploading = false
     /// 새로 만들고 나면 그 프로필을 이어서 보인다
     @State private var made: String?
+    @Environment(\.adPane) private var pane
     @Environment(\.ftNav) private var nav
 
     init(profile: CnProfile?, list: AdList<CnProfile>, at: Binding<String>) {
@@ -99,7 +107,8 @@ private struct CnProfileDetail: View {
     var body: some View {
         CnEditDetail(now == nil ? "새 운영 프로필" : "운영 프로필", items: profile == nil ? [] : CnStep.items(list, $at), dirty: dirty) {
             CnAppBox { CnAppPost(CnLook(name: name.isEmpty ? "운영 프로필 이름" : name, avatar: avatar, role: "운영팀", bio: bio.isEmpty ? nil : bio), blank: true) }
-            VStack(alignment: .leading, spacing: 22) {
+                .daJoin(bottom: 26)
+            if AdLook.desk { deskFields.daJoin() } else { VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 10) {
                     CnLabel("사진")
                     HStack(spacing: 10) {
@@ -118,7 +127,7 @@ private struct CnProfileDetail: View {
                     FTTextArea(nil, "예: 결혼 준비에 필요한 정보를 모아 드려요", text: $bio, minLines: 2)
                         .onChange(of: bio) { _, next in if next.count > 120 { bio = String(next.prefix(120)) } }
                 }
-            }
+            } }
             if let p = now { record(p) }
         } foot: {
             if let p = now, p.isActive { FTButton("이 이름으로 글 쓰기", .secondary) { nav.push("/admin/operator/posts/new?profile=\(FTRoutes.escape(p.id))") } }
@@ -126,12 +135,28 @@ private struct CnProfileDetail: View {
         }
     }
 
+    /// 맥 — 사진 · 이름 · 소개
+    private var deskFields: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            DAField("사진") {
+                HStack(spacing: 8) {
+                    Button { if let avatar { FTPhotoViewer.show([avatar]) } } label: { DAAvatar(avatar, name.isEmpty ? "운" : name, 56) }
+                        .buttonStyle(DAPress()).disabled(avatar == nil).accessibilityLabel("사진 크게 보기")
+                    DAButton(avatar == nil ? "사진 올리기" : "사진 바꾸기", busy: uploading) { Task { await pick() } }
+                    if avatar != nil { DAButton("빼기", .line) { withAnimation(.ftSnappy) { avatar = nil } } }
+                }
+            }
+            DAField("이름", help: "2~16자예요. 회원이나 사회자처럼 보이는 말, ‘꾸밈말 동물’ 모양은 쓸 수 없어요.", count: "\(name.count)/16") { CnLine("예: 웨딩숲 운영팀", $name, limit: 16) }
+            DAField("소개", help: "운영 글을 눌러 들어가면 이름 아래에 보여요.", count: "\(bio.count)/120") { CnArea("예: 결혼 준비에 필요한 정보를 모아 드려요", $bio, lines: 2, limit: 120) }
+        }
+    }
     private func record(_ p: CnProfile) -> some View {
         AdSec("기록", help: "이름과 사진을 바꿔도 이미 올라간 글 · 댓글은 그때 이름으로 남아요. 임시저장 · 예약 글은 새 이름으로 올라가요.") {
-            HStack { Text("새 글을 쓸 수 있어요").ft(16, .semibold, .ftInk2); Spacer(); CnSwitch(label: "\(p.nickname) 쓰기", on: p.isActive) { on in Task { await list.toggle(p, on) } } }
+            if AdLook.desk { DASwitchRow("새 글을 쓸 수 있어요", on: p.isActive) { on in Task { await list.toggle(p, on) } } }
+            else { HStack { Text("새 글을 쓸 수 있어요").ft(16, .semibold, .ftInk2); Spacer(); CnSwitch(label: "\(p.nickname) 쓰기", on: p.isActive) { on in Task { await list.toggle(p, on) } } } }
             AdInfo([.init("게시한 글", "\(p.count("published").comma)개"), .init("예약 · 임시", "\(p.count("scheduled").comma) · \(p.count("draft").comma)"), .init("비공개", p.count("private") > 0 ? "\(p.count("private").comma)개" : nil),
                     .init("마지막 글", CnText.stamp(p.lastPostAt)), .init("만든 날", CnText.stamp(p.createdAt))])
-            FTPill(title: "쓴 글 보기", height: 38) { nav.push("/admin/operator?profile=\(FTRoutes.escape(p.id))") }
+            CnSmall("쓴 글 보기") { nav.push("/admin/operator?profile=\(FTRoutes.escape(p.id))") }
         }
     }
     private func pick() async {
@@ -157,6 +182,8 @@ private struct CnProfileDetail: View {
             FTHaptic.success()
             FTToast.show(old == nil ? "운영 프로필을 만들었어요" : "저장했어요")
             CnNews.tell(.operProfile)
+            // 맥 — 목록이 새로 온 뒤 그 줄을 고른 것으로
+            if AdLook.desk, old == nil, let made { await list.again(); pane?.mark(made) }
         } catch { CnText.oops(error, old == nil ? "만들지 못했어요" : "저장하지 못했어요") }
     }
 }

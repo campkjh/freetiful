@@ -54,8 +54,8 @@ struct AdMoneyHero: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 1) { Text(amount.comma).ft(30, .bold, .ftInk).monospacedDigit(); Text("원").ft(20, .bold, .ftInk) }
-                if let sub { Text(sub).ft(14, .medium, .ftSub, lh: 1.43) }
+                HStack(alignment: .firstTextBaseline, spacing: 1) { Text(amount.comma).ft(AdLook.desk ? 26 : 30, .bold, AdLook.desk ? DA.ink : .ftInk).monospacedDigit(); Text("원").ft(AdLook.desk ? 17 : 20, AdLook.desk ? .semibold : .bold, AdLook.desk ? DA.ink : .ftInk) }
+                if let sub { Text(sub).ft(AdLook.desk ? 13 : 14, AdLook.desk ? .regular : .medium, AdLook.desk ? DA.mute : .ftSub, lh: 1.43) }
             }
             Spacer(minLength: 8)
             tag.padding(.top, 8)
@@ -68,7 +68,25 @@ struct AdPersonHero: View {
     var photo: String?
     var sub: String?
     var tags: [AdTag] = []
+    /// 맥 — 오른쪽 끝에 놓는 것(권한 고르기)
+    var trailing: AnyView?
     var body: some View {
+        if AdLook.desk { desk } else { phone }
+    }
+    private var desk: some View {
+        HStack(spacing: 14) {
+            DAAvatar(photo, name, 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).ft(19, .bold, DA.ink, ls: -0.57).lineLimit(1)
+                if let sub, !sub.isEmpty { Text(sub).ft(13, .regular, DA.mute).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 5) { ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in tag } }.fixedSize()
+            if let trailing { trailing }
+        }
+        .padding(.top, 6)
+    }
+    private var phone: some View {
         HStack(spacing: 14) {
             FTAvatar(photo, seed: name, size: 60)
             VStack(alignment: .leading, spacing: 5) {

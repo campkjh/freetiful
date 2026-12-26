@@ -71,7 +71,19 @@ struct CnHero: View {
     let title: String
     var sub: String?
     var tag: AdTag?
-    var body: some View {
+    var body: some View { if AdLook.desk { desk } else { phone } }
+    private var desk: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).ft(19, .bold, DA.ink, lh: 1.35, ls: -0.57)
+                if let sub, !sub.isEmpty { Text(sub).ft(13, .regular, DA.mute, lh: 1.5) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            tag
+        }
+    }
+    private var phone: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).ft(22, .bold, .ftInk, lh: 1.36)

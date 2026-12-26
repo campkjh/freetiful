@@ -65,6 +65,7 @@ enum DeskProbe {
                 c.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
                 guard let e = NSEvent(cgEvent: c) else { continue }
                 if down, flags.contains(.command), NSApp.mainMenu?.performKeyEquivalent(with: e) == true { return done("메뉴가 받음") }
+                if down, DeskKit.now?.rowKey(e) == true { return done("앞뒤 줄") }
                 keyNow = e
                 w.sendEvent(e)
                 keyNow = nil

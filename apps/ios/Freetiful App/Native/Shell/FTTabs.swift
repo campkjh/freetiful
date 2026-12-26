@@ -69,7 +69,11 @@ final class FTTabPage: UIViewController {
         guard let detail else { list.view.frame = view.bounds; return }
         let safe = view.safeAreaInsets
         let usable = view.bounds.width - safe.left - safe.right
+        #if targetEnvironment(macCatalyst)
+        let listWidth: CGFloat = 280
+        #else
         let listWidth = min(400, max(330, (usable * 0.42).rounded()))
+        #endif
         // 기둥이 왼쪽이면 목록 칸이 기둥 옆까지, 오른쪽이면 상세 칸이 기둥 옆까지 안전영역을 갖는다
         list.view.frame = CGRect(x: 0, y: 0, width: safe.left + listWidth, height: view.bounds.height)
         line.frame = CGRect(x: safe.left + listWidth, y: 0, width: 0.5, height: view.bounds.height)

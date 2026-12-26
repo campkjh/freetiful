@@ -12,7 +12,23 @@ struct CnOpEditScreen: View {
     init(id: String, profile: String) { _edit = State(initialValue: CnOpForm(id: id == "new" ? nil : id, profile: profile)) }
     private var wide: Bool { width >= 760 }
 
-    var body: some View {
+    var body: some View { if AdLook.desk { desk } else { phone } }
+    /// 맥 — 조절 칸 | 휴대폰, 저장은 판 머리에서
+    private var desk: some View {
+        CnOpDeskEdit(edit: edit) { Task { await save() } }
+            .ftBar(edit.isNew ? "새 글" : edit.post?.title ?? "운영 글", items: (edit.post == nil ? [] : [.more(menu)]) + [
+                FTBarItem("out", .text("나가기"), "나가기") { if stay() { nav.pop() } },
+                FTBarItem("save", .text(edit.busy ? "저장하는 중" : edit.button), edit.button, enabled: edit.dirty && !edit.uploading && !edit.busy, strong: true) { Task { await save() } },
+            ], onBack: stay)
+            .task { await edit.load() }
+    }
+    /// 그대로 나가도 되나 — 고치던 것이 있으면 묻고, 나가겠다고 하면 그때 나간다
+    private func stay() -> Bool {
+        guard edit.dirty, !edit.busy else { return true }
+        Task { if await CnText.leave() { nav.pop() } }
+        return false
+    }
+    private var phone: some View {
         Group {
             if wide {
                 HStack(spacing: 0) {
@@ -251,7 +267,7 @@ struct CnPhotos: View {
         .onDrop(of: [.text], delegate: CnPhotoDrop(src: src, items: $items, dragging: $dragging))
     }
 }
-private struct CnPhotoDrop: DropDelegate {
+struct CnPhotoDrop: DropDelegate {
     let src: String
     @Binding var items: [String]
     @Binding var dragging: String?

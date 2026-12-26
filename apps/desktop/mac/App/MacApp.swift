@@ -47,7 +47,7 @@ final class MacAppDelegate: UIResponder, UIApplicationDelegate {
             key("이 톡방을 새 창으로", #selector(openOut(_:)), "n", [.command, .shift]),
         ]), atStartOfMenu: .file)
         b.insertChild(UIMenu(options: .displayInline, children: [
-            key("톡방 찾기", #selector(findRoom(_:)), "k"),
+            key("찾기", #selector(findRoom(_:)), "k"),
             key("대화 검색", #selector(searchRoom(_:)), "f"),
         ]), atEndOfMenu: .edit)
         b.insertChild(UIMenu(options: .displayInline, children: [
@@ -72,7 +72,7 @@ final class MacAppDelegate: UIResponder, UIApplicationDelegate {
     override func canPerformAction(_ a: Selector, withSender s: Any?) -> Bool {
         let on = FTSession.shared.isLoggedIn
         switch a {
-        case #selector(newChat(_:)), #selector(findRoom(_:)): return on && ChatOffice.shared.canChat
+        case #selector(newChat(_:)), #selector(findRoom(_:)): return on && (ChatOffice.shared.canChat || FTNav.shared.root?.isAdmin == true)
         case #selector(openOut(_:)): return on && MacWindows.mainRoom != nil && MacWindows.keyKind == "main"
         case #selector(searchRoom(_:)), #selector(reload(_:)): return on && MacWindows.keyScreen != nil
         case #selector(pinWindow(_:)): return MacWindows.keyRoom != nil
@@ -92,17 +92,30 @@ final class MacAppDelegate: UIResponder, UIApplicationDelegate {
         }
     }
 
-    override var keyCommands: [UIKeyCommand]? { [UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(goBack(_:)))] }
+    /// Esc — 상세 판이 열려 있으면 그 판부터 닫는다(↑ ↓ 는 MacDesk.deskRow)
+    override var keyCommands: [UIKeyCommand]? { [UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(escape(_:)))] }
+    @objc func escape(_ s: Any?) {
+        guard let scene = MacWindows.key ?? MacWindows.mainScene else { return }
+        if MacWindows.keyKind == "main", !scene.covered, MacBrief.shared.open { MacBrief.shared.close(); return }
+        if let hand = MacWindows.hand { hand.close(); return }
+        // 어드민 메뉴 사이는 ← 로만 되돌아간다(Esc 를 눌러 화면이 바뀌면 놀란다)
+        if MacWindows.keyKind == "main", !scene.covered, FTNav.shared.root?.isAdmin == true, FTNav.shared.root?.isDeep == false { return }
+        scene.back()
+    }
     @objc func goBack(_ s: Any?) { (MacWindows.key ?? MacWindows.mainScene)?.back() }
     @objc func openSettings(_ s: Any?) { MacWindows.settings() }
     @objc func checkUpdate(_ s: Any?) { MacWindows.settings(); MacUpdater.shared.check(quiet: false) }
     @objc func openMain(_ s: Any?) { MacWindows.main() }
     @objc func openPlace(_ s: UICommand) {
         guard let id = s.propertyList as? String else { return }
-        MacWindows.main { FTNav.shared.root?.pick(id) }
+        MacWindows.main { FTNav.shared.root?.place(id) }
     }
     @objc func newChat(_ s: Any?) { MacWindows.main { FTNav.shared.root?.pick("chat"); NotificationCenter.default.post(name: .macNewChat, object: nil) } }
-    @objc func findRoom(_ s: Any?) { MacWindows.main { FTNav.shared.root?.pick("chat"); NotificationCenter.default.post(name: .macFindRoom, object: nil) } }
+    /// 어드민을 보고 있으면 전체 찾기, 아니면 톡방 찾기
+    @objc func findRoom(_ s: Any?) {
+        if MacWindows.keyKind != "page", FTNav.shared.root?.isAdmin == true { MacWindows.main { MacPalette.open() }; return }
+        MacWindows.main { FTNav.shared.root?.pick("chat"); NotificationCenter.default.post(name: .macFindRoom, object: nil) }
+    }
     @objc func openOut(_ s: Any?) { if let id = MacWindows.mainRoom { MacWindows.room(id) } }
     /// 지금 화면의 검색 단추(대화 검색 · 어드민 목록 검색)
     @objc func searchRoom(_ s: Any?) { MacWindows.keyScreen?.model.run("search") }

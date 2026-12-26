@@ -22,11 +22,11 @@ struct CnOpPostsPage: View {
         AdListPage("운영 글", list: list, key: [status, profile, query].joined(separator: "|"),
                    fetch: { page, limit in try await AdAPI.page("/operator/posts", q.merging(["page": page, "limit": limit]) { a, _ in a }, CnOpPost.init) },
                    unit: "개", search: ("제목 · 본문", $query), open: opening,
-                   items: [FTBarItem("write", .symbol("square.and.pencil"), "글 쓰기", strong: true) { nav.push("/admin/operator/posts/new" + (profile.isEmpty ? "" : "?profile=\(FTRoutes.escape(profile))")) }],
+                   items: [FTBarItem("write", AdLook.desk ? .text("글 쓰기") : .symbol("square.and.pencil"), "글 쓰기", strong: true) { nav.push("/admin/operator/posts/new" + (profile.isEmpty ? "" : "?profile=\(FTRoutes.escape(profile))")) }],
                    empty: filtered ? "여기에 맞는 글이 없어요" : "아직 운영 글이 없어요",
-                   blank: filtered ? nil : FTEmpty("아직 운영 글이 없어요", "글 쓰기를 눌러 첫 글을 올려 보세요")) {
+                   blank: blank, cols: AdLook.desk ? ContentCols.operPosts(desk) : []) {
             AdFilterBar {
-                CnResetChip(on: !profile.isEmpty || !query.isEmpty) { status = "all"; profile = ""; query = "" }
+                CnResetChip(on: !profile.isEmpty || !query.isEmpty, reset: reset)
                 CnChoices(options: Self.states.map { s in (s.0, s.1, counts.exists ? (s.0 == "all" ? Self.states.dropFirst().reduce(0) { $0 + counts[$1.0].int } : counts[s.0].int) : nil) }, value: $status)
                 profileChip
             }
@@ -40,6 +40,7 @@ struct CnOpPostsPage: View {
         } detail: { id in
             CnRowDetail(id, list: list, title: "운영 글", missing: "이 글을 찾지 못했어요") { p, at in CnOpPostDetail(post: p, desk: desk, at: at) }
         }
+            .dim { !$0.live }.desk(counted: true)
             .cnSwipes()
             .task { try? await profiles.load() }
             .onCnNews { news in
@@ -51,7 +52,19 @@ struct CnOpPostsPage: View {
             }
     }
 
-    private var profileChip: some View {
+    private func reset() { status = "all"; profile = ""; query = "" }
+    private var blank: FTEmpty? {
+        if AdLook.desk { return filtered ? FTEmpty("여기에 맞는 글이 없어요", button: "모두 보기", action: reset) : FTEmpty("아직 운영 글이 없어요", "오른쪽 위 글 쓰기로 첫 글을 올려 보세요") }
+        return filtered ? nil : FTEmpty("아직 운영 글이 없어요", "글 쓰기를 눌러 첫 글을 올려 보세요")
+    }
+    @ViewBuilder private var profileChip: some View { if AdLook.desk { deskProfile } else { phoneProfile } }
+    private var deskProfile: some View {
+        CnRail(chip: profile.isEmpty ? nil : profiles[profile]?.nickname ?? "운영 프로필", clear: { profile = "" }) {
+            DAGroup("운영 프로필") { DASelect("운영 프로필", [("", "모든 프로필")] + profiles.all.map { ($0.id, $0.label) }, profile) { profile = $0 }.tall() }
+                .overlay(alignment: .topTrailing) { CnMore(title: "관리") { nav.push("/admin/operator/profiles") } }
+        }
+    }
+    private var phoneProfile: some View {
         Menu {
             Picker("운영 프로필", selection: Binding(get: { profile }, set: { next in FTHaptic.select(); profile = next })) {
                 Text("모든 프로필").tag("")
@@ -159,18 +172,19 @@ private struct CnOpPostDetail: View {
     var body: some View {
         let p = post
         AdDetail("운영 글", items: CnStep.items(desk.list, $at), menu: menu) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 8) { p.tag; if p.status != "scheduled" { Text(p.when).ft(14, .medium, .ftSub).monospacedDigit() } }
+            if !AdLook.desk || !p.live { VStack(alignment: .leading, spacing: 14) {
+                if !AdLook.desk { HStack(spacing: 8) { p.tag; if p.status != "scheduled" { Text(p.when).ft(14, .medium, .ftSub).monospacedDigit() } } }
                 if !p.live {
                     AdNote(p.status == "scheduled" ? "\(CnText.stamp(p.publishAt))에 저절로 올라가요" : p.status == "draft" ? "임시저장한 글이라 앱에는 안 보여요" : "앱에서 빠져 있어요. 좋아요와 댓글은 그대로 남아 있어요",
                            p.status == "scheduled" ? .gray : .orange)
                 }
-            }
+            }.daJoin(bottom: 14) }
             if let full, full.id.str == p.id {
                 CnAppBox {
                     CnAppPost(CnLook(name: p.profile ?? "운영팀", avatar: p.avatar, role: "운영팀", bio: CnProfiles.shared[p.profileId]?.bio, when: p.when, group: p.group,
                                      title: full.title.str, content: full.content.str, images: full.imageUrls.strings, likes: p.stats.likes, comments: p.stats.comments, views: p.stats.views))
                 }
+                .daJoin(bottom: 26)
             } else if let error { FTErrorView(message: error) { Task { await load() } }.frame(minHeight: 280) } else { AdDetailSkeleton() }
             if p.shown { AdSec("반응") { AdInfo([.init("좋아요", p.stats.likeText), .init("댓글", p.stats.commentText), .init("조회", p.stats.views.comma), .init("테스트 수치", p.test?.text)]) } }
         } foot: {

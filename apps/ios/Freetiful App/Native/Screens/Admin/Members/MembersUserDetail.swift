@@ -21,7 +21,7 @@ struct UserDetail: View {
 
     var body: some View {
         AdDetail("회원", menu: user.map(menu) ?? []) {
-            if let u = user {
+            if AdLook.desk, let u = user { desk(u) } else if let u = user {
                 hero(u)
                 if let data { numbers(data) }
                 AdSec("기본 정보") { AdInfo(lines(u)) }
@@ -66,6 +66,40 @@ struct UserDetail: View {
         })))
     }
 
+    /// 맥 — 웹 어드민 상세와 같은 묶음 · 차례
+    @ViewBuilder private func desk(_ u: MbUser) -> some View {
+        let me = data?.user ?? .null
+        Button { if let photo = u.photo { FTPhotoViewer.show([photo]) } } label: {
+            AdPersonHero(name: u.shown, photo: u.photo, sub: u.email ?? "이메일 없음", trailing: AnyView(DASelect("권한", MbText.roles, u.role, width: 108) { next in if next != u.role { Task { await users.setRole(u, next) } } }))
+        }
+        .buttonStyle(.plain)
+        AdSec("기본 정보") { AdInfo(lines(u)) }
+        if let pro = u.pro {
+            AdSec("사회자 프로필") {
+                VStack(alignment: .leading, spacing: 12) {
+                    AdInfo([.init("상태", MbText.proState(pro.status).text, tone: MbText.proState(pro.status).tone), pro.isEmpty ? .init("프로필", "빈 프로필", tone: .red) : nil,
+                            .init("채운 것", "사진 \(pro.photos.map(String.init) ?? "—") · 서비스 \(pro.services.map(String.init) ?? "—")")])
+                    HStack(spacing: 6) {
+                        DAButton("사회자 고치기", .blue) { nav.push("/admin/pros/\(pro.id)/edit") }
+                        DAButton("공개 페이지") { nav.push("/pros/\(pro.id)") }
+                    }
+                }
+            }
+        }
+        if data != nil, u.role == "planner" || u.partner != nil {
+            AdSec("플래너 업체") { MbPlannerPanel(userId: id, userName: u.shown, stamp: users.stamp) { await users.list.again(); await load() } }
+        }
+        if let rel = data?.relations {
+            let paid = rel.payments.arr, count = me._count
+            let sum = paid.filter { ["completed", "escrowed", "settled"].contains($0.status.str) }.reduce(0) { $0 + $1.amount.int }
+            AdSec("기록") {
+                AdInfo([.init("채팅", "\((count.chatRooms.i ?? rel.mbCount("chatRooms")).comma)개"), .init("매칭 요청", "\((count.matchRequests.i ?? rel.mbCount("matchRequests")).comma)번"),
+                        .init("견적", "\(rel.mbCount("quotations").comma)건"), .init("결제", paid.isEmpty ? "아직 없어요" : "\(paid.count.comma)건 · \(AdText.won(sum))"),
+                        .init("쓴 리뷰", "\((count.reviews.i ?? rel.mbCount("reviews")).comma)개")])
+            }
+        } else if let error { retry(error) } else { FTSkeleton(nil, 160, radius: 16) }
+    }
+
     // MARK: 조각
 
     private func hero(_ u: MbUser) -> some View {
@@ -91,7 +125,7 @@ struct UserDetail: View {
         return [
             u.phone == nil ? .init("연락처", "아직 없어요") : .phone("연락처", u.phone),
             .time("가입한 날", u.joined), .init("가입한 곳", u.device.map(MbText.device)), .init("로그인", logins),
-            state, me.isBanned.bool ? .init("차단 까닭", me.banReason.text) : nil, .init("추천 코드", me.referralCode.text),
+            state, me.isBanned.bool ? .init("차단 까닭", me.banReason.text) : nil, AdLook.desk ? nil : .init("추천 코드", me.referralCode.text),
         ]
     }
     private func proPart(_ pro: MbUser.Pro) -> some View {

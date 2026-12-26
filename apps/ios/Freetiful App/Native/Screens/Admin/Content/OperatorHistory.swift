@@ -101,7 +101,8 @@ struct CnHistoryPage: View {
         let q: AdAPI.Query = ["group": group.isEmpty ? nil : group, "q": query.isEmpty ? nil : query], filtered = !group.isEmpty || !query.isEmpty
         AdListPage("변경 이력", list: list, key: "\(group)|\(query)",
                    fetch: { page, limit in try await AdAPI.page("/audit-logs", q.merging(["page": page, "limit": limit]) { a, _ in a }, CnAudit.init) },
-                   search: ("까닭 · 관리자 이메일", $query), open: opening, empty: filtered ? "여기에 맞는 기록이 없어요" : "아직 바뀐 기록이 없어요") {
+                   search: ("까닭 · 관리자 이메일", $query), open: opening, empty: filtered ? "여기에 맞는 기록이 없어요" : "아직 바뀐 기록이 없어요",
+                   blank: AdLook.desk && filtered ? FTEmpty("여기에 맞는 기록이 없어요", button: "모두 보기") { group = ""; query = "" } : nil, cols: AdLook.desk ? ContentCols.history() : []) {
             AdFilterBar {
                 CnResetChip(on: filtered) { group = ""; query = "" }
                 AdMenuChip("종류", $group, [("", "전체"), ("operator", "운영 프로필 · 글"), ("metric", "조회수 고치기"), ("test", "테스트 수치"), ("community", "커뮤니티 관리"), ("pro", "사회자 설정")])
@@ -136,13 +137,14 @@ private struct CnAuditDetail: View {
         CnHero(title: r.title, sub: "\(r.who) · \(CnText.stamp(r.createdAt))")
         if let why = r.reason { AdSec("까닭") { AdNote(why) } }
         AdSec("바뀐 것") {
-            if r.changes.isEmpty { Text("남은 값이 없어요").ft(15, .medium, .ftHint) } else {
+            if AdLook.desk { if r.changes.isEmpty { Text("남은 값이 없어요").ft(13.5, .regular, DA.mute) } else { CnDiff(changes: r.changes) } }
+            else if r.changes.isEmpty { Text("남은 값이 없어요").ft(15, .medium, .ftHint) } else {
                 VStack(alignment: .leading, spacing: 18) { ForEach(r.changes) { change($0) } }
             }
         }
         AdSec("기록") {
-            AdInfo([.init("관리자", r.who), .init("이메일", r.adminName == nil ? nil : r.adminEmail), .init("대상", r.target),
-                    .init("대상 번호", r.targetId.map { "\($0.prefix(8))… 복사" }) { UIPasteboard.general.string = r.targetId; FTHaptic.success(); FTToast.show("번호를 복사했어요") }])
+            if AdLook.desk { CnAuditInfo(audit: r) } else { AdInfo([.init("관리자", r.who), .init("이메일", r.adminName == nil ? nil : r.adminEmail), .init("대상", r.target),
+                    .init("대상 번호", r.targetId.map { "\($0.prefix(8))… 복사" }) { UIPasteboard.general.string = r.targetId; FTHaptic.success(); FTToast.show("번호를 복사했어요") }]) }
         }
     }
     private func change(_ c: CnAudit.Change) -> some View {
@@ -156,5 +158,48 @@ private struct CnAuditDetail: View {
             } else { Text(CnAudit.show(c.id, c.only, long: true)).ft(15, .medium, .ftInk2, lh: 1.55) }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// 맥 — 바뀐 것(웹 ad3-diff)
+private struct CnDiff: View {
+    let changes: [CnAudit.Change]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(changes.enumerated()), id: \.element.id) { i, c in
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(c.name).ft(12.5, .medium, DA.mute)
+                    if c.moved {
+                        box(CnAudit.show(c.id, c.before, long: true), was: true)
+                        box(CnAudit.show(c.id, c.after, long: true), was: false)
+                    } else { Text(CnAudit.show(c.id, c.only, long: true)).ft(14, .regular, DA.ink, lh: 1.6) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, i == 0 ? 0 : 12).padding(.bottom, 12)
+                .overlay(alignment: .top) { if i > 0 { Rectangle().fill(DA.line).frame(height: 1) } }
+            }
+        }
+        .padding(.bottom, -12)
+    }
+    private func box(_ text: String, was: Bool) -> some View {
+        Text(text).strikethrough(was, color: DA.sub.opacity(0.4)).ft(14, .regular, was ? DA.mute : DA.ink, lh: 1.6)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 10)
+            .background(Color(ft: was ? 0xF6F6F8 : 0xF1F6FF), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+/// 맥 — 누가 · 어디를(대상 번호는 작은 단추로 복사)
+private struct CnAuditInfo: View {
+    let audit: CnAudit
+    var body: some View {
+        let r = audit
+        VStack(alignment: .leading, spacing: 9) {
+            AdInfo([.init("관리자", r.who), .init("이메일", r.adminName == nil ? nil : r.adminEmail), .init("대상", r.target)])
+            if let id = r.targetId {
+                HStack(spacing: 12) {
+                    Text("대상 번호").ft(13.5, .regular, DA.mute).frame(width: 92, alignment: .leading)
+                    DAButton("\(id.prefix(8))… 복사", .line, small: true) { UIPasteboard.general.string = id; FTToast.show("번호를 복사했어요") }
+                }
+            }
+        }
     }
 }

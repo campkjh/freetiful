@@ -123,14 +123,14 @@ struct ChatPage: View {
                        let j = try await DealText.ask("대화를") { try await AdAPI.get("/chat-connections", filters.merging(["page": page, "limit": limit]) { a, _ in a }) }
                        return AdPart(rows: j.data.arr.compactMap(DealChat.init), total: j.total.i ?? j.data.arr.count, extra: j.stats)
                    },
-                   search: ("고객 이름 · 연락처 · 사회자", $query), open: opening, empty: filtered ? "여기에 맞는 대화가 없어요" : "아직 이어진 대화가 없어요") {
+                   search: ("고객 이름 · 연락처 · 사회자", $query), open: opening, empty: filtered ? "여기에 맞는 대화가 없어요" : "아직 이어진 대화가 없어요", cols: AdLook.desk ? DealCols.chats : []) {
             AdFilterBar {
                 if !match.isEmpty { DealClearChip("퀵매칭 한 건만") { match = "" } }
                 AdMenuChip("상태", $status, [("all", "전체"), ("chatted", "대화함"), ("quoted", "견적 보냄"), ("paid", "결제 완료")])
-                AdRangeChip($range)
+                AdRangeChip($range, name: "요청한 날", help: "기간을 바꾸면 위 숫자도 같이 바뀌어요.")
             }
         } summary: {
-            VStack(spacing: 12) {
+            VStack(spacing: AdLook.desk ? 24 : 12) {
                 if !match.isEmpty { AdNote("한 번의 견적 요청에서 생긴 대화만 모아 보고 있어요.", .blue) }
                 stats
                 DealAnswersCard(data: answers, picked: query) { name in query = query == name ? "" : name }
@@ -220,7 +220,53 @@ struct DealAnswersCard: View {
     @Environment(\.adWide) private var wide
     @State private var open = false
 
+    @Environment(\.daWidth) private var room
     var body: some View {
+        if AdLook.desk { desk } else { phone }
+    }
+    /// 맥 — 상자 없이 두 묶음을 나란히(좁으면 위아래)
+    private var desk: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 5) { Text("사회자별 응답 현황").ft(16, .semibold, DA.ink); AdHelp(Self.help) }.frame(minHeight: 28)
+            if let error = data.error { HStack(spacing: 10) { Text(error).ft(13, .medium, DA.sub); DAButton("다시 시도") { Task { await data.load() } } } }
+            else if !data.loaded { HStack(spacing: 10) { FTSkeleton(nil, 120, radius: 16); FTSkeleton(nil, 120, radius: 16) } }
+            else {
+                let sides = room > 700 ? AnyLayout(HStackLayout(alignment: .top, spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
+                sides {
+                    panel("잘하고 있음", data.good, bg: 0xF1FAF5, fg: 0x0E8F63)
+                    panel("단도리 필요", data.attention, bg: 0xFEF4F4, fg: 0xD83A3F)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                if !data.silent.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Button { withAnimation(DA.ease) { open.toggle() } } label: {
+                            HStack(spacing: 6) {
+                                Text("갈리오<").ft(14, .semibold, DA.ink); Text("\(data.silent.count)명").ft(14, .semibold, DA.sub).monospacedDigit(); Text("요청 받고 답장 0").ft(12, .medium, DA.mute)
+                                Spacer(minLength: 4); Mo("arrow-down", 16, DA.mute).rotationEffect(.degrees(open ? 180 : 0))
+                            }
+                            .padding(.horizontal, 2).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if open { deskCells(data.silent) }
+                    }
+                    .padding(14).background(Color(ft: 0xF7F7F9), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(.top, -2)
+                }
+            }
+        }
+    }
+    private func panel(_ title: String, _ rows: [DealAnswer], bg: UInt32, fg: UInt32) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) { Text(title).ft(14, .semibold, DA.ink); Text("\(rows.count)명").ft(14, .semibold, Color(ft: fg)).monospacedDigit() }.padding(.horizontal, 2)
+            if rows.isEmpty { Text("아직 없어요").ft(13, .regular, DA.mute).padding(.vertical, 8).padding(.horizontal, 2) } else { deskCells(rows) }
+        }
+        .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(ft: bg), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+    private func deskCells(_ rows: [DealAnswer]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: 6)], spacing: 6) { ForEach(rows) { r in DAAnswer(r: r, on: picked == r.name) { pick(r.name) } } }
+    }
+    static let help = "최근 1주일 동안 견적 요청이 닿고 첫 답장까지 걸린 통상 시간(가운데 값)이에요.\n5분 안이면 잘하고 있음, 넘거나 요청이 없으면 단도리 필요예요."
+    private var phone: some View {
         AdCard("사회자별 응답 현황", help: "최근 1주일 동안 견적 요청이 닿고 첫 답장까지 걸린 통상 시간(가운데 값)이에요.\n5분 안이면 잘하고 있음, 넘거나 요청이 없으면 단도리 필요예요.", inset: 12) {
             if let error = data.error {
                 HStack(spacing: 10) {
@@ -296,5 +342,21 @@ struct DealAnswersCard: View {
         }
         .buttonStyle(FTPress(scale: 0.97))
         .accessibilityHint("\(r.name)님 대화만 보기").accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+/// 응답 현황 한 칸(맥)
+private struct DAAnswer: View {
+    let r: DealAnswer
+    let on: Bool
+    let tap: () -> Void
+    @State private var over = false
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        Button(action: tap) {
+            VStack(alignment: .leading, spacing: 5) { Text(r.name).ft(13, .semibold, DA.ink); Text(r.text).ft(12, .regular, DA.sub).monospacedDigit() }
+                .lineLimit(1).padding(.horizontal, 11).padding(.top, 8).padding(.bottom, 9).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white, in: shape).overlay { if on || over { shape.strokeBorder(on ? DA.dark : Color(ft: 0xDADAE1), lineWidth: 1) } }.contentShape(shape)
+        }
+        .buttonStyle(DAPress()).onHover { over = $0 }.help("\(r.name)님 대화만 보기").accessibilityAddTraits(on ? .isSelected : [])
     }
 }

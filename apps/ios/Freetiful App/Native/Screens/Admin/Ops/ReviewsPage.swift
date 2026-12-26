@@ -29,6 +29,7 @@ struct OpsReview: Identifiable {
         let time = j.eventTime.str
         eventTime = time.range(of: "^\\d{1,2}:\\d{2}", options: .regularExpression) != nil ? String(time.prefix(5)) : OpsText.clock(j.eventTime.date)
     }
+    static let fromHelp = "관리자 = 어드민에서 대신 올린 리뷰, 회원 = 고객이 앱에서 직접 쓴 리뷰예요."
     /// 이름표에 쓰는 이름
     var who: String { name.isEmpty ? "익명" : name }
     var when: String { [eventDate.map { AdText.day(AdText.date($0)) }, eventTime].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
@@ -54,18 +55,23 @@ struct ReviewsPage: View {
         AdListPage("리뷰 관리", list: list, key: "\(range.from)|\(range.to)",
                    fetch: { page, limit in try await AdAPI.page("/reviews", q.merging(["page": page, "limit": limit]) { a, _ in a }, OpsReview.init) },
                    unit: "개", open: opening, menu: [FTMenuItem("엑셀 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }],
-                   items: [FTBarItem("new", .symbol("plus"), "리뷰 올리기") { nav.push("/admin/reviews/new") }],
-                   empty: range.isAll ? "아직 리뷰가 없어요" : "이 기간에 쓴 리뷰가 없어요") {
-            AdFilterBar { AdRangeChip($range) }
+                   items: [FTBarItem("new", .symbol("plus"), "리뷰 올리기", strong: AdLook.desk) { nav.push("/admin/reviews/new") }],
+                   empty: range.isAll ? "아직 리뷰가 없어요" : "이 기간에 쓴 리뷰가 없어요", blank: AdLook.desk ? blank : nil, cols: AdLook.desk ? OpsCols.reviews : []) {
+            AdFilterBar { AdRangeChip($range, name: "작성한 날") }
         } row: { r in
             ReviewRow(review: r).opsActs([OpsAct("지우기", "trash", main: true) { Task { await list.drop(r) } }]
                 + (r.proId.map { id in [OpsAct("사회자 보기", "person", swipe: false) { nav.push("/admin/pros?open=\(FTRoutes.escape(id))") }] } ?? []))
         } detail: { id in ReviewDetail(id, list: list) }
+            .dim { !$0.visible }
             .opsSwipes()
             .onChange(of: screen?.isVisible ?? true) { _, on in if on, ReviewWriteScreen.sent { ReviewWriteScreen.sent = false; Task { await list.again() } } }
             .onAppear { if writing { writing = false; DispatchQueue.main.async { nav.push("/admin/reviews/new") } } }
     }
 
+    /// 맥의 빈 화면
+    private var blank: FTEmpty {
+        range.isAll ? FTEmpty("아직 리뷰가 없어요", "따로 받은 후기가 있으면 대신 올려 주세요", button: "리뷰 올리기") { nav.push("/admin/reviews/new") } : FTEmpty("이 기간에 쓴 리뷰가 없어요", button: "모두 보기") { range = .all }
+    }
     private func excel() async {
         do {
             let rows = try await list.all().enumerated().map { (no: $0.offset + 1, r: $0.element) }
@@ -162,14 +168,16 @@ private struct ReviewDetail: View {
 
     var body: some View {
         let row = list[at]
-        AdDetail("리뷰", items: OpsStep.items(list, $at), follow: at) {
+        AdDetail("리뷰", items: OpsStep.items(list, $at), menu: AdLook.desk ? row.map { r in [FTMenuItem("리뷰 지우기", symbol: "trash") { drop(r) }] } ?? [] : [], follow: at) {
             if let r = row { ReviewEdit(r: r, list: list) } else if list.loaded { FTEmpty("이 리뷰를 찾지 못했어요").frame(minHeight: 280) } else { AdDetailSkeleton() }
         } foot: {
-            if let r = row { FTButton("리뷰 지우기", .secondary) { Task { if await list.drop(r) { if let pane { pane.close() } else { nav.pop() } } } } }
+            // 맥은 웹처럼 머리의 ⋯ 안에
+            if let r = row, !AdLook.desk { FTButton("리뷰 지우기", .secondary) { drop(r) } }
         }
         .id(at)
         .opsUndoHost()
     }
+    private func drop(_ r: OpsReview) { Task { if await list.drop(r) { if let pane { pane.close() } else { nav.pop() } } } }
 }
 
 /// 위는 앱에 보이는 모양, 아래 칸을 고치면 바로 비친다
@@ -190,13 +198,21 @@ private struct ReviewEdit: View {
     }
 
     var body: some View {
+        Group { if AdLook.desk { desk } else { phone } }
+        .onChange(of: r.name) { _, next in name = next }
+        .onChange(of: r.comment) { _, next in comment = next }
+        .onDisappear { saveName(); save(.comment, comment) }
+        .opsUndo(undo)
+    }
+    private var desk: some View { ReviewDeskEdit(r: r, name: $name, comment: $comment, saveName: saveName, saveComment: { save(.comment, comment) }, saveDay: { save(.createdAt, $0) }) }
+    private var phone: some View {
         VStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 6) {
                     AdTag(r.byAdmin ? "관리자가 올렸어요" : "회원이 썼어요", r.byAdmin ? .blue : .gray)
                     if !r.visible { AdTag("앱에 안 보여요", .orange) }
                     if r.anonymous { AdTag("익명") }
-                    AdHelp("관리자 = 어드민에서 대신 올린 리뷰, 회원 = 고객이 앱에서 직접 쓴 리뷰예요.")
+                    AdHelp(OpsReview.fromHelp)
                 }
                 ReviewCard(name: name, anonymous: r.anonymous, rating: r.rating, day: r.day, comment: comment)
                     .padding(18).overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.ftLine))
@@ -215,10 +231,6 @@ private struct ReviewEdit: View {
                 AdInfo([.init("사회자", r.pro), .init("행사", r.event), .init("날짜", r.when.isEmpty ? nil : r.when), .init("장소", r.place), .init("금액", (r.amount ?? 0) > 0 ? AdText.won(r.amount ?? 0) : nil)])
             }
         }
-        .onChange(of: r.name) { _, next in name = next }
-        .onChange(of: r.comment) { _, next in comment = next }
-        .onDisappear { saveName(); save(.comment, comment) }
-        .opsUndo(undo)
     }
 
     /// 서버는 빈 이름을 받지 않는다 — 비우고 나가면 있던 이름으로

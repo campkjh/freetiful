@@ -19,7 +19,8 @@ struct TmPage<Content: View>: View {
         let store = TmStore.shared, me = store.me
         Group {
             if store.token.isEmpty {
-                card("TM 상담 로그인", store.why.isEmpty ? "TM 서비스에서 쓰는 이메일과 비밀번호로 한 번만 로그인하면 돼요." : store.why) { TmLoginForm() }
+                if store.switching { card("다른 TM 계정으로", "이 기기에서만 그 계정으로 봐요.") { TmLoginForm(share: false) } }
+                else { card("TM 상담 연결하기", store.why.isEmpty ? "TM 관리자 계정으로 한 번만 연결하면, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요." : store.why) { TmLoginForm(share: true) } }
             } else if let me, me.must {
                 card("새 비밀번호를 정해 주세요", "임시 비밀번호로 로그인하셨어요. 본인만 아는 비밀번호로 바꿔야 시작할 수 있어요.") { TmPasswordForm { store.passed() } }
             } else if let me, me.seat.isEmpty {
@@ -59,6 +60,7 @@ struct TmPage<Content: View>: View {
 }
 
 private struct TmLoginForm: View {
+    let share: Bool
     @State private var email = ""
     @State private var password = ""
     @State private var busy = false
@@ -70,7 +72,10 @@ private struct TmLoginForm: View {
             FTField("이메일", "name@gmail.com", text: $email, keyboard: .emailAddress, content: .username, submit: .next) { second = true }
             FTField("비밀번호", "비밀번호", text: $password, content: .password, secure: true, submit: .go, onSubmit: submit).focused($second)
             TmBad(bad)
-            FTButton("로그인", loading: busy, action: submit)
+            HStack(spacing: FT.buttonGap) {
+                if !share { FTButton("돌아가기", .secondary, enabled: !busy) { TmStore.shared.join() } }
+                FTButton(share ? "연결하기" : "로그인", loading: busy, action: submit)
+            }
         }
     }
     private func submit() {
@@ -81,7 +86,7 @@ private struct TmLoginForm: View {
         bad = ""
         Task {
             do {
-                try await TmStore.shared.login(mail, password)
+                try await TmStore.shared.login(mail, password, share: share)
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             } catch { if !(error is CancellationError) { bad = TmStore.fail(error, "로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요") } }
             busy = false
@@ -128,6 +133,8 @@ struct TmPasswordForm: View {
         }
     }
     @MainActor static func open() {
+        // 함께 쓰는 계정의 비밀번호를 바꾸면 모두가 끊긴다(서버도 막는다)
+        if TmStore.shared.isCommon { FTToast.show("함께 쓰는 연결이에요. 내 TM 계정으로 로그인한 뒤 바꿀 수 있어요"); return }
         FTDialog.present { close in
             FTSheet("TM 비밀번호 바꾸기", desc: "새 비밀번호를 두 번 입력해 주세요") {
                 TmPasswordForm(cancel: { close(nil) }) { close(nil) }

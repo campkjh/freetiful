@@ -20,11 +20,12 @@ struct CnCommentsPage: View {
         let q: AdAPI.Query = ["q": query.isEmpty ? nil : query, "status": status == "all" ? nil : status, "startDate": range.from.isEmpty ? nil : range.from, "endDate": range.to.isEmpty ? nil : range.to]
         AdListPage("커뮤니티 댓글", list: list, key: [status, range.from, range.to, query].joined(separator: "|"),
                    fetch: { page, limit in try await AdAPI.page("/community/comments", q.merging(["page": page, "limit": limit]) { a, _ in a }, CnCommentRow.init) },
-                   unit: "개", search: ("댓글 내용", $query), open: opening, empty: filtered ? "여기에 맞는 댓글이 없어요" : "아직 댓글이 없어요") {
+                   unit: "개", search: ("댓글 내용", $query), open: opening, empty: filtered ? "여기에 맞는 댓글이 없어요" : "아직 댓글이 없어요",
+                   blank: AdLook.desk && filtered ? FTEmpty("여기에 맞는 댓글이 없어요", "거르기를 풀면 모두 볼 수 있어요", button: "모두 보기", action: reset) : nil, cols: AdLook.desk ? ContentCols.comments() : []) {
             AdFilterBar {
-                CnResetChip(on: filtered) { status = "all"; range = .all; query = "" }
+                CnResetChip(on: filtered, reset: reset)
                 AdMenuChip("상태", $status, [("all", "전체"), ("visible", "보이는 댓글"), ("hidden", "숨긴 댓글"), ("reported", "신고된 댓글")])
-                AdRangeChip($range)
+                AdRangeChip($range, name: "쓴 날")
                 CnChipHelp("줄의 스위치를 끄면 앱에서 이 댓글만 사라져요. 걸려 있던 신고도 함께 처리돼요.")
             }
         } summary: { CnCommunityStats() } row: { r in
@@ -37,10 +38,12 @@ struct CnCommentsPage: View {
                 CnPostDetail(postId: r.postId, focus: r.id, title: "댓글이 달린 글", items: CnStep.items(list, at))
             }
         }
+            .dim { !$0.isActive }.desk(counted: true).panel(460)
             .cnSwipes()
             .onCnNews(follow)
     }
 
+    private func reset() { status = "all"; range = .all; query = "" }
     private func row(_ r: CnCommentRow) -> some View {
         HStack(alignment: .top, spacing: 12) {
             CommunityAvatar(src: r.author?.avatar, name: r.author?.nickname ?? "", size: 40)

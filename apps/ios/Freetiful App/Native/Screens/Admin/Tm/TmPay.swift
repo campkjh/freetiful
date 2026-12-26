@@ -8,6 +8,7 @@ struct TmPaymentsPage: View {
     @State private var q: String
     @State private var range: AdRange
     @State private var sort: String
+    @Environment(\.ftNav) private var nav
     private let opening: String
     static let states = [("all", "전체"), ("완료", "완료"), ("입금대기", "입금 대기"), ("대기", "대기"), ("실패", "실패"), ("환불", "환불")]
     static let sorts = [("new", "최신순"), ("old", "오래된순"), ("amt", "금액순")]
@@ -33,30 +34,28 @@ struct TmPaymentsPage: View {
                        },
                        search: ("고객 · 사회자 · 행사", $q), open: opening,
                        menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down", action: excel)] + TmAccount.menu(separated: true),
-                       empty: q.isEmpty && range.isAll && st == "all" ? "아직 결제가 없어요" : "찾는 결제가 없어요") {
+                       empty: q.isEmpty && range.isAll && st == "all" ? "아직 결제가 없어요" : "찾는 결제가 없어요",
+                       blank: AdLook.desk && !(q.isEmpty && range.isAll && st == "all") ? FTEmpty("찾는 결제가 없어요", button: "거르기 풀기") { q = ""; range = .all; st = "all" } : nil,
+                       cols: AdLook.desk ? TmCols.payments(feed) { p in Task { _ = await TmPayDo.confirm(p, feed, nav) } } : []) {
                 AdFilterBar {
                     AdMenuChip("상태", $st, Self.states.map { s in (s.0, base.map { b in "\(s.1) \(b.filter { s.0 == "all" || $0.status.str == s.0 }.count)" } ?? s.1) })
                     AdRangeChip($range)
                     TmDayChip(range: $range)
-                    AdMenuChip("순서", $sort, Self.sorts, always: true)
+                    TmQuiet { AdMenuChip("순서", $sort, Self.sorts, always: true) }
                 }
             } summary: {
                 let d = feed.data
-                VStack(spacing: 12) {
-                    TmFail(feed: feed, what: "결제를")
-                    AdCard {
-                        AdStats([
-                            AdStat("\(d?.month.label.text ?? "이번 달") 결제 완료", d?.month.amount.int, unit: "원", sub: d.map { "\($0.month.count.int.comma)건" }),
-                            AdStat("입금 대기", d?.waiting.int, unit: "건", tone: (d?.waiting.int ?? 0) > 0 ? AdTone.orange.fg : .ftInk),
-                            AdStat("환불", d?.refunded.int, unit: "건"),
-                        ], columns: 2)
-                    }
-                }
+                TmStats(feed, "결제를", [
+                    AdStat("\(d?.month.label.text ?? "이번 달") 결제 완료", d?.month.amount.int, unit: "원", sub: d.map { "\($0.month.count.int.comma)건" }),
+                    AdStat("입금 대기", d?.waiting.int, unit: "건", tone: (d?.waiting.int ?? 0) > 0 ? AdTone.orange.fg : .ftInk),
+                    AdStat("환불", d?.refunded.int, unit: "건"),
+                ])
             } row: { p in
                 AdRow("\(p.j.customer.str)님", tags: p.j.settle.isObject ? [AdTag(tm: p.j.settle)] : [], lines: [p.j.event.text ?? "—", "\(p.j.when.str) · \(p.j.mc.text ?? "미배정") · \(p.j.method.str)"],
                       right: AdText.won(p.j.amount.int), off: p.j.status.str == "환불" || p.j.status.str == "실패")
                     .overlay(alignment: .bottomTrailing) { AdTag(tm: p.j.tag) }
             } detail: { id in TmPaymentDetail(id: id, feed: feed) }
+            .desk(counted: true).excel("지금 거른 결제 그대로 내려받아요.")
             .tmFresh(feed, list)
         }
     }
@@ -71,10 +70,24 @@ struct TmPaymentsPage: View {
 /// 하루만 보기 — 최근 7일
 struct TmDayChip: View {
     @Binding var range: AdRange
+    @Environment(\.adFilterLook) private var look
     var body: some View {
+        if AdLook.desk, look == .rail { rail } else if !AdLook.desk { phone }
+    }
+    /// 맥 — 하루씩 작은 단추 일곱(막대의 칩은 기간 칩이 대신한다)
+    private var rail: some View {
+        DAGroup("하루만 보기", help: "최근 7일이에요. 날짜를 누르면 그날 결제만, 다시 누르면 전체를 봐요.") {
+            DAFlow(gap: CGSize(width: 6, height: 6)) {
+                ForEach((0..<7).reversed().map { AdText.ymd(daysAgo: $0) }, id: \.self) { d in
+                    OpsPickChip(title: FTDate.text(AdText.date(d), "E d"), on: range.day == d) { FTHaptic.select(); range = range.day == d ? .all : .day(d) }
+                }
+            }
+        }
+    }
+    private var phone: some View {
         let days = (0..<7).reversed().map { AdText.ymd(daysAgo: $0) }
         let on = range.day.map(days.contains) ?? false
-        Menu {
+        return Menu {
             Picker("하루만 보기", selection: Binding(get: { on ? range.day ?? "" : "" }, set: { d in FTHaptic.select(); range = d.isEmpty ? .all : .day(d) })) {
                 Text("모두 보기").tag("")
                 ForEach(days, id: \.self) { Text(FTDate.text(AdText.date($0), "M월 d일 EEEE")).tag($0) }
@@ -95,10 +108,7 @@ private struct TmPaymentDetail: View {
         let p = rows.money(moved ?? id)
         AdDetail("결제") {
             if let p {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(p.customer.str)님 · \(p["product"].str)").ft(15, .medium, .ftSub)
-                    AdMoneyHero(amount: p.amount.int, tag: AdTag(tm: p.tag))
-                }
+                TmMoney(sub: "\(p.customer.str)님 · \(p["product"].str)", amount: p.amount.int, tag: AdTag(tm: p.tag))
                 AdSec("결제") {
                     AdInfo([.init("수단", p.method.str), .init("결제일", p.when.str), .init("환불", p.refund.str), p.settle.isObject ? .init("정산", p.settle["text"].str, tone: .tm(p.settle.tone.str)) : nil, .init("상담한 직원", p.staff.str)])
                 }
@@ -112,15 +122,18 @@ private struct TmPaymentDetail: View {
         }
         .tmDetail(feed)
     }
-    private func confirm(_ p: J) {
-        guard !feed.busy else { return }
-        Task {
-            guard await nav.confirm("\(p.customer.str)님 \(AdText.won(p.amount.int)), \(p.confirm.label.str)할까요?",
-                                    "\(p["product"].str) · \(p.method.str)\n확인하면 예약이 확정되고 고객과 직원에게 알림이 가요.", ok: p.confirm.label.str) else { return }
-            let had = Set(rows.map(\.id.str))
-            guard await feed.act(["action": "payConfirm", "room": p.confirm.room.int, "ts": p.confirm.ts.raw ?? 0], ok: "\(p.customer.str)님 결제를 확인했어요") != nil else { return }
-            // 잔금 줄이 같이 생기므로 금액까지 같은 새 줄
-            moved = rows.filter { $0.customer.str == p.customer.str && $0.amount.int == p.amount.int && !had.contains($0.id.str) }.max { ($0.at.d ?? 0) < ($1.at.d ?? 0) }?.id.str
-        }
+    private func confirm(_ p: J) { Task { if let next = await TmPayDo.confirm(p, feed, nav) { moved = next } } }
+}
+
+/// 입금 확인 — 상세의 단추와 맥 표의 단추가 같이 쓴다. 됐으면 새로 생긴 결제 줄을 준다
+@MainActor
+enum TmPayDo {
+    static func confirm(_ p: J, _ feed: TmFeed, _ nav: FTNavProxy) async -> String? {
+        guard !feed.busy, await nav.confirm("\(p.customer.str)님 \(AdText.won(p.amount.int)), \(p.confirm.label.str)할까요?",
+                                "\(p["product"].str) · \(p.method.str)\n확인하면 예약이 확정되고 고객과 직원에게 알림이 가요.", ok: p.confirm.label.str) else { return nil }
+        let had = Set((feed.data?["rows"].arr ?? []).map(\.id.str))
+        guard await feed.act(["action": "payConfirm", "room": p.confirm.room.int, "ts": p.confirm.ts.raw ?? 0], ok: "\(p.customer.str)님 결제를 확인했어요") != nil else { return nil }
+        // 잔금 줄이 같이 생기므로 금액까지 같은 새 줄
+        return (feed.data?["rows"].arr ?? []).filter { $0.customer.str == p.customer.str && $0.amount.int == p.amount.int && !had.contains($0.id.str) }.max { ($0.at.d ?? 0) < ($1.at.d ?? 0) }?.id.str
     }
 }

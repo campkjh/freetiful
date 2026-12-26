@@ -97,7 +97,14 @@ final class CnOpForm {
     // MARK: 사진
 
     func addPhotos() async {
-        let picked = await FTPhotos.pick(limit: Self.maxPhotos - form.images.count)
+        await put(await FTPhotos.pick(limit: Self.maxPhotos - form.images.count))
+    }
+    /// 맥 — 끌어다 놓은 파일
+    func drop(_ list: [NSItemProvider]) async {
+        let picked = await CnDropped.pictures(list, limit: Self.maxPhotos - form.images.count)
+        if picked.isEmpty { FTToast.show("사진 파일만 올릴 수 있어요", error: true) } else { await put(picked) }
+    }
+    private func put(_ picked: [FTPicked]) async {
         guard !picked.isEmpty else { return }
         uploading = true
         defer { uploading = false }

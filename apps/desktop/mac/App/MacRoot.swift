@@ -38,38 +38,29 @@ private struct MacAdminHome: View {
     }
 }
 
-final class FTRootController: UISplitViewController, UISplitViewControllerDelegate {
+final class FTRootController: UIViewController {
+    static let railWidth: CGFloat = 96
     let tabs = FTTabsController()
     private(set) lazy var main = FTNavController(rootViewController: tabs)
-    private(set) lazy var side = MacSidebar { [weak self] id in self?.pick(id) }
+    private lazy var rail = MacRailController { [weak self] id in self?.place(id) }
+    private let line = UIView()
     /// 이 창의 도구 막대(제목 · ← · 단추)
     weak var toolbar: MacToolbar?
-
-    init() {
-        super.init(style: .doubleColumn)
-        primaryBackgroundStyle = .sidebar
-        preferredDisplayMode = .oneBesideSecondary
-        preferredSplitBehavior = .tile
-        minimumPrimaryColumnWidth = 208
-        maximumPrimaryColumnWidth = 300
-        preferredPrimaryColumnWidth = 232
-        delegate = self
-    }
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         FTNav.shared.root = self
+        view.backgroundColor = UIColor(ft: 0xF0F0F1)
         main.onChange = { [weak self] in self?.screenChanged() }
-        let left = UINavigationController(rootViewController: side)
-        left.setNavigationBarHidden(true, animated: false)
-        setViewController(left, for: .primary)
-        setViewController(main, for: .secondary)
+        for c in [main, rail] as [UIViewController] { addChild(c); view.addSubview(c.view); c.didMove(toParent: self) }
+        line.backgroundColor = UIColor(ft: 0xE2E3E6)
+        view.addSubview(line)
         FTNav.shared.observeLinks()
         NotificationCenter.default.addObserver(forName: .ftSessionChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.userChanged() }
         }
         watch()
+        watchPlaces()
     }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -77,6 +68,10 @@ final class FTRootController: UISplitViewController, UISplitViewControllerDelega
     }
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        let w = Self.railWidth, b = view.bounds
+        rail.view.frame = CGRect(x: 0, y: 0, width: w, height: b.height)
+        line.frame = CGRect(x: w - 1, y: 0, width: 1, height: b.height)
+        main.view.frame = CGRect(x: w, y: 0, width: b.width - w, height: b.height)
         FTLayout.shared.update(bounds: main.view.bounds.size, safe: main.view.safeAreaInsets)
     }
 
@@ -101,23 +96,40 @@ final class FTRootController: UISplitViewController, UISplitViewControllerDelega
             }
         }
     }
+    /// 사내 권한이 뒤늦게 오면 볼 수 있는 칸을 맞춘다
+    private func watchPlaces() {
+        withObservationTracking { _ = ChatOffice.shared.me } onChange: { [weak self] in
+            DispatchQueue.main.async { self?.watchPlaces(); self?.tabs.refreshItems(); self?.screenChanged() }
+        }
+    }
     private var picking = false
     private func follow(_ id: String) {
         guard !picking, tabs.items.contains(where: { $0.id == id }), id != tabs.selected || main.viewControllers.count > 1 else { return }
         FTNav.shared.selectTab(id)
     }
 
-    /// 사이드바에서 골랐다
+    /// 왼쪽 얇은 메뉴 — 어드민은 마지막에 보던 화면으로
+    func place(_ id: String) {
+        guard id == "/admin" else { pick(id); return }
+        if tabs.isAdmin, main.viewControllers.count == 1 { return }
+        pick(tabs.lastAdmin)
+    }
+    /// 찾기 창 · 이슈에서 고른 주소로 — 고치던 것이 있으면 먼저 묻는다
+    func travel(_ path: String) { Task { if await tabs.mayLeave() { FTNav.shared.push(path) } } }
+    /// 칸 하나를 골랐다(어드민 메뉴는 주소 그대로)
     func pick(_ id: String) {
         Task {
             // 고치던 것이 있으면 그 화면이 먼저 묻는다
             for case let s as FTScreenController in main.viewControllers.reversed() where s.model.onBack != nil {
-                if !(s.model.onBack?() ?? true) { side.mark(tabs.selected); return }
+                if !(s.model.onBack?() ?? true) { return }
             }
-            guard await tabs.mayLeave() else { side.mark(tabs.selected); return }
+            guard await tabs.mayLeave() else { return }
             picking = true
             if let s = MacPlace.section(id), ChatOffice.shared.section != s || !ChatOffice.shared.query.isEmpty { ChatOffice.shared.pick(s) }
+            if tabs.isAdmin, id.hasPrefix("/admin"), id != tabs.selected { tabs.note() }   // ← 로 보던 메뉴에
             FTNav.shared.selectTab(id)
+            // 같은 메뉴를 다시 누르면 그 메뉴의 첫 화면으로
+            if tabs.isAdmin, let page = tabs.page, page.list.viewControllers.count > 1 { page.list.popToRootViewController(animated: false) }
             DispatchQueue.main.async { self.picking = false }
         }
     }
@@ -139,7 +151,24 @@ final class FTRootController: UISplitViewController, UISplitViewControllerDelega
             tabs.page?.showDetail(vc)
             return
         }
+        if let s = vc as? FTScreenController, s.path.hasPrefix("/admin"), tabs.canAdmin { showAdmin(s, replace: replace, animated: animated); return }
         push(vc, on: main, replace: replace, animated: animated)
+    }
+    /// 어드민 안의 이동은 흰 판 안에서 — 메뉴에 있는 화면이면 그 메뉴를 고르고, 하위 화면이면 판 안에 한 겹 더
+    private func showAdmin(_ s: FTScreenController, replace: Bool, animated: Bool) {
+        let clean = FTRoutes.parse(s.path).0
+        switch clean {
+        case "/admin/search": MacPalette.open(); return
+        case "/admin/issues": MacIssueDrawer.open(); return
+        default: break
+        }
+        if main.viewControllers.count > 1 { main.popToRootViewController(animated: false) }
+        if tabs.items.contains(where: { $0.id == clean }) { tabs.land(clean, s); return }
+        if !tabs.isAdmin || !clean.hasPrefix(tabs.selected) {
+            let home = tabs.items.filter { $0.id != "/admin" && clean.hasPrefix($0.id + "/") }.max { $0.id.count < $1.id.count }?.id
+            if let home, home != tabs.selected { tabs.select(home, trail: true) } else if !tabs.isAdmin { tabs.select(tabs.lastAdmin, trail: true) }
+        }
+        if let list = tabs.page?.list { push(s, on: list, replace: replace && list.viewControllers.count > 1, animated: animated) }
     }
     private func push(_ vc: UIViewController, on nav: UINavigationController, replace: Bool, animated: Bool) {
         if replace, nav.viewControllers.count > (nav === main ? 1 : 0) {
@@ -149,6 +178,7 @@ final class FTRootController: UISplitViewController, UISplitViewControllerDelega
 
     func goBack(animated: Bool) {
         let nav = activeNav
+        if nav.viewControllers.count <= 1, tabs.isAdmin { Task { if await tabs.mayLeave() { tabs.goBack() } }; return }
         guard nav.viewControllers.count > 1 else { return }
         if let block = (nav.topViewController as? FTScreenController)?.model.onBack, !block() { return }
         if let web = nav.topViewController as? FTWebController, web.goBackInPage() { return }
@@ -185,15 +215,35 @@ final class FTRootController: UISplitViewController, UISplitViewControllerDelega
     /// 창 도구 막대에 ← 를 세울까
     var backInBar: Bool { canGoBack && !paneTitled }
     var paneTitled: Bool { paneHead.superview != nil }
-    var canGoBack: Bool { activeNav.viewControllers.count > 1 && !(owner?.model.bar.hidesBack ?? false) }
+    var canGoBack: Bool { activeNav.viewControllers.count > 1 && !(owner?.model.bar.hidesBack ?? false) || isAdmin && tabs.canBack }
+    /// 지금 칸에서 더 들어간 화면이 있나
+    var isDeep: Bool { activeNav.viewControllers.count > 1 }
+    /// 지금 어드민 틀을 보고 있나(위에 다른 화면이 덮이지 않고)
+    var isAdmin: Bool { tabs.isAdmin && main.viewControllers.count == 1 }
+    var isTalk: Bool { tabs.selected == "chat" && main.viewControllers.count == 1 }
     /// 머리 단추는 모두 창의 도구 막대가 갖는다
     func takesBarItems(of screen: FTScreenController) -> Bool { true }
     func screenChanged(force: Bool = false) {
         guard isViewLoaded else { return }
-        side.mark(tabs.selected)
         showPaneHead()
         toolbar?.sync()
     }
+    /// 레일과 어드민 틀에 지금 상태를 알린다(도구 막대가 맞춰질 때 함께)
+    func publish() {
+        let r = MacRailModel.shared, places = Set(tabs.items.map(\.id)), now = tabs.isAdmin ? "/admin" : tabs.selected
+        if r.places != places { r.places = places }
+        if r.now != now { r.now = now }
+        guard tabs.isAdmin, let list = tabs.page?.list else { return }
+        let top = list.topViewController as? FTScreenController
+        // 동작은 누를 때 그 화면에서 찾는다
+        let items = (top?.model.bar.items ?? []).map { i in
+            var c = FTBarItem(i.id, i.look, i.label, dot: i.dot, enabled: i.enabled, strong: i.strong) { FTNav.shared.root?.adminTop?.model.run(i.id) }
+            c.menu = i.menu.map { m in FTMenuItem(m.title, icon: m.icon, symbol: m.symbol, on: m.on, danger: m.danger, separated: m.separated) { FTNav.shared.root?.adminTop?.model.runMenu(i.id, m) } }
+            return c
+        }
+        MacAdmin.shared.show(path: tabs.selected, deep: list.viewControllers.count > 1 ? top?.model.bar.title ?? "" : nil, items: items)
+    }
+    var adminTop: FTScreenController? { tabs.isAdmin ? tabs.page?.list.topViewController as? FTScreenController : nil }
     /// 아이폰 비즈 묶음의 탭 — 맥에는 없다
     var dockScreen: FTScreenController? { nil }
 }
@@ -237,6 +287,67 @@ final class FTTabsController: UIViewController {
     private var isShown = false
 
     var page: FTTabPage? { pages[selected] }
+
+    // MARK: 어드민 틀 — 왼쪽 글자 메뉴와 흰 판. 어드민 화면은 판 안(well)에 놓인다
+
+    var isAdmin: Bool { selected.hasPrefix("/admin") }
+    var canAdmin: Bool { items.contains { $0.id == "/admin" } }
+    private(set) var lastAdmin = "/admin"
+    private var frameHost: UIHostingController<MacAdminFrame>?
+    private let well = UIView()
+    /// 오른쪽 아래 AI 구슬 · 오늘 하루 요약
+    private var brief: MacBriefHost?
+    /// 되돌아갈 자리 — 보던 메뉴와, 같은 메뉴를 새 거르기로 바꿨으면 그때의 화면
+    private var trail: [(id: String, was: [UIViewController]?)] = []
+    var canBack: Bool { !trail.isEmpty }
+
+    private func standFrame() {
+        guard frameHost == nil else { return }
+        let c = UIHostingController(rootView: MacAdminFrame(pick: { id in FTNav.shared.root?.pick(id) }, pop: { FTNav.shared.root?.goBack(animated: true) }))
+        frameHost = c
+        c.view.backgroundColor = .clear
+        c.safeAreaRegions = []   // 창 도구 막대 아래부터 놓는다
+        addChild(c)
+        view.addSubview(c.view)
+        c.didMove(toParent: self)
+        well.backgroundColor = .white
+        well.clipsToBounds = true
+        well.layer.cornerRadius = MacAdminFrame.corner - 1
+        well.layer.cornerCurve = .continuous
+        well.layer.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        view.addSubview(well)
+        let b = MacBriefHost(in: self)
+        brief = b
+        view.addSubview(b)
+        view.setNeedsLayout()
+    }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard let frameHost else { return }
+        let b = view.bounds, top = view.safeAreaInsets.top + MacAdminFrame.gap + MacAdminFrame.head
+        frameHost.view.frame = CGRect(x: 0, y: view.safeAreaInsets.top, width: b.width, height: max(0, b.height - view.safeAreaInsets.top))
+        well.frame = CGRect(x: MacAdminFrame.side + 1, y: top, width: max(0, b.width - MacAdminFrame.side - MacAdminFrame.gap - 2), height: max(0, b.height - top - MacAdminFrame.gap - 1))
+        brief?.frame = well.frame
+    }
+    override func viewSafeAreaInsetsDidChange() { super.viewSafeAreaInsetsDidChange(); view.setNeedsLayout() }
+
+    /// 다른 화면에서 온 주소(?open=… · ?q=…) — 그 메뉴를 고르고 새 화면으로 바꾼다. ← 로 보던 자리에
+    func land(_ id: String, _ screen: UIViewController) {
+        let same = id == selected, was = pages[id]?.list.viewControllers
+        if !same { select(id, trail: true) }
+        guard let list = page?.list else { return }
+        if same || was != nil { trail.append((id, was)); if trail.count > 20 { trail.removeFirst() } }
+        list.setViewControllers([screen], animated: false)
+        FTNav.shared.root?.screenChanged()
+    }
+    func goBack() {
+        guard let last = trail.popLast() else { return }
+        if last.id != selected { select(last.id) }
+        if let was = last.was { page?.list.setViewControllers(was, animated: false) }
+        // 메뉴를 옮기며 화면까지 바꾼 한 번의 이동은 한 번에 되돌린다
+        if last.was != nil, let prev = trail.last, prev.was == nil, prev.id != last.id { trail.removeLast(); select(prev.id) }
+        FTNav.shared.root?.screenChanged()
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -290,7 +401,8 @@ final class FTTabsController: UIViewController {
         // 화면이 아직 안 섰으면 세우는 것이 곧 새로 만드는 것(viewDidLoad) — 겹쳐 두 벌이 되지 않게
         if !isViewLoaded { loadViewIfNeeded(); return }
         for page in pages.values { drop(page) }
-        pages = [:]; recent = []
+        pages = [:]; recent = []; trail = []
+        MacBrief.shared.reset()
         items = Self.places()
         showEmpty()
         select(keepSelected && items.contains { $0.id == selected } ? selected : first, force: true)
@@ -313,7 +425,10 @@ final class FTTabsController: UIViewController {
             return items.first { $0.id == id }
         }
         if clean == "/admin/menu" { return items.first { $0.id == "/admin" } }
-        return items.first { $0.path == path }
+        guard let hit = items.first(where: { $0.path == path }) else { return nil }
+        // 화면 안의 링크로 옮겨 가는 것도 ← 로 돌아올 수 있게
+        if hit.id.hasPrefix("/admin"), isAdmin, hit.id != selected { note() }
+        return hit
     }
 
     func mayLeave() async -> Bool {
@@ -321,7 +436,9 @@ final class FTTabsController: UIViewController {
         return true
     }
 
-    func select(_ id: String, force: Bool = false) {
+    func note() { trail.append((selected, nil)); if trail.count > 20 { trail.removeFirst() } }
+    func select(_ id: String, force: Bool = false, trail keep: Bool = false) {
+        if keep, isAdmin, id != selected { note() }
         guard let tab = items.first(where: { $0.id == id }) else { if force { selected = "" }; return }
         guard force || id != selected || pages[id] == nil else { return }
         let old = pages[selected]
@@ -332,12 +449,20 @@ final class FTTabsController: UIViewController {
             return p
         }()
         selected = id
+        if isAdmin { lastAdmin = id; standFrame() }
+        frameHost?.view.isHidden = !isAdmin
+        view.backgroundColor = isAdmin ? UIColor(DA.bg) : .white
+        well.isHidden = !isAdmin
+        brief?.isHidden = !isAdmin
+        if !isAdmin { MacBrief.shared.close() }
         recent.removeAll { $0 == id }; recent.append(id)
         if next.parent == nil {
+            let box: UIView = isAdmin ? well : view
+            if isAdmin { viewDidLayoutSubviews() }
             addChild(next)
-            next.view.frame = view.bounds
+            next.view.frame = box.bounds
             next.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            view.addSubview(next.view)
+            box.addSubview(next.view)
             next.didMove(toParent: self)
         }
         for (key, page) in pages where page.parent != nil { page.view.isHidden = key != id }

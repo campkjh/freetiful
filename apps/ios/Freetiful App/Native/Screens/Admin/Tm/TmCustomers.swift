@@ -8,6 +8,8 @@ struct TmCustomersPage: View {
     @State private var t: String
     @State private var q: String
     @State private var range: AdRange
+    @State private var alone = false
+    @Environment(\.ftNav) private var nav
     private let opening: String
 
     init(_ open: AdOpen) {
@@ -17,7 +19,9 @@ struct TmCustomersPage: View {
     }
     var body: some View {
         TmPage("고객", feed) { if t == "mc" { hosts } else { customers } }
+            .tmTabs("/admin/tm/customers", t, $alone) { t = $0; q = "" }
     }
+    private var tabs: [FTBarItem] { TmTab.items(alone, "/admin/tm/customers", t) { t = $0; q = "" } }
     private var segment: some View { TmSegment(Binding(get: { t }, set: { t = $0; q = "" }), [("", "고객"), ("mc", "사회자")]) }
 
     private var customers: some View {
@@ -26,17 +30,19 @@ struct TmCustomersPage: View {
                        d.customers.arr.filter { TmText.hit(q, $0.name.str + $0.phone.str) && TmText.inside($0.firstAt, range) }.map { TmRow($0, id: $0.phone.str) }
                    },
                    unit: "명", search: ("이름 · 연락처", $q), open: t == "mc" ? "" : opening,
-                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down", action: excel)] + TmAccount.menu(separated: true),
-                   empty: q.isEmpty && range.isAll ? "아직 신청한 고객이 없어요" : "찾는 고객이 없어요") {
+                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down", action: excel)] + TmAccount.menu(separated: true), items: tabs,
+                   empty: q.isEmpty && range.isAll ? "아직 신청한 고객이 없어요" : "찾는 고객이 없어요",
+                   blank: AdLook.desk && !(q.isEmpty && range.isAll) ? FTEmpty("찾는 고객이 없어요", button: "거르기 풀기") { q = ""; range = .all } : nil, cols: AdLook.desk ? TmCols.customers : []) {
             VStack(spacing: 0) {
                 segment
-                AdFilterBar { AdRangeChip($range, presets: [("첫 신청일 전체", .all)] + AdRange.presets.dropFirst()) }
+                AdFilterBar { AdRangeChip($range, presets: [(AdLook.desk ? "전체 기간" : "첫 신청일 전체", .all)] + AdRange.presets.dropFirst(), name: "첫 신청일") }
             }
         } row: { c in
             AdRow(c.j.name.str, tags: [AdTag(tm: c.j["last"].status)],
                   lines: [c.id, [c.j["last"].ev.text, c.j["last"].region.text].compactMap { $0 }.joined(separator: " · "), "첫 신청 \(TmText.day(c.j.firstAt)) · 마지막 답장 \(c.j["last"].lastBy.text ?? "—")"],
                   right: "신청 \(c.j.count.int.comma)건", rightSub: c.j.paid.int > 0 ? "계약 \(c.j.paid.int.comma)건" : nil)
         } detail: { id in TmCustomerDetail(phone: id, last: people[id]?.j["last"].room.int ?? 0) }
+        .panel(480).excel("지금 거른 고객 그대로 내려받아요.")
         .tmFresh(feed, people)
     }
     private func excel() {
@@ -49,7 +55,9 @@ struct TmCustomersPage: View {
     private var hosts: some View {
         AdListPage("고객", list: mcs, key: "mc|" + q,
                    fetch: AdList.local(feed, "사회자를") { d in d.mcs.arr.filter { TmText.hit(q, $0.name.str + $0.area.str) }.map { TmRow($0) } },
-                   unit: "명", search: ("사회자 이름 · 활동 지역", $q), menu: TmAccount.menu(), empty: "찾는 사회자가 없어요") { segment } row: { m in TmMcRow(m: m.j) } detail: { id in TmMcDetail(id: id) }
+                   unit: "명", search: ("사회자 이름 · 활동 지역", $q), menu: TmAccount.menu(), items: tabs, empty: "찾는 사회자가 없어요",
+                   blank: AdLook.desk ? FTEmpty("찾는 사회자가 없어요", button: "찾는 말 지우기") { q = "" } : nil, cols: AdLook.desk ? TmCols.hosts : []) { segment } row: { m in TmMcRow(m: m.j) } detail: { id in TmMcDetail(id: id) }
+        .desk(tap: { m in nav.push("/admin/tm/mcs?t=people&open=\(FTRoutes.escape(m.id))") })
         .tmFresh(feed, mcs)
     }
 }
@@ -85,16 +93,30 @@ struct TmCustomerDetail: View {
         .tmDetail(feed, own: true)
     }
     @ViewBuilder private func content(_ c: J) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(c.name.str).ft(22, .bold, .ftInk)
-            HStack(spacing: 6) {
-                Button { nav.open("tel:" + FTPhone.digits(phone)) } label: { Text(phone).ft(15, .semibold, .ftBlueDeep) }.buttonStyle(FTPress())
-                Text("가입 없이 신청서로 등록된 고객").ft(14, .medium, .ftSub).lineLimit(1).minimumScaleFactor(0.8)
+        if AdLook.desk {
+            VStack(alignment: .leading, spacing: 18) {
+                TmHero(c.name.str) { HStack(spacing: 0) { DATel(phone, size: 13); Text(" · 가입 없이 신청서로 등록된 고객").ft(13, .regular, DA.mute, lh: 1.45) } }
+                facts(c)
             }
+            .padding(.bottom, -14) // 회색 칸 바로 아래에 금이 선다(웹 ad3-tm-kv 아래 4)
+        } else {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(c.name.str).ft(22, .bold, .ftInk)
+                HStack(spacing: 6) {
+                    Button { nav.open("tel:" + FTPhone.digits(phone)) } label: { Text(phone).ft(15, .semibold, .ftBlueDeep) }.buttonStyle(FTPress())
+                    Text("가입 없이 신청서로 등록된 고객").ft(14, .medium, .ftSub).lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
+            facts(c)
         }
+        lists(c)
+    }
+    private func facts(_ c: J) -> some View {
         TmFacts([("신청", "\(c.count.int.comma)건"), ("계약", "\(c.paid.int.comma)건"), ("결제 완료", AdText.won(c.paidAmount.int)), ("첫 신청일", TmText.day(c.firstAt))])
+    }
+    @ViewBuilder private func lists(_ c: J) -> some View {
         AdSec("신청 내역", count: "\(c.rooms.arr.count)") {
-            VStack(spacing: 0) {
+            TmLines {
                 ForEach(c.rooms.arr.map { TmRow($0, id: $0.room.str) }) { r in
                     TmLine(r.j.when.str, [[r.j.place.text, r.j.mc.text.map { "사회자 \($0)" }].compactMap { $0 }.joined(separator: " · "), "\(TmText.day(r.j.at)) 신청 · \(r.j.lastBy.text.map { "마지막 답장 \($0)" } ?? "답장 전")"],
                            tags: [AdTag(tm: r.j.status)]) { TmGo.room(r.j.room.int, nav) }
@@ -103,12 +125,12 @@ struct TmCustomerDetail: View {
         }
         AdSec("결제 내역", count: c.pays.arr.isEmpty ? nil : "\(c.pays.arr.count)") {
             if c.pays.arr.isEmpty { TmNone("결제 내역이 없어요") } else {
-                VStack(spacing: 0) { ForEach(Array(c.pays.arr.enumerated()), id: \.offset) { _, p in TmLine("\(p["product"].str) · \(p.amount.str)", ["\(p.method.str) · \(p.when.str)"], tags: [AdTag(tm: p.status)]) } }
+                TmLines { ForEach(Array(c.pays.arr.enumerated()), id: \.offset) { _, p in TmLine("\(p["product"].str) · \(p.amount.str)", ["\(p.method.str) · \(p.when.str)"], tags: [AdTag(tm: p.status)]) } }
             }
         }
         AdSec("받은 알림톡", help: "최근 6건이에요.") {
             if c.alims.arr.isEmpty { TmNone("받은 알림톡이 없어요") } else {
-                VStack(spacing: 0) { ForEach(Array(c.alims.arr.enumerated()), id: \.offset) { _, a in TmLine(a.kind.str, [TmText.when(a.at)], tags: [AdTag(tm: a.result)]) } }
+                TmLines { ForEach(Array(c.alims.arr.enumerated()), id: \.offset) { _, a in TmLine(a.kind.str, [TmText.when(a.at)], tags: [AdTag(tm: a.result)]) } }
             }
         }
         AdSec("최근 상담", count: [c.chat.ev.text, c.chat.region.text].compactMap { $0 }.joined(separator: " · ")) { TmLog(msgs: c.chat.msgs.arr) }

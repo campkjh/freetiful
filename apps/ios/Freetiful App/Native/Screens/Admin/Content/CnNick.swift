@@ -88,7 +88,7 @@ struct CnNickFields: View {
     let submit: () -> Void
     var body: some View {
         Group {
-            if let info = form.info {
+            if let info = form.info, AdLook.desk { desk(info) } else if let info = form.info {
                 VStack(alignment: .leading, spacing: 22) {
                     CnAppBox {
                         CnAppPost(CnLook(name: form.nick.isEmpty ? info.nickname : form.nick, avatar: info.avatar, role: info.role == "pro" ? "사회자" : nil, group: "웨딩숲 글"), blank: true) {
@@ -117,6 +117,26 @@ struct CnNickFields: View {
         .task(id: form.userId) { async let names: Void = form.more(); await form.load(); await names }
         .onCnNews { news in if case .nick(let id, _) = news, id == form.userId { Task { await form.load() } } }
     }
+    /// 맥 — 창과 상세 판이 같은 칸
+    private func desk(_ info: CnNickInfo) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CnAppBox {
+                CnAppPost(CnLook(name: form.nick.isEmpty ? info.nickname : form.nick, avatar: info.avatar, role: info.role == "pro" ? "사회자" : nil, group: "웨딩숲 글"), blank: true) {
+                    AdTag(info.source.title, info.source.tone)
+                }
+            }
+            .padding(.bottom, 26)
+            DAField("새 닉네임", help: "한글 · 영문 · 숫자로 2~12자. 운영진이나 사회자처럼 보이는 말은 쓸 수 없어요. 바꾸면 예전 글과 댓글까지 새 이름으로 보여요.", count: "\(form.value.count)/12") {
+                CnLine(info.autoNickname, $form.value, limit: 12).onSubmit(submit)
+            }
+            FTFlow(gap: 6, lineGap: 6) {
+                ForEach(form.suggest, id: \.self) { name in CnPickChip(title: name, on: form.value == name) { form.value = name } }
+                CnPickChip(title: "다른 추천", faint: true) { Task { await form.more() } }
+            }
+            .padding(.top, 8).padding(.bottom, 18)
+            DAField("까닭", help: "변경 이력에만 남아요. 회원에게는 보이지 않아요.") { CnLine("예: 욕설이 들어간 닉네임", $form.reason, limit: 200) }
+        }
+    }
 }
 struct CnNickFoot: View {
     let form: CnNickForm
@@ -141,7 +161,18 @@ enum CnNick {
     private struct Sheet: View {
         @State var form: CnNickForm
         let close: () -> Void
-        var body: some View {
+        var body: some View { if AdLook.desk { desk } else { phone } }
+        /// 맥 — 제목 19 와 오른쪽 ✕
+        private var desk: some View {
+            FTSheet {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack { Text("웨딩숲 닉네임 바꾸기").ft(19, .bold, DA.ink, ls: -0.57); Spacer(minLength: 8); DAIcon("x", "닫기  Esc", size: 18) { close() }.padding(.trailing, -8) }
+                    CnNickFields(form: form) { Task { if await form.save() { close() } } }
+                }
+                .padding(.top, -10)
+            } footer: { CnNickFoot(form: form, done: close) }
+        }
+        private var phone: some View {
             FTSheet("웨딩숲 닉네임 바꾸기") {
                 CnNickFields(form: form) { Task { if await form.save() { close() } } }
             } footer: { CnNickFoot(form: form, done: close) }

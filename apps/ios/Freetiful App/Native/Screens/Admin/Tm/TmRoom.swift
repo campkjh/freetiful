@@ -112,7 +112,7 @@ enum TmRoomMenu {
         if !room.closed.isObject { out.append(FTMenuItem("상담 종료", symbol: "xmark.circle", danger: true, separated: true) { end(room, feed) }) }
         return out
     }
-    private static func end(_ room: J, _ feed: TmFeed) {
+    static func end(_ room: J, _ feed: TmFeed) {
         Task {
             guard await FTDialog.ask("\(room.name.str)님 상담을 종료할까요?", "종료하면 이 대화방은 고객도 상담원도 더 쓸 수 없고, 안 읽은 표시도 사라져요. 고객이 다시 상담하려면 신청 폼을 새로 내야 해요.", ok: "종료하기") else { return }
             await feed.act(["action": "close", "room": room.id.int], ok: "상담을 종료했어요")
@@ -169,6 +169,12 @@ private struct TmSheetSkin: ViewModifier {
 
 /// 따로 연 상담 방(/admin/tm/room/:id) — 접은 화면의 목록에서 · 고객 화면에서
 struct TmRoomScreen: View {
+    let id: Int
+    init(_ id: Int) { self.id = id }
+    /// 맥은 목록까지 있는 상담 채팅에서 그 상담을 고른 채로
+    var body: some View { if AdLook.desk { TmChatDesk(room: id) } else { TmRoomPhone(id) } }
+}
+private struct TmRoomPhone: View {
     let id: Int
     @State private var feed: TmFeed
     @State private var side = false

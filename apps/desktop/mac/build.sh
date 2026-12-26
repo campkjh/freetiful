@@ -74,9 +74,9 @@ printf 'APPL????' > "$C/PkgInfo"
 
 # 그림(에셋) — 바뀌었을 때만 다시
 CAR="$OUT/obj/assets"; R="$IA/Resources"
-if [[ ! -f "$CAR/Assets.car" || -n $(find "$R" -newer "$CAR/Assets.car" -type f | head -1) ]]; then
+if [[ ! -f "$CAR/Assets.car" || -n $(find "$R" Mono.xcassets -newer "$CAR/Assets.car" -type f | head -1) ]]; then
   echo "· 그림 묶는 중"; rm -rf "$CAR"; mkdir -p "$CAR"
-  xcrun actool "$R"/*.xcassets --compile "$CAR" --platform macosx --ui-framework-family uikit --target-device mac --minimum-deployment-target $MIN --output-format human-readable-text > "$OUT/obj/actool.log" 2>&1 || { tail -20 "$OUT/obj/actool.log"; exit 1; }
+  xcrun actool "$R"/*.xcassets Mono.xcassets --compile "$CAR" --platform macosx --ui-framework-family uikit --target-device mac --minimum-deployment-target $MIN --output-format human-readable-text > "$OUT/obj/actool.log" 2>&1 || { tail -20 "$OUT/obj/actool.log"; exit 1; }
 fi
 cp "$CAR/Assets.car" "$C/Resources/"
 find "$R/Fonts" -name 'Pretendard-*.otf' -exec cp {} "$C/Resources/" \;

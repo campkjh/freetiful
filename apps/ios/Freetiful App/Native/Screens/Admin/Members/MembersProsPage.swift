@@ -32,11 +32,11 @@ struct MbProsPage: View {
         AdListPage("사회자 관리", list: pros.list, key: [status, prime ? "1" : "", range.from, range.to, query].joined(separator: "|"),
                    fetch: { page, limit in try await pros.page(filters.merging(["page": page, "limit": limit]) { a, _ in a }, prime: prime) },
                    unit: "명", search: ("이름 · 이메일 · 연락처", $query), open: opening,
-                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }], empty: empty) {
+                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }], empty: empty, cols: AdLook.desk ? MembersCols.pros(pros) { nav.push("/admin/pros/\($0)/edit") } : []) {
             AdFilterBar {
                 AdMenuChip("상태", $status, [("all", "전체")] + MbText.proStates.map { ($0.0, $0.1) })
-                AdToggleChip(pros.primeCount.map { "프라임만 (\($0.comma)명)" } ?? "프라임만", $prime)
-                AdRangeChip($range)
+                AdToggleChip(pros.primeCount.map { "프라임만 (\($0.comma)명)" } ?? "프라임만", $prime, group: "프라임 사회자", help: MbProDetail.help.prime)
+                AdRangeChip($range, name: "등록한 날")
             }
         } row: { p in
             // '프라임만' 보는 중에 끈 줄은 다음에 받을 때까지 그 자리에 옅게 둔다
@@ -44,6 +44,7 @@ struct MbProsPage: View {
                 .mbSwipe(p.id, swipes(p))
                 .contextMenu { MbProMenu(pro: p, pros: pros) } preview: { MbProRow(pro: p, off: false).padding(16).frame(width: 340, alignment: .leading).background(Color.white) }
         } detail: { id in MbProDetail(id: id, pros: pros) }
+        .dim { prime && $0.prime != true }
     }
 
     private func swipes(_ p: MbPro) -> [MbSwipeAction] {
@@ -115,7 +116,7 @@ struct MbProDetail: View {
     @State private var data: J?
     @State private var error: String?
 
-    private static let help = (
+    static let help = (
         prime: "퀵매칭 첫 화면에 나오고 고객에게 전화번호도 보여 주는 사회자예요.\n승인되고 숨기지 않은 프로필만 고객에게 보여요.",
         featured: "홈과 사회자 목록에서 추천 사회자로 먼저 보여요.",
         logo: "프로필에 파트너 로고를 달아요.",

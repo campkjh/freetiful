@@ -43,7 +43,8 @@ struct CnCommunityStats: View {
                 AdStat("오늘 새 글", s?.postsToday.int, unit: "개", sub: s.map { "오늘 댓글 \($0.commentsToday.int.comma)개" }),
                 AdStat("보이는 댓글", s?.comments.int, unit: "개"),
                 AdStat("처리할 신고", s?.reportsPending.int, unit: "건", sub: s.map { _ in wait > 0 ? "신고 보러 가기" : "모두 처리했어요" },
-                       tone: wait > 0 ? AdTone.red.fg : .ftInk, path: wait > 0 ? "/admin/community/reports" : nil),
+                       tone: wait > 0 ? AdTone.red.fg : .ftInk, path: wait > 0 ? "/admin/community/reports" : nil)
+                    .noted(AdLook.desk && wait > 0 ? Text("신고 보러 가기").foregroundStyle(Color.ftBlue) : nil),
             ], columns: 2)
         }
         .task { if summary.data == nil { await summary.load() } }
@@ -59,7 +60,21 @@ struct CnCommunityStats: View {
 /// 신고 한 줄 — 까닭 · 자세한 말 / 누가 · 언제
 struct CnReportLine: View {
     let report: CnReport
-    var body: some View {
+    var body: some View { if AdLook.desk { desk } else { phone } }
+    /// 맥 — 이름표 | 글
+    private var desk: some View {
+        HStack(alignment: .top, spacing: 10) {
+            AdTag(report.reason, report.waiting ? .red : .gray)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(report.detail ?? "자세한 말은 없어요").ft(14, .regular, DA.ink, lh: 1.5)
+                Text(CnText.join([report.reporter, CnText.ago(report.createdAt), report.waiting ? nil : report.stateName])).ft(12.5, .regular, DA.mute)
+            }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 1)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 13)
+        .background(Color(ft: 0xFFF6F6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+    private var phone: some View {
         VStack(alignment: .leading, spacing: 6) {
             AdTag(report.reason, report.waiting ? .red : .gray)
             Text(report.detail ?? "자세한 말은 없어요").ft(15, .medium, .ftInk2, lh: 1.47)
@@ -97,6 +112,7 @@ struct CnPostDetail: View {
                         CnReportLine(report: report)
                         if report.pending > 1 { AdNote("같은 \(report.what)에 신고가 \(report.pending)건 쌓였어요", .orange) }
                     }
+                    .daJoin(bottom: 20)
                 }
                 if postId == nil { FTEmpty("지워진 글이에요").frame(minHeight: 220) }
                 else if let post, post.id == postId { content(post) }
@@ -140,11 +156,12 @@ struct CnPostDetail: View {
             CnAppBox {
                 CnAppPost(CnLook(name: p.author?.nickname ?? "", avatar: p.author?.avatar, role: p.author?.badge, when: CnText.join([CnText.ago(p.createdAt), p.author?.real]),
                                  group: p.group, title: p.title, content: p.content, images: p.images, likes: p.likes, comments: p.comments.filter(\.isActive).count, views: p.views)) {
-                    CnPen(author: p.author)
+                    CnPen(author: p.author, strong: true)
                 }
             }
-            Text(CnText.stamp(p.createdAt)).ft(13, .medium, .ftHint).padding(.horizontal, 4)
+            if !AdLook.desk { Text(CnText.stamp(p.createdAt)).ft(13, .medium, .ftHint).padding(.horizontal, 4) }
         }
+        .daJoin(bottom: 26)
         if !p.poll.isEmpty {
             let votes = p.poll.reduce(0) { $0 + $1.value }
             AdSec(CnText.kinds[p.type] ?? "투표", count: "\(votes.comma)표") { CnBars(bars: p.poll, total: votes) }
@@ -154,8 +171,12 @@ struct CnPostDetail: View {
             AdSec("이 글에 온 신고", count: "\(reports.count)") { VStack(spacing: 8) { ForEach(reports) { CnReportLine(report: $0) } } }
         }
         AdSec("댓글", count: "\(p.comments.count)", help: p.comments.isEmpty ? nil : "스위치를 끄면 앱에서 그 댓글만 사라져요.") {
-            if p.comments.isEmpty { Text("아직 댓글이 없어요").ft(15, .medium, .ftHint).padding(.vertical, 8) } else {
-                VStack(spacing: 0) { ForEach(p.comments) { comment($0).id($0.id) } }
+            if p.comments.isEmpty { if AdLook.desk { CnNone("아직 댓글이 없어요") } else { Text("아직 댓글이 없어요").ft(15, .medium, .ftHint).padding(.vertical, 8) } } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(p.comments.enumerated()), id: \.element.id) { i, c in
+                        if AdLook.desk { CnDeskComment(comment: c, first: i == 0, hit: c.id == focus).id(c.id) } else { comment(c).id(c.id) }
+                    }
+                }
             }
         }
     }
@@ -210,5 +231,46 @@ struct CnPostDetail: View {
             if let pane { pane.close() } else { nav.pop() }
             withAnimation(.ftSpring) { CnNews.tell(.post(p.id, nil)) }
         } catch { CnText.oops(error, "지우지 못했어요") }
+    }
+}
+
+/// 맥 — 댓글 한 줄(웹 ad3-cmts): 쓴 사람 · 연필 … 언제 · 스위치 / 글 / 좋아요 · 신고
+private struct CnDeskComment: View {
+    let comment: CnPost.Comment
+    let first: Bool
+    /// 짚어 줄 댓글
+    let hit: Bool
+    var body: some View {
+        let c = comment, ink = c.isActive ? DA.ink : DA.dis
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                HStack(spacing: 5) {
+                    HStack(spacing: 11) {
+                        DAAvatar(c.author?.avatar, c.author?.nickname ?? "", 28)
+                        VStack(alignment: .leading, spacing: 1) {
+                            DA1(c.author?.nickname ?? "", color: ink)
+                            if let sub = c.author?.sub, !sub.isEmpty { DA2(sub) }
+                        }
+                    }
+                    CnPen(author: c.author)
+                    Spacer(minLength: 0)
+                }
+                Text(CnText.ago(c.createdAt)).ft(12.5, .regular, DA.mute).monospacedDigit().fixedSize().help(CnText.stamp(c.createdAt))
+                DASwitch("댓글 보이기", c.isActive) { CnShow.set(comment: c.id, $0, reports: c.reports) }
+            }
+            Text(c.content).ft(14.5, .regular, ink, lh: 1.6).fixedSize(horizontal: false, vertical: true).padding(.top, 7)
+            if c.likes > 0 || c.reports > 0 {
+                HStack(spacing: 6) {
+                    if c.likes > 0 { Text("좋아요 \(c.likes.comma)").ft(12.5, .regular, DA.mute).monospacedDigit() }
+                    if c.reports > 0 { AdTag("신고 \(c.reports)", .red).small() }
+                }
+                .padding(.top, 6)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, c.isReply ? 36 : 0).padding(.top, first && !hit ? 2 : 13).padding(.bottom, 13).padding(.horizontal, hit ? 12 : 0)
+        .background(hit ? Color(ft: 0xF1F6FF) : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(alignment: .top) { if !first, !hit { Rectangle().fill(DA.line).frame(height: 1) } }
+        .padding(.horizontal, hit ? -12 : 0)
     }
 }

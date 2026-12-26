@@ -92,14 +92,15 @@ struct PaymentsPage: View {
         AdListPage("결제 조회", list: list, key: [status, sort, range.from, range.to, query].joined(separator: "|"),
                    fetch: { page, limit in try await DealText.ask("결제를") { try await AdAPI.page("/payments", filters.merging(["page": page, "limit": limit]) { a, _ in a }, AdPayment.init) } },
                    search: ("이름 · 연락처 · 행사", $query), open: opening,
-                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }], empty: query.isEmpty ? "결제가 없어요" : "‘\(query)’에 맞는 결제가 없어요") {
+                   menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }], empty: query.isEmpty ? "결제가 없어요" : "‘\(query)’에 맞는 결제가 없어요", cols: AdLook.desk ? DealCols.payments($sort) : []) {
             AdFilterBar {
                 AdMenuChip("상태", $status, [("all", "전체")] + AdPayment.statuses.prefix(5))
-                AdRangeChip($range)
-                AdMenuChip("순서", $sort, AdPaySort.options, always: true)
+                if AdLook.desk { AdMenuChip("순서", $sort, AdPaySort.options, always: true) }
+                AdRangeChip($range, name: "결제한 날")
+                if !AdLook.desk { AdMenuChip("순서", $sort, AdPaySort.options, always: true) }
             }
         } summary: {
-            if let money {
+            if AdLook.desk { deskTop } else if let money {
                 AdCard("\(money.monthNo)월 결제 완료") {
                     VStack(alignment: .leading, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -115,9 +116,36 @@ struct PaymentsPage: View {
             PaymentRow(p: p).dealActs([DealAct("대화 보기", "bubble.left.and.bubble.right") { nav.push("/admin/chat-connections?q=\(DealText.q(p.customer))") }]
                                       + (p.settle != nil ? [DealAct("정산 보기", "wonsign.circle", tint: .ftSub) { nav.push("/admin/settlements?status=all&q=\(DealText.q(p.customer))") }] : []))
         } detail: { id in PaymentDetail(id: id, list: list) }
+        .dim { $0.status == "refunded" || $0.status == "failed" }
         .dealSwipes()
         .dealReset(reset)
         .task { money = await AdMoney.load() ?? money; noMoney = money == nil }
+    }
+
+    /// 맥 — 상자 없이 달 합계 · 달력 · 건수와 펼친 합
+    @ViewBuilder private var deskTop: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let money {
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(money.monthNo)월 결제 완료").ft(13, .medium, DA.sub)
+                        HStack(alignment: .firstTextBaseline, spacing: 1) { Text(money.monthSum.comma).ft(26, .bold, DA.ink, ls: -0.9).monospacedDigit().contentTransition(.numericText()); Text("원").ft(17, .semibold, DA.ink) }
+                    }
+                    Spacer(minLength: 12)
+                    Text(range.day.map { "\(FTDate.text(AdText.date($0), "M월 d일")) 결제만 보는 중이에요" } ?? "날짜를 누르면 그날 결제만 봐요").ft(13, range.day == nil ? .regular : .semibold, range.day == nil ? DA.mute : DA.ink)
+                }
+                AdMoneyCalendar(data: money, picked: range.day) { day in range = day.map(AdRange.day) ?? .all }
+            } else if !noMoney { FTSkeleton(nil, 176, radius: 20) }
+            if list.loaded, !list.rows.isEmpty {
+                HStack(spacing: 0) {
+                    Text(list.total.comma).ft(13, .semibold, DA.ink); Text("건").ft(13, .regular, DA.mute)
+                    Spacer()
+                    Text(list.hasMore ? "펼친 \(list.rows.count.comma)건 합쳐" : "모두 합쳐").ft(13, .regular, DA.mute)
+                    Text(AdText.won(list.rows.reduce(0) { $0 + $1.amount })).ft(13, .semibold, DA.ink).contentTransition(.numericText()).padding(.leading, 6)
+                }
+                .monospacedDigit().frame(minHeight: 36).padding(.bottom, -16)
+            }
+        }
     }
 
     /// 지금까지 펼친 줄의 합

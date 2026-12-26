@@ -79,7 +79,8 @@ enum CnStep {
         items(list.rows.map(\.id), at) { Task { await list.more() } }
     }
     static func items(_ ids: [String], _ at: Binding<String>, more: @escaping () -> Void = {}) -> [FTBarItem] {
-        guard ids.count > 1, let i = ids.firstIndex(of: at.wrappedValue) else { return [] }
+        // 맥은 상세 판 머리에 ↑ ↓ 가 따로 있다
+        guard !AdLook.desk, ids.count > 1, let i = ids.firstIndex(of: at.wrappedValue) else { return [] }
         func go(_ n: Int) {
             guard ids.indices.contains(n) else { return }
             withAnimation(.easeOut(duration: 0.2)) { at.wrappedValue = ids[n] }
@@ -135,7 +136,14 @@ struct CnSwitch: View {
 struct CnChoices: View {
     let options: [(id: String, title: String, count: Int?)]
     @Binding var value: String
+    /// 맥 조절 칸의 묶음 이름 · ⓘ · 막대에 늘 보이는 기본값
+    var title = "상태"
+    var help: String?
+    var base: String?
     var body: some View {
+        if AdLook.desk { CnRows(title: title, help: help, options: options, value: $value, base: base) } else { chips }
+    }
+    private var chips: some View {
         ForEach(options, id: \.id) { option in
             Button { guard value != option.id else { return }; FTHaptic.select(); value = option.id } label: {
                 AdChipLabel(text: option.title + (option.count.map { " \($0.comma)" } ?? ""), on: value == option.id)
@@ -149,7 +157,8 @@ struct CnResetChip: View {
     let on: Bool
     let reset: () -> Void
     var body: some View {
-        if on { Button { FTHaptic.select(); reset() } label: { AdChipLabel(text: "모두 보기") }.buttonStyle(.plain) }
+        // 맥은 걸린 칩의 ✕ 로 하나씩 푼다
+        if on, !AdLook.desk { Button { FTHaptic.select(); reset() } label: { AdChipLabel(text: "모두 보기") }.buttonStyle(.plain) }
     }
 }
 /// 카테고리 메뉴의 줄들 — 큰 갈래 이름 아래 묶는다(시스템 메뉴의 Picker 는 묶음 이름을 안 보여 줘서 켜는 줄로)
@@ -177,7 +186,15 @@ struct CnGroupChip: View {
     private var name: String? {
         groups.lazy.compactMap { g in g.id == value ? "\(g.name) 전체" : g.children.first { $0.id == value }?.name }.first
     }
-    var body: some View {
+    var body: some View { if AdLook.desk { desk } else { chip } }
+    private var desk: some View {
+        CnRail(chip: value.isEmpty ? nil : name ?? "카테고리", clear: { value = "" }) {
+            DAGroup("카테고리") {
+                DASelect("카테고리", [("", "모든 카테고리")] + groups.flatMap { g in [(g.id, "\(g.name) 전체")] + g.children.map { ($0.id, "　\($0.name)") } }, value) { value = $0 }.tall()
+            }
+        }
+    }
+    private var chip: some View {
         Menu {
             Toggle("모든 카테고리", isOn: Binding(get: { value.isEmpty }, set: { _ in FTHaptic.select(); value = "" }))
             CnGroupOptions(groups: groups, value: $value, wholes: true)
@@ -189,7 +206,7 @@ struct CnGroupChip: View {
 struct CnChipHelp: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { AdHelp(text).padding(.horizontal, 2) }
+    var body: some View { if !AdLook.desk { AdHelp(text).padding(.horizontal, 2) } }
 }
 /// 입력칸 이름 — 글자 수 · ⓘ
 struct CnLabel: View {
@@ -212,7 +229,24 @@ struct CnThumb: View {
     let src: String?
     var count = 0
     var size: CGFloat = 52
-    var body: some View {
+    var body: some View { if AdLook.desk { desk } else { phone } }
+    /// 맥 — 표 안의 44 · r11
+    private var desk: some View {
+        ZStack {
+            Color(ft: 0xF4F4F6)
+            if let src { FTImage(src, side: size) } else { Mo("picture", 18, DA.off) }
+        }
+        .frame(width: size, height: size)
+        .overlay(alignment: .bottomTrailing) {
+            if count > 1 {
+                Text("\(count)").ft(10, .semibold, .white, ls: 0).padding(.horizontal, 4).frame(minWidth: 15, minHeight: 15)
+                    .background(Color(ft: 0x191F28, 0.62), in: RoundedRectangle(cornerRadius: 5, style: .continuous)).padding(3)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .accessibilityHidden(true)
+    }
+    private var phone: some View {
         ZStack {
             Color.ftFill
             if let src { FTImage(src, side: size) } else { FTIcon("lu-Image", 20, .ftDash) }
@@ -234,21 +268,22 @@ struct CnBars: View {
     let bars: [Bar]
     var total: Int
     @State private var grown = false
+    private var desk: Bool { AdLook.desk }
     var body: some View {
         VStack(spacing: 8) {
             ForEach(bars) { bar in
                 let part = total > 0 ? Double(bar.value) / Double(total) : 0
                 HStack(spacing: 8) {
-                    Text(bar.label).ft(15, .medium, .ftInk2, lh: 1.4)
+                    Text(bar.label).ft(desk ? 14 : 15, .medium, desk ? DA.ink : .ftInk2, lh: 1.4)
                     Spacer(minLength: 8)
-                    Text("\(Int((part * 100).rounded()))%").ft(15, .semibold, .ftBlueDeep).monospacedDigit()
-                    Text("\(bar.value.comma)\(bar.unit)").ft(13, .medium, .ftHint).monospacedDigit()
+                    Text("\(Int((part * 100).rounded()))%").ft(desk ? 14 : 15, .semibold, .ftBlueDeep).monospacedDigit()
+                    Text("\(bar.value.comma)\(bar.unit)").ft(desk ? 12.5 : 13, desk ? .regular : .medium, desk ? DA.mute : .ftHint).monospacedDigit()
                 }
-                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 44)
+                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: desk ? 42 : 44)
                 .background(alignment: .leading) {
-                    GeometryReader { box in Color(ft: 0xDCEBFF).frame(width: box.size.width * (grown ? part : 0)) }
+                    GeometryReader { box in Color(ft: 0xDCEBFF).frame(width: box.size.width * (grown ? part : 0)).clipShape(RoundedRectangle(cornerRadius: desk ? 12 : 0, style: .continuous)) }
                 }
-                .background(Color.ftFill)
+                .background(desk ? Color(ft: 0xF6F7F9) : .ftFill)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityElement(children: .combine)
             }
@@ -265,9 +300,15 @@ enum CnUndo {
     private static var window: PassWindow?
     private static var pill: UIView?
     private static var later: Task<Void, Never>?
+    #if targetEnvironment(macCatalyst)
+    private static var keep: UIViewController?
+    #endif
 
     static func show(_ text: String, undo: @escaping () async -> Void) {
         hide()
+        #if targetEnvironment(macCatalyst)
+        guard let host = FTToast.bandStage() else { return }
+        #else
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState != .unattached }) else { return }
         let win = window ?? PassWindow(windowScene: scene)
         window = win
@@ -277,20 +318,27 @@ enum CnUndo {
         if win.rootViewController == nil { win.rootViewController = UIViewController() }
         win.isHidden = false
         guard let root = win.rootViewController, let host = root.view else { return }
+        #endif
 
         let band = UIHostingController(rootView: CnUndoBand(text: text) { hide(); Task { await undo() } })
         band.sizingOptions = .intrinsicContentSize
         band.safeAreaRegions = []
         band.view.backgroundColor = .clear
         band.view.translatesAutoresizingMaskIntoConstraints = false
+        #if targetEnvironment(macCatalyst)
+        keep = band
+        #else
         root.addChild(band)
+        #endif
         host.addSubview(band.view)
         NSLayoutConstraint.activate([
             band.view.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 10),
             band.view.centerXAnchor.constraint(equalTo: host.safeAreaLayoutGuide.centerXAnchor),
             band.view.widthAnchor.constraint(lessThanOrEqualTo: host.safeAreaLayoutGuide.widthAnchor, constant: -32),
         ])
+        #if !targetEnvironment(macCatalyst)
         band.didMove(toParent: root)
+        #endif
         pill = band.view
         FTHaptic.success()
         UIAccessibility.post(notification: .announcement, argument: text)
@@ -311,9 +359,14 @@ enum CnUndo {
             gone.alpha = 0
             gone.transform = CGAffineTransform(translationX: 0, y: -20).scaledBy(x: 0.96, y: 0.96)
         } completion: { _ in
+            #if targetEnvironment(macCatalyst)
+            gone.superview?.removeFromSuperview()
+            if pill == nil { keep = nil }
+            #else
             (gone.next as? UIViewController)?.removeFromParent()
             gone.removeFromSuperview()
             if pill == nil { window?.isHidden = true }
+            #endif
         }
     }
 

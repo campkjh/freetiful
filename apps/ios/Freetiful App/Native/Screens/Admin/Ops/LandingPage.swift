@@ -12,6 +12,12 @@ struct LandingPage: View {
     init(_ page: OpsLanding, _ open: AdOpen) { _model = State(initialValue: LandingModel(page, open)) }
 
     var body: some View {
+        Group { if AdLook.desk { LandingDesk(model: model, leave: leave) } else { phone } }
+            .task { await model.loadNow() }
+            .task(id: model.month) { await model.loadMonth() }
+            .task(id: model.range) { await model.loadSpan() }
+    }
+    private var phone: some View {
         HStack(spacing: 0) {
             main
             if wide {
@@ -22,9 +28,6 @@ struct LandingPage: View {
         .adBottomBar { if model.dirty { saveBar.transition(.move(edge: .bottom).combined(with: .opacity)) } }
         .animation(.ftSpring, value: model.dirty)
         .adBar("페이지별 유입 분석", onBack: leave)
-        .task { await model.loadNow() }
-        .task(id: model.month) { await model.loadMonth() }
-        .task(id: model.range) { await model.loadSpan() }
         .ftSheet(isPresented: $spending) { SpendSheet(model: model) }
     }
 

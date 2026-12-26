@@ -5,7 +5,15 @@ import SwiftUI
 final class PartnersDesk {
     let list = AdList<DealPartner>()
     private(set) var busy = false
+    /// 처리하고 다시 받은 횟수 — 맥의 표가 따라 바뀐다
+    private(set) var stamp = 0
+    @ObservationIgnored var fresh = false
 
+    static func fetch() async throws -> AdPart<DealPartner> {
+        let j = try await DealText.ask("플래너 업체를") { try await AdAPI.get("/planner-sales/overview") }
+        let rows = j.partners.arr.compactMap(DealPartner.init)
+        return AdPart(rows: rows, total: rows.count, extra: j.summary)
+    }
     func planner(_ id: String, in partner: String) -> DealPlanner? { list[partner]?.planners.first { $0.id == id } }
 
     @discardableResult
@@ -16,6 +24,7 @@ final class PartnersDesk {
         do {
             let j = try await run()
             await list.again()
+            fresh = true; stamp += 1
             FTHaptic.success(); FTToast.show(done)
             return j
         } catch {
@@ -62,14 +71,12 @@ struct PartnersPage: View {
     }
 
     var body: some View {
+        if AdLook.desk { DeskPartners(partner: making ? "new" : opening, planner: planner) } else { phone }
+    }
+    @ViewBuilder private var phone: some View {
         let list = desk.list
         AdListPage("플래너 업체", list: list, key: "업체",
-                   fetch: { page, _ in
-                       guard page == 1 else { return AdPart(rows: [], total: 0) }
-                       let j = try await DealText.ask("플래너 업체를") { try await AdAPI.get("/planner-sales/overview") }
-                       let rows = j.partners.arr.compactMap(DealPartner.init)
-                       return AdPart(rows: rows, total: rows.count, extra: j.summary)
-                   },
+                   fetch: { page, _ in page == 1 ? try await PartnersDesk.fetch() : AdPart(rows: [], total: 0) },
                    unit: "곳", open: opening, items: [FTBarItem("partner-add", .symbol("plus"), "업체 추가하기") { make() }], empty: "플래너 업체가 없어요") { p in
             DealCell(p.label, right: AdText.won(p.tally.net), lines: ["플래너 \(p.linked.count)명 · 수수료 \(p.rate)%", "이 달 결제 \(p.tally.paid.comma)건 · 업체 수수료 \(AdText.won(p.tally.commission))"]) { EmptyView() }
                 .opacity(p.active ? 1 : 0.5)
@@ -182,6 +189,9 @@ struct DealSwitch: View {
     let change: (Bool) -> Void
     init(_ title: String, help: String, on: Bool, busy: Bool = false, _ change: @escaping (Bool) -> Void) { self.title = title; self.help = help; self.on = on; self.busy = busy; self.change = change }
     var body: some View {
+        if AdLook.desk { DASwitchRow(title, help: help, on: on, enabled: !busy, change) } else { phone }
+    }
+    private var phone: some View {
         HStack(spacing: 6) {
             Text(title).ft(16, .medium, .ftInk2)
             AdHelp(help)

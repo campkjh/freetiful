@@ -42,19 +42,29 @@ struct InsightsPage: View {
     var body: some View {
         let most = Double(max(1, all.rows.first?.visitors ?? 1))
         AdListPage("페이지별 인사이트", list: list, key: "\(range.from)|\(range.to)|\(tier)|\(query)", fetch: { _, _ in try await part() }, unit: "곳",
-                   search: ("화면 이름 · 주소", $query), open: opening, menu: [FTMenuItem("엑셀 내려받기", symbol: "square.and.arrow.down") { excel() }],
-                   empty: !query.isEmpty || tier != "all" ? "여기에 맞는 화면이 없어요" : range.day == AdText.ymd() ? "오늘 첫 방문을 기다리고 있어요" : "이 기간에는 방문이 없어요") {
-            AdFilterBar {
+                   search: AdLook.desk ? nil : ("화면 이름 · 주소", $query), open: opening, menu: [FTMenuItem("엑셀 내려받기", symbol: "square.and.arrow.down") { excel() }],
+                   empty: !query.isEmpty || tier != "all" ? "여기에 맞는 화면이 없어요" : range.day == AdText.ymd() ? "오늘 첫 방문을 기다리고 있어요" : "이 기간에는 방문이 없어요",
+                   blank: AdLook.desk ? blank : nil, cols: AdLook.desk ? OpsCols.pages(most) : []) {
+            if AdLook.desk { InsightRail(range: $range, by: $by, query: $query, tier: $tier, tiers: tierRows, presets: Self.presets) } else { AdFilterBar {
                 OpsRangeChip(range: $range, presets: Self.presets, base: OpsRange.d7)
                 OpsMenuChip(title: "등급", value: $tier, options: tiers, always: true)
-            }
+            } }
         } summary: {
-            VStack(spacing: 12) {
+            if AdLook.desk { InsightDesk(d: all.loaded ? all.extra : nil, period: period, by: by, failed: list.error != nil && all.loaded) { await list.again() } } else { VStack(spacing: 12) {
                 if list.error != nil, all.loaded { OpsRetry(what: "방문 기록을") { await list.again() } }
                 AdCard { InsightNumbers(d: all.loaded ? all.extra : nil, period: period) }
                 if all.loaded { FlowCard(d: all.extra, by: $by) } else { AdCardSkeleton(250) }
-            }
+            } }
         } row: { row in PageRow(row: row, most: most) } detail: { id in PageDetail(id, list: list, all: all) }
+            .desk(rail: "보기 바꾸기", counted: true).plainExcel()
+    }
+    private var tierRows: [(id: String, title: String, n: Int?)] {
+        [("all", "방문 있는 화면", all.loaded ? all.rows.count - count(.none) : nil)] + OpsTier.allCases.map { ($0.rawValue, $0.name, all.loaded ? count($0) : nil) }
+    }
+    /// 맥의 빈 화면
+    private var blank: FTEmpty {
+        if !query.isEmpty || tier != "all" { return FTEmpty("여기에 맞는 화면이 없어요", button: "모두 보기") { query = ""; tier = "all" } }
+        return FTEmpty("이 기간에는 방문이 없어요", range.day == AdText.ymd() ? "오늘 첫 방문을 기다리고 있어요" : nil)
     }
 
     private func excel() {
@@ -208,7 +218,7 @@ private struct PageDetail: View {
     var body: some View {
         let row = all[at]
         AdDetail("화면", items: OpsStep.items(list, $at), follow: at) {
-            if let row {
+            if AdLook.desk, let row { PageDeskDetail(row: row) } else if let row {
                 let meta = row.meta
                 OpsHero(title: meta.name, sub: meta.desc, tag: row.tag)
                 if row.tier != .none {

@@ -134,6 +134,9 @@ struct AdPane {
     /// 상세가 스스로 앞뒤 줄로 넘어갔을 때 — 왼쪽 목록의 고른 표시도 따라간다
     var mark: (String) -> Void = { _ in }
     var unsaved: AdUnsaved?
+    /// 앞뒤 줄로(맥 상세 판의 ↑ ↓)
+    var step: ((Int) -> Void)?
+    var can: (Int) -> Bool = { _ in false }
 }
 /// 오른쪽 칸에서 고치던 것이 있으면 다른 줄로 바꾸거나 닫기 전에 여기 적힌 대로 묻는다
 @MainActor final class AdUnsaved { var ask: (() async -> Bool)? }
@@ -156,7 +159,7 @@ private struct AdMeasure: ViewModifier {
     @State private var width: CGFloat = 0
     func body(content: Content) -> some View {
         content
-            .environment(\.adWide, width >= 760)
+            .environment(\.adWide, width >= 760).environment(\.daIn, true)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
@@ -387,5 +390,5 @@ final class AdBadge {
 
 extension Color {
     /// 어드민 바탕 — 흰 판이 떠 보이는 차가운 회색
-    static let adBack = Color(ft: 0xF2F4F6)
+    static let adBack = AdLook.desk ? Color.white : Color(ft: 0xF2F4F6)
 }

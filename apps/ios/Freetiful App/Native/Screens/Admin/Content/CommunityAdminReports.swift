@@ -4,6 +4,7 @@ import SwiftUI
 struct CnReportsPage: View {
     /// 주소에 남기는 값 → 서버 값 · 이름
     static let states = [(id: "wait", server: "접수", title: "처리 대기"), (id: "hidden", server: "처리", title: "숨긴 것"), (id: "kept", server: "기각", title: "그대로 둔 것"), (id: "all", server: "all", title: "전체")]
+    private static let about = "글이나 댓글을 숨기면 거기에 걸린 신고가 모두 함께 처리돼요."
     @State private var list = AdList<CnReport>()
     @State private var status: String
     @State private var working: String?
@@ -15,10 +16,12 @@ struct CnReportsPage: View {
         let server = Self.states.first { $0.id == status }?.server ?? "접수"
         AdListPage("커뮤니티 신고", list: list, key: status,
                    fetch: { page, limit in try await AdAPI.page("/community/reports", ["page": page, "limit": limit, "status": server], CnReport.init) },
-                   open: opening, empty: status == "wait" ? "처리할 신고가 없어요" : "신고가 없어요") {
+                   open: opening, empty: status == "wait" ? "처리할 신고가 없어요" : "신고가 없어요",
+                   blank: AdLook.desk && status == "wait" ? FTEmpty("처리할 신고가 없어요", "새 신고가 오면 여기에 쌓여요", button: "지난 신고 보기") { status = "all" } : nil,
+                   cols: AdLook.desk ? ContentCols.reports(busy: working != nil, handle: handle) : []) {
             AdFilterBar {
-                CnChoices(options: Self.states.map { ($0.id, $0.title, $0.id == status && list.loaded && !list.busy ? list.total : nil) }, value: $status)
-                CnChipHelp("글이나 댓글을 숨기면 거기에 걸린 신고가 모두 함께 처리돼요.")
+                CnChoices(options: Self.states.map { ($0.id, $0.title, $0.id == status && list.loaded && !list.busy ? list.total : nil) }, value: $status, help: Self.about, base: "wait")
+                CnChipHelp(Self.about)
             }
         } summary: { CnCommunityStats() } row: { r in
             row(r).cnActs((r.waiting ? [
@@ -28,6 +31,7 @@ struct CnReportsPage: View {
         } detail: { id in
             CnRowDetail(id, list: list, title: "신고", missing: "이 신고를 찾지 못했어요") { r, at in CnReportDetail(report: r, list: list, leaving: status == "wait", at: at) }
         }
+            .desk(counted: true).panel(460)
             .cnSwipes()
             .onCnNews(follow)
     }

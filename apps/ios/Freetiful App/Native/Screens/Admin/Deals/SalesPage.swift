@@ -36,14 +36,20 @@ struct SalesPage: View {
     }
 
     /// 판매 현황 | 견적서
-    private var switcher: some View {
+    @ViewBuilder private var switcher: some View {
+        if AdLook.desk { SalesTabSeg(tab: $tab) } else { phoneSwitcher }
+    }
+    private var phoneSwitcher: some View {
         Picker("보기", selection: $tab.animation(.easeOut(duration: 0.2))) { Text("판매 현황").tag("summary"); Text("견적서").tag("orders") }
             .pickerStyle(.segmented).fixedSize()
     }
 
     /// 고른 플래너 > 업체 > 전체
     private var tally: DealTally? { desk.planner(planner)?.tally ?? desk.partner(partner)?.tally ?? desk.summary }
-    private func card(_ who: String?) -> some View {
+    @ViewBuilder private func card(_ who: String?) -> some View {
+        if AdLook.desk { DealTallyStats(tally: tally) } else { phoneCard(who) }
+    }
+    private func phoneCard(_ who: String?) -> some View {
         AdCard("\(AdMonthChip.text(month)) 판매", note: who, help: Self.monthHelp + (tab == "orders" ? "\n결제 완료에는 환불한 견적서도 함께 나와요." : "")) { DealTallyStats(tally: tally) }
     }
     static let monthHelp = "결제한 날 기준이에요. 지난달 결제를 이번 달에 환불하면 그만큼의 수수료가 이번 달에서 빠져요."
@@ -59,16 +65,23 @@ struct SalesPage: View {
                               return AdPart(rows: page == 1 ? rows : [], total: rows.count)
                           },
                           unit: "명",
-                          menu: [FTMenuItem("이름 · 수수료 · 플래너 고치기", symbol: "slider.horizontal.3") { nav.push("/admin/planner-partners" + (partner.isEmpty ? "" : "?p=\(partner)")) }],
-                          empty: desk.partners.isEmpty ? "아직 제휴 업체가 없어요. 플래너 업체 화면에서 먼저 만들어 주세요" : "배정된 플래너가 없어요. 회원 관리에서 권한을 플래너로 바꾸면 배정돼요") {
+                          menu: AdLook.desk ? [] : [FTMenuItem("이름 · 수수료 · 플래너 고치기", symbol: "slider.horizontal.3") { nav.push("/admin/planner-partners" + (partner.isEmpty ? "" : "?p=\(partner)")) }],
+                          empty: desk.partners.isEmpty ? "아직 제휴 업체가 없어요. 플래너 업체 화면에서 먼저 만들어 주세요" : "배정된 플래너가 없어요. 회원 관리에서 권한을 플래너로 바꾸면 배정돼요", cols: AdLook.desk ? DealCols.planners : []) {
             AdFilterBar {
                 switcher
                 AdMonthChip($month)
                 AdMenuChip("업체", $partner, [("", desk.summary.map { "모든 업체 · \($0.paid.comma)건" } ?? "모든 업체")] + desk.partners.map { ($0.id, "\($0.label) · \($0.tally.paid.comma)건") })
+                SalesManage { nav.push("/admin/planner-partners" + (partner.isEmpty ? "" : "?p=\(partner)")) }
             }
         } summary: { card(desk.partner(partner)?.name) } row: { DealPlannerRow(p: $0) } detail: { id in
             SalesPlannerDetail(id: id, month: month, desk: desk, people: people)
         }
+        .dim { !$0.active }
+        .desk(rail: "보기 · 달", head: AnyView(deskHead)) { p in self.partner = p.partnerId; planner = p.id; only = true; status = "all"; withAnimation(DA.ease) { tab = "orders" } }
+    }
+
+    private var deskHead: some View {
+        HStack(spacing: 8) { Text("플래너별 판매").ft(16, .semibold, DA.ink); HStack(spacing: 0) { Text(people.total.comma).ft(13, .semibold, DA.ink); Text("명").ft(13, .regular, DA.mute) }.monospacedDigit(); Spacer() }
     }
 
     // MARK: 견적서
@@ -82,7 +95,7 @@ struct SalesPage: View {
                           fetch: { page, _ in
                               page == 1 ? try await SalesDesk.fetchOrders(status: status, partner: partner, planner: planner, month: month, search: query) : AdPart(rows: [], total: 0)
                           },
-                          search: ("고객 · 예식장 · 플래너 · 연락처", $query), open: opening, empty: "여기에 맞는 견적서가 없어요") {
+                          search: ("고객 · 예식장 · 플래너 · 연락처", $query), open: opening, empty: "여기에 맞는 견적서가 없어요", cols: AdLook.desk ? DealCols.orders : []) {
             AdFilterBar {
                 switcher
                 AdMonthChip($month)
@@ -95,6 +108,7 @@ struct SalesPage: View {
             DealOrderRow(o: o).dealActs([DealAct("결제 링크 복사", "link") { DealText.copy(o.payLink, "결제 링크를 복사했어요") }]
                                         + (o.status == "sent" ? [DealAct("견적서 취소", "xmark.circle", tint: .ftHint) { Task { await desk.cancel(o) } }] : []))
         } detail: { id in SalesOrderDetail(id: id, desk: desk) }
+        .dim { $0.status == "cancelled" }.desk(rail: "보기 · 거르기")
         .dealReset(list.loaded && list.rows.isEmpty && filtered
                    ? DealReset(text: only ? "\(AdMonthChip.text(self.month)) 말고 다른 달도 볼까요?" : "거르기를 풀면 모두 볼 수 있어요") { self.status = "all"; self.partner = ""; self.planner = ""; only = false; self.query = "" } : nil)
     }
@@ -193,4 +207,16 @@ struct SalesPlannerDetail: View {
             await own.orders.reload { page, _ in page == 1 ? try await SalesDesk.fetchOrders(planner: id, month: month) : AdPart(rows: [], total: 0) }
         }
     }
+}
+/// 판매 현황 | 견적서(맥 조절 칸)
+private struct SalesTabSeg: View {
+    @Binding var tab: String
+    @Environment(\.adFilterLook) private var look
+    var body: some View { if look == .rail { DAGroup("보기") { DASeg(items: [("summary", "판매 현황"), ("orders", "견적서")], value: $tab) } } }
+}
+/// 업체 관리로 가는 단추(맥 조절 칸)
+private struct SalesManage: View {
+    let go: () -> Void
+    @Environment(\.adFilterLook) private var look
+    var body: some View { if look == .rail { DAGroup("업체 관리") { DAWide("이름 · 수수료 · 플래너 고치기", action: go) } } }
 }

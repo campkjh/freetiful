@@ -16,7 +16,7 @@ struct TmLog: View {
             if msgs.isEmpty, sending.isEmpty {
                 FTEmpty("아직 대화가 없어요").frame(minHeight: 200)
             }
-            ForEach(lines) { TmBubble(line: $0, limit: width * 0.76).equatable() }
+            ForEach(lines) { TmBubble(line: $0, limit: width * (AdLook.desk ? 0.74 : 0.76)).equatable() }
             ForEach(sending) { wait($0) }
         }
         .frame(maxWidth: .infinity)
@@ -86,9 +86,9 @@ struct TmBubble: View, Equatable {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let day = line.day { Text(day).ft(13, .medium, .ftHint).padding(.top, 18).padding(.bottom, 10) }
-            VStack(alignment: line.mine ? .trailing : .leading, spacing: 5) {
-                if let by = line.by, !by.isEmpty { Text(by).ft(13, .semibold, .ftSub).padding(.horizontal, 4) }
+            if let day = line.day { if desk { Text(day).ft(13, .regular, .ftHint, lh: 1.45).padding(.vertical, 14) } else { Text(day).ft(13, .medium, .ftHint).padding(.top, 18).padding(.bottom, 10) } }
+            VStack(alignment: line.mine ? .trailing : .leading, spacing: desk ? 4 : 5) {
+                if let by = line.by, !by.isEmpty { Text(by).ft(desk ? 12 : 13, .semibold, desk ? .ftHint : .ftSub, lh: desk ? 1.45 : nil).padding(.horizontal, 4) }
                 HStack(alignment: .bottom, spacing: 6) {
                     if line.mine { time }
                     TmHug(limit: limit) { Self.words(line.text, mine: line.mine, bot: line.bot, tail: line.end) }
@@ -96,16 +96,17 @@ struct TmBubble: View, Equatable {
                 }
                 .frame(maxWidth: .infinity, alignment: line.mine ? .trailing : .leading)
             }
-            .padding(.top, line.by == nil ? 4 : 12)
+            .padding(.top, line.by == nil ? 4 : desk ? 14 : 12)
         }
         .accessibilityElement(children: .combine)
     }
-    @ViewBuilder private var time: some View { if let time = line.time { Text(time).ft(12, .regular, .ftHint).fixedSize() } }
+    private var desk: Bool { AdLook.desk }
+    @ViewBuilder private var time: some View { if let time = line.time { Text(time).ft(12, .regular, .ftHint, lh: desk ? 1.45 : nil).fixedSize().padding(.bottom, desk ? 3 : 0) } }
 
     static func words(_ text: String, mine: Bool, bot: Bool, tail: Bool) -> some View {
-        Text(text).ft(16, .regular, mine && !bot ? .white : .ftInk, lh: 1.4)
+        Text(text).ft(AdLook.desk ? 15 : 16, .regular, mine && !bot ? .white : .ftInk, lh: 1.4)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 14).padding(.vertical, 8)
+            .padding(.horizontal, AdLook.desk ? 16 : 14).padding(.vertical, AdLook.desk ? 10 : 8)
             .background(TmBubbleShape(mine: mine, tail: tail).fill(bot ? Color.ftBlueSoft : mine ? .ftPrimary : .ftFill))
             .overlay { TmCopyMenu(text: text) }
     }

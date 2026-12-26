@@ -13,6 +13,9 @@ struct AdHomePage: View {
     @Environment(\.ftNav) private var nav
 
     var body: some View {
+        if AdLook.desk { DeskHome(model: model, pref: $pref).task { await model.load(pref) }.onChange(of: pref.days) { _, days in Task { await model.loadFunnel(days) } }.onChange(of: pref) { _, next in next.save() } } else { phone }
+    }
+    private var phone: some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -216,7 +219,7 @@ final class AdHomeModel {
         func n(_ j: J?) -> Int? { j?.i }
         let wait = s?.settlements.pending.i
         return [
-            AdStat("이번 달 수입", money?.monthSum, unit: "원", pre: (money?.monthSum ?? 0) > 0 ? "+" : "", sub: money.map { "\($0.monthNo)월 1일부터 오늘까지" }, help: "이번 달에 결제 완료된 금액이에요.", path: "/admin/payments"),
+            AdStat("이번 달 수입", money?.monthSum, unit: "원", pre: (money?.monthSum ?? 0) > 0 ? "+" : "", sub: money.map { AdLook.desk ? "\($0.monthNo)월 1일부터" : "\($0.monthNo)월 1일부터 오늘까지" }, help: "이번 달에 결제 완료된 금액이에요.", path: "/admin/payments"),
             AdStat("오늘 매출", n(s?.revenue.today), unit: "원", sub: s?.revenue.last7d.i.map { "7일 \(AdText.won($0))" }, path: "/admin/payments"),
             AdStat("오늘 방문", visits?.today.i, unit: "명", sub: visits.map { "웹 \($0.todayWeb.int.comma) · 앱 \($0.todayApp.int.comma) · 어제 \($0.yesterday.int.comma)" }, path: "/admin/landing-analytics"),
             AdStat("오늘 신규 가입", n(s?.newUsersToday), unit: "명", sub: s?.newUsers7d.i.map { "7일 \($0.comma)명" }, path: "/admin/users"),
@@ -354,8 +357,8 @@ struct AdFunnelCard: View {
     let failed: Bool
     let retry: () -> Void
 
-    private struct Art { let name: String; let file: String; let tint: UInt32; let key: UInt32; let sub: UInt32; let ink: UInt32 }
-    private static let art: [String: Art] = [
+    struct Art { let name: String; let file: String; let tint: UInt32; let key: UInt32; let sub: UInt32; let ink: UInt32 }
+    static let art: [String: Art] = [
         "home": Art(name: "홈 방문", file: "01-home", tint: 0xE6DEFA, key: 0x6530CF, sub: 0x503E74, ink: 0x2A1C45),
         "quickMatch": Art(name: "퀵매칭", file: "02-quick-match", tint: 0xEAF0E0, key: 0x587B24, sub: 0x44532D, ink: 0x35451C),
         "request": Art(name: "견적 요청", file: "03-request", tint: 0xDFECFB, key: 0x2E70C2, sub: 0x374D67, ink: 0x1C2E45),
@@ -397,7 +400,7 @@ struct AdFunnelCard: View {
         .ftRise(0.05 * Double(i))
     }
     /// 앞 단계에서 넘어온 비율 — 방문 기록이 기간 중간부터 시작됐으면 '기록 중'
-    private func rate(_ steps: [J], _ i: Int) -> String? {
+    func rate(_ steps: [J], _ i: Int) -> String? {
         guard i > 0 else { return nil }
         let p = steps[i - 1], s = steps[i]
         let since = data?.trackingSince.home.date ?? data?.trackingSince.quickMatch.date, from = data?.from.date ?? AdText.date(data?.from.str ?? "")

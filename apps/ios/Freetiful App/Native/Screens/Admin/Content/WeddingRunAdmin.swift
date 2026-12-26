@@ -42,6 +42,7 @@ struct CnRun: Identifiable {
 
 /// 웨딩런 기록 확인 — 사람이 내기 어려운 판은 저절로 보류된다. 순위에 반영 · 보류 유지 · 플레이어 숨기기
 struct CnRunPage: View {
+    private static let about = "사람이 내기 어려운 기록은 저절로 보류돼요. 확인해서 순위에 반영하거나 계속 숨겨 두면 돼요."
     static let tabs: [(id: String, title: String, q: AdAPI.Query)] = [
         ("auto", "확인할 판", ["hidden": "auto", "sort": "recent"]), ("hidden", "숨긴 판", ["hidden": "1", "sort": "recent"]), ("top", "점수 높은 판", ["hidden": "0", "sort": "top"]),
         ("long", "오래 달린 판", ["hidden": "0", "sort": "long"]), ("recent", "최근 판", ["sort": "recent"]),
@@ -56,10 +57,12 @@ struct CnRunPage: View {
         let list = desk.list, q = Self.tabs.first { $0.id == tab }?.q ?? Self.tabs[0].q
         AdListPage("웨딩런 기록", list: list, key: tab,
                    fetch: { page, limit in AdPart(try await FTAPI.get("/game/wedding-run/admin/scores", q.merging(["page": page, "limit": limit]) { a, _ in a }, fresh: true), CnRun.init) },
-                   unit: "판", open: opening, empty: tab == "auto" ? "확인할 판이 없어요" : "기록이 없어요") {
+                   unit: "판", open: opening, empty: tab == "auto" ? "확인할 판이 없어요" : "기록이 없어요",
+                   blank: AdLook.desk && tab == "auto" ? FTEmpty("확인할 판이 없어요", "이상한 기록이 오면 여기에 모여요", button: "점수 높은 판 보기") { tab = "top" } : nil,
+                   cols: AdLook.desk ? ContentCols.runs(desk, leaving: tab == "auto") : []) {
             AdFilterBar {
-                CnChoices(options: Self.tabs.map { ($0.id, $0.title, $0.id == tab && list.loaded && !list.busy ? list.total : nil) }, value: $tab)
-                CnChipHelp("사람이 내기 어려운 기록은 저절로 보류돼요. 확인해서 순위에 반영하거나 계속 숨겨 두면 돼요.")
+                CnChoices(options: Self.tabs.map { ($0.id, $0.title, $0.id == tab && list.loaded && !list.busy ? list.total : nil) }, value: $tab, title: "볼 기록", help: Self.about, base: "auto")
+                CnChipHelp(Self.about)
             }
         } row: { r in
             row(r).cnActs([
@@ -181,8 +184,11 @@ private struct CnRunDetail: View {
         AdDetail("웨딩런 판", items: CnStep.items(desk.list, $at),
                  menu: [FTMenuItem(r.playerHidden ? "플레이어 다시 보이기" : "플레이어 숨기기(모든 기록)", symbol: r.playerHidden ? "person" : "person.slash", danger: !r.playerHidden) { Task { _ = await desk.player(r) } }]) {
             CnHero(title: r.who, sub: CnText.stamp(r.createdAt), tag: r.tag)
-            if r.hidden, !r.why.isEmpty { AdNote([r.why, r.whyMore].compactMap { $0 }.joined(separator: "\n"), .orange) }
+            if r.hidden, !r.why.isEmpty {
+                if AdLook.desk { CnWhyNote(title: r.why, text: r.whyMore).daJoin() } else { AdNote([r.why, r.whyMore].compactMap { $0 }.joined(separator: "\n"), .orange) }
+            }
             AdStats([AdStat("점수", r.score, unit: "점"), AdStat("달린 시간", Int((Double(r.ms) / 1000).rounded()), unit: "초", sub: r.time), AdStat("초당 점수", r.rate, decimals: 1)], columns: 3)
+                .inLine().daJoin(bottom: 20)
             AdSec("달린 기록") {
                 AdInfo([.init("간 곳", r.road), .init("도착", r.arrived ? "신혼집까지 갔어요" : "중간에 멈췄어요"), .init("하트", "\(r.hearts.comma)개"), .init("봉투", "\(r.envelopes.comma)개"),
                         .init("그때 닉네임", r.nickname == r.who ? nil : r.nickname)])
@@ -203,7 +209,8 @@ private struct CnRunDetail: View {
     @ViewBuilder private var rest: some View {
         AdSec("이 플레이어의 다른 판", count: others.map { "\($0.count)" }) {
             if let others {
-                if others.isEmpty { Text("이 판뿐이에요").ft(15, .medium, .ftHint) } else {
+                if others.isEmpty { if AdLook.desk { Text("이 판뿐이에요").ft(13.5, .regular, DA.mute) } else { Text("이 판뿐이에요").ft(15, .medium, .ftHint) } }
+                else if AdLook.desk { deskOthers(others) } else {
                     VStack(spacing: 0) {
                         ForEach(others) { x in
                             VStack(alignment: .leading, spacing: 3) {
@@ -217,6 +224,23 @@ private struct CnRunDetail: View {
             } else { FTSkeleton(nil, 64, radius: 14) }
         }
     }
+    /// 맥 — 점수 · 이름표 / 간 곳 … 때
+    private func deskOthers(_ list: [CnRun]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, x in
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) { DA1("\(x.score.comma)점").monospacedDigit(); x.tag.small() }
+                        DA2("\(x.road) · \(x.time)")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(CnText.stamp(x.createdAt)).ft(12.5, .regular, DA.mute).monospacedDigit().fixedSize()
+                }
+                .padding(.vertical, 8).frame(minHeight: 48)
+                .overlay(alignment: .top) { if i > 0 { Rectangle().fill(DA.line).frame(height: 1) } }
+            }
+        }
+    }
     private func act(_ job: @escaping () async -> Bool) {
         let ids = desk.list.rows.map(\.id), i = ids.firstIndex(of: run.id)
         let next = i.flatMap { i in ids.indices.contains(i + 1) ? ids[i + 1] : i > 0 ? ids[i - 1] : nil }
@@ -224,5 +248,19 @@ private struct CnRunDetail: View {
             guard await job(), leaving else { return }
             if let next { withAnimation(.easeOut(duration: 0.2)) { at = next } } else if let pane { pane.close() } else { nav.pop() }
         }
+    }
+}
+
+/// 맥 — 보류된 까닭(굵은 첫 줄 + 설명)
+private struct CnWhyNote: View {
+    let title: String
+    var text: String?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).ft(13.5, .semibold, Color(ft: 0xA84B06), lh: 1.6)
+            if let text { Text(text).ft(13.5, .regular, Color(ft: 0xA84B06), lh: 1.6) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Color(ft: 0xFFF2E6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

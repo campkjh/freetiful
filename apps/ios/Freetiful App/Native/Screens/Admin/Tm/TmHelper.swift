@@ -32,7 +32,7 @@ struct TmSide: View {
 }
 
 /// 첫 인사 → 확인할 질문 → 고객 말에 답하기. 누르면 입력창에 들어갈 뿐, 저절로 보내지 않는다
-private struct TmHelperPane: View {
+struct TmHelperPane: View {
     let h: J
     let room: Int
     let put: ((String) -> String) -> Void
@@ -169,8 +169,8 @@ private struct TmHelperPane: View {
         .padding(.top, 14).overlay(alignment: .top) { Color.ftFill.frame(height: 1) }
     }
 
-    private static func pack(_ s: String) -> String { s.filter { !$0.isWhitespace } }
-    private static func hit(_ p: J, _ q: String) -> Bool {
+    static func pack(_ s: String) -> String { s.filter { !$0.isWhitespace } }
+    static func hit(_ p: J, _ q: String) -> Bool {
         if p.hay.str.contains(pack(q)) || p.keys.strings.contains(where: q.contains) { return true }
         guard let re = p.re.text else { return false }
         return q.range(of: re, options: .regularExpression) != nil

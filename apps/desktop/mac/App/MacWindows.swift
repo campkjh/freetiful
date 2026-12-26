@@ -13,7 +13,17 @@ enum MacWindows {
     static var mainScene: MacMainScene? { all.lazy.compactMap { $0 as? MacMainScene }.first }
     /// 지금 앞에 있는 창
     static var key: MacScene? { all.first { $0.window.map { MacDesk.shared.kit?.isKey($0) ?? false } ?? false } }
+    /// 앞 창의 화면에 열려 있는 상세 판(↑ ↓ · Esc 가 다룰 것)
+    static var hand: AdKeys.Hand? {
+        guard let key, !key.covered else { return nil }
+        return AdKeys.shared.hand(on: key is MacMainScene ? FTNav.shared.root?.adminTop?.model : (key as? MacPageScene)?.screen?.model)
+    }
     static var keyKind: String { switch key { case is MacMainScene: "main"; case is MacPageScene: "page"; case is MacSettingsScene: "settings"; default: "" } }
+    /// 글칸에 쓰는 중인가
+    static var isTyping: Bool {
+        func look(_ v: UIView) -> Bool { v.isFirstResponder ? v is UITextInput : v.subviews.contains(where: look) }
+        return (key ?? mainScene)?.window.map(look) ?? false
+    }
     static var keyRoot: UIViewController? { (key ?? mainScene)?.window?.rootViewController }
     static var keyScreen: FTScreenController? { (key ?? mainScene)?.bar?.screen }
     /// 앞 창이 톡방 창이면 그 방
@@ -117,6 +127,8 @@ class MacScene: UIResponder, UIWindowSceneDelegate {
         bar?.sync()
     }
     /// Esc · ⌘[ — 떠 있는 시트를 먼저 닫고, 없으면 이전 화면으로
+    /// 창 · 시트가 위에 떠 있나
+    var covered: Bool { window?.rootViewController?.presentedViewController.map { !$0.isBeingDismissed } ?? false }
     func back() {
         var top = window?.rootViewController
         while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
@@ -145,7 +157,7 @@ final class MacMainScene: MacScene {
     override func make(_ scene: UIWindowScene, _ options: UIScene.ConnectionOptions) -> UIViewController {
         let main = MacMain()
         bar = MacToolbar(scene, sidebar: true) { [weak main] in main?.root?.owner } title: { [weak main] in
-            main?.root.map { ($0.tabs.page?.info.title ?? "프리티풀 어드민", nil) } ?? ("프리티풀 어드민", nil)
+            main?.root.map { ($0.tabs.isAdmin ? "어드민" : $0.tabs.page?.info.title ?? "프리티풀 어드민", nil) } ?? ("프리티풀 어드민", nil)
         } canBack: { [weak main] in main?.root?.backInBar ?? false } back: { [weak main] in if main?.root?.canGoBack == true { main?.root?.goBack(animated: true) } }
         main.bar = bar
         DispatchQueue.main.async { let list = Self.waiting; Self.waiting = []; list.forEach { $0() } }
@@ -205,6 +217,8 @@ final class MacPageScene: MacScene {
     private(set) var path = ""
     private var name = ""
     private var nav: FTNavController?
+    /// 이 창에 보이는 화면
+    var screen: FTScreenController? { nav?.topViewController as? FTScreenController }
     var room: String? { MacWindows.roomId(path) }
     override var frameKey: String? { room.map { "room." + $0 } ?? "page" }
     override var firstSize: CGSize { room != nil ? CGSize(width: 460, height: 720) : CGSize(width: 1080, height: 760) }

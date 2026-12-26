@@ -16,7 +16,12 @@ struct OfficeRoomsPane: View {
 
     private var store: OtStore { .shared }
     private var wide: Bool { FTLayout.shared.isWide }
-    private var term: String { text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+    #if targetEnvironment(macCatalyst)
+    private var typed: String { MacFind.shared.text }
+    #else
+    private var typed: String { text }
+    #endif
+    private var term: String { typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
     private var list: [OtRoom] {
         let t = term
         return (store.rooms ?? []).filter { r in
@@ -40,7 +45,7 @@ struct OfficeRoomsPane: View {
         #if targetEnvironment(macCatalyst)
         // 새 글은 MacDesk 가 창을 닫아 둬도 살핀다
         .onReceive(NotificationCenter.default.publisher(for: .macNewChat)) { _ in newChat() }
-        .onReceive(NotificationCenter.default.publisher(for: .macFindRoom)) { _ in DispatchQueue.main.async { typing = true } }
+        .onChange(of: MacFind.shared.go) { _, _ in if !term.isEmpty, let first = list.first { MacFindField.shared.wipe(); open(first) } }
         #else
         .officeEvery(5, id: 0) { await store.refresh() }
         #endif
@@ -53,16 +58,9 @@ struct OfficeRoomsPane: View {
 
     private func newChat() { pickPeople = store.dm && store.v2; creating = true }
     #if targetEnvironment(macCatalyst)
-    /// 맥 — 이름은 창 제목에 있으니 늘 보이는 찾기 칸과 새 채팅만. Return = 맨 위 방 열기
+    /// 맥 — 찾기 칸과 새 채팅은 창 도구 막대에 있다. 여기는 밀렸을 때의 가는 금만
     private var head: some View {
-        HStack(spacing: 10) {
-            FTSearchField("톡방 찾기", text: $text) { if !term.isEmpty, let first = list.first { text = ""; open(first) } }.focused($typing)
-            Button { newChat() } label: { Image(systemName: "square.and.pencil").font(.system(size: 17, weight: .medium)).foregroundStyle(Color.ftInk).frame(width: 40, height: 40).ftButtonGlass(.ftFill, in: Circle()) }
-                .buttonStyle(FTPress(scale: 0.94)).accessibilityLabel("새 채팅").help("새 채팅  ⌘N")
-        }
-        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 10)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.ftLine).frame(height: 1).opacity(scrolled ? 1 : 0).animation(.easeOut(duration: 0.2), value: scrolled) }
-        .zIndex(1)
+        Rectangle().fill(Color.ftLine).frame(height: 1).opacity(scrolled ? 1 : 0).animation(.easeOut(duration: 0.2), value: scrolled)
     }
     #else
     private var head: some View {
@@ -131,7 +129,7 @@ struct OfficeRoomsPane: View {
     private func rows(_ list: [OtRoom]) -> some View {
         List {
             ForEach(Array(list.enumerated()), id: \.element.id) { i, room in
-                Button { open(room) } label: { OtRoomRow(room: room) }
+                Button { open(room) } label: { row(room) }
                     .buttonStyle(FTRowPress())
                     #if targetEnvironment(macCatalyst)
                     .simultaneousGesture(TapGesture(count: 2).onEnded { MacWindows.room(room.id) })
@@ -140,7 +138,7 @@ struct OfficeRoomsPane: View {
                     .offset(y: shown ? 0 : 10).opacity(shown ? 1 : 0)
                     .animation(.ftOut(0.42).delay(Double(min(i, 12)) * 0.028), value: shown)
                     .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
-                    .listRowBackground(wide && store.shownId == room.id ? Color(ft: 0xEAF2FF) : .white)
+                    .listRowBackground(rowBack(room))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if store.v2 {
                             if !room.isDefault { Button { leave(room) } label: { ChatLabel("나가기", "of-exit", .white, 22) }.tint(Color(ft: 0xE84B3C)) }
@@ -160,6 +158,14 @@ struct OfficeRoomsPane: View {
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 2 } action: { _, next in scrolled = next }
         .animation(.ftSpring, value: list.map(\.id))
     }
+
+    #if targetEnvironment(macCatalyst)
+    private func row(_ room: OtRoom) -> some View { MacRoomRow(room: room, on: store.shownId == room.id) }
+    private func rowBack(_ room: OtRoom) -> Color { .white }
+    #else
+    private func row(_ room: OtRoom) -> some View { OtRoomRow(room: room) }
+    private func rowBack(_ room: OtRoom) -> Color { wide && store.shownId == room.id ? Color(ft: 0xEAF2FF) : .white }
+    #endif
 
     @ViewBuilder
     private func menu(_ room: OtRoom) -> some View {
@@ -252,7 +258,7 @@ struct OtRoomRow: View {
         .accessibilityLabel("\(room.title), \(preview)" + (room.unread > 0 ? ", 안 읽음 \(room.unread)개" : "") + (room.mentionUnread > 0 ? ", 나를 언급한 글 \(room.mentionUnread)개" : ""))
     }
 
-    private var preview: String {
+    var preview: String {
         guard let last = room.last else { return room.isMemo ? "나에게 보낸 메시지가 여기에 모여요" : room.isDm ? "1:1 대화를 시작해 보세요" : "아직 대화가 없어요" }
         guard last.body.isEmpty else { return OtText.workspace(last.body)?.head ?? last.body }
         switch last.kind {

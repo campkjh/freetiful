@@ -96,20 +96,28 @@ struct AlimtalkPage: View {
                               "reason": reason.isEmpty ? nil : reason, "q": query.isEmpty ? nil : query]
         AdListPage("알림톡 발송", list: list, key: [result, kind, reason, range.from, range.to, query].joined(separator: "|"),
                    fetch: { page, limit in try await AdAPI.page("/alimtalk", q.merging(["page": page, "limit": limit]) { a, _ in a }, OpsAlim.init) },
-                   search: ("이름 · 번호 뒷자리 · 내용", $query), open: opening, empty: filtered ? "여기에 맞는 알림톡이 없어요" : "이 기간에 보낸 알림톡이 없어요") {
-            AdFilterBar {
+                   search: AdLook.desk ? nil : ("이름 · 번호 뒷자리 · 내용", $query), open: opening, empty: filtered ? "여기에 맞는 알림톡이 없어요" : "이 기간에 보낸 알림톡이 없어요",
+                   blank: AdLook.desk ? blank : nil, cols: AdLook.desk ? OpsCols.alim : []) {
+            if AdLook.desk { AlimRail(range: $range, result: resultPick, kind: $kind, reason: reasonPick, query: $query, meta: meta, presets: Self.presets) } else { AdFilterBar {
                 OpsRangeChip(range: $range, presets: Self.presets, base: OpsRange.today, note: "한 번에 31일까지 볼 수 있어요.")
                 OpsMenuChip(title: "결과", value: resultPick, options: resultOptions)
                 OpsMenuChip(title: "종류", value: $kind, options: kindOptions)
                 if reasonOptions.count > 1 || !reason.isEmpty { OpsMenuChip(title: "못 받은 까닭", value: reasonPick, options: reasonOptions) }
-            }
+            } }
         } summary: {
-            AlimSummary(meta: meta, failed: list.error != nil && list.loaded, kind: $kind, reason: reasonPick) { await list.again() }
+            if AdLook.desk { AlimDesk(meta: meta, failed: list.error != nil && list.loaded, kind: $kind, reason: reasonPick) { await list.again() } }
+            else { AlimSummary(meta: meta, failed: list.error != nil && list.loaded, kind: $kind, reason: reasonPick) { await list.again() } }
         } row: { a in
             AdRow(a.who, tags: [a.tag] + (a.userRole.map { [AdTag(OpsText.role($0))] } ?? []),
                   lines: ["\(a.label) · \(a.kindNote)", a.phone + (a.accounts > 1 ? " · 같은 번호 계정 \(a.accounts)개" : ""), a.outcome],
                   rightSub: FTDate.text(a.sent, range.day == nil ? "MM.dd HH:mm" : "HH:mm"))
         } detail: { id in AlimDetail(id, list: list) }
+            .desk(counted: true)
+    }
+    /// 맥의 빈 화면
+    private var blank: FTEmpty {
+        filtered ? FTEmpty("여기에 맞는 알림톡이 없어요", "거르기를 풀면 모두 볼 수 있어요", button: "모두 보기") { result = "all"; kind = ""; reason = ""; query = "" }
+            : FTEmpty("이 기간에 보낸 알림톡이 없어요", "기간을 넓혀 볼까요?", button: "최근 7일 보기") { range = OpsRange.d7.range }
     }
 }
 
@@ -251,10 +259,15 @@ private struct AlimDetail: View {
         let row = list[at]
         AdDetail("알림톡", items: OpsStep.items(list, $at), follow: at) {
             if let a = row {
-                OpsHero(title: a.who, sub: a.label, tag: a.tag)
-                if a.result == "fail", let why = a.reason { OpsReason(title: why, text: OpsAlim.hint(why)) }
+                if AdLook.desk {
+                    // 이름과 까닭은 금 없이 붙는다
+                    VStack(spacing: 18) { OpsHero(title: a.who, sub: a.label, tag: a.tag); if a.result == "fail", let why = a.reason { OpsReason(title: why, text: OpsAlim.hint(why)) } }
+                } else {
+                    OpsHero(title: a.who, sub: a.label, tag: a.tag)
+                    if a.result == "fail", let why = a.reason { OpsReason(title: why, text: OpsAlim.hint(why)) }
+                }
                 AdSec(a.content.isEmpty ? "보낸 글" : "카카오톡에 보인 모양") {
-                    if a.content.isEmpty { Text("대행사까지 가지 않아서 보낸 글이 없어요").ft(15, .medium, .ftHint) } else { OpsKakao(title: a.title, text: a.content, time: OpsText.clock(a.done ?? a.sent)) }
+                    if a.content.isEmpty { Text("대행사까지 가지 않아서 보낸 글이 없어요").ft(AdLook.desk ? 12.5 : 15, AdLook.desk ? .regular : .medium, AdLook.desk ? DA.mute : .ftHint) } else { OpsKakao(title: a.title, text: a.content, time: OpsText.clock(a.done ?? a.sent)) }
                 }
                 AdSec("보낸 기록") {
                     AdInfo([a.to.isEmpty ? .init("받는 번호", "번호 없음") : .phone("받는 번호", a.to), .init("같은 번호", a.accounts > 1 ? "계정 \(a.accounts)개" : nil),
@@ -262,7 +275,7 @@ private struct AlimDetail: View {
                 }
             } else if list.loaded { FTEmpty("이 알림톡을 찾지 못했어요").frame(minHeight: 280) } else { AdDetailSkeleton() }
         } foot: {
-            if let a = row, !a.content.isEmpty || a.userId != nil {
+            if let a = row, AdLook.desk ? a.userId != nil : !a.content.isEmpty || a.userId != nil {
                 if !a.content.isEmpty { FTButton("내용 복사", .secondary) { OpsText.copy(a.content, "내용을 복사했어요") } }
                 if let id = a.userId { FTButton("회원 보기") { nav.push("/admin/users?open=\(FTRoutes.escape(id))") } }
             }
@@ -279,15 +292,15 @@ struct OpsKakao: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("알림톡 도착").ft(13, .semibold, Color(ft: 0x3C1E1E)).padding(.horizontal, 14).padding(.vertical, 9)
+                Text("알림톡 도착").ft(13, .semibold, Color(ft: 0x3C1E1E)).frame(minHeight: AdLook.desk ? 19.5 : nil).padding(.horizontal, 14).padding(.vertical, 9)
                     .frame(maxWidth: .infinity, alignment: .leading).background(Color(ft: 0xFEE500))
                 if let title { Text(title).ft(16, .bold, Color(ft: 0x1E1E1E), lh: 1.4).padding(.horizontal, 14).padding(.top, 14) }
-                Text(text).ft(14, .medium, Color(ft: 0x1E1E1E), lh: 1.55).padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 16)
+                Text(text).ft(14, AdLook.desk ? .regular : .medium, Color(ft: 0x1E1E1E), lh: 1.55).padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 16)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 300, alignment: .leading)
             .background(Color.white).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text(time).ft(12, .medium, Color(ft: 0x5B6B79)).monospacedDigit()
+            Text(time).ft(AdLook.desk ? 11.5 : 12, AdLook.desk ? .regular : .medium, Color(ft: 0x5B6B79)).monospacedDigit()
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14).padding(.vertical, 18)

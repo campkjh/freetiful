@@ -51,11 +51,13 @@ struct SecretPage: View {
 
     var body: some View {
         AdListPage("시크릿 미션", list: desk.list, key: desk.key, fetch: { _, _ in try await desk.part() }, unit: "명",
-                   search: ("인스타 아이디 · 이름 · 연락처", $desk.query), open: opening, bulk: bulk,
-                   empty: !desk.query.isEmpty || desk.status != "all" ? "여기에 맞는 응모가 없어요" : "아직 응모가 없어요") {
-            AdFilterBar { OpsChoices(options: [("all", "전체", desk.count("total"))] + OpsEntry.statuses.map { ($0.0, $0.1, desk.count($0.0)) }, value: $desk.status) }
+                   search: AdLook.desk ? nil : ("인스타 아이디 · 이름 · 연락처", $desk.query), open: opening, bulk: AdLook.desk ? [] : bulk,
+                   empty: !desk.query.isEmpty || desk.status != "all" ? "여기에 맞는 응모가 없어요" : "아직 응모가 없어요",
+                   blank: AdLook.desk ? blank : nil, cols: AdLook.desk ? OpsCols.secret(desk) : []) {
+            if AdLook.desk { OpsCaseRail(placeholder: "인스타 아이디 · 이름 · 연락처", query: $desk.query, status: $desk.status, options: choices) }
+            else { AdFilterBar { OpsChoices(options: choices, value: $desk.status) } }
         } summary: {
-            VStack(spacing: 12) {
+            VStack(spacing: AdLook.desk ? 0 : 12) {
                 if desk.list.error != nil, desk.loaded { OpsRetry(what: "응모를") { await desk.list.again() } }
                 AdCard {
                     AdStats([
@@ -66,6 +68,7 @@ struct SecretPage: View {
                     ], columns: 2)
                 }
             }
+            .padding(.top, AdLook.desk ? 1 : 0)
         } row: { e in
             AdRow("@\(e.insta)", tags: [e.tag],
                   lines: [[e.name, e.isPro ? "사회자" : nil, e.email].compactMap { $0 }.joined(separator: " · "), e.phone.map(AdText.phone),
@@ -73,7 +76,13 @@ struct SecretPage: View {
                   rightSub: FTDate.text(e.created, "MM.dd HH:mm"))
                 .opsActs(acts(e))
         } detail: { id in SecretDetail(id, desk: desk) }
+            .desk(counted: true)
             .opsSwipes()
+    }
+    private var choices: [(id: String, title: String, count: Int?)] { [("all", "전체", desk.count("total"))] + OpsEntry.statuses.map { ($0.0, $0.1, desk.count($0.0)) } }
+    /// 맥의 빈 화면
+    private var blank: FTEmpty {
+        desk.query.isEmpty && desk.status == "all" ? FTEmpty("아직 응모가 없어요") : FTEmpty("여기에 맞는 응모가 없어요", button: "모두 보기") { desk.status = "all"; desk.query = "" }
     }
 
     private func acts(_ e: OpsEntry) -> [OpsAct] {
@@ -119,6 +128,16 @@ extension OpsDesk where Row == OpsEntry {
 
 // MARK: - 상세
 
+/// 맥 — 보낸 사진을 판 폭 그대로(비율은 사진대로)
+private struct SecretPhoto: View {
+    let src: String?
+    @State private var ratio: CGFloat = 0.75
+    var body: some View {
+        FTImage(src, side: 900, fit: .fit) { ratio = $0.size.width / max(1, $0.size.height) }
+            .aspectRatio(ratio, contentMode: .fit).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
 private struct SecretDetail: View {
     let desk: OpsDesk<OpsEntry>
     @State private var at: String
@@ -135,19 +154,23 @@ private struct SecretDetail: View {
         let row = desk[at]
         AdDetail("시크릿 미션 응모", items: OpsStep.items(desk.list, $at), follow: at) {
             if let e = row {
-                OpsHero(title: "@\(e.insta)", sub: e.name, tag: e.tag)
-                if e.status == "rejected", let note = e.note { OpsReason(title: "반려한 까닭", text: note, tone: .red) }
-                AdSec("인스타그램에서 확인", help: "스토리에 @freetiful_ 을 태그했는지 보면 돼요.") { FTButton("@\(e.insta) 열기", .secondary) { e.openInstagram() } }
+                if AdLook.desk {
+                    VStack(spacing: 18) { OpsHero(title: "@\(e.insta)", sub: e.name, tag: e.tag); if e.status == "rejected", let note = e.note { OpsReason(title: "반려한 까닭", text: note, tone: .red) } }
+                } else {
+                    OpsHero(title: "@\(e.insta)", sub: e.name, tag: e.tag)
+                    if e.status == "rejected", let note = e.note { OpsReason(title: "반려한 까닭", text: note, tone: .red) }
+                }
+                AdSec("인스타그램에서 확인", help: "스토리에 @freetiful_ 을 태그했는지 보면 돼요.") { if AdLook.desk { DAWide("@\(e.insta) 열기") { e.openInstagram() } } else { FTButton("@\(e.insta) 열기", .secondary) { e.openInstagram() } } }
                 if let image = e.image {
                     AdSec("보낸 사진") {
                         Button { FTPhotoViewer.show([image], zoom: { _ in "ops-secret-\(e.id)" }) } label: {
-                            FTImage(e.thumb, side: 640).frame(maxWidth: 420).frame(height: 280).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                .ftZoomSource("ops-secret-\(e.id)", radius: 18)
+                            if AdLook.desk { SecretPhoto(src: e.thumb).ftZoomSource("ops-secret-\(e.id)", radius: 16) } else { FTImage(e.thumb, side: 640).frame(maxWidth: 420).frame(height: 280).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .ftZoomSource("ops-secret-\(e.id)", radius: 18) }
                         }
                         .buttonStyle(FTPress()).accessibilityLabel("보낸 사진 크게 보기")
                     }
                 }
-                AdSec("응모한 회원") { if let id = e.userId { FTPill(title: "회원 보기") { nav.push("/admin/users?open=\(FTRoutes.escape(id))") } } } content: {
+                AdSec("응모한 회원") { if let id = e.userId { OpsSmall("회원 보기") { nav.push("/admin/users?open=\(FTRoutes.escape(id))") } } } content: {
                     AdInfo([.init("이름", e.userName), .init("이메일", e.email), .phone("연락처", e.phone), .time("응모한 때", e.created), .time("당첨한 때", e.doneAt)])
                 }
             } else if desk.loaded { FTEmpty("이 응모를 찾지 못했어요").frame(minHeight: 280) } else { AdDetailSkeleton() }

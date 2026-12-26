@@ -1,7 +1,8 @@
 import SwiftUI
 
 // TM 상담 — 로그인 토큰과 읽기 · 바꾸기 한곳(웹 _components/tm/store.tsx 와 같은 규칙).
-//  · 토큰은 키체인에만. 끊기면(tm_auth) 지우고 로그인 카드로. 어드민 계정이 바뀌거나 로그아웃해도 지운다.
+//  · 우리 관리자면 로그인 없이 — 서버가 갖고 있는 연결(shared)을 함께 쓴다. 아직 연결 전이거나 끊겼을 때만 연결 카드.
+//  · 내 TM 계정으로 따로 들어가면 그 토큰은 키체인에만. 끊기면(tm_auth) 지우고 함께 쓰는 연결로. 어드민 계정이 바뀌거나 로그아웃해도 지운다.
 //  · 화면이 보일 때만 몇 초마다 새로 받고, 바뀐 게 없으면 서버가 { same } 만 준다.
 //  · 바꾸는 요청이 떠나면 그 전에 떠난 읽기 응답은 버린다(옛 화면이 새 화면을 덮지 않게).
 
@@ -17,7 +18,13 @@ struct TmOnline: Equatable { let who: String; let room: Int }
 final class TmStore {
     static let shared = TmStore()
 
+    /// 서버가 갖고 있는 연결을 쓴다는 표시 — 진짜 토큰이 아니다
+    static let common = "freetiful-shared"
     private(set) var token = ""
+    /// 함께 쓰는 연결로 보고 있다
+    var isCommon: Bool { token == Self.common }
+    /// 스스로 [다른 TM 계정으로]를 눌러 로그인 카드를 연 상태 — 되돌아갈 길을 보여 준다
+    private(set) var switching = false
     private(set) var me: TmMe?
     private(set) var seats: [TmSeat] = []
     /// 지금 근무 중인 자리
@@ -40,15 +47,20 @@ final class TmStore {
     private struct Pass: Codable { let token: String; let owner: String }
     private static let key = "tm"
 
+    private var start: String { FTSession.shared.user?.isAdmin == true ? Self.common : "" }
+
     private init() {
+        token = start
+        owner = FTSession.shared.user?.id ?? ""
         if let pass = FTKeychain.read(Pass.self, Self.key) {
             if pass.owner == FTSession.shared.user?.id { token = pass.token; owner = pass.owner } else { FTKeychain.write(Pass?.none, Self.key) }
         }
         // 토큰이 새로 돌기만 해도 오는 신호라 사람이 바뀌었는지 보고 지운다
         NotificationCenter.default.addObserver(forName: .ftSessionChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, !self.token.isEmpty, self.owner != FTSession.shared.user?.id else { return }
+                guard let self, self.owner != FTSession.shared.user?.id ?? "" else { return }
                 self.drop()
+                self.join()
             }
         }
     }
@@ -79,28 +91,43 @@ final class TmStore {
         if !mine.isEmpty { req.setValue(mine, forHTTPHeaderField: "x-tm-token") }
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         do { return try await FTAPI.run(req) } catch {
-            if Self.code(error) == "tm_auth", token == mine, !mine.isEmpty { drop("TM 로그인이 끊겼어요. 다시 로그인해 주세요") }
+            if Self.code(error) == "tm_auth", token == mine, !mine.isEmpty {
+                if mine == Self.common { drop(Self.fail(error, "")) } else { drop(); join() }   // 내 토큰이 끊기면 함께 쓰는 연결로
+            }
             throw error
         }
     }
 
     // MARK: 로그인
 
-    func login(_ email: String, _ password: String) async throws {
+    /// share = 우리 관리자 모두가 로그인 없이 쓰게 연결한다
+    func login(_ email: String, _ password: String, share: Bool) async throws {
         let user = FTSession.shared.user?.id ?? ""
-        let r = try await send(["email": email, "password": password], "/admin/tm/login")
+        let r = try await send(["email": email, "password": password, "share": share], "/admin/tm/login")
         guard user == FTSession.shared.user?.id ?? "" else { throw CancellationError() }
         drop()
         let me = TmMe(r.me)
         self.me = me
         seats = [TmSeat(id: me.seat, label: me.label)]
         owner = user
-        token = r.token.str
-        FTKeychain.write(Pass(token: token, owner: owner), Self.key)
+        if r.shared.bool { token = Self.common } else {
+            token = r.token.str
+            FTKeychain.write(Pass(token: token, owner: owner), Self.key)
+        }
+        if share, !r.shared.bool { FTToast.show(me.admin ? "이 기기에서만 로그인했어요" : "TM 관리자 자리가 아니라 이 기기에서만 로그인했어요") }
     }
+    /// 다른 TM 계정으로 들어가려고 — 로그인 카드를 연다
     func signOut() {
         off()
         drop()
+        switching = true
+    }
+    /// 함께 쓰는 연결로
+    func join() {
+        why = ""
+        switching = false
+        owner = FTSession.shared.user?.id ?? ""
+        token = start
     }
     /// 새 비밀번호를 정했다 — 토큰은 그대로라 바로 이어서 쓴다
     func passed() { me?.must = false }
@@ -110,7 +137,7 @@ final class TmStore {
         cache = [:]; order = []; count = nil; room = 0
         me = nil; seats = []; duty = []; online = []
         why = reason
-        token = ""; owner = ""
+        token = ""; owner = ""; switching = false
         TmDesk.shared.clear()
     }
 

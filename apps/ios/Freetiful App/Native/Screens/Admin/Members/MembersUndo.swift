@@ -7,9 +7,15 @@ enum MbUndo {
     private static var window: PassWindow?
     private static var pill: UIView?
     private static var later: Task<Void, Never>?
+    #if targetEnvironment(macCatalyst)
+    private static var keep: UIViewController?
+    #endif
 
     static func show(_ text: String, undo: @escaping () async -> Void) {
         hide()
+        #if targetEnvironment(macCatalyst)
+        guard let host = FTToast.bandStage() else { return }
+        #else
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState != .unattached }) else { return }
         let win = window ?? PassWindow(windowScene: scene)
         window = win
@@ -19,20 +25,27 @@ enum MbUndo {
         if win.rootViewController == nil { win.rootViewController = UIViewController() }
         win.isHidden = false
         guard let root = win.rootViewController, let host = root.view else { return }
+        #endif
 
         let band = UIHostingController(rootView: MbUndoBand(text: text) { hide(); Task { await undo() } })
         band.sizingOptions = .intrinsicContentSize
         band.safeAreaRegions = []
         band.view.backgroundColor = .clear
         band.view.translatesAutoresizingMaskIntoConstraints = false
+        #if targetEnvironment(macCatalyst)
+        keep = band
+        #else
         root.addChild(band)
+        #endif
         host.addSubview(band.view)
         NSLayoutConstraint.activate([
             band.view.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 10),
             band.view.centerXAnchor.constraint(equalTo: host.safeAreaLayoutGuide.centerXAnchor),
             band.view.widthAnchor.constraint(lessThanOrEqualTo: host.safeAreaLayoutGuide.widthAnchor, constant: -32),
         ])
+        #if !targetEnvironment(macCatalyst)
         band.didMove(toParent: root)
+        #endif
         pill = band.view
         UIAccessibility.post(notification: .announcement, argument: text)
         band.view.alpha = 0
@@ -52,9 +65,14 @@ enum MbUndo {
             gone.alpha = 0
             gone.transform = CGAffineTransform(translationX: 0, y: -20).scaledBy(x: 0.96, y: 0.96)
         } completion: { _ in
+            #if targetEnvironment(macCatalyst)
+            gone.superview?.removeFromSuperview()
+            if pill == nil { keep = nil }
+            #else
             (gone.next as? UIViewController)?.removeFromParent()
             gone.removeFromSuperview()
             if pill == nil { window?.isHidden = true }
+            #endif
         }
     }
 

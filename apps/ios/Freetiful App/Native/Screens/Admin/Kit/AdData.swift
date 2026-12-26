@@ -124,9 +124,11 @@ final class AdList<Row: Identifiable> where Row.ID == String {
 enum AdText {
     static func won(_ n: Int) -> String { n.comma + "원" }
     /// 26.12.25 (금)
-    static func day(_ d: Date?) -> String { d == nil ? "—" : FTDate.text(d, "yy.MM.dd (E)") }
+    static func day(_ d: Date?) -> String { d == nil ? "—" : FTDate.text(d, AdLook.desk ? desk(d) : "yy.MM.dd (E)") }
+    /// 맥은 웹 어드민처럼 — 올해면 12.26 (토), 다른 해면 2027.1.5 (화)
+    private static func desk(_ d: Date?) -> String { FTDate.text(d, "yyyy") == FTDate.text(Date(), "yyyy") ? "M.d (E)" : "yyyy.M.d (E)" }
     /// 26.12.25 (금) 14:20
-    static func time(_ d: Date?) -> String { d == nil ? "—" : FTDate.text(d, "yy.MM.dd (E) HH:mm") }
+    static func time(_ d: Date?) -> String { d == nil ? "—" : FTDate.text(d, (AdLook.desk ? desk(d) : "yy.MM.dd (E)") + " HH:mm") }
     /// 2026-12-25(한국 날짜)
     static func ymd(_ d: Date = Date()) -> String { FTDate.text(d, "yyyy-MM-dd") }
     static func ymd(daysAgo n: Int) -> String { ymd(Date().addingTimeInterval(-Double(n) * 86400)) }

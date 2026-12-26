@@ -52,13 +52,14 @@ struct ClaimsPage: View {
 
     var body: some View {
         AdListPage("5,000원 신청", list: desk.list, key: desk.key, fetch: { _, _ in try await desk.part() },
-                   search: ("이름 · 연락처 · 계좌", $desk.query), open: opening, bulk: bulk,
-                   empty: !desk.query.isEmpty ? "찾는 신청이 없어요" : desk.status == "pending" ? "보낼 신청이 없어요" : "아직 신청이 없어요") {
-            AdFilterBar {
-                OpsChoices(options: OpsClaim.statuses.map { ($0.0, $0.1, desk.count($0.0)) } + [("all", "전체", desk.loaded ? OpsClaim.statuses.reduce(0) { $0 + (desk.count($1.0) ?? 0) } : nil)], value: $desk.status)
-            }
+                   search: AdLook.desk ? nil : ("이름 · 연락처 · 계좌", $desk.query), open: opening, bulk: AdLook.desk ? [] : bulk,
+                   empty: !desk.query.isEmpty ? "찾는 신청이 없어요" : desk.status == "pending" ? "보낼 신청이 없어요" : "아직 신청이 없어요",
+                   blank: AdLook.desk ? blank : nil, cols: AdLook.desk ? OpsCols.claims(desk) : []) {
+            if AdLook.desk { OpsCaseRail(placeholder: "이름 · 연락처 · 계좌", query: $desk.query, status: $desk.status, options: choices, base: "pending") } else { AdFilterBar {
+                OpsChoices(options: choices, value: $desk.status)
+            } }
         } summary: {
-            VStack(spacing: 12) {
+            VStack(spacing: AdLook.desk ? 0 : 12) {
                 if desk.list.error != nil, desk.loaded { OpsRetry(what: "신청을") { await desk.list.again() } }
                 let pending = desk.count("pending"), paid = desk.count("paid")
                 AdCard {
@@ -70,6 +71,7 @@ struct ClaimsPage: View {
                     ], columns: 2)
                 }
             }
+            .padding(.top, AdLook.desk ? 1 : 0)
         } row: { c in
             AdRow(c.name, tags: [c.tag] + (c.differs ? [AdTag("회원 이름과 달라요", .red)] : []),
                   lines: ["\(c.bank) \(c.account) · \(c.holder)", [AdText.phone(c.phone), c.isPro ? "사회자" : nil, c.email].compactMap { $0 }.joined(separator: " · "),
@@ -77,7 +79,16 @@ struct ClaimsPage: View {
                   right: AdText.won(c.reward), rightSub: FTDate.text(c.created, "MM.dd HH:mm"))
                 .opsActs(acts(c))
         } detail: { id in ClaimDetail(id, desk: desk) }
+            .desk(counted: true)
             .opsSwipes()
+    }
+    private var choices: [(id: String, title: String, count: Int?)] {
+        OpsClaim.statuses.map { ($0.0, $0.1, desk.count($0.0)) } + [("all", "전체", desk.loaded ? OpsClaim.statuses.reduce(0) { $0 + (desk.count($1.0) ?? 0) } : nil)]
+    }
+    /// 맥의 빈 화면
+    private var blank: FTEmpty {
+        if !desk.query.isEmpty { return FTEmpty("찾는 신청이 없어요", button: "찾는 말 지우기") { desk.query = "" } }
+        return desk.status == "pending" ? FTEmpty("보낼 신청이 없어요", "새 신청이 오면 여기에 쌓여요", button: "모두 보기") { desk.status = "all" } : FTEmpty("아직 신청이 없어요")
     }
 
     private func acts(_ c: OpsClaim) -> [OpsAct] {
@@ -148,13 +159,13 @@ private struct ClaimDetail: View {
         let row = desk[at]
         AdDetail("5,000원 신청", items: OpsStep.items(desk.list, $at), follow: at) {
             if let c = row {
-                AdMoneyHero(amount: c.reward, sub: c.name, tag: c.tag)
-                if c.differs, c.status == "pending" { AdNote("회원 이름(\(c.userName ?? ""))과 예금주(\(c.holder))가 달라요", .orange) }
-                if c.status == "rejected", let note = c.note { OpsReason(title: "반려한 까닭", text: note, tone: .red) }
-                AdSec("보낼 계좌") { FTPill(title: "한 번에 복사") { OpsText.copy("\(c.bank) \(c.account) \(c.holder)", "계좌를 복사했어요") } } content: {
-                    AdInfo([.init("은행", c.bank), .init("계좌번호", c.account) { OpsText.copy(c.account, "계좌번호를 복사했어요") }, .init("예금주", c.holder), .time("보낸 때", c.doneAt)])
+                if AdLook.desk { deskHead(c) } else { AdMoneyHero(amount: c.reward, sub: c.name, tag: c.tag) }
+                if !AdLook.desk, c.differs, c.status == "pending" { AdNote("회원 이름(\(c.userName ?? ""))과 예금주(\(c.holder))가 달라요", .orange) }
+                if !AdLook.desk, c.status == "rejected", let note = c.note { OpsReason(title: "반려한 까닭", text: note, tone: .red) }
+                AdSec("보낼 계좌") { OpsSmall("한 번에 복사") { OpsText.copy("\(c.bank) \(c.account) \(c.holder)", "계좌를 복사했어요") } } content: {
+                    AdInfo([.init("은행", c.bank), AdInfo.Line("계좌번호", c.account) { OpsText.copy(c.account, "계좌번호를 복사했어요") }.copying(), .init("예금주", c.holder), .time("보낸 때", c.doneAt)])
                 }
-                AdSec("신청한 회원") { if let id = c.userId { FTPill(title: "회원 보기") { nav.push("/admin/users?open=\(FTRoutes.escape(id))") } } } content: {
+                AdSec("신청한 회원") { if let id = c.userId { OpsSmall("회원 보기") { nav.push("/admin/users?open=\(FTRoutes.escape(id))") } } } content: {
                     AdInfo([.init("이름", c.userName), .init("이메일", c.email), .phone("연락처", c.phone), .time("가입한 날", c.joined), .time("신청한 때", c.created)])
                 }
             } else if desk.loaded { FTEmpty("이 신청을 찾지 못했어요").frame(minHeight: 280) } else { AdDetailSkeleton() }
@@ -169,5 +180,13 @@ private struct ClaimDetail: View {
             }
         }
         .id(at)
+    }
+    /// 맥 — 이름 · 금액, 바로 아래 알릴 것(금 없이)
+    private func deskHead(_ c: OpsClaim) -> some View {
+        VStack(spacing: 18) {
+            OpsHero(title: AdText.won(c.reward), sub: c.name, tag: c.tag, under: true)
+            if c.differs, c.status == "pending" { OpsSay(text: "회원 이름(\(c.userName ?? ""))과 예금주(\(c.holder))가 달라요") }
+            if c.status == "rejected", let note = c.note { OpsReason(title: "반려한 까닭", text: note, tone: .red) }
+        }
     }
 }

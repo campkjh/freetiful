@@ -27,13 +27,14 @@ struct CnPostsPage: View {
                               "startDate": range.from.isEmpty ? nil : range.from, "endDate": range.to.isEmpty ? nil : range.to]
         AdListPage("커뮤니티 글", list: list, key: [status, kind, group, range.from, range.to, query].joined(separator: "|"),
                    fetch: { page, limit in try await AdAPI.page("/community/posts", q.merging(["page": page, "limit": limit]) { a, _ in a }, CnPostRow.init) },
-                   unit: "개", search: ("제목 · 내용", $query), open: opening, empty: filtered ? "여기에 맞는 글이 없어요" : "아직 글이 없어요") {
+                   unit: "개", search: ("제목 · 내용", $query), open: opening, empty: filtered ? "여기에 맞는 글이 없어요" : "아직 글이 없어요",
+                   blank: AdLook.desk && filtered ? FTEmpty("여기에 맞는 글이 없어요", "거르기를 풀면 모두 볼 수 있어요", button: "모두 보기", action: reset) : nil, cols: AdLook.desk ? ContentCols.posts() : []) {
             AdFilterBar {
-                CnResetChip(on: filtered) { status = "all"; kind = ""; group = ""; range = .all; query = "" }
+                CnResetChip(on: filtered, reset: reset)
                 AdMenuChip("상태", $status, [("all", "전체"), ("visible", "보이는 글"), ("hidden", "숨긴 글"), ("reported", "신고된 글")])
-                AdMenuChip("쓴 사람", $kind, [("", "모두"), ("member", "회원"), ("operator", "운영팀")])
+                kindChip
                 CnGroupChip(groups: groups, value: $group)
-                AdRangeChip($range)
+                AdRangeChip($range, name: "쓴 날")
                 CnChipHelp("줄의 스위치를 끄면 앱에서 바로 사라져요. 걸려 있던 신고도 함께 처리돼요.")
             }
         } summary: { CnCommunityStats() } row: { r in
@@ -43,11 +44,19 @@ struct CnPostsPage: View {
                 r.isActive ? CnAct("앱 화면으로 보기", "arrow.up.forward.app") { nav.push("/community/\(FTRoutes.escape(r.id))") } : nil,
             ])
         } detail: { id in Detail(id, list: list) }
+            .dim { !$0.isActive }.desk(counted: true).panel(460)
             .cnSwipes()
             .task { if groups.isEmpty { groups = (try? await AdAPI.get("/community/groups"))?.rows.compactMap(CnGroup.init) ?? [] } }
             .onCnNews(follow)
     }
 
+    private func reset() { status = "all"; kind = ""; group = ""; range = .all; query = "" }
+    @ViewBuilder private var kindChip: some View {
+        let kinds = [("", "모두"), ("member", "회원"), ("operator", "운영팀")]
+        if AdLook.desk {
+            CnRail(chip: kind.isEmpty ? nil : kind == "operator" ? "운영팀 글" : "회원 글", clear: { kind = "" }) { DAGroup("쓴 사람") { DASeg(items: kinds.map { (value: $0.0, label: $0.1) }, value: $kind) } }
+        } else { AdMenuChip("쓴 사람", $kind, kinds) }
+    }
     private func row(_ r: CnPostRow) -> some View {
         HStack(alignment: .top, spacing: 12) {
             CnThumb(src: r.image, count: r.imageCount)

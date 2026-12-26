@@ -84,6 +84,8 @@ struct PartnerPreview: View {
     let partner: String
     let planner: String?
     let products: [(name: String, price: Int)]
+    /// 휴대폰 틀 안에 넣을 때는 테두리 없이
+    var bare = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("\(partner.isEmpty ? "새 업체" : partner) · \(planner ?? "예시") 플래너").ft(13, .semibold, .ftBlue).lineLimit(1)
@@ -104,8 +106,8 @@ struct PartnerPreview: View {
             label("고객 휴대폰"); blank("010-0000-0000")
         }
         .padding(18)
-        .background(Color(ft: 0xF4F6FA), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.ftLine, lineWidth: 1))
+        .background(bare ? Color.clear : Color(ft: 0xF4F6FA), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(bare ? Color.clear : Color.ftLine, lineWidth: 1))
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
     }

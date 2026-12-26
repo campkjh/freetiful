@@ -98,13 +98,23 @@ final class MacDesk: NSObject, DeskHost {
         if MacWindows.all.contains(where: { ($0 as? MacPageScene)?.room == id }) { MacWindows.room(id); return }
         MacWindows.main { FTNav.shared.root?.pick("chat"); DispatchQueue.main.async { OtStore.shared.open(id) } }
     }
+    func deskRow(_ step: Int) -> Bool {
+        guard !MacWindows.isTyping, let hand = MacWindows.hand else { return false }
+        hand.step(step)
+        return true
+    }
+    func deskEscape() -> Bool {
+        guard MacWindows.keyKind == "main", MacWindows.mainScene?.covered == false, MacBrief.shared.open else { return false }
+        MacBrief.shared.close()
+        return true
+    }
     func deskDo(_ what: String) {
         switch what {
         case "main": MacWindows.main()
         case "settings": MacWindows.settings()
         case "update": MacWindows.settings(); MacUpdater.shared.install()
         case "mute": MacPrefs.notify.toggle(); if MacPrefs.notify { MacNotifier.shared.ask(again: true) }
-        default: MacWindows.main { FTNav.shared.root?.pick(what) }
+        default: MacWindows.main { FTNav.shared.root?.place(what) }
         }
     }
     func deskMenu() -> [[String]] {

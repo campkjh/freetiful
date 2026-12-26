@@ -32,20 +32,56 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
     var empty = "아직 아무것도 없어요"
     /// 빈 화면에 설명이나 단추까지 둘 때
     var blank: FTEmpty?
+    /// 맥의 표 칸(비면 줄을 통째로 그린다)
+    var cols: [AdCol<Row>] = []
+    /// 흐리게 보일 줄
+    var off: (Row) -> Bool = { _ in false }
+    var railName = "거르기"
+    var hidesCount = false
+    /// 넓은 폭에서 숫자 묶음 아래에도 'n건' 줄을 둔다(웹 ad3-listtop)
+    var counted = false
+    /// 맥의 [내려받기] 옆 ⓘ (거르기와 상관없이 모두 받는 화면은 비운다)
+    var excelHelp: String? = "지금 거르기 그대로 모두 받아요."
+    func plainExcel() -> Self { var p = self; p.excelHelp = nil; return p }
+    var aside: AnyView?
+    var tableHead: AnyView?
+    var deskTap: ((Row) -> Void)?
+    /// 맥 — 상세 판의 폭 · 줄이 아닌 상세를 밖에서 여는 길(새로 만들기)
+    var panelWidth: CGFloat = 440
+    var panelAsk: Binding<String?>?
+    /// 맥 — 표 아래에 붙는 묶음(직원의 '내 TM 계정')
+    var tableFoot: AnyView?
+    func foot(_ view: AnyView) -> Self { var p = self; p.tableFoot = view; return p }
+    /// 맥 — [내려받기] ⓘ 글을 화면에 맞게
+    func excel(_ help: String) -> Self { var p = self; p.excelHelp = help; return p }
     @ViewBuilder let filters: () -> Filters
     @ViewBuilder let summary: () -> Summary
     @ViewBuilder let row: (Row) -> Cell
     @ViewBuilder let detail: (String) -> Detail
 
     init(_ title: String, list: AdList<Row>, key: String, fetch: @escaping AdList<Row>.Fetch, unit: String = "건",
-         search: (String, Binding<String>)? = nil, open: String = "", menu: [FTMenuItem] = [], items: [FTBarItem] = [], bulk: [AdBulk] = [], empty: String = "아직 아무것도 없어요", blank: FTEmpty? = nil,
+         search: (String, Binding<String>)? = nil, open: String = "", menu: [FTMenuItem] = [], items: [FTBarItem] = [], bulk: [AdBulk] = [], empty: String = "아직 아무것도 없어요", blank: FTEmpty? = nil, cols: [AdCol<Row>] = [],
          @ViewBuilder filters: @escaping () -> Filters = { EmptyView() }, @ViewBuilder summary: @escaping () -> Summary = { EmptyView() },
          @ViewBuilder row: @escaping (Row) -> Cell, @ViewBuilder detail: @escaping (String) -> Detail) {
         self.title = title; self.list = list; self.key = key; self.fetch = fetch; self.unit = unit
         self.search = search.map { (placeholder: $0.0, text: $0.1) }
-        opening = open; self.menu = menu; self.items = items; self.bulk = bulk; self.empty = empty; self.blank = blank
+        opening = open; self.menu = menu; self.items = items; self.bulk = bulk; self.empty = empty; self.blank = blank; self.cols = cols
         self.filters = filters; self.summary = summary; self.row = row; self.detail = detail
     }
+
+    /// 흐리게 보일 줄(쉬는 사회자 · 숨긴 글 …) — 맥의 표에서
+    func dim(_ off: @escaping (Row) -> Bool) -> Self { var p = self; p.off = off; return p }
+    /// 맥 — 막대 단추 이름(보기 · 달) · 표 오른쪽에 붙는 칸(휴대폰 미리보기) · 표 위 제목과 단추 · 줄을 눌렀을 때 상세 대신 할 일
+    func desk(rail: String? = nil, hidesCount: Bool = false, counted: Bool = false, aside: AnyView? = nil, head: AnyView? = nil, tap: ((Row) -> Void)? = nil) -> Self {
+        var p = self
+        if let rail { p.railName = rail }
+        p.hidesCount = hidesCount; p.counted = counted
+        p.aside = aside; p.tableHead = head; p.deskTap = tap
+        return p
+    }
+
+    /// 맥 — 상세 판의 폭(웹 Split detailWidth) · ask 에 이름을 넣으면 그 상세가 열린다(새로 만들기)
+    func panel(_ width: CGFloat = 440, ask: Binding<String?>? = nil) -> Self { var p = self; p.panelWidth = width; p.panelAsk = ask; return p }
 
     @Environment(\.adWide) private var wide
     @Environment(\.adTop) private var top
@@ -65,6 +101,9 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
     private var hasSummary: Bool { Summary.self != EmptyView.self }
 
     var body: some View {
+        if AdLook.desk { AdDeskList(page: self) } else { phone }
+    }
+    private var phone: some View {
         Group {
             if wide {
                 HStack(spacing: 0) {
@@ -271,7 +310,7 @@ struct AdDetail<Content: View, Foot: View>: View {
     private var all: [FTBarItem] { menu.isEmpty ? items : items + [.more(menu)] }
 
     var body: some View {
-        if let pane {
+        if AdLook.desk, let pane { desk(pane) } else if let pane {
             page.adTopBar(.white) {
                 HStack(spacing: 8) {
                     Text(title).ft(18, .bold, .ftInk).lineLimit(1)
@@ -286,6 +325,33 @@ struct AdDetail<Content: View, Foot: View>: View {
         } else {
             page.background(Color.white.ignoresSafeArea()).ftBar(title, items: all)
         }
+    }
+    /// 맥 — 웹 상세 판과 같은 머리 52 · 묶음 사이 금 · 아래 단추
+    private func desk(_ pane: AdPane) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Text(title).ft(14, .semibold, DA.ink).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(FTSlot.all(all)) { DABarButton(item: $0.item, plain: true) }
+                if let step = pane.step {
+                    DAIcon("arrow-up-2", "앞 줄  ↑", size: 15, enabled: pane.can(-1)) { step(-1) }
+                    DAIcon("arrow-down-2", "다음 줄  ↓", size: 15, enabled: pane.can(1)) { step(1) }
+                }
+                DAIcon("x", "닫기  Esc", size: 16) { pane.close() }
+            }
+            .padding(.leading, 20).padding(.trailing, 10).frame(height: 52)
+            ScrollView { DADetailStack { content }.padding(.horizontal, 20).padding(.bottom, 24) }
+                .scrollDismissesKeyboard(.interactively)
+            if Foot.self != EmptyView.self {
+                Group(subviews: foot) { subs in
+                    if !subs.isEmpty {
+                        HStack(spacing: FT.buttonGap) { ForEach(subs) { $0 } }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 16)
+                            .frame(maxWidth: .infinity).background(Color.white).overlay(alignment: .top) { Rectangle().fill(DA.line).frame(height: 1) }
+                    }
+                }
+            }
+        }
+        .environment(\.daDetail, true)
+        .onChange(of: follow, initial: true) { _, id in if !id.isEmpty { pane.mark(id) } }
     }
     @ViewBuilder private var page: some View {
         let scroll = ScrollView {
@@ -304,6 +370,9 @@ struct AdGlassButton: View {
     private let fresh = FTFresh()
     init(_ item: FTBarItem) { self.item = item }
     var body: some View {
+        if AdLook.desk { DABarButton(item: item, plain: true) } else { phone }
+    }
+    private var phone: some View {
         Group {
             if item.menu.isEmpty { Button { FTHaptic.tap(); item.action() } label: { face } } else {
                 Menu {

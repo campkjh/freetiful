@@ -145,11 +145,12 @@ struct SettlementsPage: View {
                    },
                    search: ("이름 · 연락처 · 행사", $query), open: opening,
                    menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }],
-                   bulk: [AdBulk("정산하기") { ids in await work.settle(all: ids) }], empty: empty) {
+                   bulk: AdLook.desk ? [] : [AdBulk("정산하기") { ids in await work.settle(all: ids) }], empty: empty, cols: AdLook.desk ? DealCols.settle(work, $sort) : []) {
             AdFilterBar {
-                AdMenuChip("상태", $status, statuses, always: true)
-                AdRangeChip($range)
-                AdMenuChip("순서", $sort, AdPaySort.options, always: true)
+                AdMenuChip("상태", $status, statuses, always: true, base: "pending")
+                if AdLook.desk { AdMenuChip("순서", $sort, AdPaySort.options, always: true) }
+                AdRangeChip($range, name: "결제한 날")
+                if !AdLook.desk { AdMenuChip("순서", $sort, AdPaySort.options, always: true) }
             }
         } summary: {
             let s = list.extra, wait = !list.loaded
@@ -222,8 +223,8 @@ struct SettlementDetail: View {
         let it = work[id]
         AdDetail("정산 상세") {
             if let it {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(it.name)님에게 \(it.status == "settled" ? "보낸" : "보낼") 돈").ft(14, .medium, .ftSub)
+                VStack(alignment: .leading, spacing: AdLook.desk ? 1 : 4) {
+                    Text("\(it.name)님에게 \(it.status == "settled" ? "보낸" : "보낼") 돈").ft(AdLook.desk ? 13 : 14, AdLook.desk ? .regular : .medium, AdLook.desk ? DA.mute : .ftSub)
                     AdMoneyHero(amount: it.net, tag: it.tag)
                 }
                 if it.refunded { AdNote("고객에게 돌려준 결제예요 · \(it.refundLine)", .red) }

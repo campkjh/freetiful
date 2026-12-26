@@ -8,8 +8,22 @@ import ServiceManagement
     private var status: StatusItem?
     private var awake: NSObjectProtocol?
 
+    #if DEBUG
+    static weak var now: DeskKit?
+    #endif
+    private var rowWatch: Any?
+    /// ↑ ↓ — 그냥 두면 왼쪽 메뉴의 스크롤이 먼저 먹는다
+    func rowKey(_ e: NSEvent) -> Bool {
+        if e.keyCode == 53, e.window?.isSheet != true, e.window?.attachedSheet == nil { return host?.deskEscape() ?? false }
+        guard e.keyCode == 125 || e.keyCode == 126, e.modifierFlags.isDisjoint(with: [.command, .shift, .option, .control]), e.window?.isSheet != true, e.window?.attachedSheet == nil else { return false }
+        return host?.deskRow(e.keyCode == 125 ? 1 : -1) ?? false
+    }
     func start(_ host: DeskHost) {
         self.host = host
+        #if DEBUG
+        Self.now = self
+        #endif
+        rowWatch = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in self?.rowKey(e) == true ? nil : e }
         NSApp.appearance = NSAppearance(named: .aqua)   // 화면은 늘 밝다
         NSWindow.allowsAutomaticWindowTabbing = false
         status = StatusItem(host)

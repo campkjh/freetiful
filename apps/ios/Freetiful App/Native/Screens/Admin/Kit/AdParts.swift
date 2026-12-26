@@ -20,7 +20,7 @@ enum AdTone { case gray, blue, green, red, orange, dark
         case .green: Color(ft: 0xE7F7EF)
         case .red: Color(ft: 0xFFEEEF)
         case .orange: Color(ft: 0xFFF2E6)
-        case .dark: .ftInk2
+        case .dark: AdLook.desk ? DA.dark : .ftInk2
         }
     }
 }
@@ -29,11 +29,14 @@ enum AdTone { case gray, blue, green, red, orange, dark
 struct AdTag: View {
     let text: String
     var tone: AdTone = .gray
+    private var tiny = false
     init(_ text: String, _ tone: AdTone = .gray) { self.text = text; self.tone = tone }
+    /// 줄 안의 작은 이름표 18
+    func small() -> AdTag { var t = self; t.tiny = true; return t }
     var body: some View {
-        Text(text).ft(12, .semibold, tone.fg).lineLimit(1).fixedSize()
-            .padding(.horizontal, 7).frame(height: 22)
-            .background(tone.bg, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        Text(text).ft(tiny ? 11 : 12, .semibold, tone.fg).lineLimit(1).fixedSize()
+            .padding(.horizontal, tiny ? 5 : 7).frame(height: tiny ? 18 : 22)
+            .background(tone.bg, in: RoundedRectangle(cornerRadius: tiny ? 6 : 7, style: .continuous))
     }
 }
 
@@ -44,8 +47,10 @@ struct AdHelp: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Button { on = true } label: {
-            Image(systemName: "info.circle").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.ftMute).padding(6).contentShape(Rectangle())
+            Group { if AdLook.desk { Mo("info-circle-line", 16, DA.dis) } else { Image(systemName: "info.circle").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.ftMute) } }
+                .padding(6).contentShape(Rectangle())
         }
+        .buttonStyle(.plain).help(AdLook.desk ? text : "")
         .padding(-6)
         .accessibilityLabel("설명")
         .popover(isPresented: $on, attachmentAnchor: .rect(.bounds)) {
@@ -72,6 +77,25 @@ struct AdCard<Content: View, Trailing: View>: View {
         self.trailing = trailing(); self.content = content()
     }
     var body: some View {
+        if AdLook.desk { desk } else { phone }
+    }
+    /// 맥 — 판 안의 한 묶음(상자 없이 제목과 내용)
+    private var desk: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let title {
+                HStack(spacing: 6) {
+                    Text(title).ft(16, .bold, DA.ink)
+                    if let note { Text(note).ft(13, .medium, DA.mute).lineLimit(1) }
+                    if let help { AdHelp(help) }
+                    Spacer(minLength: 8)
+                    trailing
+                }
+            }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private var phone: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let title {
                 HStack(spacing: 6) {
@@ -103,15 +127,16 @@ struct AdSec<Content: View, Trailing: View>: View {
         self.title = title; self.count = count; self.help = help; self.trailing = trailing(); self.content = content()
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: AdLook.desk ? 10 : 12) {
             if let title {
-                HStack(spacing: 6) {
-                    Text(title).ft(16, .bold, .ftInk)
-                    if let count { Text(count).ft(14, .semibold, .ftBlue) }
+                HStack(spacing: AdLook.desk ? 5 : 6) {
+                    Text(title).ft(AdLook.desk ? 14 : 16, AdLook.desk ? .semibold : .bold, AdLook.desk ? DA.ink : .ftInk)
+                    if let count { Text(count).ft(14, AdLook.desk ? .medium : .semibold, AdLook.desk ? DA.mute : .ftBlue) }
                     if let help { AdHelp(help) }
                     Spacer(minLength: 8)
                     trailing
                 }
+                .frame(minHeight: AdLook.desk ? 20.3 : nil)
             }
             content
         }
@@ -126,6 +151,9 @@ struct AdInfo: View {
         var value: String?
         var tone: AdTone?
         var action: (() -> Void)?
+        /// 맥 — 누르면 복사되는 값(검은 글 + 복사 그림)
+        var copies = false
+        func copying() -> Line { var l = self; l.copies = true; return l }
         init(_ name: String, _ value: String?, tone: AdTone? = nil, action: (() -> Void)? = nil) { id = name; self.value = value; self.tone = tone; self.action = action }
         /// 전화 줄 — 누르면 전화 앱
         @MainActor static func phone(_ name: String = "전화번호", _ number: String?) -> Line {
@@ -139,6 +167,28 @@ struct AdInfo: View {
     init(_ lines: [Line?]) { self.lines = lines.compactMap { $0 }.filter { !($0.value ?? "").isEmpty } }
 
     var body: some View {
+        if AdLook.desk { desk } else { phone }
+    }
+    private var desk: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(lines) { line in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(line.id).ft(13.5, .regular, DA.mute).frame(width: 92, alignment: .leading)
+                    Group {
+                        if let action = line.action, line.copies { Button(action: action) { HStack(spacing: 5) { Text(line.value ?? "").ft(14, .medium, DA.ink, lh: 1.5).monospacedDigit(); Mo("copy", 13, DA.dis) } }.buttonStyle(.plain).help("눌러서 복사") }
+                        else if let action = line.action { Button(action: action) { Text(line.value ?? "").ft(14, .medium, .ftBlue, lh: 1.5) }.buttonStyle(.plain) }
+                        else if let tone = line.tone { AdTag(line.value ?? "", tone) }
+                        else { Text(line.value ?? "").ft(14, .medium, DA.ink, lh: 1.5).textSelection(.enabled) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(minHeight: 21)
+                .contentShape(Rectangle())
+                .contextMenu { Button("복사", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.value; FTToast.show("복사했어요") } }
+            }
+        }
+    }
+    private var phone: some View {
         VStack(spacing: 0) {
             ForEach(lines) { line in
                 HStack(alignment: .top, spacing: 14) {
@@ -174,6 +224,10 @@ struct AdStat: Identifiable {
     var help: String?
     var tone: Color = .ftInk
     var path: String?
+    /// 맥 — 색을 섞은 덧글(앞 기간보다 +8%), 누르는 덧글(오늘로 돌아가기)
+    var rich: Text?
+    var tap: (() -> Void)?
+    func noted(_ text: Text?, tap: (() -> Void)? = nil) -> AdStat { var s = self; s.rich = text; s.tap = tap; return s }
     init(_ label: String, _ value: Double?, unit: String = "", pre: String = "", decimals: Int = 0, sub: String? = nil, help: String? = nil, tone: Color = .ftInk, path: String? = nil) {
         id = label; self.value = value; self.unit = unit; self.pre = pre; self.decimals = decimals; self.sub = sub; self.help = help; self.tone = tone; self.path = path
     }
@@ -192,7 +246,39 @@ struct AdStats: View {
     @Environment(\.ftNav) private var nav
     init(_ items: [AdStat], columns: Int? = nil) { self.items = items; self.columns = columns }
 
+    @Environment(\.daWidth) private var room
+    /// 맥 — 상자 없이 옆으로 흐르고, 좁으면 두 칸씩. grid = 홈처럼 칸을 맞춰
+    var grid = false
+    func gridded() -> AdStats { var s = self; s.grid = true; return s }
+    /// 맥 — 좁은 상세 안에서도 한 줄로 흐른다
+    var line = false
+    func inLine() -> AdStats { var s = self; s.line = true; return s }
+    @ViewBuilder private var desk: some View {
+        let small = room <= 620 && !line
+        if grid || small {
+            let n = small ? 2 : room > 1060 && items.count >= 6 ? 6 : 3
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18, alignment: .topLeading), count: n), alignment: .leading, spacing: small ? 16 : 20) { ForEach(items) { deskItem($0, small) } }
+        } else { DAFlow { ForEach(items) { deskItem($0, false) } } }
+    }
+    @ViewBuilder private func deskItem(_ item: AdStat, _ small: Bool) -> some View {
+        let tone = item.tone == .ftInk ? DA.ink : item.tone == .ftBlueDeep ? .ftBlue : item.tone
+        let face = VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) { Text(item.id).ft(13, .medium, DA.sub); if let help = item.help { AdHelp(help) } }
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(item.text).ft(small && !grid ? 20 : 23, .bold, item.value == nil ? DA.off : tone, ls: -0.6).contentTransition(.numericText(value: item.value ?? 0)).monospacedDigit()
+                if item.value != nil, !item.unit.isEmpty { Text(item.unit).ft(14, .semibold, DA.sub) }
+            }
+            if let rich = item.rich {
+                if let tap = item.tap { Button(action: tap) { rich.ft(12.5, .medium, .ftBlue) }.buttonStyle(.plain) } else { rich.ft(12.5, .regular, DA.mute) }
+            } else if let sub = item.sub, !sub.isEmpty { Text(sub).ft(12.5, .regular, DA.mute) }
+        }
+        .padding(.top, 2).lineLimit(1).fixedSize(horizontal: !(grid || small), vertical: true).contentShape(Rectangle()).animation(.ftOut(0.7), value: item.value)
+        if let path = item.path { Button { nav.push(path) } label: { face }.buttonStyle(DAPress(scale: 0.985)) } else { face }
+    }
     var body: some View {
+        if AdLook.desk { desk } else { phone }
+    }
+    private var phone: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: columns ?? (wide ? 3 : 2)), alignment: .leading, spacing: 20) {
             ForEach(items) { item in
                 if let path = item.path { Button { nav.push(path) } label: { cell(item) }.buttonStyle(FTPress()) } else { cell(item) }
@@ -328,9 +414,9 @@ struct AdNote: View {
     var tone: AdTone = .gray
     init(_ text: String, _ tone: AdTone = .gray) { self.text = text; self.tone = tone }
     var body: some View {
-        Text(text).ft(14, .medium, tone == .gray ? .ftInk3 : tone.fg, lh: 1.5)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(14)
-            .background(tone.bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        Text(text).ft(AdLook.desk ? 13.5 : 14, AdLook.desk ? .regular : .medium, tone == .gray ? (AdLook.desk ? DA.text : .ftInk3) : tone.fg, lh: AdLook.desk ? 1.6 : 1.5)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, AdLook.desk ? 12 : 14)
+            .background(AdLook.desk && tone == .gray ? Color(ft: 0xF8F8FA) : tone.bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

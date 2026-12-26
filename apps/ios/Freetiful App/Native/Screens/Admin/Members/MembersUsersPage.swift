@@ -149,9 +149,9 @@ struct UsersPage: View {
                    fetch: { page, limit in try await AdAPI.page("/users", filters.merging(["page": page, "limit": limit]) { a, _ in a }, MbUser.init) },
                    unit: "명", search: ("이름 또는 이메일", $query), open: opening,
                    menu: [FTMenuItem("엑셀로 내려받기", symbol: "square.and.arrow.down") { Task { await excel() } }],
-                   bulk: [AdBulk("완전히 지우기") { await users.drop(all: $0) }], empty: empty) {
+                   bulk: [AdBulk("완전히 지우기") { await users.drop(all: $0) }], empty: empty, cols: AdLook.desk ? MembersCols.users(users) : []) {
             AdFilterBar {
-                AdRangeChip($range)
+                AdRangeChip($range, name: "가입한 날")
                 if looksPhone { Button { nav.push("/admin/search") } label: { AdChipLabel(text: "번호로 찾기", icon: "ic-Search") }.buttonStyle(.plain).transition(.opacity) }
             }
         } row: { u in

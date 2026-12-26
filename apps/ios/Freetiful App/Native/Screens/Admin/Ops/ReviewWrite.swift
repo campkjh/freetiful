@@ -4,7 +4,7 @@ import SwiftUI
 struct ReviewWriteScreen: View {
     /// 방금 올렸다 — 목록으로 돌아가면 새로 받는다
     @MainActor static var sent = false
-    private struct Form: Equatable {
+    struct Form: Equatable {
         var name = "", email = "", rating = 5, comment = ""
         var event = "결혼식 사회", date: Date?, time: Date?, place = ""
         var day = AdText.ymd(), amount = "", anonymous = false, visible = true
@@ -18,6 +18,8 @@ struct ReviewWriteScreen: View {
     @State private var picking = false
     @State private var busy = false
     @State private var wide = false
+    /// 맥 — 이 화면의 폭(왼쪽 양식 358 · 좁으면 330)
+    @State private var room: CGFloat = 1200
     @Environment(\.ftNav) private var nav
 
     private var chosen: Pro? { pros?.first { $0.id == pro } }
@@ -27,6 +29,30 @@ struct ReviewWriteScreen: View {
     }
 
     var body: some View {
+        Group { if AdLook.desk { desk } else { phone } }
+            .task {
+                guard pros == nil else { return }
+                do { pros = try await AdAPI.get("/pros", ["limit": 200, "status": "approved"]).rows.map { Pro(id: $0.id.str, name: $0.name.str, email: $0.email.text) } }
+                catch { if let text = error.ftMessage { FTToast.show(text, error: true) } }
+            }
+    }
+    /// 맥 — 왼쪽 양식 | 오른쪽 휴대폰(웹 EditSplit). 단추 둘은 판 머리에
+    private var desk: some View {
+        HStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 36) { ReviewDeskForm(f: $f, pro: $pro, pros: pros?.map { ($0.id, [$0.name, $0.email].compactMap { $0 }.joined(separator: " · ")) }) }
+                    .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 40).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.never).frame(width: room >= 999 ? 358 : 330).overlay(alignment: .trailing) { Rectangle().fill(DA.line).frame(width: 1) }
+            ReviewStage(pro: chosen?.name, form: f)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.white)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+        .background { Button("올리기") { Task { await send() } }.keyboardShortcut("s", modifiers: .command).opacity(0).accessibilityHidden(true) }
+        .ftBar("리뷰 올리기", items: [FTBarItem("leave", .text("나가기"), "나가기", enabled: !busy) { if leave() { nav.pop() } },
+                                  FTBarItem("send", .text(busy ? "올리는 중" : "올리기"), missing ?? "올리기 ⌘S", enabled: missing == nil && !busy, strong: true) { Task { await send() } }], onBack: leave)
+    }
+    private var phone: some View {
         Group {
             if wide {
                 HStack(spacing: 0) {
@@ -44,11 +70,6 @@ struct ReviewWriteScreen: View {
         .ftBar("리뷰 올리기", onBack: leave)
         .ftSheet(isPresented: $picking) {
             FTPickSheet("사회자", items: (pros ?? []).map { (id: $0.id, title: [$0.name, $0.email].compactMap { $0 }.joined(separator: " · ")) }, selected: pro, searchable: true) { pro = $0 }
-        }
-        .task {
-            guard pros == nil else { return }
-            do { pros = try await AdAPI.get("/pros", ["limit": 200, "status": "approved"]).rows.map { Pro(id: $0.id.str, name: $0.name.str, email: $0.email.text) } }
-            catch { if let text = error.ftMessage { FTToast.show(text, error: true) } }
         }
     }
 

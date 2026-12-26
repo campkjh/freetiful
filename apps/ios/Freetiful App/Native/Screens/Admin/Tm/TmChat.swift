@@ -1,7 +1,14 @@
 import SwiftUI
 
-/// TM 상담 채팅(웹 /admin/tm/chat) — 접으면 상담 목록 → 방, 펼치면 목록 | 방 | 도우미
+/// TM 상담 채팅(웹 /admin/tm/chat) — 맥은 웹과 같은 세 칸(TmChatDesk)
 struct TmChatPage: View {
+    let open: AdOpen
+    init(_ open: AdOpen) { self.open = open }
+    var body: some View { if AdLook.desk { TmChatDesk(open) } else { TmChatPhone(open) } }
+}
+
+/// 접으면 상담 목록 → 방, 펼치면 목록 | 방 | 도우미
+private struct TmChatPhone: View {
     @State private var feed = TmFeed("chat")
     @State private var tab: String
     @State private var q: String

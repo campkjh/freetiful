@@ -133,6 +133,22 @@ enum FTToast {
     }
     #endif
 
+    #if targetEnvironment(macCatalyst)
+    /// 되돌리기 띠를 얹을 층 — 맥에서 따로 띄운 창의 유리는 뒤 화면을 비추지 못해 까맣게 보인다. 그래서 큰 창에 바로 얹는다
+    static func bandStage() -> UIView? {
+        guard let main = (MacWindows.key ?? MacWindows.mainScene)?.window else { return nil }
+        let layer = BandView(frame: main.bounds)
+        layer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        layer.overrideUserInterfaceStyle = .light
+        main.addSubview(layer)
+        return layer
+    }
+    /// 띠만 누름을 받고 나머지는 아래 화면으로
+    private final class BandView: UIView {
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { let hit = super.hitTest(point, with: event); return hit === self ? nil : hit }
+    }
+    #endif
+
     private static func surface() -> UIVisualEffect {
         if #available(iOS 26.0, *) { return UIGlassEffect(style: .regular) }
         return UIBlurEffect(style: .systemThinMaterialLight)

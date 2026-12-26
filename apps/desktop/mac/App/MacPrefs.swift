@@ -18,12 +18,6 @@ enum MacPrefs {
 
     /// 마지막에 보던 칸 — 다시 켜면 그대로
     static var place: String { get { d.string(forKey: "place") ?? "chat" } set { d.set(newValue, forKey: "place") } }
-    static func folded(_ id: String) -> Bool { (d.stringArray(forKey: "folded") ?? []).contains(id) }
-    static func fold(_ id: String, _ on: Bool) {
-        var all = Set(d.stringArray(forKey: "folded") ?? [])
-        if on { all.insert(id) } else { all.remove(id) }
-        d.set(all.sorted(), forKey: "folded")
-    }
     /// 따로 띄워 둔 톡방 창
     static var openRooms: [String] { get { d.stringArray(forKey: "openRooms") ?? [] } set { d.set(Array(newValue.prefix(12)), forKey: "openRooms") } }
     static var pinned: Set<String> { get { Set(d.stringArray(forKey: "pinnedRooms") ?? []) } set { d.set(Array(newValue.prefix(60)), forKey: "pinnedRooms") } }

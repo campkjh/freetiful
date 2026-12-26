@@ -38,7 +38,7 @@ extension View {
                     Button("되돌리기") { FTHaptic.tap(); item.undo.close(); item.undo.back() }.font(.ft(15, .bold)).foregroundStyle(Color.ftBlueDeep).frame(minHeight: 44)
                 }
                 .padding(.leading, 20).padding(.trailing, 18).frame(height: 48).ftToastGlass(Capsule())
-                .padding(.bottom, 84).transition(.move(edge: .bottom).combined(with: .opacity))
+                .padding(.bottom, AdLook.desk ? 24 : 84).transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
     }

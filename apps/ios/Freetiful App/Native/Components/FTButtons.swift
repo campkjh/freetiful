@@ -85,8 +85,13 @@ struct FTPill: View {
     var bg: Color = .ftBlueSoft
     var height: CGFloat = 32
     let action: () -> Void
+    @Environment(\.daIn) private var admin
 
     var body: some View {
+        // 맥 어드민 안에서는 웹 어드민의 작은 단추(32 · r9)
+        if AdLook.desk, admin { DAButton(title, bg == .ftBlue ? .blue : .gray, action: action) } else { pill }
+    }
+    private var pill: some View {
         Button(action: action) {
             HStack(spacing: 4) {
                 if let icon { FTIcon(icon, height * 0.5, fg) }

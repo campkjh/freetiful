@@ -49,7 +49,12 @@ enum OpsRange {
         if !from.isEmpty || !to.isEmpty { return AdRange(from: from.isEmpty ? to : from, to: to.isEmpty ? from : to) }
         return (presets.first { $0.key == open["r"] } ?? base).range
     }
-    static func text(_ r: AdRange, _ presets: [Preset]) -> String { presets.first { $0.range == r }?.name ?? r.text }
+    static func text(_ r: AdRange, _ presets: [Preset]) -> String {
+        if let hit = presets.first(where: { $0.range == r }) { return hit.name }
+        guard AdLook.desk, !r.isAll else { return r.text }
+        func md(_ s: String) -> String { AdText.date(s).map { FTDate.text($0, "M.d") } ?? "" }
+        return r.day.map(md) ?? "\(md(r.from))~\(md(r.to))"
+    }
 }
 
 /// 기간 칩 — 화면마다 바로가기와 기본 기간이 다르다(늘 지금 기간을 보여 준다)
@@ -58,9 +63,18 @@ struct OpsRangeChip: View {
     let presets: [OpsRange.Preset]
     let base: OpsRange.Preset
     var note: String?
+    /// 맥 조절 칸의 묶음 이름과 ⓘ
+    var name = "기간"
+    var help: String?
     @State private var picking = false
+    @Environment(\.adFilterLook) private var look
 
     var body: some View {
+        if AdLook.desk, look == .rail { DARange(title: name, help: help, range: $range, presets: presets.map { ($0.name, $0.range) }) }
+        else if AdLook.desk, look == .set { DASetChip(range.isAll ? "전체 기간" : OpsRange.text(range, presets), range == base.range ? nil : { range = base.range }) }
+        else { chip }
+    }
+    private var chip: some View {
         Menu {
             Picker("기간", selection: Binding(get: { presets.firstIndex { $0.range == range } ?? -1 }, set: { i in if presets.indices.contains(i) { FTHaptic.select(); range = presets[i].range } })) {
                 ForEach(presets.indices, id: \.self) { Text(presets[$0].name).tag($0) }
@@ -152,7 +166,24 @@ struct OpsHero: View {
     let title: String
     var sub: String?
     var tag: AdTag?
+    /// 맥 — 회색 한 줄이 큰 글 위에
+    var under = false
     var body: some View {
+        if AdLook.desk { desk } else { phone }
+    }
+    /// 맥 — 웹 ad3-hero(19/700 · 13)
+    private var desk: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                if under, let sub { Text(sub).ft(13, .regular, DA.mute) }
+                Text(title).ft(19, .bold, DA.ink, lh: 1.35, ls: -0.57).monospacedDigit()
+                if !under, let sub, !sub.isEmpty { Text(sub).ft(13, .regular, DA.mute, lh: 1.4) }
+            }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            tag
+        }
+    }
+    private var phone: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).ft(24, .bold, .ftInk, lh: 1.33)
@@ -170,6 +201,9 @@ struct OpsReason: View {
     var text: String?
     var tone: AdTone = .orange
     var body: some View {
+        if AdLook.desk { OpsSay(title: title, text: text, bad: tone == .red) } else { phone }
+    }
+    private var phone: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).ft(15, .bold, tone.fg, lh: 1.47)
             if let text, !text.isEmpty { Text(text).ft(14, .medium, tone.fg, lh: 1.5) }
@@ -183,6 +217,9 @@ struct OpsRetry: View {
     let what: String
     let retry: () async -> Void
     var body: some View {
+        if AdLook.desk { OpsErr(what: what, retry: retry) } else { phone }
+    }
+    private var phone: some View {
         HStack(spacing: 10) {
             Text("\(what) 새로 불러오지 못했어요").ft(14, .semibold, AdTone.orange.fg, lh: 1.43)
             Spacer(minLength: 0)
@@ -196,7 +233,8 @@ struct OpsRetry: View {
 enum OpsStep {
     /// 상세 머리의 ⌃ ⌄ — 목록으로 돌아가지 않고 앞뒤 줄로
     static func items<Row>(_ list: AdList<Row>, _ at: Binding<String>) -> [FTBarItem] {
-        guard list.rows.count > 1, let i = list.rows.firstIndex(where: { $0.id == at.wrappedValue }) else { return [] }
+        // 맥은 상세 머리에 ↑ ↓ 가 이미 있다
+        guard !AdLook.desk, list.rows.count > 1, let i = list.rows.firstIndex(where: { $0.id == at.wrappedValue }) else { return [] }
         func go(_ n: Int) {
             guard list.rows.indices.contains(n) else { return }
             withAnimation(.easeOut(duration: 0.2)) { at.wrappedValue = list.rows[n].id }
@@ -303,15 +341,21 @@ struct OpsReject: View {
     }
     var body: some View {
         FTSheet(title, desc: desc) {
-            VStack(alignment: .leading, spacing: 14) {
+            if AdLook.desk { desk } else { VStack(alignment: .leading, spacing: 14) {
                 FTTextArea("반려하는 까닭", placeholder, text: $note, minLines: 3, limit: 300, required: true)
                 FTFlow(gap: 8, lineGap: 8) { ForEach(picks, id: \.self) { pick in FTChip(title: pick, on: note == pick) { note = pick } } }
-            }
+            } }
         } footer: {
             HStack(spacing: FT.buttonGap) {
                 FTButton("취소", .secondary, enabled: !busy, action: close)
                 FTButton("반려하기", loading: busy, enabled: !clean.isEmpty) { Task { busy = true; let ok = await send(clean); busy = false; if ok { close() } } }
             }
+        }
+    }
+    private var desk: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            DAField("반려하는 까닭", required: true, count: "\(note.count)/300") { OpsArea(placeholder, Binding(get: { note }, set: { note = String($0.prefix(300)) }), first: true) }
+            FTFlow(gap: 6, lineGap: 6) { ForEach(picks, id: \.self) { pick in OpsPickChip(title: pick, on: note == pick) { note = pick } } }
         }
     }
 }

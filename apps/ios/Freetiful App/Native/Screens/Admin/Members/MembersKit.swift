@@ -71,6 +71,9 @@ struct MbSwitch: View {
     var busy = false
     let change: (Bool) -> Void
     var body: some View {
+        if AdLook.desk { DASwitchRow(title, help: help, on: on, enabled: enabled && !busy, change) } else { phone }
+    }
+    private var phone: some View {
         HStack(spacing: 6) {
             Text(title).ft(16, .medium, .ftInk2)
             if let help { AdHelp(help) }

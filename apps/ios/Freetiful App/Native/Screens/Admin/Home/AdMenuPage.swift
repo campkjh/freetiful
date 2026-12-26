@@ -63,23 +63,47 @@ struct AdMenuPage: View {
 
 // MARK: - 전체 찾기
 
+struct AdHit: Identifiable { let id: String; let title: String; var sub: String?; var photo: String?; var right: String?; let path: String }
+
+/// 화면 이름 · 회원 · 사회자 · 결제를 한 번에(아이폰의 찾기 화면과 맥의 ⌘K 창이 같이 쓴다)
+enum AdFinder {
+    @MainActor static func screens(_ query: String) -> [AdHit] {
+        let all = AdMenu.sections.flatMap { s in s.groups.flatMap { g in g.items.map { (s.title, g, $0) } } }
+        let key = query.replacingOccurrences(of: " ", with: "")
+        if key.isEmpty {
+            let recent = FTStore.list("ad-recent")
+            return recent.compactMap { path in all.first { $0.2.path == path } }.map { AdHit(id: "s" + $0.2.path, title: $0.2.title, right: $0.1.title, path: $0.2.path) }
+        }
+        return all.filter { "\($0.0)\($0.1.title)\($0.2.title)".replacingOccurrences(of: " ", with: "").localizedCaseInsensitiveContains(key) }
+            .prefix(6).map { AdHit(id: "s" + $0.2.path, title: $0.2.title, right: $0.1.title, path: $0.2.path) }
+    }
+    /// 그새 글이 바뀌었으면 nil
+    @MainActor static func people(_ query: String) async -> [(title: String, hits: [AdHit])]? {
+        // 번호처럼 생겼으면 저장된 모양대로 숫자만
+        let digits = query.allSatisfy { $0.isNumber || " +-".contains($0) } ? FTPhone.digits(query) : ""
+        let phone = digits.count >= 4, q = phone ? digits : query
+        async let a = try? await (phone ? AdAPI.get("/planner-sales/users", ["q": q]) : AdAPI.get("/users", ["page": 1, "limit": 6, "search": q]))
+        async let b = try? await AdAPI.get("/pros", ["page": 1, "limit": 4, "search": q])
+        async let c = try? await AdAPI.get("/payments", ["page": 1, "limit": 5, "search": q])
+        let (users, pros, pays) = await (a, b, c)
+        guard !Task.isCancelled else { return nil }
+        let people = (users?["data"].isArray == true ? users?["data"].arr : users?.users.arr) ?? []
+        var out: [(String, [AdHit])] = []
+        out.append(("회원", people.prefix(6).map { u in AdHit(id: "u" + u.id.str, title: u.name.text ?? "이름 없음", sub: [u.phone.text.map(AdText.phone), u.email.text].compactMap { $0 }.joined(separator: " · "), photo: u.profileImageUrl.text ?? u.image.text, path: "/admin/users?open=\(u.id.str)") }))
+        out.append(("사회자", (pros?.rows ?? []).map { p in AdHit(id: "p" + p.id.str, title: p.name.text ?? "이름 없음", sub: p.email.text, photo: p.image.text, path: "/admin/pros?open=\(p.id.str)") }))
+        out.append(("결제", (pays?.rows ?? []).map { p in AdHit(id: "m" + p.id.str, title: "\(p.userName.text ?? "고객") → \(p.proName.text ?? "사회자")", sub: [p.event.title.text, p.event["date"].text].compactMap { $0 }.joined(separator: " · "), right: AdText.won(p.amount.int), path: "/admin/payments?open=\(p.id.str)") }))
+        return out.filter { !$0.1.isEmpty }.map { (title: $0.0, hits: $0.1) }
+    }
+}
+
 struct AdSearchScreen: View {
-    private struct Hit: Identifiable { let id: String; let title: String; var sub: String?; var photo: String?; var right: String?; let path: String }
+    private typealias Hit = AdHit
     @State private var query = ""
     @State private var found: [(title: String, hits: [Hit])] = []
     @State private var busy = false
     @Environment(\.ftNav) private var nav
 
-    private var screens: [Hit] {
-        let all = AdMenu.sections.flatMap { s in s.groups.flatMap { g in g.items.map { (s.title, g, $0) } } }
-        let key = query.replacingOccurrences(of: " ", with: "")
-        if key.isEmpty {
-            let recent = FTStore.list("ad-recent")
-            return recent.compactMap { path in all.first { $0.2.path == path } }.map { Hit(id: "s" + $0.2.path, title: $0.2.title, right: $0.1.title, path: $0.2.path) }
-        }
-        return all.filter { "\($0.0)\($0.1.title)\($0.2.title)".replacingOccurrences(of: " ", with: "").localizedCaseInsensitiveContains(key) }
-            .prefix(6).map { Hit(id: "s" + $0.2.path, title: $0.2.title, right: $0.1.title, path: $0.2.path) }
-    }
+    private var screens: [Hit] { AdFinder.screens(query) }
 
     var body: some View {
         ScrollView {
@@ -128,20 +152,8 @@ struct AdSearchScreen: View {
     private func search() async {
         guard query.count >= 2 else { found = []; busy = false; return }
         busy = true
-        // 번호처럼 생겼으면 저장된 모양대로 숫자만
-        let digits = query.allSatisfy { $0.isNumber || " +-".contains($0) } ? FTPhone.digits(query) : ""
-        let phone = digits.count >= 4, q = phone ? digits : query
-        async let a = try? await (phone ? AdAPI.get("/planner-sales/users", ["q": q]) : AdAPI.get("/users", ["page": 1, "limit": 6, "search": q]))
-        async let b = try? await AdAPI.get("/pros", ["page": 1, "limit": 4, "search": q])
-        async let c = try? await AdAPI.get("/payments", ["page": 1, "limit": 5, "search": q])
-        let (users, pros, pays) = await (a, b, c)
-        guard !Task.isCancelled else { return }
-        let people = (users?["data"].isArray == true ? users?["data"].arr : users?.users.arr) ?? []
-        var out: [(String, [Hit])] = []
-        out.append(("회원", people.prefix(6).map { u in Hit(id: "u" + u.id.str, title: u.name.text ?? "이름 없음", sub: [u.phone.text.map(AdText.phone), u.email.text].compactMap { $0 }.joined(separator: " · "), photo: u.profileImageUrl.text ?? u.image.text, path: "/admin/users?open=\(u.id.str)") }))
-        out.append(("사회자", (pros?.rows ?? []).map { p in Hit(id: "p" + p.id.str, title: p.name.text ?? "이름 없음", sub: p.email.text, photo: p.image.text, path: "/admin/pros?open=\(p.id.str)") }))
-        out.append(("결제", (pays?.rows ?? []).map { p in Hit(id: "m" + p.id.str, title: "\(p.userName.text ?? "고객") → \(p.proName.text ?? "사회자")", sub: [p.event.title.text, p.event["date"].text].compactMap { $0 }.joined(separator: " · "), right: AdText.won(p.amount.int), path: "/admin/payments?open=\(p.id.str)") }))
-        withAnimation(.easeOut(duration: 0.18)) { found = out.filter { !$0.1.isEmpty }.map { (title: $0.0, hits: $0.1) } }
+        guard let out = await AdFinder.people(query) else { return }
+        withAnimation(.easeOut(duration: 0.18)) { found = out }
         busy = false
     }
 }

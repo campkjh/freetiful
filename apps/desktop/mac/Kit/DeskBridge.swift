@@ -15,6 +15,10 @@ import Foundation
     func deskFocus()
     /// 잠자기에서 깨어났다
     func deskWoke()
+    /// ↑(-1) ↓(1) 를 눌렀다 — 열린 상세 판이 앞뒤 줄로 옮겼으면 true(그 키는 거기서 끝)
+    func deskRow(_ step: Int) -> Bool
+    /// Esc — 떠 있는 작은 판(오늘 하루 요약)을 닫았으면 true
+    func deskEscape() -> Bool
 }
 
 @objc(FTDeskKit) protocol DeskKitAPI: NSObjectProtocol {

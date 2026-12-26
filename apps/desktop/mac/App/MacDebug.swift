@@ -54,6 +54,7 @@ enum MacDebug {
         case "open": FTNav.shared.open(link: arg); done("")
         case "room": MacWindows.room(arg); done("")
         case "settings": MacWindows.settings(); done("")
+        case "page": MacWindows.open(path: arg, title: AdMenu.groups.flatMap(\.items).first { $0.path == arg }?.title ?? ""); done("")
         case "mainwin": MacWindows.main(); done("")
         case "type":
             guard let r = (sheet ?? target).flatMap({ responder($0) }) else { return done("입력칸 없음") }
@@ -101,6 +102,23 @@ enum MacDebug {
             }
             if let w = target { walk(w, 0) }
             done("\n" + out.joined(separator: "\n"))
+        case "scroll": // scroll 만큼 — 가장 큰 스크롤 칸을 그만큼 내린다(뒤에 있는 창에는 휠이 안 간다)
+            var best: UIScrollView?
+            func look(_ v: UIView) {
+                guard !v.isHidden, v.alpha > 0.02 else { return }
+                if let s = v as? UIScrollView, s.contentSize.height > s.bounds.height + 1, s.bounds.width * s.bounds.height > (best.map { $0.bounds.width * $0.bounds.height } ?? 0) { best = s }
+                v.subviews.forEach(look)
+            }
+            if let w = target { look(w) }
+            guard let s = best else { return done("내릴 것 없음") }
+            let most = s.contentSize.height + s.adjustedContentInset.bottom - s.bounds.height
+            s.setContentOffset(CGPoint(x: s.contentOffset.x, y: min(max(-s.adjustedContentInset.top, s.contentOffset.y + (Double(arg) ?? 0)), most)), animated: false)
+            done("\(Int(s.contentOffset.y)) / \(Int(most))")
+        case "find": // 도구 막대 찾기 칸 — 창 그림에는 안 찍혀서 따로 본다
+            let f = MacFindField.shared
+            let im = UIGraphicsImageRenderer(bounds: f.bounds).image { _ in f.drawHierarchy(in: f.bounds, afterScreenUpdates: true) }
+            try? im.pngData()?.write(to: URL(fileURLWithPath: dir + "/\(arg).png"))
+            done("창 \(f.window != nil) 숨김 \(f.isHidden) 투명 \(f.alpha) 자리 \(NSCoder.string(for: f.frame)) 창에서 \(NSCoder.string(for: f.convert(f.bounds, to: nil))) 글 \(f.subviews.compactMap { ($0 as? UITextField)?.attributedPlaceholder?.string }.joined())")
         case "self": // 앱이 스스로 그린 그림(창 캡처가 안 될 때 견줘 보기)
             guard let w = target else { return done("창 없음") }
             let im = UIGraphicsImageRenderer(bounds: w.bounds).image { _ in w.drawHierarchy(in: w.bounds, afterScreenUpdates: true) }

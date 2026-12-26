@@ -35,18 +35,20 @@ struct CnAppPost<Side: View>: View {
         self.look = look; self.feed = feed; self.blank = blank; self.hint = hint; self.side = side()
     }
 
+    private var desk: Bool { AdLook.desk }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 5) {
-                    CommunityAvatar(src: look.avatar, name: look.name.isEmpty ? "?" : look.name, size: 42)
+                    CommunityAvatar(src: look.avatar, name: look.name.isEmpty ? "?" : look.name, size: 42, bg: desk ? Color(ft: 0xF2F4F6) : .ftFill)
                     if let role = look.role { Text(role).ft(13, .semibold, .ftBlue).fixedSize() }
                 }
                 .frame(width: 44)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: desk ? 2 : 3) {
                     Text(look.name).ft(16, .bold, .ftInk, lh: 1.4, ls: -0.3).contentTransition(.opacity).animation(.ftSnappy, value: look.name)
                     Text(look.when).ft(14, .regular, .ftHint)
-                    if !feed, let bio = look.bio { Text(bio).ft(13, .medium, .ftSub, lh: 1.5) }
+                    if !feed, let bio = look.bio { Text(bio).ft(13, .medium, .ftSub, lh: 1.5).padding(.top, desk ? 3 : 0) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 side
@@ -76,15 +78,15 @@ struct CnAppPost<Side: View>: View {
             }
             .frame(height: 56).padding(.top, 18).accessibilityHidden(true)
         } else if !look.text.isEmpty {
-            Text(look.text).ft(16, .regular, .ftInk, lh: 1.65, ls: -0.2).lineLimit(feed ? 5 : nil).padding(.top, feed ? 12 : 16)
+            Text(look.text).ft(16, .regular, .ftInk, lh: desk && !feed ? 1.7 : 1.65, ls: -0.2).lineLimit(feed ? 5 : nil).fixedSize(horizontal: false, vertical: desk).padding(.top, feed ? 12 : desk ? 18 : 16)
         } else if hint, look.images.isEmpty {
-            Text(look.title.isEmpty ? "제목과 본문을 쓰면 여기에 보여요" : "\(look.title)\n\n본문을 쓰면 여기에 보여요").ft(16, .regular, .ftMute, lh: 1.65).padding(.top, 16)
+            Text(look.title.isEmpty ? "제목과 본문을 쓰면 여기에 보여요" : "\(look.title)\n\n본문을 쓰면 여기에 보여요").ft(16, .regular, .ftMute, lh: 1.65).padding(.top, desk ? 18 : 16)
         }
     }
 
     @ViewBuilder private var photos: some View {
         let list = look.images
-        if feed, list.count > 1 {
+        if desk, feed, list.count == 3 { three(list) } else if feed, list.count > 1 {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible(), spacing: 3)], spacing: 3) {
                 ForEach(Array(list.prefix(4).enumerated()), id: \.offset) { i, src in
                     Color.ftFill.aspectRatio(1, contentMode: .fit).overlay { FTImage(src, side: 200) }
@@ -105,6 +107,22 @@ struct CnAppPost<Side: View>: View {
             .padding(.top, 16)
         }
     }
+    /// 석 장이면 첫 장이 두 줄을 차지한다
+    private func three(_ list: [String]) -> some View {
+        Color.clear.aspectRatio(1, contentMode: .fit).overlay {
+            GeometryReader { box in
+                let half = (box.size.width - 3) / 2
+                HStack(spacing: 3) {
+                    tile(list[0], half, box.size.height)
+                    VStack(spacing: 3) { tile(list[1], half, half); tile(list[2], half, half) }
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(.top, 16)
+    }
+    private func tile(_ src: String, _ w: CGFloat, _ h: CGFloat) -> some View {
+        Color(ft: 0xF2F4F6).overlay { FTImage(src, side: 300) }.frame(width: w, height: h).clipped()
+    }
     private func count(_ icon: String, _ n: Int) -> some View {
         HStack(spacing: 6) { FTIcon(icon, 21, .ftSub); Text(n.comma).ft(15, .medium, .ftSub).monospacedDigit() }.accessibilityElement(children: .ignore)
     }
@@ -114,6 +132,16 @@ struct CnAppPost<Side: View>: View {
 struct CnAppBox<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
+        if AdLook.desk { desk } else { phone }
+    }
+    /// 맥 — 그림자는 상자에만(안의 사진·이름표에는 번지지 않게)
+    private var desk: some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return content.padding(18)
+            .background { shape.fill(.white).shadow(color: Color(ft: 0x14183C, 0.05), radius: 15, y: 10) }
+            .overlay { shape.strokeBorder(Color(ft: 0xEFEFF3)).allowsHitTesting(false) }
+    }
+    private var phone: some View {
         content.padding(18).background(Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color(ft: 0xEBEEF1)) }
             .shadow(color: Color(ft: 0x14183C, 0.05), radius: 15, y: 10)
@@ -123,12 +151,19 @@ struct CnAppBox<Content: View>: View {
 /// 이름 옆 연필 — 닉네임 바꾸기
 struct CnPen: View {
     let author: CnAuthor?
+    /// 맥 — 글 상자의 연필은 진하게
+    var strong = false
     var body: some View {
         if let author, author.canRename, let id = author.id {
+            if AdLook.desk {
+                Button { CnNick.open(id) } label: { Mo("line-pencil", strong ? 16 : 15, strong ? DA.sub : Color(ft: 0xB4B4BE)).frame(width: 28, height: 28).contentShape(Rectangle()) }
+                    .buttonStyle(DAPress(scale: 0.94)).help("닉네임 바꾸기").accessibilityLabel("\(author.nickname) 닉네임 바꾸기")
+            } else {
             Button { FTHaptic.tap(); CnNick.open(id) } label: {
                 FTIcon("lu-Pencil", 16, .ftHint).frame(width: 36, height: 36).contentShape(Rectangle())
             }
             .buttonStyle(FTPress()).padding(-8).accessibilityLabel("\(author.nickname) 닉네임 바꾸기")
+            }
         }
     }
 }

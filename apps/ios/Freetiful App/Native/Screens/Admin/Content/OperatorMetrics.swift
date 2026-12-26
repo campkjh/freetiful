@@ -36,21 +36,29 @@ struct CnMetricsPage: View {
         let q: AdAPI.Query = ["kind": kind, "q": query.isEmpty ? nil : query]
         AdListPage("반응 수치", list: list, key: "\(kind)|\(query)",
                    fetch: { page, limit in try await AdAPI.page("/operator/metrics", q.merging(["page": page, "limit": limit]) { a, _ in a }, CnMetric.init) },
-                   unit: "개", search: ("제목 · 본문", $query), open: opening,
-                   menu: env.test ? [FTMenuItem("테스트 수치 모두 지우기", symbol: "trash", danger: true) { Task { await resetAll() } }] : [],
-                   empty: query.isEmpty ? "아직 게시한 글이 없어요" : "찾는 글이 없어요") {
+                   unit: "개", search: AdLook.desk ? nil : ("제목 · 본문", $query), open: opening,
+                   menu: env.test && !AdLook.desk ? [FTMenuItem("테스트 수치 모두 지우기", symbol: "trash", danger: true) { Task { await resetAll() } }] : [],
+                   empty: query.isEmpty ? "아직 게시한 글이 없어요" : "찾는 글이 없어요",
+                   blank: AdLook.desk && !query.isEmpty ? FTEmpty("찾는 글이 없어요", button: "모두 보기") { query = "" } : nil, cols: AdLook.desk ? ContentCols.metrics() : []) {
             AdFilterBar {
                 CnResetChip(on: !query.isEmpty) { query = "" }
-                CnChoices(options: [("operator", "운영 글", nil), ("all", "모든 글", nil)], value: $kind)
-                if env.test { AdTag("\(env.name) 서버", .orange); CnChipHelp("이 서버의 앱 화면 숫자에만 더해지는 값이에요.") }
+                if AdLook.desk { deskRail } else { CnChoices(options: [("operator", "운영 글", nil), ("all", "모든 글", nil)], value: $kind) }
+                if env.test, !AdLook.desk { AdTag("\(env.name) 서버", .orange); CnChipHelp("이 서버의 앱 화면 숫자에만 더해지는 값이에요.") }
             }
         } row: { m in row(m) } detail: { id in
             CnRowDetail(id, list: list, title: "반응 수치", missing: "이 글을 찾지 못했어요") { m, at in CnMetricDetail(metric: m, list: list, at: at).id(m.id) }
         }
+            .dim { !$0.live }.desk(hidesCount: env.test, head: env.test ? AnyView(CnServerLine(list: list, name: env.name)) : nil)
             .task { await env.load() }
             .onCnNews { news in if case .operPost = news { Task { await list.refresh(first: 20) } } }
     }
 
+    /// 맥 조절 칸 — 볼 글 · 찾기 · (시험 서버면) 테스트 수치
+    @ViewBuilder private var deskRail: some View {
+        CnRail(chip: kind == "all" ? "모든 글" : nil, clear: { kind = "operator" }) { DAGroup("볼 글") { DASeg(items: [(value: "operator", label: "운영 글"), (value: "all", label: "모든 글")], value: $kind) } }
+        CnRail(chip: query.isEmpty ? nil : "‘\(query)’", clear: { query = "" }) { DAGroup("찾기") { DASearch("제목 · 본문", $query) } }
+        if env.test { CnRail { DAGroup("테스트 수치", help: "이 서버의 앱 화면 숫자에만 더해지는 값이에요.") { DAWide("모두 지우기") { Task { await resetAll() } } } } }
+    }
     private func row(_ m: CnMetric) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
@@ -108,6 +116,7 @@ private struct CnMetricDetail: View {
                 AdStat("댓글", m.stats.comments, sub: m.stats.replies > 0 ? "답글 \(m.stats.replies.comma)" : nil),
                 AdStat("조회", shrinks ? next : m.stats.views, sub: shrinks ? "\(cut.comma) 줄어요" : (m.test?.views ?? 0) > 0 ? "테스트 +\(m.test?.views.comma ?? "")" : nil, tone: shrinks ? .ftBlueDeep : .ftInk),
             ], columns: 3)
+            .inLine().daJoin(bottom: 20)
             if !m.stats.kinds.isEmpty {
                 AdSec("좋아요 종류") { CnBars(bars: m.stats.kinds.map { CnBars.Bar(id: $0.name, label: $0.name, value: $0.count, unit: "") }, total: max(1, m.stats.likes)) }
             }
@@ -123,7 +132,7 @@ private struct CnMetricDetail: View {
 
     private func fix(_ m: CnMetric) -> some View {
         AdSec("조회수 고치기", help: "같은 사람이나 봇이 여러 번 센 조회를 빼는 용도예요. 늘리는 건 할 수 없어요.") {
-            if m.stats.views == 0 { Text("조회수가 0이라 줄일 게 없어요").ft(15, .medium, .ftHint) } else {
+            if AdLook.desk { deskFix(m) } else if m.stats.views == 0 { Text("조회수가 0이라 줄일 게 없어요").ft(15, .medium, .ftHint) } else {
                 VStack(alignment: .leading, spacing: 18) {
                     FTField("바꿀 조회수", "\(m.stats.views)", text: digits($views), keyboard: .numberPad, error: next != nil && cut <= 0 ? "지금보다 작은 숫자만 쓸 수 있어요" : nil)
                     VStack(alignment: .leading, spacing: 8) {
@@ -135,21 +144,47 @@ private struct CnMetricDetail: View {
             if m.fixedAt != nil { AdInfo([.init("지난번에 고친 때", CnText.stamp(m.fixedAt)), .init("그때 까닭", m.fixedWhy)]) }
         }
     }
+    @ViewBuilder private func deskFix(_ m: CnMetric) -> some View {
+        if m.stats.views == 0 { Text("조회수가 0이라 줄일 게 없어요").ft(13.5, .regular, DA.mute) } else {
+            let bad = next != nil && cut <= 0
+            VStack(alignment: .leading, spacing: 16) {
+                DAField("바꿀 조회수") {
+                    DAInput("\(m.stats.views)", digits($views), bad: bad)
+                    if bad { Text("지금보다 작은 숫자만 쓸 수 있어요").ft(12.5, .medium, Color(ft: 0xE5484D)) }
+                }
+                DAField("까닭", help: "5자 이상 써 주세요. 변경 이력에 남아요.", required: true, count: "\(why.count)/200") { CnLine("예: 새로고침으로 겹쳐 센 12건", $reason, limit: 200) }
+            }
+        }
+    }
+    @ViewBuilder private func deskTest(_ m: CnMetric) -> some View {
+        CnSplit { DAField("좋아요") { DAInput("0", digits($testLikes)) }; DAField("조회") { DAInput("0", digits($testViews)) } }
+        HStack(spacing: 6) {
+            DAButton("테스트 수치 넣기", .blue) { putTest(m) }
+            if m.test != nil { DAButton("지우기", .line) { dropTest(m) } }
+        }
+        .disabled(busy)
+    }
+    private func putTest(_ m: CnMetric) {
+        Task { await job("테스트 수치를 넣었어요", "넣지 못했어요") { _ = try await AdAPI.put("/test-metrics/\(FTRoutes.escape(m.id))", ["likes": Int(testLikes) ?? 0, "views": Int(testViews) ?? 0]) } }
+    }
+    private func dropTest(_ m: CnMetric) {
+        Task { await job("테스트 수치를 지웠어요", "지우지 못했어요") { _ = try await AdAPI.delete("/test-metrics/\(FTRoutes.escape(m.id))") } }
+    }
     private func test(_ m: CnMetric) -> some View {
         AdSec("테스트 수치", help: "\(env.name) 서버에서만 쓸 수 있어요. 실제 수치는 그대로 두고 이 서버의 앱 화면 숫자에만 더해져요. 인기순과 통계에는 안 들어가요.") {
+            if AdLook.desk { deskTest(m) } else {
             HStack(spacing: 10) {
                 FTField("좋아요", "0", text: digits($testLikes), keyboard: .numberPad)
                 FTField("조회", "0", text: digits($testViews), keyboard: .numberPad)
             }
             HStack(spacing: 8) {
-                FTPill(title: "테스트 수치 넣기", height: 38) {
-                    Task { await job("테스트 수치를 넣었어요", "넣지 못했어요") { _ = try await AdAPI.put("/test-metrics/\(FTRoutes.escape(m.id))", ["likes": Int(testLikes) ?? 0, "views": Int(testViews) ?? 0]) } }
-                }
+                FTPill(title: "테스트 수치 넣기", height: 38) { putTest(m) }
                 if m.test != nil {
-                    FTPill(title: "지우기", fg: .ftInk3, bg: .ftFill, height: 38) { Task { await job("테스트 수치를 지웠어요", "지우지 못했어요") { _ = try await AdAPI.delete("/test-metrics/\(FTRoutes.escape(m.id))") } } }
+                    FTPill(title: "지우기", fg: .ftInk3, bg: .ftFill, height: 38) { dropTest(m) }
                 }
             }
             .disabled(busy)
+            }
         }
     }
     private func digits(_ text: Binding<String>) -> Binding<String> {
@@ -168,5 +203,18 @@ private struct CnMetricDetail: View {
         do { try await run(); FTHaptic.success(); FTToast.show(done); await list.again() }
         catch let error as FTAPI.Failure where error.status == 404 { FTToast.show("이 서버에서는 테스트 수치를 쓸 수 없어요", error: true) }
         catch { CnText.oops(error, fail) }
+    }
+}
+
+/// 맥 — 시험 서버일 때 건수 줄(오른쪽에 서버 이름)
+private struct CnServerLine: View {
+    let list: AdList<CnMetric>
+    let name: String
+    var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 0) { Text(list.total.comma).ft(13, .semibold, DA.ink).monospacedDigit(); Text("개").ft(13, .regular, DA.mute) }.opacity(list.loaded ? 1 : 0)
+            Spacer(minLength: 8)
+            AdTag("\(name) 서버", .orange)
+        }
     }
 }
