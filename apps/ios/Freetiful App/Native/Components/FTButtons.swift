@@ -108,6 +108,10 @@ extension View {
             // 버튼만 유리로 떠 있고, 밑으로 지나가는 글은 시스템이 부드럽게 흐려 준다
             safeAreaBar(edge: .bottom, spacing: 0) {
                 bar().frame(maxWidth: 640).frame(maxWidth: .infinity).padding(.horizontal, FT.gutter).padding(.top, 10).padding(.bottom, 10)
+                    #if targetEnvironment(macCatalyst)
+                    // 맥은 밑으로 지나가는 글을 흐려 주지 않는다
+                    .background { LinearGradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white.opacity(0.94), location: 0.3), .init(color: .white, location: 1)], startPoint: .top, endPoint: .bottom).padding(.top, -14).allowsHitTesting(false) }
+                    #endif
             }
         } else {
             safeAreaInset(edge: .bottom, spacing: 0) {
@@ -360,5 +364,27 @@ struct FTSectionHeader: View {
                 .buttonStyle(FTPress())
             }
         }
+    }
+}
+
+extension View {
+    /// 맥 — 시스템이 단추 · 메뉴 · 스위치에 씌우는 회색 상자와 ⌄ 를 벗긴다(모양은 화면이 정한 그대로). 화면을 새로 얹는 자리마다 한 번
+    @ViewBuilder func ftPlain() -> some View {
+        #if targetEnvironment(macCatalyst)
+        menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).toggleStyle(.switch)
+        #else
+        self
+        #endif
+    }
+}
+
+extension View {
+    /// 당겨서 새로 고침 — 맥에는 당기는 손짓이 없어 ⌘R 이 부른다
+    @ViewBuilder func ftRefresh(_ action: @escaping @Sendable () async -> Void) -> some View {
+        #if targetEnvironment(macCatalyst)
+        modifier(MacRefresh(action: action))
+        #else
+        refreshable(action: action)
+        #endif
     }
 }

@@ -135,6 +135,10 @@ final class OtViewerController: UIViewController, UIPageViewControllerDataSource
         Task {
             defer { saving = false }
             guard let url = await file() else { ofToast("파일을 불러오지 못했어요", error: true); return }
+            #if targetEnvironment(macCatalyst)
+            MacFiles.save([url])
+            return
+            #endif
             let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
             guard status == .authorized || status == .limited else {
                 if await FTDialog.ask("사진 권한이 필요해요", "설정에서 사진 추가를 켜 주세요", ok: "설정 열기", cancel: "닫기"), let to = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(to) }

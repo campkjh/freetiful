@@ -169,7 +169,7 @@ private struct OtShotSheet: View {
             }
             HStack(spacing: FT.buttonGap) {
                 FTButton("닫기", .secondary) { close() }
-                FTButton("공유 · 저장", loading: saving) { share() }
+                FTButton(rmSave, loading: saving) { share() }
             }
             .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 16)
         }
@@ -194,6 +194,9 @@ private struct OtShotSheet: View {
 @MainActor
 enum OtShare {
     static func show(_ things: [Any], from view: UIView? = nil, done: ((Bool) -> Void)? = nil) {
+        #if targetEnvironment(macCatalyst)
+        if MacFiles.take(things, done: done) { return }
+        #endif
         guard let top = FTNav.shared.top else { return }
         let c = UIActivityViewController(activityItems: things, applicationActivities: nil)
         c.completionWithItemsHandler = { _, ok, _, _ in done?(ok) }

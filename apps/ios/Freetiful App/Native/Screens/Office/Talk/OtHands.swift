@@ -35,6 +35,9 @@ final class OtHands: NSObject, UIGestureRecognizerDelegate {
     func attach(_ feed: OtFeed) {
         self.feed = feed
         [tap, hold, pan, touch].forEach(feed.list.addGestureRecognizer)
+        #if targetEnvironment(macCatalyst)
+        hold.isEnabled = false; pan.isEnabled = false   // 맥은 오른쪽 클릭 메뉴(MacRoomHands)
+        #endif
         feed.list.panGestureRecognizer.require(toFail: pan)
         feed.onAct = { [weak self] part, cell in self?.run(part, cell) }
     }
@@ -98,7 +101,11 @@ final class OtHands: NSObject, UIGestureRecognizerDelegate {
         case .reactAdd: FTHaptic.tap(); room.view.endEditing(true); OtRoomSheets.moreReact(m, model)
         }
     }
-    private func rest() { room.view.endEditing(true) }
+    private func rest() {
+        #if !targetEnvironment(macCatalyst)
+        room.view.endEditing(true)
+        #endif
+    }
     private func open(_ url: URL) {
         if let path = FTLink.internalPath(url.absoluteString) { FTNav.shared.push(path) } else { FTNav.shared.openExternal(url.absoluteString) }
     }

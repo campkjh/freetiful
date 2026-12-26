@@ -25,6 +25,10 @@ final class OtRoomController: UIViewController {
     private var seenAt = 0.0
     private var tokens: [NSObjectProtocol] = []
     lazy var hands = OtHands(self)
+    #if targetEnvironment(macCatalyst)
+    lazy var macHands = MacRoomHands(self)
+    override var keyCommands: [UIKeyCommand]? { macHands.keys }
+    #endif
 
     init(_ model: OtRoomModel) {
         self.model = model
@@ -72,6 +76,9 @@ final class OtRoomController: UIViewController {
         ])
         wire()
         hands.attach(feed)
+        #if targetEnvironment(macCatalyst)
+        macHands.attach()
+        #endif
         let center = NotificationCenter.default
         tokens = [
             center.addObserver(forName: OtLinkBook.arrived, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.rebuild() } },
@@ -119,9 +126,13 @@ final class OtRoomController: UIViewController {
         model.typed(bar.text, query: nil)
     }
     private func openPlus() {
+        #if targetEnvironment(macCatalyst)
+        macHands.plus()
+        #else
         view.endEditing(true)
         model.close(panel: false)
         OtPlus.open(model)
+        #endif
     }
     private func categoryMenu() -> UIMenu {
         let model = model
@@ -146,6 +157,9 @@ final class OtRoomController: UIViewController {
         bar.frame = dock.bounds
         foot.view.frame = CGRect(x: safe.left, y: dock.bounds.height - OtFoot.height, width: size.width - safe.left - safe.right, height: OtFoot.height)
 
+        #if targetEnvironment(macCatalyst)
+        macHands.lay(CGRect(x: safe.left, y: safe.top, width: size.width - safe.left - safe.right, height: 48))
+        #endif
         let line = dock.frame.minY + OtInputBar.top   // 입력 알약의 윗변
         roof.frame = CGRect(x: 0, y: 0, width: size.width, height: safe.top + 28)
         floor.frame = CGRect(x: 0, y: line - 16, width: size.width, height: size.height - line + 16)
@@ -167,6 +181,9 @@ final class OtRoomController: UIViewController {
             dress()
             feed.start()
             if ChatRoomEntrance.take("office." + model.id) { feed.enter() }
+            #if targetEnvironment(macCatalyst)
+            macHands.entered()
+            #endif
             look(force: true)
         }
     }
@@ -204,7 +221,11 @@ final class OtRoomController: UIViewController {
         let room = model.room
         titleView.show(room?.title ?? "채팅", count: room.flatMap { r in !r.isDm && r.shownCount > 1 ? r.shownCount : nil })
         titleView.busy(model.searchBusy && model.hits.isEmpty)
+        #if targetEnvironment(macCatalyst)
+        macHands.name(room?.title ?? "채팅", room.flatMap { r in !r.isDm && r.shownCount > 1 ? r.shownCount : nil })
+        #else
         if let item, item.titleView !== titleView { item.titleView = titleView }
+        #endif
         let paper = OtWallpaper(room?.prefs.wallpaper).ui
         if view.backgroundColor != paper {
             let animated = view.window != nil && entered
@@ -285,6 +306,9 @@ final class OtRoomController: UIViewController {
     /// 입력창 ↔ 검색 · 캡처 줄
     private func stand() {
         let on = standing
+        #if targetEnvironment(macCatalyst)
+        macHands.head(on)
+        #endif
         if on { foot.view.isHidden = false } else { bar.isHidden = false }
         floats()
         UIView.animate(withDuration: 0.24, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]) { [self] in

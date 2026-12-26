@@ -33,7 +33,7 @@ struct TmMcsPage: View {
                 }
                 .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 32)
             }
-            .refreshable { await feed.pull() }
+            .ftRefresh { await feed.pull() }
             .adTopBar {
                 VStack(spacing: 0) {
                     segment

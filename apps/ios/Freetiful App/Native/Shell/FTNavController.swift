@@ -35,8 +35,12 @@ final class FTNavController: UINavigationController, UIGestureRecognizerDelegate
     override var childForHomeIndicatorAutoHidden: UIViewController? { topViewController }
 
     private func wantsBar(_ vc: UIViewController?) -> Bool {
+        #if targetEnvironment(macCatalyst)
+        return false   // 맥은 제목 · ← · 단추가 모두 창의 도구 막대에 있다(apps/desktop/mac/App/MacToolbar.swift)
+        #else
         guard let screen = vc as? FTScreenController else { return false }   // 탭 뿌리 · 웹 화면은 자기 머리줄을 쓴다
         return screen.model.bar.style != .hidden
+        #endif
     }
 
     func syncBar(for vc: UIViewController, animated: Bool) {

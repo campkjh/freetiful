@@ -112,10 +112,7 @@ struct CalScreen: View {
             .padding(.bottom, 26)
             .frame(width: split ? CalMonthController.side(FTLayout.shared.width) : nil)
             .frame(maxWidth: .infinity, alignment: split ? .trailing : .center)
-            Button { FTHaptic.tap(); openDial() } label: {
-                OfIcon("plus", 26).frame(width: 52, height: 52).ftGlass(Circle(), interactive: true).contentShape(Circle())
-            }
-            .buttonStyle(FTPress(scale: 0.9))
+            adder
             .accessibilityLabel("할 일·일정 추가")
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { plus = $0 }
             .opacity(dial ? 0 : 1)
@@ -125,21 +122,35 @@ struct CalScreen: View {
         .shadow(color: .black.opacity(0.08), radius: 9, y: 4)
     }
 
+    private var addFace: some View { OfIcon("plus", 26).frame(width: 52, height: 52).ftGlass(Circle(), interactive: true).contentShape(Circle()) }
+    @ViewBuilder private var adder: some View {
+        #if targetEnvironment(macCatalyst)
+        Menu {
+            Button("할 일") { add(.todo, store.newDay) }
+            Button("일정") { add(.event, store.newDay) }
+            if !store.targets.isEmpty { Button("구글 시트 일정") { add(.sheet, store.newDay) } }
+        } label: { addFace }
+        #else
+        Button { FTHaptic.tap(); openDial() } label: { addFace }.buttonStyle(FTPress(scale: 0.9))
+        #endif
+    }
+
     // MARK: 하는 일
 
+    private func add(_ pick: CalDial.Pick?, _ day: CalDay) {
+        switch pick {
+        case .todo: edit(OfficeEvent(todo: true, day: day))
+        case .event: edit(OfficeEvent(todo: false, day: day))
+        case .sheet: WsCalSheetAdd.show(day: day, targets: store.targets) { store.refreshLater([2.5, 7]) }
+        case nil: break
+        }
+    }
     private func openDial() {
         let day = store.newDay
         dial = FTOverlay.present { close in
             CalDial(at: plus, sheets: !store.targets.isEmpty) { pick in
                 dial = false
-                close {
-                    switch pick {
-                    case .todo: edit(OfficeEvent(todo: true, day: day))
-                    case .event: edit(OfficeEvent(todo: false, day: day))
-                    case .sheet: WsCalSheetAdd.show(day: day, targets: store.targets) { store.refreshLater([2.5, 7]) }
-                    case nil: break
-                    }
-                }
+                close { add(pick, day) }
             }
         }
     }

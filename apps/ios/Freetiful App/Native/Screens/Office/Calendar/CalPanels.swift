@@ -91,7 +91,11 @@ enum CalPick {
         var body: some View {
             let y = CalDay.today.parts.y
             FTSheet {
+                #if targetEnvironment(macCatalyst)
+                FTDatePicker(date: $date, mode: .date, style: .inline, range: CalDay(y - 30, 1, 1).date...CalDay(y + 30, 12, 31).date).frame(height: 340).frame(maxWidth: 380).frame(maxWidth: .infinity)
+                #else
                 FTDatePicker(date: $date, mode: .date, style: .wheels, range: CalDay(y - 30, 1, 1).date...CalDay(y + 30, 12, 31).date).frame(height: 212).frame(maxWidth: 380).frame(maxWidth: .infinity)
+                #endif
             } footer: { FTButton("확인") { done(date) } }
         }
     }
@@ -101,7 +105,7 @@ enum CalPick {
         let done: (String?) -> Void
         var body: some View {
             FTSheet {
-                FTDatePicker(date: $date, mode: .time, style: .wheels, minuteStep: 5).frame(height: 212).frame(maxWidth: 320).frame(maxWidth: .infinity)
+                FTDatePicker(date: $date, mode: .time, style: .wheels, minuteStep: 5).frame(height: FTDatePicker.wheel(212)).frame(maxWidth: 320).frame(maxWidth: .infinity)
             } footer: {
                 HStack(spacing: FT.buttonGap) {
                     if let clear { FTButton(clear, .secondary) { done(nil) } }

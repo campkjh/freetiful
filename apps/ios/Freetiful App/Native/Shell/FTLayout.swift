@@ -48,7 +48,11 @@ final class FTLayout {
         let found = Self.systemRail(safe)
         let w = (b.width - safe.left - safe.right).rounded(.down)
         let h = (b.height - safe.top - safe.bottom).rounded(.down)
+        #if targetEnvironment(macCatalyst)
+        let wide = w >= 700
+        #else
         let wide = UIDevice.current.userInterfaceIdiom == .phone && min(b.width, b.height) >= 560 && b.width > b.height && w >= 700
+        #endif
         if rail != found?.side { rail = found?.side }
         if railWidth != (found?.width ?? 0) { railWidth = found?.width ?? 0 }
         if width != w { width = w }

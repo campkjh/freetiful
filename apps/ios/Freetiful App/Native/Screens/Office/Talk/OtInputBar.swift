@@ -135,6 +135,17 @@ final class OtInputBar: UIView, UITextViewDelegate {
         if v.markedTextRange == nil, v.text.utf16.count > OtLimit.text { v.text = (v.text as NSString).substring(to: OtLimit.text) }
         changed()
     }
+    #if targetEnvironment(macCatalyst)
+    /// 언급 목록이 떠 있으면 Return 은 고르기다
+    var onReturn: (() -> Bool)?
+    var plusView: UIView { plus }
+    /// Return = 보내기 · Shift+Return = 줄 바꿈
+    func textView(_ v: UITextView, shouldChangeTextIn r: NSRange, replacementText t: String) -> Bool {
+        guard t == "\n", MacDesk.shared.kit?.shift != true else { return true }
+        if onReturn?() != true { submit() }
+        return false
+    }
+    #endif
     func textViewDidBeginEditing(_ v: UITextView) { onFocus?(true) }
     func textViewDidEndEditing(_ v: UITextView) { onFocus?(false) }
 

@@ -29,8 +29,13 @@ final class FTNav {
         last = (path, Date())
 
         // 떠 있는 시트 · 창은 내리고 연다
-        if let shown = root.presentedViewController, !shown.isBeingDismissed {
-            root.dismiss(animated: animated) { [weak self] in
+        #if targetEnvironment(macCatalyst)
+        let base: UIViewController = from?.viewIfLoaded?.window?.rootViewController ?? root   // 창이 여럿 — 누른 창의 시트만
+        #else
+        let base = root
+        #endif
+        if let shown = base.presentedViewController, !shown.isBeingDismissed {
+            base.dismiss(animated: animated) { [weak self] in
                 self?.last = nil
                 self?.push(path, from: from, zoom: nil, seed: seed, replace: replace, animated: animated)
             }
@@ -99,6 +104,10 @@ final class FTNav {
         guard let url = URL(string: raw) ?? raw.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed).flatMap(URL.init(string:)) else { return }
         let scheme = url.scheme?.lowercased() ?? ""
         let host = url.host?.lowercased() ?? ""
+        #if targetEnvironment(macCatalyst)
+        UIApplication.shared.open(url)   // 맥은 쓰던 브라우저로
+        return
+        #endif
         if ["http", "https"].contains(scheme), !host.hasSuffix("apps.apple.com"), !host.hasSuffix("itunes.apple.com") {
             let safari = SFSafariViewController(url: url)
             safari.dismissButtonStyle = .close
@@ -109,6 +118,9 @@ final class FTNav {
     }
 
     func share(_ items: [Any]) {
+        #if targetEnvironment(macCatalyst)
+        if MacFiles.take(items) { return }
+        #endif
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         if let top {
             sheet.popoverPresentationController?.sourceView = top.view
@@ -123,7 +135,11 @@ final class FTNav {
 
     /// 지금 맨 위에 떠 있는 화면
     var top: UIViewController? {
+        #if targetEnvironment(macCatalyst)
+        var vc: UIViewController? = MacWindows.keyRoot ?? root
+        #else
         var vc: UIViewController? = root
+        #endif
         while let next = vc?.presentedViewController, !next.isBeingDismissed { vc = next }
         return vc
     }
@@ -137,6 +153,9 @@ final class FTNav {
     }
 
     func presentLogin(then: (() -> Void)? = nil) {
+        #if targetEnvironment(macCatalyst)
+        return   // 맥은 로그인이 풀리면 창 전체가 로그인 화면이 된다(MacMain)
+        #endif
         afterLogin = then
         guard closeLogin == nil else { return }
         FTDialog.present(onDismiss: { [weak self] in

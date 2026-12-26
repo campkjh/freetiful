@@ -34,7 +34,7 @@ struct TmInputBar: View {
                     Button { FTHaptic.tap(); help() } label: { FTIcon("lu-Sparkles", 21, .ftInk).frame(width: 48, height: 48).contentShape(Circle()) }
                         .buttonStyle(.plain).otGlass(Circle(), interactive: true).accessibilityLabel("멘트 도우미")
                 }
-                TmTextBox(text: $text, box: box)
+                TmTextBox(text: $text, box: box) { if ready { box.settle(); send() } }
                     .padding(.horizontal, 18)
                     .otGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: true)
                     .modifier(TmGlassID(id: "글", space: glass))
@@ -73,6 +73,8 @@ private struct TmSendGlass: ViewModifier {
 private struct TmTextBox: UIViewRepresentable {
     @Binding var text: String
     let box: TmBox
+    /// 맥 자판의 Return
+    let enter: () -> Void
     private static let tall: CGFloat = 146
 
     func makeCoordinator() -> Pen { Pen() }
@@ -90,6 +92,7 @@ private struct TmTextBox: UIViewRepresentable {
     }
     func updateUIView(_ v: ChatField, context: Context) {
         context.coordinator.change = { text = $0 }
+        context.coordinator.enter = enter
         if v.text != text {
             if v.markedTextRange != nil { v.unmarkText() }
             v.text = text
@@ -104,6 +107,15 @@ private struct TmTextBox: UIViewRepresentable {
     }
     @MainActor final class Pen: NSObject, UITextViewDelegate {
         var change: ((String) -> Void)?
+        var enter: () -> Void = {}
+        #if targetEnvironment(macCatalyst)
+        /// Return = 보내기 · Shift+Return = 줄 바꿈
+        func textView(_ v: UITextView, shouldChangeTextIn r: NSRange, replacementText t: String) -> Bool {
+            guard t == "\n", MacDesk.shared.kit?.shift != true else { return true }
+            enter()
+            return false
+        }
+        #endif
         func textViewDidChange(_ v: UITextView) {
             // 서버가 받는 길이까지만
             if v.markedTextRange == nil, v.text.count > 5000 { v.text = String(v.text.prefix(5000)) }

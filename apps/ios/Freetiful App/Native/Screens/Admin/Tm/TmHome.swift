@@ -25,7 +25,7 @@ struct TmHomePage: View {
                     }
                     .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 32)
                 }
-                .refreshable { await feed.pull() }
+                .ftRefresh { await feed.pull() }
                 .adTopBar { TmSegment($t, [("", "운영 현황"), ("traffic", "페이지별 유입")]) }
                 .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
             }

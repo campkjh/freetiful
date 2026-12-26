@@ -225,7 +225,7 @@ struct AdIssuesScreen: View {
                 }
             }
         }
-        .refreshable { await issues.load() }
+        .ftRefresh { await issues.load() }
         .adTopBar { AdFilterBar { ForEach([("all", "전체"), ("payment", "결제"), ("settlement", "정산"), ("pro", "사회자 승인")], id: \.0) { id, name in
             Button { FTHaptic.select(); withAnimation(.easeOut(duration: 0.18)) { kind = id } } label: { AdChipLabel(text: name, on: kind == id) }.buttonStyle(.plain)
         } } }

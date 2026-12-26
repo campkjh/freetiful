@@ -109,7 +109,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
                 .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 28)
             }
             .scrollDismissesKeyboard(.immediately)
-            .refreshable { await list.again() }
+            .ftRefresh { await list.again() }
             .adTopBar {
                 VStack(spacing: 0) {
                     if searching || !(search?.text.wrappedValue ?? "").isEmpty, let search {
@@ -131,7 +131,7 @@ struct AdListPage<Row: Identifiable, Filters: View, Summary: View, Cell: View, D
         if list.showsSkeleton {
             VStack(spacing: 0) { ForEach(0..<7, id: \.self) { _ in AdRowSkeleton() } }.modifier(AdPanel())
         } else if let error = list.error, list.rows.isEmpty {
-            FTErrorView(message: error) { Task { await list.again() } }.frame(minHeight: 300)
+            FTErrorView(message: error) { Task { await list.again() } }.frame(minHeight: 300).modifier(AdPanel())
         } else if list.rows.isEmpty {
             (blank ?? FTEmpty(empty, key.contains("|") && search?.text.wrappedValue.isEmpty == false ? "찾는 말을 바꿔 보세요" : nil)).frame(minHeight: 300)
         } else {

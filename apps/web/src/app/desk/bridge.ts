@@ -1,6 +1,6 @@
 /**
  * 프리티풀 어드민(PC 프로그램) ↔ 웹 다리 — **약속은 이 파일 하나**. 프로그램 쪽 짝:
- *   Mac = apps/desktop/mac/Sources/Bridge.swift · Windows = apps/desktop/windows/Bridge.cs (여기를 바꾸면 둘 다 같이 고친다)
+ *   Windows = apps/desktop/windows/Bridge.cs (여기를 바꾸면 같이 고친다) · Mac 은 2.0.0 부터 웹을 안 쓴다(1.0.0 을 아직 쓰는 사람이 있어 맥 쪽 약속도 남겨 둔다)
  *
  * ■ 언제 켜지나
  *   프로그램이 **freetiful.com 최상위 문서에만** 문서가 열리기 전에 window.__ftDesk = { os:'mac'|'windows', version, post } 를 심는다.

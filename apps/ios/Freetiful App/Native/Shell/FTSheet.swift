@@ -30,7 +30,7 @@ struct FTSheet<Content: View, Footer: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { reader in
-                ScrollView {
+                FTSheetScroll {
                     VStack(alignment: .leading, spacing: 0) {
                         if title != nil || desc != nil {
                             VStack(alignment: .leading, spacing: 8) {
@@ -88,6 +88,17 @@ struct FTSheet<Content: View, Footer: View>: View {
     }
 }
 
+#if targetEnvironment(macCatalyst)
+/// 맥은 시트를 띄우기 전에 크기를 알아야 한다 — 잴 때는 스크롤 없이 펼쳐 제 키를 답하게 한다
+private struct FTSheetScroll<V: View>: View {
+    @ViewBuilder let content: () -> V
+    @Environment(\.ftSheetMeasuring) private var measuring
+    var body: some View { if measuring { content() } else { ScrollView { content() } } }
+}
+#else
+private typealias FTSheetScroll = ScrollView
+#endif
+
 extension FTSheet where Footer == EmptyView {
     init(_ title: String? = nil, desc: String? = nil, inset: CGFloat = 24, @ViewBuilder content: @escaping () -> Content) {
         self.init(title, desc: desc, inset: inset, content: content, footer: { EmptyView() })
@@ -110,6 +121,7 @@ extension EnvironmentValues {
     /// 바탕을 시스템 유리에 맡기는 시트인가(FTDialog.present(glass: true))
     @Entry var ftSheetGlass = false
     @Entry var ftDismissSheet: () -> Void = {}
+    @Entry var ftSheetMeasuring = false
 }
 
 /// 내용 높이만큼 올라오는 시스템 시트(끌어 내려 닫기 · 뒤 어둡게 모두 시스템 그대로)
@@ -120,6 +132,14 @@ private struct FTSheetSizer<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        #if targetEnvironment(macCatalyst)
+        // 맥의 시트는 창에 붙는 작은 창이라 크기를 우리가 정한다
+        sheet.ftPlain().modifier(FTMacSheet.Esc()).frame(width: FTMacSheet.size(height, large).width, height: FTMacSheet.size(height, large).height).presentationSizing(.fitted)
+        #else
+        sheet
+        #endif
+    }
+    private var sheet: some View {
         content
             .environment(\.ftSheetHeight) { next in
                 guard abs(next - height) > 0.5 else { return }
@@ -148,6 +168,22 @@ extension View {
         if #available(iOS 26.0, *) { self } else { presentationCornerRadius(24) }
     }
 }
+
+#if targetEnvironment(macCatalyst)
+@MainActor
+enum FTMacSheet {
+    /// Esc = 닫기(고치던 것이 있거나 보내는 중이라 못 닫게 해 둔 시트는 그대로)
+    struct Esc: ViewModifier {
+        func body(content: Content) -> some View {
+            content.background { Button("닫기") { (MacWindows.key ?? MacWindows.mainScene)?.back() }.keyboardShortcut(.cancelAction).opacity(0).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+    }
+    static func size(_ height: CGFloat, _ large: Bool) -> CGSize {
+        let room = max(420, ((MacWindows.key ?? MacWindows.mainScene)?.window?.bounds.height ?? 800) - 60)
+        return large ? CGSize(width: 640, height: min(760, room)) : CGSize(width: 480, height: min(max(120, height), room))
+    }
+}
+#endif
 
 /// 코드에서 바로 띄우는 시트 · 확인 창
 @MainActor
@@ -207,6 +243,7 @@ enum FTDialog {
     private final class SheetHost: UIHostingController<AnyView>, UISheetPresentationControllerDelegate {
         var onDismiss: (() -> Void)?
         private var height: CGFloat = 260
+        private var wide = false
 
         init(content: AnyView, large: Bool, glass: Bool) {
             super.init(rootView: AnyView(EmptyView()))
@@ -220,6 +257,17 @@ enum FTDialog {
                 .environment(\.ftSheetGlass, glass)
                 .environment(\.ftSheetHeight) { [weak self] next in self?.resize(next) })
             view.backgroundColor = glass ? .clear : .white
+            #if targetEnvironment(macCatalyst)
+            let real = rootView.ftPlain().modifier(FTMacSheet.Esc())
+            rootView = AnyView(content.ftPlain().environment(\.ftSheetLarge, large).environment(\.ftSheetMeasuring, true))
+            view.backgroundColor = .white
+            modalPresentationStyle = .formSheet
+            traitOverrides.activeAppearance = .active
+            if !large { height = max(120, sizeThatFits(in: CGSize(width: 480, height: 10000)).height) }
+            wide = large
+            rootView = AnyView(real)
+            preferredContentSize = FTMacSheet.size(height, large)
+            #endif
             guard let sheet = sheetPresentationController else { return }
             sheet.delegate = self
             sheet.prefersGrabberVisible = true
@@ -238,6 +286,9 @@ enum FTDialog {
         private func resize(_ next: CGFloat) {
             guard abs(next - height) > 0.5 else { return }
             height = next
+            #if targetEnvironment(macCatalyst)
+            preferredContentSize = FTMacSheet.size(next, wide)
+            #endif
             sheetPresentationController?.animateChanges { sheetPresentationController?.invalidateDetents() }
         }
         override func viewDidDisappear(_ animated: Bool) {

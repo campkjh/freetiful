@@ -51,7 +51,7 @@ struct LandingPage: View {
                 }
                 .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 28)
             }
-            .refreshable { await model.reload() }
+            .ftRefresh { await model.reload() }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
         }
     }

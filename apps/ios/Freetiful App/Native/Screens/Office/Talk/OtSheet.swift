@@ -20,7 +20,10 @@ enum OtSheet {
             super.init(rootView: AnyView(EmptyView()))
             overrideUserInterfaceStyle = .light
             modalPresentationStyle = .pageSheet
-            rootView = AnyView(content.modifier(OtSheetWide(free: height < 1)).tint(.ftBlue).environment(\.ftNav, FTNavProxy()).environment(\.ftDismissSheet) { [weak self] in self?.dismiss(animated: true) })
+            #if targetEnvironment(macCatalyst)
+            traitOverrides.activeAppearance = .active
+            #endif
+            rootView = AnyView(content.modifier(OtSheetWide(free: height < 1)).ftPlain().tint(.ftBlue).environment(\.ftNav, FTNavProxy()).environment(\.ftDismissSheet) { [weak self] in self?.dismiss(animated: true) })
             view.backgroundColor = .white
             guard let sheet = sheetPresentationController else { return }
             sheet.detents = height >= 1 ? [.large()] : [.custom(identifier: .init("part")) { $0.maximumDetentValue * height }, .large()]

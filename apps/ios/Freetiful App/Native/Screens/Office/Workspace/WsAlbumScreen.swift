@@ -128,7 +128,7 @@ struct WsAlbumScreen: View {
                 }
                 .padding(.bottom, 24)
             }
-            .refreshable { await model.load() }
+            .ftRefresh { await model.load() }
         }
         .background(Color.white)
         .ftBar(title, items: model.drive.map { d in [FTBarItem("open", .icon("of-share"), "구글 드라이브로 열기") { ofOpenGoogle("https://drive.google.com/drive/folders/\(d)") }] } ?? [])

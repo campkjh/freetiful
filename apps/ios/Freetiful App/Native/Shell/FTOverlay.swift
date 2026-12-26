@@ -18,7 +18,7 @@ enum FTOverlay {
             guard let shown, !shown.isBeingDismissed else { return }
             shown.dismiss(animated: false) { then?() }
         }
-        let host = Host(rootView: AnyView(content(close).tint(.ftBlue).environment(\.colorScheme, .light)))
+        let host = Host(rootView: AnyView(content(close).ftPlain().tint(.ftBlue).environment(\.colorScheme, .light)))
         host.modalPresentationStyle = .overFullScreen
         host.view.backgroundColor = .clear
         shown = host

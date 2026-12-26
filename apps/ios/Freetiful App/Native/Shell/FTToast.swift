@@ -11,6 +11,12 @@ enum FTToast {
     private static var hide: DispatchWorkItem?
 
     static func show(_ text: String, error: Bool = false) {
+        #if targetEnvironment(macCatalyst)
+        // 창이 여럿이고 시트도 따로 된 창이다 — 지금 보고 있는 창에 바로 얹는다
+        guard let host = macStage() else { return }
+        hide?.cancel()
+        pill?.removeFromSuperview()
+        #else
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState != .unattached }) else { return }
         hide?.cancel()
         pill?.removeFromSuperview()
@@ -27,6 +33,7 @@ enum FTToast {
         window = win
         win.isHidden = false
         guard let host = win.rootViewController?.view else { return }
+        #endif
 
         let look = surface(), native = LiquidGlassEffectFactory.supportsNativeLiquidGlass
         let glass = UIVisualEffectView(effect: native ? nil : look)
@@ -87,12 +94,44 @@ enum FTToast {
                 box.transform = CGAffineTransform(translationX: 0, y: -20).scaledBy(x: 0.96, y: 0.96)
             } completion: { _ in
                 box.removeFromSuperview()
-                if pill === box { pill = nil; window?.isHidden = true }
+                guard pill === box else { return }
+                pill = nil; window?.isHidden = true
+                #if targetEnvironment(macCatalyst)
+                stage?.removeFromSuperview(); stage = nil
+                #endif
             }
         }
         hide = work
         DispatchQueue.main.asyncAfter(deadline: .now() + max(2.2, Double(text.count) * 0.07), execute: work)
     }
+
+    #if targetEnvironment(macCatalyst)
+    private static var stage: PassView?
+    private static func macStage() -> UIView? {
+        guard let main = (MacWindows.key ?? MacWindows.mainScene)?.window else { return nil }
+        let top = FTNav.shared.top, sheet = top?.isBeingDismissed == false && top?.presentingViewController != nil ? top?.viewIfLoaded?.window : nil
+        stage?.removeFromSuperview()
+        let layer = PassView(frame: (sheet ?? main).bounds)
+        layer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        layer.overrideUserInterfaceStyle = .light
+        (sheet ?? main).addSubview(layer)
+        stage = layer
+        // '저장했어요' 하고 시트가 닫히면 큰 창으로 옮겨 마저 보여 준다
+        if sheet != nil, sheet !== main {
+            Task { @MainActor [weak main, weak top] in
+                while stage === layer {
+                    if top?.isBeingDismissed != false || top?.viewIfLoaded?.window == nil, let main {
+                        layer.frame = main.bounds
+                        main.addSubview(layer)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(60))
+                }
+            }
+        }
+        return layer
+    }
+    #endif
 
     private static func surface() -> UIVisualEffect {
         if #available(iOS 26.0, *) { return UIGlassEffect(style: .regular) }

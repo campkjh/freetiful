@@ -208,8 +208,8 @@ struct RmFileScreen: View {
                 .rmGray()
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     HStack(spacing: FT.buttonGap) {
-                        FTButton("공유 · 저장", .secondary, loading: model.saving) { model.save() }
-                        FTButton("사파리에서 크게 보기") { model.openOutside() }
+                        FTButton(rmSave, .secondary, loading: model.saving) { model.save() }
+                        FTButton(rmBig) { model.openOutside() }
                     }
                     .frame(maxWidth: 560).frame(maxWidth: .infinity).padding(.horizontal, FT.gutter).padding(.vertical, 10)
                     .background(Color.white.ignoresSafeArea())
@@ -222,6 +222,14 @@ struct RmFileScreen: View {
         }
     }
 }
+
+#if targetEnvironment(macCatalyst)
+let rmSave = "다운로드"
+private let rmBig = "브라우저에서 크게 보기"
+#else
+let rmSave = "공유 · 저장"
+private let rmBig = "사파리에서 크게 보기"
+#endif
 
 private struct RmFileFace: View {
     let model: RmFileModel
@@ -244,7 +252,7 @@ private struct RmFileFace: View {
             card {
                 Text(reason).ft(14, .medium, error ? .ftRed : .ftInk3, lh: 1.5).multilineTextAlignment(.center)
                     .padding(.horizontal, 14).padding(.vertical, 11).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).padding(.top, 18)
-                if hint { Text("아래 [사파리에서 크게 보기]로 열 수 있어요").ft(13, .regular, .ftHint, lh: 1.5).multilineTextAlignment(.center).padding(.top, 10) }
+                if hint { Text("아래 [\(rmBig)]로 열 수 있어요").ft(13, .regular, .ftHint, lh: 1.5).multilineTextAlignment(.center).padding(.top, 10) }
             }
         }
     }

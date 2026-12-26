@@ -153,6 +153,9 @@ struct OfNotReady: View {
 
 /// 사내 칸 맨 위 칩 줄 — [채팅 | 사내 채팅 | 캘린더 | 워크스페이스]
 struct OfficeChipBar: View {
+    #if targetEnvironment(macCatalyst)
+    var body: some View { EmptyView() }   // 맥은 왼쪽 사이드바에서 고른다
+    #else
     var body: some View {
         let office = ChatOffice.shared
         ScrollViewReader { reader in
@@ -163,6 +166,7 @@ struct OfficeChipBar: View {
         }
         .padding(.top, 8).padding(.bottom, 2)
     }
+    #endif
 }
 
 /// 사내 채팅은 아직 웹 칸 그대로(톡방은 다음 묶음). 웹 안에서 다른 칩이나 [바로가기]를 누르면 네이티브 칸으로 넘어온다
@@ -212,6 +216,9 @@ enum OfficeLink {
 @MainActor
 enum OfficeWide {
     static func take() {
+        #if targetEnvironment(macCatalyst)
+        return   // 맥은 캘린더 · 워크스페이스가 톡방과 다른 칸이다
+        #endif
         guard let root = FTNav.shared.root, let page = root.tabs.page, page.info.id == "chat", page.isSplit else { return }
         let open = page.setSplit(false)
         // 오른쪽에 열려 있던 화면(링크로 온 대화방)은 위로 올려 그대로 이어 본다
@@ -219,6 +226,9 @@ enum OfficeWide {
         root.screenChanged()
     }
     static func give() {
+        #if targetEnvironment(macCatalyst)
+        return   // 맥은 캘린더 · 워크스페이스가 톡방과 다른 칸이다
+        #endif
         guard FTLayout.shared.isWide, let root = FTNav.shared.root, let page = root.tabs.page, page.info.id == "chat", !page.isSplit else { return }
         page.setSplit(true)
         root.screenChanged()

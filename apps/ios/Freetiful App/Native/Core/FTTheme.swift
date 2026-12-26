@@ -67,13 +67,27 @@ enum FTWeight: String {
 
 extension UIFont {
     static func ft(_ size: CGFloat, _ weight: FTWeight = .regular) -> UIFont {
-        UIFont(name: weight.rawValue, size: size) ?? .systemFont(ofSize: size, weight: weight.system)
+        #if targetEnvironment(macCatalyst)
+        let size = size * FTTextZoom.scale
+        #endif
+        return UIFont(name: weight.rawValue, size: size) ?? .systemFont(ofSize: size, weight: weight.system)
     }
 }
 
 extension Font {
-    static func ft(_ size: CGFloat, _ weight: FTWeight = .regular) -> Font { .custom(weight.rawValue, fixedSize: size) }
+    static func ft(_ size: CGFloat, _ weight: FTWeight = .regular) -> Font {
+        #if targetEnvironment(macCatalyst)
+        return .custom(weight.rawValue, fixedSize: size * FTTextZoom.scale)
+        #else
+        return .custom(weight.rawValue, fixedSize: size)
+        #endif
+    }
 }
+
+#if targetEnvironment(macCatalyst)
+/// 맥의 글자 크기(⌘+ · ⌘- · ⌘0)
+enum FTTextZoom { nonisolated(unsafe) static var scale: CGFloat = 1 }
+#endif
 
 /// 웹 글자 줄맞춤 그대로 — `text-[15px] font-medium leading-[1.5] tracking-[-0.2px]` = `.ft(15, .medium, lh: 1.5, ls: -0.2)`
 private struct FTTextStyle: ViewModifier {

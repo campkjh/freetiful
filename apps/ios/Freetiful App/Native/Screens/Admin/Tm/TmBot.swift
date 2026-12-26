@@ -19,7 +19,7 @@ struct TmBotPage: View {
                     .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 32)
                     .ftReadable(720)
                 }
-                .refreshable { await feed.pull() }
+                .ftRefresh { await feed.pull() }
                 .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
             }
             .adBar("챗봇", items: [.more(TmAccount.menu())])

@@ -44,7 +44,7 @@ struct FTDateSheet: View {
                         .transition(.opacity)
                 } else {
                     FTDatePicker(date: $value, mode: .time, style: .wheels, range: kind == .time ? nil : range, minuteStep: minuteStep)
-                        .frame(maxWidth: 360).frame(height: 214)
+                        .frame(maxWidth: 360).frame(height: FTDatePicker.wheel(214))
                         .transition(.opacity)
                 }
             }
@@ -63,7 +63,10 @@ struct FTDateSheet: View {
 }
 
 /// UIDatePicker(분 간격 · 한국 달력을 쓰려고)
-struct FTDatePicker: UIViewRepresentable {
+#if !targetEnvironment(macCatalyst)
+typealias FTDatePicker = FTDateCore   // 맥은 돌림판이 없어 따로 만든다(desktop/mac/App/MacTime.swift)
+#endif
+struct FTDateCore: UIViewRepresentable {
     @Binding var date: Date
     var mode: UIDatePicker.Mode = .date
     var style: UIDatePickerStyle = .inline
@@ -94,12 +97,14 @@ struct FTDatePicker: UIViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIDatePicker, context: Context) -> CGSize? {
         CGSize(width: proposal.width ?? 340, height: proposal.height ?? 340)
     }
+    /// 돌림판이 서는 높이
+    static func wheel(_ height: CGFloat) -> CGFloat { height }
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     @MainActor
     final class Coordinator: NSObject {
-        var parent: FTDatePicker
-        init(_ parent: FTDatePicker) { self.parent = parent }
+        var parent: FTDateCore
+        init(_ parent: FTDateCore) { self.parent = parent }
         @objc func changed(_ p: UIDatePicker) { FTHaptic.select(); parent.date = p.date }
     }
 }

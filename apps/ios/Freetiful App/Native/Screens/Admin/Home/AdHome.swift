@@ -27,7 +27,7 @@ struct AdHomePage: View {
                 }
                 .padding(.horizontal, FT.gutter).padding(.top, 4).padding(.bottom, 32)
             }
-            .refreshable { await model.load(pref) }
+            .ftRefresh { await model.load(pref) }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
         }
         .adBar("관리자", items: [

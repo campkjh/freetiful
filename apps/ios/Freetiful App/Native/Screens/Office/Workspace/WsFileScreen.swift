@@ -118,7 +118,7 @@ struct WsFileScreen: View {
             .padding(.horizontal, 16).padding(.bottom, 96)
         }
         .scrollDismissesKeyboard(.immediately)
-        .refreshable { await model.load() }
+        .ftRefresh { await model.load() }
     }
     private func grid(_ sheet: WsSheet) -> some View {
         VStack(spacing: 0) {

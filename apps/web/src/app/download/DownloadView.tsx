@@ -17,7 +17,7 @@ const APP_STORE = 'https://apps.apple.com/kr/app/id6745000474'
 const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.freetiful.freetiful&hl=ko'
 const NAME = '프리티풀 어드민'
 const LABEL: Record<OS, string> = { mac: 'Mac', windows: 'Windows' }
-const NEEDS: Record<OS, string> = { mac: 'macOS 14 이상', windows: 'Windows 10 · 11' }
+const NEEDS: Record<OS, string> = { mac: 'macOS 15 이상', windows: 'Windows 10 · 11' }
 
 const mb = (n: number) => `${(n / 1_000_000).toFixed(1)}MB`
 

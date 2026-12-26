@@ -95,6 +95,28 @@ enum FTKeychain {
         SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
     }()
 
+    #if targetEnvironment(macCatalyst)
+    // 맥 프로그램은 개발자 인증서 없이 서명해 데이터 보호 키체인을 못 쓴다(-34018) → 이 계정만 읽을 수 있는 파일(0600)
+    private static func file(_ key: String) -> URL? {
+        let files = FileManager.default
+        guard let base = try? files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
+        let dir = base.appendingPathComponent(Bundle.main.bundleIdentifier ?? "com.freetiful.desk", isDirectory: true)
+        try? files.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return dir.appendingPathComponent("s.\(key).json")
+    }
+    static func write<T: Encodable>(_ value: T?, _ key: String) {
+        guard let url = file(key) else { return }
+        guard let value, let data = try? JSONEncoder().encode(value) else { try? FileManager.default.removeItem(at: url); return }
+        // 처음부터 0600 으로 만든 임시 파일을 바꿔 끼운다 — 잠깐이라도 남이 읽을 수 있는 순간이 없고, 쓰다 꺼져도 앞것이 남는다
+        let next = url.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)")
+        guard FileManager.default.createFile(atPath: next.path, contents: data, attributes: [.posixPermissions: 0o600]) else { return }
+        if rename(next.path, url.path) != 0 { try? FileManager.default.removeItem(at: next) }
+    }
+    static func read<T: Decodable>(_ type: T.Type, _ key: String) -> T? {
+        guard let url = file(key), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+    #else
     static func write<T: Encodable>(_ value: T?, _ key: String) {
         _ = settled
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key]
@@ -117,4 +139,5 @@ enum FTKeychain {
         guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
         return try? JSONDecoder().decode(type, from: data)
     }
+    #endif
 }

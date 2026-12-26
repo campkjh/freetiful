@@ -112,7 +112,7 @@ struct TmChatPage: View {
                 .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 28)
             }
             .scrollDismissesKeyboard(.immediately)
-            .refreshable { await feed.pull() }
+            .ftRefresh { await feed.pull() }
             .adTopBar {
                 VStack(spacing: 0) {
                     if searching || !q.isEmpty {

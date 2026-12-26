@@ -177,6 +177,9 @@ final class FTMediaViewerController: UIViewController, UIPageViewControllerDataS
                 } else { things = [url] }
             }
             guard !things.isEmpty else { FTToast.show("불러오지 못했어요", error: true); return }
+            #if targetEnvironment(macCatalyst)
+            if MacFiles.take(things) { return }
+            #endif
             let sheet = UIActivityViewController(activityItems: things, applicationActivities: nil)
             sheet.popoverPresentationController?.sourceView = share
             present(sheet, animated: true)

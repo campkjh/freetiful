@@ -32,7 +32,7 @@ struct SettlementBill: View {
             if let bill {
                 HStack(spacing: FT.buttonGap) {
                     FTButton("이미지 저장", .secondary) { if let image = image(bill) { saver.save(image) } else { fail("이미지를 만들지 못했어요") } }
-                    FTButton("카카오톡으로 공유") { if let image = image(bill) { FTNav.shared.share([image]) } else { fail("이미지를 만들지 못했어요. 잠시 뒤 다시 해 주세요") } }
+                    FTButton(Self.sendTitle) { if let image = image(bill) { Self.send(image) } else { fail("이미지를 만들지 못했어요. 잠시 뒤 다시 해 주세요") } }
                 }
             }
         }
@@ -44,6 +44,13 @@ struct SettlementBill: View {
         }
     }
 
+    #if targetEnvironment(macCatalyst)
+    private static let sendTitle = "이미지 복사"
+    private static func send(_ image: UIImage) { UIPasteboard.general.image = image; FTToast.show("복사했어요. 카카오톡 대화창에 붙여 넣어 주세요") }
+    #else
+    private static let sendTitle = "카카오톡으로 공유"
+    private static func send(_ image: UIImage) { FTNav.shared.share([image]) }
+    #endif
     private func fail(_ text: String) { FTHaptic.error(); FTToast.show(text, error: true) }
     private func image(_ b: J) -> UIImage? {
         let r = ImageRenderer(content: DealBillPaper(b: b).padding(20).background(Color.ftFill).environment(\.colorScheme, .light))
@@ -53,7 +60,13 @@ struct SettlementBill: View {
     }
 
     private final class PhotoSaver: NSObject {
-        func save(_ image: UIImage) { UIImageWriteToSavedPhotosAlbum(image, self, #selector(done(_:error:context:)), nil) }
+        @MainActor func save(_ image: UIImage) {
+            #if targetEnvironment(macCatalyst)
+            _ = MacFiles.take([image], name: "정산 명세서")
+            #else
+            UIImageWriteToSavedPhotosAlbum(image, self, #selector(done(_:error:context:)), nil)
+            #endif
+        }
         @objc private func done(_ image: UIImage, error: Error?, context: UnsafeRawPointer) {
             let ok = error == nil
             DispatchQueue.main.async {

@@ -76,6 +76,11 @@ final class FTTabPage: UIViewController {
         detail.view.frame = CGRect(x: safe.left + listWidth + 0.5, y: 0, width: view.bounds.width - safe.left - listWidth - 0.5, height: view.bounds.height)
     }
 
+    #if targetEnvironment(macCatalyst)
+    /// 사이드바를 접거나 폭을 바꾸면 안전영역만 달라진다
+    override func viewSafeAreaInsetsDidChange() { super.viewSafeAreaInsetsDidChange(); DispatchQueue.main.async { [weak self] in self?.view.setNeedsLayout() } }
+    #endif
+
     /// 앱이 켜지는 도중(첫 배치)에 넣은 오른쪽 칸은 시스템이 '나타남'을 알려 주지 않는다 — 안전영역이 0 이고(기둥 밑으로 들어간다) 화면도 잠든 채.
     /// 다 나타난 뒤 한 번 다시 넣어 깨운다
     override func viewDidAppear(_ animated: Bool) {

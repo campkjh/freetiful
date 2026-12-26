@@ -52,12 +52,17 @@ final class EmailAuth {
     }
 
     enum Outcome { case ok(FTUser, FTTokens), conflict, failed }
+    #if targetEnvironment(macCatalyst)
+    private static let platform = "web"
+    #else
+    private static let platform = "ios"
+    #endif
 
     func submit() async -> Outcome {
         busy = true
         defer { busy = false }
         do {
-            var body: [String: Any] = ["email": email, "password": password, "platform": "ios"]
+            var body: [String: Any] = ["email": email, "password": password, "platform": Self.platform]
             if signup { body["name"] = name.trimmingCharacters(in: .whitespaces) }
             let j = try await FTAPI.send("POST", signup ? "/auth/register/email" : "/auth/login/email", body: body, auth: false)
             let box = j.tokens.isObject ? j.tokens : j

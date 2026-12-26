@@ -104,7 +104,7 @@ struct MbRankingPage: View {
         // 오른쪽 막대 자리에 닿으면 시스템이 여백을 잘못 재 모서리가 잘린다 → 1만큼 떼어 둔다
         .contentMargins(.horizontal, FT.gutter, for: .scrollContent).padding(.trailing, 1)
         .scrollDismissesKeyboard(.immediately)
-        .refreshable { if !dirty { await load() } }
+        .ftRefresh { if !dirty { await load() } }
     }
 
     private func row(_ p: Pro, _ i: Int) -> some View {

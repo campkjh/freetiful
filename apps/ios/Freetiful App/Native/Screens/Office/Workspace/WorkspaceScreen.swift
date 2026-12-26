@@ -20,7 +20,7 @@ struct WorkspaceScreen: View {
                     .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
                 }
                 .scrollIndicators(.hidden)
-                .refreshable { await store.loadHome(); await store.loadRole(quiet: true) }
+                .ftRefresh { await store.loadHome(); await store.loadRole(quiet: true) }
                 .onChange(of: screen?.scrollToTop) { withAnimation(.ftSlide()) { reader.scrollTo("top", anchor: .top) } }
                 .onChange(of: store.role) { reader.scrollTo("top", anchor: .top) }
             }

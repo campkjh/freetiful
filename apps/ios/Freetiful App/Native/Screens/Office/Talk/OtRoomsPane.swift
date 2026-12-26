@@ -37,7 +37,13 @@ struct OfficeRoomsPane: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Color.white.ignoresSafeArea())
+        #if targetEnvironment(macCatalyst)
+        // 새 글은 MacDesk 가 창을 닫아 둬도 살핀다
+        .onReceive(NotificationCenter.default.publisher(for: .macNewChat)) { _ in newChat() }
+        .onReceive(NotificationCenter.default.publisher(for: .macFindRoom)) { _ in DispatchQueue.main.async { typing = true } }
+        #else
         .officeEvery(5, id: 0) { await store.refresh() }
+        #endif
         .onAppear { if !shown { DispatchQueue.main.async { shown = true } } }
         .onChange(of: query, initial: true) { follow(query) }
         .ftSheet(isPresented: $creating, large: pickPeople) { OtNewChatSheet(dm: pickPeople) }
@@ -45,6 +51,20 @@ struct OfficeRoomsPane: View {
 
     // MARK: 머리
 
+    private func newChat() { pickPeople = store.dm && store.v2; creating = true }
+    #if targetEnvironment(macCatalyst)
+    /// 맥 — 이름은 창 제목에 있으니 늘 보이는 찾기 칸과 새 채팅만. Return = 맨 위 방 열기
+    private var head: some View {
+        HStack(spacing: 10) {
+            FTSearchField("톡방 찾기", text: $text) { if !term.isEmpty, let first = list.first { text = ""; open(first) } }.focused($typing)
+            Button { newChat() } label: { Image(systemName: "square.and.pencil").font(.system(size: 17, weight: .medium)).foregroundStyle(Color.ftInk).frame(width: 40, height: 40).ftButtonGlass(.ftFill, in: Circle()) }
+                .buttonStyle(FTPress(scale: 0.94)).accessibilityLabel("새 채팅").help("새 채팅  ⌘N")
+        }
+        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 10)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.ftLine).frame(height: 1).opacity(scrolled ? 1 : 0).animation(.easeOut(duration: 0.2), value: scrolled) }
+        .zIndex(1)
+    }
+    #else
     private var head: some View {
         HStack(spacing: 0) {
             Text("사내 채팅").ft(22, .bold, .ftInk, ls: -0.5)
@@ -57,7 +77,7 @@ struct OfficeRoomsPane: View {
                     OfIcon("chat", 24).overlay(alignment: .topTrailing) {
                         OfIcon("plus", 11).frame(width: 14, height: 14).background(.white, in: Circle()).offset(x: 5, y: -5)
                     }
-                } action: { pickPeople = store.dm && store.v2; creating = true }
+                } action: { newChat() }
             }
             .padding(.trailing, -8)
         }
@@ -65,6 +85,7 @@ struct OfficeRoomsPane: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Color.ftLine).frame(height: 1).opacity(scrolled && !searching ? 1 : 0).animation(.easeOut(duration: 0.2), value: scrolled) }
         .zIndex(1)
     }
+    #endif
     private func icon(_ label: String, @ViewBuilder _ mark: () -> some View, action: @escaping () -> Void) -> some View {
         let view = mark()
         return Button { FTHaptic.tap(); action() } label: { view.frame(width: 42, height: 44).contentShape(Rectangle()) }
@@ -88,7 +109,7 @@ struct OfficeRoomsPane: View {
                 if term.isEmpty { OfEmpty("chat", "채팅방이 없어요", store.dm && store.v2 ? "오른쪽 위에서 새 채팅을 시작해 보세요" : "오른쪽 위에서 새 채팅방을 만들어 보세요") }
                 else { OfEmpty("search", "찾는 채팅방이 없어요") }
             }
-            .scrollDismissesKeyboard(.immediately).refreshable { await store.refresh() }
+            .scrollDismissesKeyboard(.immediately).ftRefresh { await store.refresh() }
         } else { rows(list) }
     }
 
@@ -112,6 +133,9 @@ struct OfficeRoomsPane: View {
             ForEach(Array(list.enumerated()), id: \.element.id) { i, room in
                 Button { open(room) } label: { OtRoomRow(room: room) }
                     .buttonStyle(FTRowPress())
+                    #if targetEnvironment(macCatalyst)
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { MacWindows.room(room.id) })
+                    #endif
                     .contextMenu { menu(room) }
                     .offset(y: shown ? 0 : 10).opacity(shown ? 1 : 0)
                     .animation(.ftOut(0.42).delay(Double(min(i, 12)) * 0.028), value: shown)
@@ -132,13 +156,17 @@ struct OfficeRoomsPane: View {
         .environment(\.defaultMinListRowHeight, 0)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.immediately)
-        .refreshable { await store.refresh() }
+        .ftRefresh { await store.refresh() }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 2 } action: { _, next in scrolled = next }
         .animation(.ftSpring, value: list.map(\.id))
     }
 
     @ViewBuilder
     private func menu(_ room: OtRoom) -> some View {
+        #if targetEnvironment(macCatalyst)
+        Button { MacWindows.room(room.id) } label: { Label("새 창으로 열기", systemImage: "macwindow.on.rectangle") }
+        Divider()
+        #endif
         if store.v2 {
             Button { set(room, favorite: !room.favorite) } label: { ChatLabel(room.favorite ? "즐겨찾기 해제" : "즐겨찾기 추가", room.favorite ? "of-star" : "of-starLine") }
             Button { set(room, muted: !room.muted) } label: { ChatLabel(room.muted ? "채팅방 알림 켜기" : "채팅방 알림 끄기", room.muted ? "of-bell" : "of-alarmOff") }

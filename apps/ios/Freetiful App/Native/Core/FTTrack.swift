@@ -24,6 +24,9 @@ enum FTTrack {
     }
 
     static func open(_ raw: String) {
+        #if targetEnvironment(macCatalyst)
+        return   // 직원용 맥 프로그램은 방문으로 세지 않는다
+        #endif
         let path = FTRoutes.parse(raw).0
         if path == "/main" || path == "/" { home() }
         guard now?.path != path else { return }

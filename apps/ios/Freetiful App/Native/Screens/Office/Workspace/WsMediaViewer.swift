@@ -206,6 +206,9 @@ final class WsMediaViewer: UIViewController, UIPageViewControllerDataSource, UIP
                 FTToast.show("불러오지 못했어요", error: true)
                 return
             }
+            #if targetEnvironment(macCatalyst)
+            if MacFiles.take([image]) { return }
+            #endif
             let sheet = UIActivityViewController(activityItems: [image], applicationActivities: nil)
             sheet.popoverPresentationController?.sourceView = original
             present(sheet, animated: true)

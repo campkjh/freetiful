@@ -324,7 +324,9 @@ struct AdGroupView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .adTopBar { if group.items.count > 1 { switcher } }
+        #if !targetEnvironment(macCatalyst)
+        .adTopBar { if group.items.count > 1 { switcher } }   // 맥은 왼쪽 사이드바에서 고른다
+        #endif
     }
 
     private var binding: Binding<String> {

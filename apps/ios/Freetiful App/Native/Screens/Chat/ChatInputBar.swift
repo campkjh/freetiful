@@ -79,11 +79,23 @@ final class ChatField: UITextView {
         super.layoutSubviews()
         hint.frame = CGRect(x: 0, y: textContainerInset.top, width: bounds.width, height: ceil(hint.font.lineHeight))
     }
+    #if targetEnvironment(macCatalyst)
+    /// 파인더에서 복사한 파일을 붙여 넣었다
+    var onPasteFiles: (([URL]) -> Void)?
+    private var files: [URL] { onPasteFiles == nil ? [] : (UIPasteboard.general.urls ?? []).filter(\.isFileURL) }
+    #endif
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        #if targetEnvironment(macCatalyst)
+        if action == #selector(paste(_:)), !files.isEmpty { return true }
+        #endif
         if action == #selector(paste(_:)), UIPasteboard.general.hasImages { return true }
         return super.canPerformAction(action, withSender: sender)
     }
     override func paste(_ sender: Any?) {
+        #if targetEnvironment(macCatalyst)
+        let files = files
+        if !files.isEmpty { onPasteFiles?(files); return }
+        #endif
         if !UIPasteboard.general.hasStrings, UIPasteboard.general.hasImages, let images = UIPasteboard.general.images, !images.isEmpty { onPasteImages?(images); return }
         super.paste(sender)
     }
@@ -209,6 +221,14 @@ final class ChatInputBar: UIView, UITextViewDelegate {
         onChange?(field.text)
     }
     func textViewDidChange(_ textView: UITextView) { changed() }
+    #if targetEnvironment(macCatalyst)
+    /// Return = 보내기 · Shift+Return = 줄 바꿈
+    func textView(_ v: UITextView, shouldChangeTextIn r: NSRange, replacementText t: String) -> Bool {
+        guard t == "\n", MacDesk.shared.kit?.shift != true else { return true }
+        submit()
+        return false
+    }
+    #endif
     func textViewDidBeginEditing(_ textView: UITextView) { onFocus?(true) }
     func textViewDidEndEditing(_ textView: UITextView) { onFocus?(false) }
 

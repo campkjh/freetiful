@@ -34,7 +34,7 @@ struct TmAlimtalkPage: View {
                 .padding(.horizontal, FT.gutter).padding(.top, 6).padding(.bottom, 32)
             }
             .scrollDismissesKeyboard(.interactively)
-            .refreshable { await feed.pull() }
+            .ftRefresh { await feed.pull() }
             .adTopBar { segment }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
         }

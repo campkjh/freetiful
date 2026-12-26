@@ -19,9 +19,18 @@ struct OtRoomScreen: View {
             .overlay(alignment: .top) { notice }
             .overlay { state }
             .background(paper.color.ignoresSafeArea())
+            #if targetEnvironment(macCatalyst)
+            .ftBar(model.room?.title ?? "", items: items)
+            #else
             .ftBar("", items: items, hidesBack: model.searching || model.picked != nil || counted)
+            #endif
             .officeEvery(3, id: model.id) { await model.poll() }
+            #if targetEnvironment(macCatalyst)
+            // 맥은 창이 떠 있어도 다른 일을 하고 있을 수 있다 — 이 창이 앞에 있을 때만 읽은 것으로
+            .onChange(of: screen?.isVisible == true && MacFocus.shared.isFront(nav.host), initial: true) { _, on in model.visible(on) }
+            #else
             .onChange(of: screen?.isVisible, initial: true) { _, on in model.visible(on == true) }
+            #endif
     }
 
     // MARK: 머리
@@ -90,7 +99,9 @@ private struct OtRoomHost: UIViewControllerRepresentable {
         let item = nav.host?.navigationItem
         c.sync(item)
         c.head = head
+        #if !targetEnvironment(macCatalyst)
         back(item)
+        #endif
     }
     static func dismantleUIViewController(_ c: OtRoomController, coordinator: ()) { c.model.closed() }
 

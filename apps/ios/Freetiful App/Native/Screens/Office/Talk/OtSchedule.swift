@@ -226,7 +226,7 @@ private struct OtTimeSheet: View {
     var body: some View {
         FTSheet("예약 시간") {
             VStack(spacing: 6) {
-                FTDatePicker(date: $at, mode: .dateAndTime, style: .wheels, range: first...first.addingTimeInterval(OtLimit.scheduleMax), minuteStep: 5).frame(height: 210).clipped()
+                FTDatePicker(date: $at, mode: .dateAndTime, style: .wheels, range: first...first.addingTimeInterval(OtLimit.scheduleMax), minuteStep: 5).frame(height: FTDatePicker.wheel(210)).clipped()
                 Text(soon ? "지금부터 1분 뒤부터 예약할 수 있어요" : OtFormat.schedule(at)).ft(14, .medium, Color(uiColor: soon ? OtColor.red : OtColor.ink3)).monospacedDigit().frame(maxWidth: .infinity)
             }
         } footer: { FTButton("확인", enabled: !soon) { pick(at) } }
