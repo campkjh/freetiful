@@ -87,7 +87,7 @@ struct ProEditScreen: View {
     private var waiting: some View {
         let wide = size.width >= 600
         return VStack(spacing: 0) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: wide ? 12 : 10), count: wide ? 3 : 2), spacing: wide ? 12 : 10) {
+            ProEditGrid(columns: wide ? 3 : 2, gap: wide ? 12 : 10) {
                 ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white).frame(height: 104) }
             }
             .padding(.horizontal, FT.gutter).frame(maxWidth: PE.width + FT.gutter * 2)
@@ -126,8 +126,7 @@ struct ProEditScreen: View {
         guide.go(part, hold: 0.9)
         withAnimation(.ftOut(0.55)) { jump(proxy, part) }
     }
-    /// 머리(56) 바로 밑에 묶음 첫머리가 오게
-    private func jump(_ proxy: ScrollViewProxy, _ part: ProEditPart) { proxy.scrollTo(part.id, anchor: UnitPoint(x: 0.5, y: PE.head / max(300, size.height))) }
+    private func jump(_ proxy: ScrollViewProxy, _ part: ProEditPart) { proxy.scrollTo(part.id, anchor: .top) }
     /// 주소로 찾아온 묶음으로 — 그림 · 글이 들어와 높이가 바뀌므로 잠시 뒤 한 번 더
     private func arrive(_ proxy: ScrollViewProxy) {
         guard let target, !arrived else { return }

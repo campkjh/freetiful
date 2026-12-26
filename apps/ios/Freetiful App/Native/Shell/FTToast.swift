@@ -40,7 +40,7 @@ enum FTToast {
         let label = UILabel()
         label.text = text
         label.font = .ft(14, .bold)
-        label.textColor = error ? UIColor(ft: 0xE5484D) : UIColor(ft: 0x2B313D)
+        label.textColor = error ? UIColor(ft: 0xC8242B) : UIColor(ft: 0x2B313D)
         label.numberOfLines = 0
         label.textAlignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false

@@ -13,7 +13,7 @@ struct ProEditPhotos: View {
     var body: some View {
         let gap: CGFloat = wide ? 12 : 8
         ProEditSection(.photo, "프로필 사진", info: "여러 장을 한 번에 고를 수 있어요. ‘대표로’를 누르면 대표 사진이 바뀌어요.", aside: "\(model.photos.count) / \(ProEditModel.mostPhotos)") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: wide ? 4 : 3), spacing: gap) {
+            ProEditGrid(columns: wide ? 4 : 3, gap: gap) {
                 Button(action: add) {
                     VStack(spacing: 6) {
                         if adding { ProgressView().tint(.ftHint).frame(height: 26) } else { FTIcon("tm-TossCamera", 26, PE.icon) }

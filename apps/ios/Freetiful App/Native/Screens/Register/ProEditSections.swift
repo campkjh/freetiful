@@ -136,7 +136,7 @@ struct ProEditRegions: View {
     var body: some View {
         let all = RegisterRegionScreen.regions, columns = wide ? 2 : 1, n = model.form.regions.count
         ProEditSection(.region, "행사 가능 지역", info: "여러 곳을 켤 수 있어요.", aside: n > 0 ? "\(n)곳" : nil) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20), count: columns), spacing: 0) {
+            ProEditGrid(columns: columns, gap: 20, lineGap: 0) {
                 ForEach(Array(all.enumerated()), id: \.element) { i, region in
                     let on = model.form.regions.contains { matches(region, $0) }
                     ProEditFlag(region, on: on, line: i / columns < (all.count - 1) / columns) {

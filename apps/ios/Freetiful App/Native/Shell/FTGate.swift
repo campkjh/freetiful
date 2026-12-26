@@ -41,7 +41,7 @@ final class FTGate {
             FTSheet("거래가 정지되었어요", desc: "이용약관 위반이 확인되어 프리티풀에서의 거래가 정지되었어요.") {
                 VStack(alignment: .leading, spacing: 12) {
                     FTGateRows(rows: rows, hot: ["사유", "패널티"], warm: false)
-                    Text("이용약관 제12조(금지행위) · 제13조(이용제한 및 손해배상). 이의가 있으면 고객센터로 소명해 주세요.").ft(13, .regular, .ftHint, lh: 1.5)
+                    Text("이용약관 제12조(금지행위) · 제13조(이용제한 및 손해배상). 이의가 있으면 고객센터로 소명해 주세요.").ft(13, .regular, .ftInk3, lh: 1.5)
                 }
             } footer: {
                 HStack(spacing: FT.buttonGap) {

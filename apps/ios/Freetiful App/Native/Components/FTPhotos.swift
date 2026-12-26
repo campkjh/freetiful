@@ -81,7 +81,7 @@ enum FTPhotos {
     static func choose(limit: Int = 1, maxSide: CGFloat = 1600) async -> [FTPicked] {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { return await pick(limit: limit, maxSide: maxSide) }
         let way: Int = await withCheckedContinuation { done in
-            // 고른 값은 먼저 적어 두고 창이 다 내려간 뒤 돌려준다(FTDialog.ask 와 같은 까닭)
+            // 고른 값은 먼저 적어 두고 창이 다 내려간 뒤 돌려준다(내려가는 창 위에는 고르는 창이 뜨지 못한다)
             var way = 0, answered = false
             FTDialog.present(onDismiss: {
                 guard !answered else { return }

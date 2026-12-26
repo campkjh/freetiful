@@ -17,8 +17,9 @@ extension Animation {
 }
 
 /// 묶음 — 위 메뉴 카드 · 머리 밑줄 메뉴 · 본문이 같은 차례. 주소 끝 #pe-<이름>
-enum ProEditPart: String, CaseIterable, Identifiable {
+enum ProEditPart: String, CaseIterable {
     case basic, visibility, intro, career, region, photo, lang, video, press, detail
+    /// 본문 묶음의 이름표 — 메뉴 카드 · 밑줄 메뉴의 이름표(part 자신)와 달라야 그 묶음으로 간다
     var id: String { "pe-" + rawValue }
     /// 이름 · 카드 설명 · 카드 아이콘
     private var card: (String, String, String) {
@@ -95,11 +96,12 @@ final class ProEditGuide {
 struct ProEditSnap: ScrollTargetBehavior {
     let guide: ProEditGuide
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        let end = context.contentSize.height - context.containerSize.height, y = target.rect.minY
+        let end = context.contentSize.height - context.containerSize.height, y = target.rect.minY, from = context.originalTarget.rect.minY
         MainActor.assumeIsolated {
             guard !guide.typing, y > 0, y < end - 1 else { return }
             let stops = [0] + guide.tops.values.map { $0 - PE.head }
             guard let near = stops.min(by: { abs($0 - y) < abs($1 - y) }), abs(near - y) < 90, near < end else { return }
+            if abs(near - from) < 2, abs(y - near) > 20 { return }   // 조금만 옮겼을 때 떠나온 첫머리로 도로 끌어당기지 않는다
             target.rect.origin.y = near
         }
     }
@@ -157,7 +159,7 @@ private struct ProEditTabs: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 22) {
-                ForEach(ProEditPart.allCases) { part in
+                ForEach(ProEditPart.allCases, id: \.self) { part in
                     let on = part == now
                     Button { pick(part) } label: {
                         ZStack {
@@ -171,7 +173,6 @@ private struct ProEditTabs: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
-                    .id(part)
                 }
             }
             .scrollTargetLayout()
@@ -199,8 +200,8 @@ struct ProEditMenu: View {
     var body: some View {
         let all = ProEditPart.allCases, gap: CGFloat = wide ? 12 : 10
         VStack(spacing: 12) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: wide ? 3 : 2), spacing: gap) {
-                ForEach(open ? all : Array(all.prefix(Self.first))) { part in
+            ProEditGrid(columns: wide ? 3 : 2, gap: gap) {
+                ForEach(open ? all : Array(all.prefix(Self.first)), id: \.self) { part in
                     Button { pick(part) } label: { card(part) }
                         .buttonStyle(FTPress(scale: 0.97))
                         .transition(.asymmetric(insertion: .offset(y: 10).combined(with: .opacity), removal: .opacity))
@@ -210,7 +211,7 @@ struct ProEditMenu: View {
                 Button { FTHaptic.tap(); withAnimation(.mySoft(0.32)) { open = true } } label: {
                     HStack(spacing: 9) {
                         HStack(spacing: -8) {
-                            ForEach(all.dropFirst(Self.first).prefix(2)) { part in
+                            ForEach(all.dropFirst(Self.first).prefix(2), id: \.self) { part in
                                 FTIcon(part.icon, 14, .ftInk3).frame(width: 30, height: 30)
                                     .background(PE.ground, in: Circle()).overlay(Circle().strokeBorder(Color.ftLine, lineWidth: 1))
                             }
@@ -261,8 +262,9 @@ struct ProEditSection<Content: View>: View {
     var body: some View {
         let open = guide.tip == part
         VStack(alignment: .leading, spacing: 0) {
-            Color.clear.frame(height: 0).id(part.id)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("pe")).minY } action: { guide.tops[part] = $0 }
+            // 도착점 — 묶음 첫머리보다 머리(56)만큼 위. 이 점이 화면 맨 위로 오면 첫머리가 머리 바로 밑에 선다
+            Color.clear.frame(height: PE.head).id(part.id).padding(.top, -PE.head).allowsHitTesting(false).accessibilityHidden(true)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("pe")).maxY } action: { guide.tops[part] = $0 }
             HStack(spacing: 0) {
                 Text(title).ft(20, .bold, .ftInk, lh: 1.3).accessibilityAddTraits(.isHeader)
                 if info != nil {
@@ -281,7 +283,7 @@ struct ProEditSection<Content: View>: View {
             }
             .coordinateSpace(.named(part))
             .overlay(alignment: .top) {
-                if open, let info { tip(info).alignmentGuide(.top) { $0[.top] - 34 }.transition(.offset(y: -4).combined(with: .opacity).combined(with: .scale(scale: 0.97, anchor: .top))) }
+                if open, let info { tip(info).padding(.top, 34).transition(.offset(y: -4).combined(with: .opacity).combined(with: .scale(scale: 0.97, anchor: .top))) }
             }
             .zIndex(1)
             .padding(.top, 28).padding(.bottom, 14)
@@ -312,6 +314,33 @@ struct ProEditSection<Content: View>: View {
 }
 
 // MARK: - 칸
+
+/// 같은 폭으로 나누는 칸. LazyVGrid 는 화면 밖 줄의 높이를 어림잡아 메뉴로 갈 때 자리가 빗나간다 — 처음부터 다 재 둔다
+struct ProEditGrid: Layout {
+    let columns: Int
+    var gap: CGFloat = 0
+    var lineGap: CGFloat?
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> (cell: CGFloat, heights: [CGFloat]) {
+        let cell = max(0, (width - gap * CGFloat(columns - 1)) / CGFloat(columns))
+        return (cell, stride(from: 0, to: subviews.count, by: columns).map { i in
+            subviews[i..<min(i + columns, subviews.count)].map { $0.sizeThatFits(.init(width: cell, height: nil)).height }.max() ?? 0
+        })
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 0)).width, heights = rows(width, subviews).heights
+        return CGSize(width: width, height: heights.reduce(0, +) + (lineGap ?? gap) * CGFloat(max(0, heights.count - 1)))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (cell, heights) = rows(bounds.width, subviews)
+        var y = bounds.minY
+        for (row, height) in heights.enumerated() {
+            for i in row * columns..<min((row + 1) * columns, subviews.count) {
+                subviews[i].place(at: CGPoint(x: bounds.minX + CGFloat(i % columns) * (cell + gap), y: y), proposal: .init(width: cell, height: height))
+            }
+            y += height + (lineGap ?? gap)
+        }
+    }
+}
 
 /// 라벨 14 + 내용
 struct ProEditField<Content: View>: View {
