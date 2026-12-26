@@ -103,7 +103,7 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
   if (typeof document === 'undefined') return null
   return createPortal(
     <div className={`${cls} oc-panel`} role="dialog" aria-modal="true" aria-label="구글 드라이브 연결" data-pull-refresh-ignore
-      style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', flexDirection: 'column', background: 'var(--oc-sub)', animation: closing ? 'ocOut .26s cubic-bezier(.4,0,1,1) forwards' : undefined }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', flexDirection: 'column', background: 'var(--oc-bg)', animation: closing ? 'ocOut .26s cubic-bezier(.4,0,1,1) forwards' : undefined }}>
       <style>{OFFICE_CSS}</style>
       <style>{WS_CSS}</style>
       <div style={{ flex: 'none', background: 'var(--oc-bg)', paddingTop: 'var(--ft-sat, 0px)' }}>
@@ -183,17 +183,16 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
 
             {/* 직함별 폴더 · 시트 */}
             <section className="ws-sec ws-rise">
-              <div className="ws-sec-h"><span>직함별 폴더 · 시트 · 사진첩</span><small>폴더를 넣으면 안의 시트를 전부 찾아요</small></div>
-              <div className="ws-chips" style={{ paddingBottom: 10 }}>
+              <div className="ws-sec-h"><span>직함별 시트와 사진</span></div>
+              <div className="ws-tabs line" role="tablist" aria-label="직함" style={{ margin: '0 -16px', padding: '0 18px 6px' }}>
                 {WS_ROLES.map((r) => (
-                  <button key={r} type="button" className={`ws-chip soft${role === r ? ' on' : ''}`} onClick={() => setRole(r)}>
-                    <span aria-hidden style={{ width: 6, height: 6, borderRadius: 3, background: roleColor(r) }} />{r}
-                    {countOf(r) > 0 && <span style={{ opacity: 0.6 }}>{countOf(r)}</span>}
+                  <button key={r} type="button" role="tab" aria-selected={role === r} className={`ws-tab${role === r ? ' on' : ''}`} style={{ fontSize: 16 }} onClick={() => setRole(r)}>
+                    {r}{countOf(r) > 0 && <span style={{ marginLeft: 4, fontSize: 14, color: 'var(--oc-t4)' }}>{countOf(r)}</span>}
                   </button>
                 ))}
               </div>
               <div className="ws-list">
-                {roleSources.length === 0 && <div style={{ padding: '16px', fontSize: 14, color: 'var(--oc-t3)' }}>{role}에 연결된 폴더·시트가 없어요</div>}
+                {roleSources.length === 0 && <div style={{ padding: '16px 2px 18px', fontSize: 15, lineHeight: 1.55, color: 'var(--oc-t3)' }}>{role}에 연결된 것이 없어요. 폴더를 고르면 안의 시트를 전부 찾아요.</div>}
                 {roleSources.map((s) => (
                   <div key={s.id} className="ws-item" style={{ cursor: 'default' }}>
                     <span className="ws-fileico" style={s.kind === 'folder' || s.kind === 'media' ? { background: 'rgba(49,130,246,.10)', color: 'var(--oc-accent)' } : undefined}>
@@ -227,11 +226,9 @@ export default function SetupView({ initialRole, onClose }: { initialRole: strin
 
             {/* 동기화 */}
             <section className="ws-sec ws-rise">
-              <div className="ws-sec-h"><span>동기화</span><small>10분마다 저절로</small></div>
-              <div className="ws-card" style={{ padding: 16 }}>
-                <div style={{ fontSize: 14, color: 'var(--oc-t2)', lineHeight: 1.55 }}>
-                  시트를 다시 읽고, 날짜가 있는 줄을 사내 캘린더에 넣어요. 그 시트를 볼 수 있는 이사에게만 보여요.
-                </div>
+              <div className="ws-sec-h"><span>동기화</span></div>
+              <div>
+                <div style={{ padding: '4px 2px 0', fontSize: 15, color: 'var(--oc-t3)', lineHeight: 1.55 }}>10분마다 저절로 맞추고, 날짜가 있는 줄은 사내 캘린더에도 넣어요.</div>
                 <button type="button" className="oc-btn secondary sm oc-press" style={{ marginTop: 12, width: '100%' }} disabled={!connected || syncing} onClick={() => void sync()}>
                   <span className={syncing ? 'ws-spin' : undefined} style={{ display: 'flex' }}><TossIcon name="refresh" size={18} /></span>
                   {syncing ? '읽는 중…' : '지금 동기화'}

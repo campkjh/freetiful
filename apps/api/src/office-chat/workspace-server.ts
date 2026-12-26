@@ -564,8 +564,13 @@ async function actRole(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
     if (!p) continue
     for (const s of p.sheets) {
       const sc = colOf(s, 'status')
+      const dc = colOf(s, 'date')
       for (const row of assignedRows(s, role, tokens)) {
-        if (sc != null && isDone(row.cells[sc])) continue
+        const status = sc != null ? row.cells[sc] : ''
+        if (isDone(status)) continue
+        // 지난 날짜는 '아직 안 끝났다' 고 적힌 줄만(상태 칸이 없는 배정표의 지난 예식이 할 일로 쌓이지 않게) · 먼 날짜는 그때 가서
+        const d = dc != null ? row.d?.[dc]?.slice(0, 10) : undefined
+        if (d && (d > soon || (d < today && (d < past || !status.trim())))) continue
         assigned.push(refOf(p.meta.file_id, p.meta.title, String(o.exec_role), s, row))
         if (assigned.length >= 40) break
       }

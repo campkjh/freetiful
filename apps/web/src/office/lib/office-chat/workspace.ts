@@ -19,6 +19,18 @@ export const WS_ROLES = ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본�
 /** 칸 뜻(머리글로 짐작) — 화면은 title 을 카드 제목, status 를 알약, date/end_date 를 날짜로 그린다 */
 export type WsColKind = 'title' | 'date' | 'end_date' | 'time' | 'status' | 'owner' | 'priority' | 'notes' | 'location' | 'amount' | 'text'
 
+/**
+ * 칸의 쓰임 — 어떤 입력으로 고칠 칸인지(서버 workspace-use.ts 가 머리글과 적힌 값으로 정한다 · 화면은 이것만 보고 그린다)
+ *  check = 눌러서 켜고 끄기 · choice = 쓰던 값에서 고르기 · day = 날짜(그 칸에 적던 모양) · phone · link · auto = 순번 · none = 머리글도 값도 없는 칸
+ */
+export type WsUse =
+  | { use: 'check'; on: string; off: string }
+  | { use: 'choice'; options: string[] }
+  | { use: 'day'; fmt: string }
+  | { use: 'phone' } | { use: 'link' } | { use: 'auto' } | { use: 'none' }
+/** 홈 목록의 체크 하나(대본 전달 …) — v = 지금 적힌 글 */
+export type WsStep = { c: number; label: string; v: string; done: boolean; on: string; off: string }
+
 export type WsMe = {
   exec_role: string | null
   /** 표시 이름(닉네임) */
@@ -92,6 +104,10 @@ export type WsRowRef = {
   time: string | null
   status: string | null
   owner: string | null
+  /** 이 줄의 체크들 · 걸 번호 · 장소(옛 서버면 없다) */
+  steps?: WsStep[]
+  phone?: string | null
+  place?: string | null
 }
 
 export type WsRoleView = {
@@ -122,6 +138,7 @@ export type WsSheet = {
   header_row: number
   headers: string[]
   kinds: Record<number, WsColKind>
+  uses?: Record<number, WsUse>
   rows: WsRow[]
   /** 수식 칸(고치면 안 됨) — "r,col" */
   formulas: string[]
@@ -136,6 +153,8 @@ export type WsSheet = {
 export type WsFileView = {
   file: WsFile
   sheets: WsSheet[]
+  /** 내 담당 줄만 받았다(줄 넣기 · 지우기는 못 한다) */
+  limited?: boolean
   /** 서버가 뒤에서 구글과 맞춰 보는 중 — 몇 초 뒤 조용히 다시 묻는다 */
   checking?: boolean
 }
@@ -194,6 +213,7 @@ export const wsApi = {
   home: () => call<WsHome>('ws_home', {}, 15_000),
   role: (role: string, refresh = false) => call<WsRoleView>('ws_role', { role, refresh }, 45_000),
   file: (file_id: string, refresh = false) => call<WsFileView>('ws_file', { file_id, refresh }, 45_000),
+  row: (file_id: string, sheet: string, r: number) => call<{ file: WsFile; sheet: WsSheet; limited: boolean }>('ws_row', { file_id, sheet, r }, 20_000),
   rowSave: (file_id: string, sheet: string, r: number, cells: WsCellEdit[]) =>
     call<{ row: WsRow; current?: string[] }>('ws_row_save', { file_id, sheet, r, cells }, 45_000),
   rowAdd: (file_id: string, sheet: string, cells: Array<{ c: number; v: string }>) =>

@@ -8,10 +8,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { wsApi, type WsCalTarget, type WsFileView, type WsSheet } from '@/office/lib/office-chat/workspace'
+import { kstYmd } from '@/office/lib/office-chat/client'
 import { OcSheet } from '../office-chat/officeKit'
 import { TossIcon } from '../office-chat/TossIcon'
 import { WS_CSS } from './wsKit'
-import { RowEditor } from './FileView'
+import { NewRow } from './RowPanel'
 
 type Picked = { target: WsCalTarget; file: WsFileView; sheet: WsSheet }
 
@@ -69,10 +70,9 @@ export default function CalSheetAdd({ date, targets: initial, onClose, onAdded }
     return (
       <>
         <style>{WS_CSS}</style>
-        <RowEditor fileId={picked.target.file_id} sheet={sheet} row={null} editable canDelete={false} fileUrl={picked.target.url}
-          preset={preset} addTitle="새 일정" kicker={`${picked.target.title}${picked.target.sheets.length > 1 ? ` › ${sheet.name}` : ''}`}
-          addedText={`구글 시트에 ${mdText(date)} 일정을 넣었어요`}
-          onSaved={() => onAdded()} onConflict={() => {}} onDeleted={() => {}} onClose={onClose} />
+        <NewRow fileId={picked.target.file_id} sheet={sheet} today={kstYmd()} preset={preset} title="새 일정"
+          kicker={`${picked.target.title}${picked.target.sheets.length > 1 ? ` › ${sheet.name}` : ''}`}
+          addedText={`구글 시트에 ${mdText(date)} 일정을 넣었어요`} onSaved={() => onAdded()} onClose={onClose} />
       </>
     )
   }
