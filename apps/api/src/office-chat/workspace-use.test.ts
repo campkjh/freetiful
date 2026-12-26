@@ -19,7 +19,7 @@ test('배정표 — 대본 전달 칸은 체크, 옆 칸이 쓰는 글자를 따
   assert.equal(u[4].use, 'choice', '담당자는 쓰던 이름에서 고른다')
   assert.equal(u[8], undefined, '특이사항은 글')
   assert.deepEqual(stepsOf(s, s.rows[1], TODAY).map((x) => [x.label, x.done]), [['사회자에게 대본전달', true], ['늘봄에게 대본 전달', true], ['구글드라이브 대본 업로드', false]])
-  assert.equal(phoneOf(s, s.rows[0], TODAY), '010-1111-2222')
+  assert.equal(phoneOf(s, s.rows[0]), '010-1111-2222')
 })
 
 test('구글 체크박스(TRUE/FALSE)는 TRUE · FALSE 로 쓴다', () => {
@@ -59,9 +59,9 @@ test('상태 칸은 쓰던 값, 아직 비었으면 기본 셋 · 긴 글이 섞
 
 test('전화 — 여러 모양을 알아보고, 사회자 이름 옆 번호로는 걸지 않는다', () => {
   for (const v of ['010-1234-5678', '(02)123-4567', '(0507)1234-5678', '0507-1234-5678', '1588-1234', '(031)1234-5678', '김 010-1234-5678'])
-    assert.equal(phoneOf(sheet(['업체명', '전화번호'], [['가', v], ['나', v]]), { r: 2, cells: ['가', v] }, TODAY), v.replace('김 ', ''), v)
+    assert.equal(phoneOf(sheet(['업체명', '전화번호'], [['가', v], ['나', v]]), { r: 2, cells: ['가', v] }), v.replace('김 ', ''), v)
   const s = sheet(['신랑&신부', '정시우 사회자'], [['가', '김 010-1234-5678'], ['나', '이 010-1234-5679']])
-  assert.equal(usesOf(s, TODAY)[1].use, 'phone'); assert.equal(phoneOf(s, s.rows[0], TODAY), null)
+  assert.equal(usesOf(s, TODAY)[1].use, 'phone'); assert.equal(phoneOf(s, s.rows[0]), null)
 })
 
 test('한 가지 글자로만 표시하던 전달 칸은 체크 · 날짜와 말이 섞였으면 그대로 고르기', () => {
@@ -75,4 +75,10 @@ test('시각까지 고른 날짜는 시트가 날짜로 알아보는 모양으�
   assert.equal(sheetDay('2027-01-05T13:00'), '2027-01-05 13:00')
   assert.equal(sheetDay('2027-01-05'), '2027-01-05')
   assert.equal(sheetDay('회의 2027-01-05T13:00 메모'), '회의 2027-01-05T13:00 메모')
+})
+
+test('연락처 칸에 시각이 섞여 있거나 번호가 둘이어도 첫 번호 하나만', () => {
+  const s = sheet(['예식 일정', '고객 연락처', '신랑&신부'], [['2026-12-27', '10시', '가'], ['2026-12-28', '3:30', '나'], ['2026-12-29', '신랑 010-1234-5678\n신부 01022223333', '다'], ['2026-12-30', '11시', '라']])
+  assert.equal(phoneOf(s, s.rows[0]), null)
+  assert.equal(phoneOf(s, s.rows[2]), '010-1234-5678')
 })

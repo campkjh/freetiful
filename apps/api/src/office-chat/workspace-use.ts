@@ -124,11 +124,11 @@ export function stepsOf(s: ParsedSheet, row: WsRow, todayIso: string): WsStep[] 
   }
   return out
 }
-/** 전화 걸 번호 — 머리글이 연락처 · 전화인 칸의 첫 번호(사회자 이름 옆에 적힌 번호로 잘못 걸지 않게) */
-export function phoneOf(s: ParsedSheet, row: WsRow, todayIso: string): string | null {
-  for (const [c, u] of Object.entries(usesOf(s, todayIso))) {
-    if (u.use !== 'phone' || !PHONE_HEAD.test(squeeze(s.headers[Number(c)]))) continue
-    const m = (row.cells[Number(c)] ?? '').match(PHONE)
+/** 전화 걸 번호 — 머리글이 연락처 · 전화인 칸의 첫 번호(사회자 이름 옆에 적힌 번호로 잘못 걸지 않게). 시각 · 메모가 섞여 적힌 칸이어도 번호가 있는 줄은 찾는다 */
+export function phoneOf(s: ParsedSheet, row: WsRow): string | null {
+  for (let c = 0; c < s.headers.length; c++) {
+    if (!PHONE_HEAD.test(squeeze(s.headers[c]))) continue
+    const m = (row.cells[c] ?? '').match(PHONE)
     if (m) return m[0].trim()
   }
   return null

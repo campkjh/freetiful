@@ -435,7 +435,7 @@ function refOf(fileId: string, fileTitle: string, role: string, s: ParsedSheet, 
     time: tc != null && row.cells[tc].trim() ? row.cells[tc].trim().slice(0, 20) : d && d.length > 10 && d.slice(11, 16) !== '00:00' ? d.slice(11, 16) : null,
     status: sc != null ? row.cells[sc].trim() || null : null,
     owner: oc != null ? row.cells[oc].trim() || null : null,
-    steps: stepsOf(s, row, kstToday()), phone: phoneOf(s, row, kstToday()), place: placeOf(s, row),
+    steps: stepsOf(s, row, kstToday()), phone: phoneOf(s, row), place: placeOf(s, row),
   }
 }
 

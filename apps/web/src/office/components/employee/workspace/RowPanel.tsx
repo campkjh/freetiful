@@ -10,11 +10,9 @@ import { toast } from 'sonner'
 import { wsApi, type WsFile, type WsRow, type WsSheet } from '@/office/lib/office-chat/workspace'
 import { OcSheet } from '../office-chat/officeKit'
 import { TossIcon } from '../office-chat/TossIcon'
-import { FIELD_CSS, FieldLine, opOf, useCellMenu } from './fields'
+import { FIELD_CSS, FieldLine, Pop, opOf, useCellMenu } from './fields'
 import { colName, rowSummary, statusTone } from './wsKit'
-import { isDay, shownCols, useCellSave, useOf, type CellSave } from './cells'
-
-const digits = (t: string) => t.replace(/[^\d+]/g, '')
+import { isDay, phonesOf, shownCols, useCellSave, useOf, type CellSave } from './cells'
 
 function Head({ kicker, title, actions }: { kicker: string; title: string; actions?: ReactNode }) {
   return (
@@ -41,7 +39,16 @@ export function RowDetail({ file, sheet, row, save, today, side, onOpenSheet, on
   const quick = cols.filter((c) => ['check', 'choice', 'day'].includes(opOf(sheet, c)))
   const texts = cols.filter((c) => opOf(sheet, c) === 'text')
   const blank = texts.filter((c) => !val(c)).length
-  const tel = cols.map((c) => (useOf(sheet, c)?.use === 'phone' ? digits(val(c)) : '')).find((t) => t.length >= 8)
+  const phones = useMemo(() => phonesOf(sheet, row.cells), [sheet, row])
+  const [dial, setDial] = useState<{ at: DOMRect; how: 'tel' | 'sms' | 'copy' } | null>(null)
+  const closeDial = useCallback(() => setDial(null), [])
+  const ring = (how: 'tel' | 'sms' | 'copy', tel: string) => {
+    if (how !== 'copy') { window.location.href = `${how}:${tel}`; return }
+    void navigator.clipboard?.writeText(tel).then(() => toast.success('번호를 복사했어요'), () => toast.error('복사하지 못했어요'))
+  }
+  const dialBtn = (how: 'tel' | 'sms' | 'copy', icon: 'phone' | 'chat' | 'copy', label: string) => (
+    <button type="button" aria-haspopup={phones.length > 1 ? 'menu' : undefined} onClick={(e) => (phones.length > 1 ? setDial({ at: e.currentTarget.getBoundingClientRect(), how }) : ring(how, phones[0].tel))}><TossIcon name={icon} size={18} />{label}</button>
+  )
   const put = (c: number, v: string) => save.put({ fileId: file.id, sheet, row, c, v })
   const line = (c: number) => <FieldLine key={c} sheet={sheet} row={row} c={c} today={today} readOnly={false} put={put} menu={show} />
 
@@ -63,12 +70,17 @@ export function RowDetail({ file, sheet, row, save, today, side, onOpenSheet, on
           <a className="oc-ibtn" aria-label="구글 시트로 열기" href={file.url} target="_blank" rel="noopener noreferrer"><TossIcon name="share" size={20} /></a>
           {side && <button type="button" className="oc-ibtn" aria-label="닫기" onClick={onClose}><TossIcon name="close" size={20} /></button>}
         </>} />
-      {tel && (
+      {phones.length > 0 && (
         <div className="wr-tel">
-          {side
-            ? <button type="button" onClick={() => { void navigator.clipboard?.writeText(tel).then(() => toast.success('번호를 복사했어요'), () => toast.error('복사하지 못했어요')) }}><TossIcon name="copy" size={18} />번호 복사</button>
-            : <><a href={`tel:${tel}`}><TossIcon name="phone" size={18} />전화</a><a href={`sms:${tel}`}><TossIcon name="chat" size={18} />문자</a></>}
+          {side ? dialBtn('copy', 'copy', '번호 복사') : <>{dialBtn('tel', 'phone', '전화')}{dialBtn('sms', 'chat', '문자')}</>}
         </div>
+      )}
+      {dial && (
+        <Pop at={dial.at} width={Math.max(248, Math.min(320, dial.at.width))} onClose={closeDial}>
+          <div className="wf-menu" role="menu" aria-label="번호 고르기" style={{ paddingTop: 8 }}>
+            {phones.map((p) => <button key={p.tel} type="button" role="menuitem" onClick={() => { closeDial(); ring(dial.how, p.tel) }}><span>{p.who || p.no}</span>{p.who && <small>{p.no}</small>}</button>)}
+          </div>
+        </Pop>
       )}
       {quick.length > 0 && <div className="wr-g">{quick.map(line)}</div>}
       {quick.length > 0 && texts.length > 0 && <div className="wr-gap" />}

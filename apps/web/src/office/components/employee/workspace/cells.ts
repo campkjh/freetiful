@@ -11,6 +11,27 @@ import { wsApi, type WsRow, type WsSheet, type WsUse } from '@/office/lib/office
 import { colName, parseSheetDate, rowWithDates } from './wsKit'
 
 export const useOf = (s: WsSheet, c: number): WsUse | undefined => s.uses?.[c]
+const PHONE_HEAD = /연락처|전화|휴대폰|핸드폰|직통번호|문의번호/
+// 앞 글자 살피기 (?<!…) 는 옛 iOS 사파리에서 화면을 깨뜨린다 — 앞이 숫자인지는 아래에서 직접 본다
+const PHONE = /\(?0\d{1,3}\)?[-.\s]*\d{3,4}[-.\s]*\d{4}(?!\d)|1[5-9]\d{2}[-.\s]?\d{4}(?!\d)/g
+export type WsPhone = { who: string; no: string; tel: string }
+/** 전화 걸 번호들 — 머리글이 연락처 · 전화인 칸만(사회자 이름 옆 번호로 잘못 걸지 않게). 한 칸에 '신랑 010… / 신부 010…' 처럼 둘이 적힌 줄이 있어 하나씩 뗀다(서버 workspace-use.ts phoneOf 와 같은 규칙) */
+export function phonesOf(s: WsSheet, cells: string[]): WsPhone[] {
+  const out: WsPhone[] = []
+  s.headers.forEach((h, c) => {
+    if (!PHONE_HEAD.test(String(h ?? '').replace(/\s+/g, ''))) return
+    for (const line of (cells[c] ?? '').split(/\n|\//)) {
+      let from = 0
+      for (const m of line.matchAll(PHONE)) {
+        if (/\d/.test(line[m.index! - 1] ?? '')) continue
+        const tel = m[0].replace(/\D/g, '')
+        if (!out.some((p) => p.tel === tel)) out.push({ who: line.slice(from, m.index).replace(/[\s:·,()\-]+/g, ' ').trim(), no: m[0].trim(), tel })
+        from = m.index! + m[0].length
+      }
+    }
+  })
+  return out
+}
 export const isDay = (s: WsSheet, c: number) => s.kinds[c] === 'date' || s.kinds[c] === 'end_date' || useOf(s, c)?.use === 'day'
 const ON = /^(true|o|○|◯|⭕️?|v|✓|✔️?|✅|☑️?|y|yes|완료|완|함|했음)$/i
 export const isOn = (s: WsSheet, c: number, v: string) => { const u = useOf(s, c), t = v.trim(); return !!t && (ON.test(t) || (u?.use === 'check' && t === u.on)) }
