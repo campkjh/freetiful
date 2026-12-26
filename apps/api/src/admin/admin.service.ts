@@ -30,7 +30,8 @@ const REFERRAL_EVENT_REQUIRED_REFERRALS = 4;
 @Injectable()
 export class AdminService {
   private readonly logger = new Logger(AdminService.name);
-  private readonly editableUserRoles = ['general', 'pro', 'business', 'admin', 'planner'];
+  // admin 은 없다 — 어드민 출입은 역할이 아니라 사내 계정의 '어드민' 허락(common/admin-access.ts · 261226)
+  private readonly editableUserRoles = ['general', 'pro', 'business', 'planner'];
   constructor(
     private prisma: PrismaService,
     private notificationService: NotificationService,

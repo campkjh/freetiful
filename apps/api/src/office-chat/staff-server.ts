@@ -2,18 +2,19 @@
  * 프리티풀 사내 채팅 **전용 action** — 원라인에 없던 것(261208 이식 때 더함). server.ts handleOffice 가 넘긴다.
  *
  *  · office_me                         — 사내 계정 문(인증 전 · 사내 계정 아니어도 403 아님): { member:false } | { member:true, me:{id, login_id, nickname, is_root, perms} }
- *  · staff_list / staff_search{q} / staff_add{user_id} / staff_remove{id} / staff_set_perms{id, perms:{chat?, calendar?}} / staff_set_role{id, exec_role}
+ *  · staff_list / staff_search{q} / staff_add{user_id} / staff_remove{id} / staff_set_perms{id, perms:{chat?, calendar?, admin?}} / staff_set_role{id, exec_role}
  *                                      — 사내 계정 관리. root(office_members.is_root)만, 아니면 403.
  *  · profile_get{employee_id?}         — 카톡형 프로필 팝업(이름·상태 없음 · 사진 = users.profileImageUrl https 만). 사내 계정만 볼 수 있다.
  *  · link_preview{url}                 — 채팅 링크 카드(원라인 /api/link-preview 규칙 그대로: 6시간·카드 없음 30분 기억 · 같은 주소 한 번만 · 사람마다 분당 40번).
  *
- * 사내 계정 = office.office_members(id = public.users.id). 권한 = staff_perms jsonb { chat?, calendar? } — root 는 늘 전부.
+ * 사내 계정 = office.office_members(id = public.users.id). 권한 = staff_perms jsonb { chat?, calendar?, admin? } — root 는 늘 전부.
  * 전화번호는 응답에 그대로 내보내지 않는다(maskPhone — 010-****-1234). 로그에 이름·이메일·번호를 찍지 않는다.
  */
 import { isTableMissing, iso, q, type DiDb, type DiQueryable } from './shims/db'
 import { staffPermsObject } from './shims/staff-perms'
 import { OFFICE_ROOM_DEFAULT } from './lib/contract'
 import { json, loginLabel, maskPhone, noNul, resetMemberCache, uuidOf, type OfficeAuthed } from './lib/server-util'
+import { SOCIAL } from '../common/admin-access'
 import { cleanPreviewUrl, type LinkPreview } from './lib/link-preview'
 import { fetchLinkPreview } from './lib/link-preview-server'
 
@@ -23,11 +24,11 @@ type StaffAuth = OfficeAuthed & { isRoot: boolean }
 
 const FORBIDDEN_ROOT = () => json(403, { ok: false, code: 'FORBIDDEN', error: '사내 계정 관리는 최고 관리자만 할 수 있어요' })
 
-/** root = 둘 다 true · 그 밖 = staff_perms[기능] !== false(access.canUseOffice 와 같은 규칙) */
-export function permsOf(isRoot: boolean, staffPerms: unknown): { chat: boolean; calendar: boolean } {
-  if (isRoot) return { chat: true, calendar: true }
+/** root = 전부 true · 그 밖 = staff_perms[기능] !== false(access.canUseOffice 와 같은 규칙) · 어드민만은 켠 사람만(=== true · common/admin-access.ts) */
+export function permsOf(isRoot: boolean, staffPerms: unknown): { chat: boolean; calendar: boolean; admin: boolean } {
+  if (isRoot) return { chat: true, calendar: true, admin: true }
   const p = staffPermsObject(staffPerms)
-  return { chat: !p || p.chat !== false, calendar: !p || p.calendar !== false }
+  return { chat: !p || p.chat !== false, calendar: !p || p.calendar !== false, admin: p?.admin === true }
 }
 
 /** https 사진 주소만(그 밖 = null) */
@@ -170,11 +171,15 @@ async function staffSetPerms(db: DiQueryable, body: Record<string, unknown>): Pr
   if (!id) return json(400, { ok: false, code: 'BAD_ID', error: 'id 가 필요해요' })
   const req = staffPermsObject(body.perms)
   const patch: Record<string, boolean> = {}
-  for (const k of ['chat', 'calendar'] as const) if (req && typeof req[k] === 'boolean') patch[k] = req[k] as boolean
-  if (!Object.keys(patch).length) return json(400, { ok: false, code: 'BAD', error: 'perms{chat?, calendar?} 가 필요해요' })
+  for (const k of ['chat', 'calendar', 'admin'] as const) if (req && typeof req[k] === 'boolean') patch[k] = req[k] as boolean
+  if (!Object.keys(patch).length) return json(400, { ok: false, code: 'BAD', error: 'perms{chat?, calendar?, admin?} 가 필요해요' })
   const cur = await q(db, `select is_root from office.office_members where id = $1 and is_active = true and deleted_at is null`, [id])
   if (!cur.rows[0]) return json(404, { ok: false, code: 'NOT_FOUND', error: '사내 계정이 아니에요' })
   if (cur.rows[0].is_root === true) return json(400, { ok: false, code: 'ROOT', error: '최고 관리자는 늘 모든 권한이에요' })
+  if (patch.admin) {
+    const s = await q(db, `select 1 from public.auth_providers where "userId" = $1 and provider::text = any($2) limit 1`, [id, [...SOCIAL]])
+    if (!s.rows[0]) return json(400, { ok: false, code: 'NO_SOCIAL', error: '이메일로만 가입한 계정이에요. 카카오나 네이버로 로그인한 계정을 넣어 주세요' })
+  }
   const r = await q(db, `update office.office_members set staff_perms = (case when jsonb_typeof(staff_perms) = 'object' then staff_perms else '{}'::jsonb end) || $2::jsonb,
       updated_at = now() where id = $1 and is_root = false returning is_root, staff_perms`, [id, JSON.stringify(patch)])
   resetMemberCache()

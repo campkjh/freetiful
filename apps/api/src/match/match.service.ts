@@ -25,6 +25,7 @@ import { QuickMatchRosterService, type QuickMatchFeatured } from './quick-match-
 import { isTestLeadUserId } from './test-lead';
 import { attributeLandingLead, leadLandingPage } from '../landing/landing-attribution';
 import { newRefreshToken } from '../auth/session-token';
+import { inferVia, type LoginVia } from '../common/admin-access';
 
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -1190,7 +1191,7 @@ export class MatchService {
         selectedProProfileIds: body.selectedProProfileIds,
         rawUserInput: body.rawUserInput,
       }),
-      this.issueTokensForUser(userId),
+      this.issueTokensForUser(userId, await this.viaOf(userId, authorizationHeader)),
     ]);
     const user = resolvedUser ?? (await this.prisma.user.findUnique({ where: { id: userId } }));
 
@@ -1240,9 +1241,18 @@ export class MatchService {
     throw expired();
   }
 
-  private async issueTokensForUser(userId: string) {
+  /** 로그인한 채 신청했으면 그 로그인 방법을 잇고(토큰은 위에서 이미 확인했다), 아니면 landing — 어드민은 소셜 로그인으로만 열린다 */
+  private async viaOf(userId: string, header: string | undefined): Promise<LoginVia> {
+    const token = header?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!token) return 'landing';
+    const via = (this.jwt.decode(token) as { via?: LoginVia } | null)?.via;
+    if (via) return via;
+    return inferVia((await this.prisma.authProviderRecord.findMany({ where: { userId }, select: { provider: true } })).map((a) => a.provider));
+  }
+
+  private async issueTokensForUser(userId: string, via: LoginVia) {
     const accessToken = this.jwt.sign(
-      { sub: userId },
+      { sub: userId, via },
       { expiresIn: this.config.get('JWT_EXPIRES_IN', '7d') },
     );
     const { id, refreshToken, refreshTokenHash } = await newRefreshToken();
@@ -1251,7 +1261,7 @@ export class MatchService {
         id,
         userId,
         refreshTokenHash,
-        deviceInfo: { platform: 'web', source: 'landing_wedding_mc', userAgent: null },
+        deviceInfo: { platform: 'web', source: 'landing_wedding_mc', userAgent: null, via },
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
       },
     });

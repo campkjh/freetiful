@@ -16,6 +16,7 @@ import { v4 as uuid } from 'uuid';
 import axios from 'axios';
 import { AuthProvider, User } from '@prisma/client';
 import { newRefreshToken, readRefreshToken } from './session-token';
+import { canOpenAdmin, inferVia, type LoginVia } from '../common/admin-access';
 
 // 리프레시 토큰 TTL 60일 — 액세스 토큰(30일)보다 길게 둬서 만료 역전 방지
 const REFRESH_TOKEN_TTL_MS = 60 * 24 * 60 * 60 * 1000;
@@ -239,18 +240,19 @@ export class AuthService {
     if (AuthService.normalizeGuestName(user.name) !== name) throw fail();
 
     this.guestLoginFails.delete(phone);
-    const tokens = await this.issueTokens(user.id, deviceInfo);
+    const tokens = await this.issueTokens(user.id, deviceInfo, 'guest');
     return {
       ...tokens,
       user: { id: user.id, name: user.name, phone: user.phone, role: user.role },
     };
   }
 
-  private async issueTokens(userId: string, deviceInfo?: LoginDeviceInfo | null) {
+  /** via = 로그인 방법 — 토큰과 세션에 적어 둔다(어드민은 소셜 로그인으로만 열린다) */
+  private async issueTokens(userId: string, deviceInfo: LoginDeviceInfo | null | undefined, via: LoginVia) {
     // 액세스 토큰 30일 고정 — 프로덕션 env(JWT_EXPIRES_IN)가 짧게 설정돼 있어도
     // 무시하고 항상 30일로 발급(모바일 앱 로그인 유지). 하루 만에 풀리는 문제 해결.
     const accessToken = this.jwt.sign(
-      { sub: userId },
+      { sub: userId, via },
       { expiresIn: '30d' },
     );
     const { id, refreshToken, refreshTokenHash } = await newRefreshToken();
@@ -261,7 +263,7 @@ export class AuthService {
         id,
         userId,
         refreshTokenHash,
-        deviceInfo: normalizedDeviceInfo,
+        deviceInfo: { ...normalizedDeviceInfo, via },
         ipAddress: deviceInfo?.ipAddress,
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
       },
@@ -321,12 +323,17 @@ export class AuthService {
     });
   }
 
-  private buildLoginResponse(
+  /** user.adminAccess = 이 로그인으로 어드민에 들어올 수 있는가(화면이 메뉴를 보일지 정한다 · 막는 건 AdminGuard) */
+  private async buildLoginResponse(
     user: User,
     tokens: Awaited<ReturnType<typeof this.issueTokens>>,
     isNewUser: boolean,
+    via: LoginVia,
   ) {
-    return { user, tokens, isNewUser, needsPhone: !user.phone, needsName: !user.name };
+    const adminAccess = await canOpenAdmin(this.prisma, user.id, via);
+    // 로그인 수단(비밀번호 해시가 들어 있다)은 밖으로 내보내지 않는다
+    const { authProviders: _hidden, ...safe } = user as User & { authProviders?: unknown };
+    return { user: { ...safe, adminAccess }, tokens, isNewUser, needsPhone: !user.phone, needsName: !user.name };
   }
 
   private resolveOAuthRedirectUri(configKey: string, redirectUri?: string) {
@@ -472,7 +479,7 @@ export class AuthService {
       }
     }
 
-    const tokens = await this.issueTokens(user.id, deviceInfo);
+    const tokens = await this.issueTokens(user.id, deviceInfo, provider);
     if (isNewUser) {
       this.notificationService.createNotification(
         user.id, 'system' as any,
@@ -480,7 +487,7 @@ export class AuthService {
         '전문 사회자를 쉽고 빠르게 찾아보세요.',
       ).catch(() => {});
     }
-    return this.buildLoginResponse(user, tokens, isNewUser);
+    return this.buildLoginResponse(user, tokens, isNewUser, provider);
   }
 
   async kakaoLogin(code: string, redirectUri?: string, deviceInfo?: LoginDeviceInfo) {
@@ -662,7 +669,7 @@ export class AuthService {
       '프리티풀에 오신 것을 환영합니다! 🎉',
       '전문 사회자를 쉽고 빠르게 찾아보세요.',
     ).catch(() => {});
-    return this.buildLoginResponse(user, await this.issueTokens(user.id, deviceInfo), true);
+    return this.buildLoginResponse(user, await this.issueTokens(user.id, deviceInfo, 'email'), true, 'email');
   }
 
   /** 이메일 로그인 실패 제한 — 이메일당 5번 틀리면 10분 잠금(비밀번호 대입 차단, 비회원 로그인과 같은 규칙) */
@@ -699,7 +706,7 @@ export class AuthService {
     if (!await bcrypt.compare(password, hash)) throw fail();
 
     this.emailLoginFails.delete(email);
-    return this.buildLoginResponse(user, await this.issueTokens(user.id, deviceInfo), false);
+    return this.buildLoginResponse(user, await this.issueTokens(user.id, deviceInfo, 'email'), false, 'email');
   }
 
   /**
@@ -730,9 +737,11 @@ export class AuthService {
     const session = id ? await this.prisma.session.findUnique({ where: { id }, include: { user: true } }) : null;
     if (!session) throw new UnauthorizedException('Invalid or expired refresh token');
     // 새 세션을 만든 다음에 옛것을 지운다 — 그 사이 DB 가 끊겨도 로그인이 사라지지 않게
-    const tokens = await this.issueTokens(session.userId, deviceInfo || (session.deviceInfo as LoginDeviceInfo));
+    const was = (session.deviceInfo ?? {}) as LoginDeviceInfo & { via?: LoginVia };
+    const via = was.via ?? inferVia((await this.prisma.authProviderRecord.findMany({ where: { userId: session.userId }, select: { provider: true } })).map((a) => a.provider), was.source);
+    const tokens = await this.issueTokens(session.userId, deviceInfo || was, via);
     await this.prisma.session.deleteMany({ where: { id: session.id } });
-    return { user: session.user, tokens };
+    return { user: { ...session.user, adminAccess: await canOpenAdmin(this.prisma, session.userId, via) }, tokens };
   }
 
   async logout(userId: string, refreshToken: string) {

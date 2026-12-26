@@ -13,9 +13,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { sub: string }) {
+  async validate(payload: { sub: string; via?: string }) {
     const user = await this.auth.validateUser(payload.sub);
     if (!user) throw new UnauthorizedException();
-    return user;
+    return { ...user, loginVia: payload.via }; // 로그인 방법 — 어드민을 열지 정할 때 쓴다(common/admin-access.ts)
   }
 }

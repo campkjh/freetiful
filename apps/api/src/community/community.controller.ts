@@ -16,16 +16,19 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CommunityService } from './community.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { canOpenAdmin } from '../common/admin-access';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard';
 
 @ApiTags('community')
 @Controller('community')
 export class CommunityController {
-  constructor(private readonly community: CommunityService) {}
+  constructor(private readonly community: CommunityService, private readonly prisma: PrismaService) {}
 
-  private isAdmin(req: any) {
-    return req.user?.role === 'admin';
+  /** 남의 글까지 다루는 건 어드민에 들어올 수 있는 로그인만(common/admin-access.ts) */
+  private isAdmin(req: any): Promise<boolean> {
+    return canOpenAdmin(this.prisma, req.user.id, req.user.loginVia);
   }
 
   // ── 카테고리 ──
@@ -80,16 +83,16 @@ export class CommunityController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: '글 수정' })
-  updatePost(@Param('id') id: string, @Request() req: any, @Body() body: any) {
-    return this.community.updatePost(id, req.user.id, this.isAdmin(req), body);
+  async updatePost(@Param('id') id: string, @Request() req: any, @Body() body: any) {
+    return this.community.updatePost(id, req.user.id, await this.isAdmin(req), body);
   }
 
   @Delete('posts/:id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: '글 삭제' })
-  deletePost(@Param('id') id: string, @Request() req: any) {
-    return this.community.deletePost(id, req.user.id, this.isAdmin(req));
+  async deletePost(@Param('id') id: string, @Request() req: any) {
+    return this.community.deletePost(id, req.user.id, await this.isAdmin(req));
   }
 
   // ── 댓글 ──
@@ -142,24 +145,24 @@ export class CommunityController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: '댓글 고정' })
-  pin(@Param('id') id: string, @Request() req: any, @Body() body: any) {
-    return this.community.pinComment(id, req.user.id, this.isAdmin(req), body?.commentId ?? null);
+  async pin(@Param('id') id: string, @Request() req: any, @Body() body: any) {
+    return this.community.pinComment(id, req.user.id, await this.isAdmin(req), body?.commentId ?? null);
   }
 
   @Patch('comments/:id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: '댓글 수정' })
-  updateComment(@Param('id') id: string, @Request() req: any, @Body() body: any) {
-    return this.community.updateComment(id, req.user.id, this.isAdmin(req), body?.content);
+  async updateComment(@Param('id') id: string, @Request() req: any, @Body() body: any) {
+    return this.community.updateComment(id, req.user.id, await this.isAdmin(req), body?.content);
   }
 
   @Delete('comments/:id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: '댓글 삭제' })
-  deleteComment(@Param('id') id: string, @Request() req: any) {
-    return this.community.deleteComment(id, req.user.id, this.isAdmin(req));
+  async deleteComment(@Param('id') id: string, @Request() req: any) {
+    return this.community.deleteComment(id, req.user.id, await this.isAdmin(req));
   }
 
   @Post('comments/:id/like')

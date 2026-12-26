@@ -15,6 +15,8 @@ import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { UsersService } from './users.service';
 import { AccountMergeService } from './account-merge.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { canOpenAdmin } from '../common/admin-access';
 import { Request } from 'express';
 
 @ApiTags('users')
@@ -25,6 +27,7 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly accountMerge: AccountMergeService,
+    private readonly prisma: PrismaService,
   ) {}
 
   /* 같은 번호로 쓰던 비회원 계정 합치기(261207) — ① 이 기기에 저장된 비회원 토큰 ② 카카오 알림톡 인증번호 */
@@ -67,8 +70,9 @@ export class UsersController {
 
   @Get('profile')
   async getProfile(@Req() req: Request) {
-    const userId = (req.user as any).id;
-    return this.usersService.getProfile(userId);
+    const me = req.user as any;
+    const [profile, adminAccess] = await Promise.all([this.usersService.getProfile(me.id), canOpenAdmin(this.prisma, me.id, me.loginVia)]);
+    return profile && { ...profile, adminAccess };
   }
 
   @Put('profile')
