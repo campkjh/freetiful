@@ -87,7 +87,8 @@ struct WsRowDetail: View {
                     WsIconButton(icon: "share", label: "구글 시트로 열기") { ofOpenGoogle(file.url) }
                     if side { WsIconButton(icon: "close", label: "닫기", action: close) }
                 }
-                if let tel = tel(cols) { call(tel) }
+                let phones = sheet.phones(row)
+                if !phones.isEmpty { call(phones) }
                 lines(quick)
                 if !quick.isEmpty, !shown.isEmpty { Color(ft: 0xF4F6F8).frame(height: 10).padding(.horizontal, side ? -20 : -24) }
                 lines(shown)
@@ -106,26 +107,27 @@ struct WsRowDetail: View {
         ForEach(cols, id: \.self) { c in WsFieldLine(sheet: sheet, row: row, c: c, last: c == cols.last) { saver.put(file.id, sheet, row, $0, $1) } }
     }
 
-    private func tel(_ cols: [Int]) -> String? {
-        cols.lazy.filter { sheet.uses[$0] == .phone }.map { row.cell($0).filter { $0.isNumber || $0 == "+" } }.first { $0.count >= 8 }
-    }
-    private func call(_ tel: String) -> some View {
+    private func call(_ phones: [WsPhone]) -> some View {
         HStack(spacing: 8) {
             #if targetEnvironment(macCatalyst)
-            tile("copy", "번호 복사") { UIPasteboard.general.string = tel; ofToast("번호를 복사했어요") }
+            tile("copy", "번호 복사", phones) { UIPasteboard.general.string = $0; ofToast("번호를 복사했어요") }
             #else
-            tile("call", "전화") { open("tel:\(tel)") }
-            tile("chat", "문자") { open("sms:\(tel)") }
+            tile("call", "전화", phones) { open("tel:\($0)") }
+            tile("chat", "문자", phones) { open("sms:\($0)") }
             #endif
         }
         .padding(.top, 4).padding(.bottom, 8)
     }
-    private func tile(_ icon: String, _ title: String, _ run: @escaping () -> Void) -> some View {
-        Button { FTHaptic.tap(); run() } label: {
-            HStack(spacing: 6) { OfIcon(icon, 18, .ftBlueDeep); Text(title).ft(15.5, .semibold, .ftBlueDeep) }
-                .frame(maxWidth: .infinity).frame(height: 44).ftButtonGlass(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+    /// 번호가 둘이면(신랑 · 신부) 누구인지 고르게 한다
+    @ViewBuilder private func tile(_ icon: String, _ title: String, _ phones: [WsPhone], _ run: @escaping (String) -> Void) -> some View {
+        let face = HStack(spacing: 6) { OfIcon(icon, 18, .ftBlueDeep); Text(title).ft(15.5, .semibold, .ftBlueDeep) }
+            .frame(maxWidth: .infinity).frame(height: 44).ftButtonGlass(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        if phones.count > 1 {
+            Menu { ForEach(phones) { p in Button([p.who, p.no].filter { !$0.isEmpty }.joined(separator: "  ")) { FTHaptic.tap(); run(p.tel) } } } label: { face }
+                .buttonStyle(.plain).accessibilityLabel(title)
+        } else {
+            Button { FTHaptic.tap(); run(phones[0].tel) } label: { face }.buttonStyle(FTPress(scale: 0.97))
         }
-        .buttonStyle(FTPress(scale: 0.97))
     }
     private func open(_ s: String) { if let u = URL(string: s) { UIApplication.shared.open(u) } }
 

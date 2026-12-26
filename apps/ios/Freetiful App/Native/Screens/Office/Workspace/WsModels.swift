@@ -239,3 +239,31 @@ enum WsText {
         return (.ftInk2, .ftFill)
     }
 }
+
+// MARK: - 전화 번호
+
+struct WsPhone: Identifiable, Equatable {
+    let who: String, no: String, tel: String
+    var id: String { tel }
+}
+extension WsSheet {
+    private static let phoneHead = /연락처|전화|휴대폰|핸드폰|직통번호|문의번호/
+    private static let phone = try! NSRegularExpression(pattern: #"(?<!\d)\(?0\d{1,3}\)?[-.\s]*\d{3,4}[-.\s]*\d{4}(?!\d)|(?<!\d)1[5-9]\d{2}[-.\s]?\d{4}(?!\d)"#)
+    /// 전화 걸 번호들 — 머리글이 연락처 · 전화인 칸만. 한 칸에 '신랑 010… / 신부 010…' 처럼 둘이 적힌 줄이 있어 하나씩 뗀다(웹 cells.ts phonesOf 와 같은 규칙)
+    func phones(_ row: WsRow) -> [WsPhone] {
+        var out: [WsPhone] = []
+        for (c, head) in headers.enumerated() where head.filter({ !$0.isWhitespace }).contains(Self.phoneHead) {
+            for part in row.cell(c).split(whereSeparator: { $0.isNewline || $0 == "/" }) {
+                let line = String(part) as NSString
+                var from = 0
+                for m in Self.phone.matches(in: line as String, range: NSRange(location: 0, length: line.length)) {
+                    let no = line.substring(with: m.range), tel = no.filter { ("0"..."9").contains($0) }
+                    let who = line.substring(with: NSRange(location: from, length: m.range.location - from)).split { " :·,()-\t".contains($0) }.joined(separator: " ")
+                    if !out.contains(where: { $0.tel == tel }) { out.append(WsPhone(who: who, no: no.trimmingCharacters(in: .whitespaces), tel: tel)) }
+                    from = NSMaxRange(m.range)
+                }
+            }
+        }
+        return out
+    }
+}

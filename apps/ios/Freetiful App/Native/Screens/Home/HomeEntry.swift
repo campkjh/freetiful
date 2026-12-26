@@ -109,7 +109,9 @@ struct HomePopup: View {
     var body: some View {
         GeometryReader { box in
             let height = box.size.height + box.safeAreaInsets.top + box.safeAreaInsets.bottom
-            let width = min(box.size.width * 0.78, 320, max(150, (height - 210) * ratio))
+            // 카드 아래 단추 두 개가 탭바에 걸치지 않게 — 가운데 놓이니 탭바 자리를 위아래로 같이 뺀다(기둥이 있는 넓은 화면은 탭바가 없다)
+            let bar: CGFloat = FTLayout.shared.isWide ? 48 : box.safeAreaInsets.bottom > 0 ? 90 : 78
+            let width = min(box.size.width * 0.78, 320, max(150, (height - 114 - bar * 2) * ratio))
             ZStack {
                 Color.black.opacity(dim && !out ? 0.58 : 0).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { leave(.close) }
                 VStack(spacing: 14) {
@@ -141,6 +143,7 @@ struct HomePopup: View {
                     }
                 }
                 .frame(width: width)
+                .offset(y: (box.safeAreaInsets.bottom - box.safeAreaInsets.top) / 2) // 안전 영역이 아니라 화면 한가운데
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
