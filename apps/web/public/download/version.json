@@ -1,14 +1,14 @@
 {
   "mac": {
-    "version": "2.3.1",
-    "url": "/download/FreetifulAdmin-mac-2.3.1.zip",
-    "sha256": "6d73c9c03902c561dfe05303405aab0265a8bb7ff1ac891c6414254314f32e34",
-    "size": 43845544,
+    "version": "2.3.2",
+    "url": "/download/FreetifulAdmin-mac-2.3.2.zip",
+    "sha256": "4683ff5767a96e07003995a78f1ba08cd0b081f921e168c4fce3d261d55becd3",
+    "size": 44199168,
     "min": "15.0",
     "dmg": {
-      "url": "/download/FreetifulAdmin-mac-2.3.1.dmg",
-      "sha256": "40bc91dada98652c20bd673fb0812b54f68ce121a53c5a439ee5c29b3f0d341b",
-      "size": 35689694
+      "url": "/download/FreetifulAdmin-mac-2.3.2.dmg",
+      "sha256": "e04cfc715baddd53d6788bcc92fe51304d516266e5a0fb4d016436f35b0fe05a",
+      "size": 35975633
     }
   },
   "windows": {
@@ -17,5 +17,5 @@
     "sha256": "35cecb85973e880b930fdf5d7d7a67759453ce780455d678267b1c9c7a5c129e",
     "size": 2495935
   },
-  "notes": "결제 링크를 어드민에서 만들어 보낼 수 있어요. 카카오·네이버·구글·애플 계정으로 로그인하고, 허락받은 계정만 어드민이 열려요. 가만히 있어도 컴퓨터가 바빠지던 문제를 고쳤어요."
+  "notes": "워크스페이스를 새로 만들었어요 — 표와 보드에서 바로 고치고 누르는 대로 저장돼요"
 }

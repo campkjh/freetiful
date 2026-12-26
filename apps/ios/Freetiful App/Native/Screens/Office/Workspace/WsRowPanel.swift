@@ -122,6 +122,7 @@ struct WsRowDetail: View {
     @ViewBuilder private func tile(_ icon: String, _ title: String, _ phones: [WsPhone], _ run: @escaping (String) -> Void) -> some View {
         let face = HStack(spacing: 6) { OfIcon(icon, 18, .ftBlueDeep); Text(title).ft(15.5, .semibold, .ftBlueDeep) }
             .frame(maxWidth: .infinity).frame(height: 44).ftButtonGlass(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .contentShape(Rectangle()) // 맥 메뉴는 유리 바깥에도 있어야 글자 옆 빈 곳까지 눌린다
         if phones.count > 1 {
             Menu { ForEach(phones) { p in Button([p.who, p.no].filter { !$0.isEmpty }.joined(separator: "  ")) { FTHaptic.tap(); run(p.tel) } } } label: { face }
                 .buttonStyle(.plain).accessibilityLabel(title)
