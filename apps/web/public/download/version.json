@@ -1,14 +1,14 @@
 {
   "mac": {
-    "version": "2.2.0",
-    "url": "/download/FreetifulAdmin-mac-2.2.0.zip",
-    "sha256": "338a5c04a60087c1432b5c046435c7b4e58041ac035280da7787caf6bf05d559",
-    "size": 43516641,
+    "version": "2.3.0",
+    "url": "/download/FreetifulAdmin-mac-2.3.0.zip",
+    "sha256": "eceb8c721cf24a1083d60bc9a1d27b4074cd511357612079c148fa613c292467",
+    "size": 43530605,
     "min": "15.0",
     "dmg": {
-      "url": "/download/FreetifulAdmin-mac-2.2.0.dmg",
-      "sha256": "83aafa17a523c18899291aea7e51cd1f88a9e6e3beec0314871591f61343a41b",
-      "size": 35397011
+      "url": "/download/FreetifulAdmin-mac-2.3.0.dmg",
+      "sha256": "d2afe4702089f8b800e1ebaf6a0d0950b2167127c521203dc612acd21758202f",
+      "size": 35402523
     }
   },
   "windows": {
@@ -17,5 +17,5 @@
     "sha256": "35cecb85973e880b930fdf5d7d7a67759453ce780455d678267b1c9c7a5c129e",
     "size": 2495935
   },
-  "notes": "메뉴를 13개로 합치고 아이콘을 넣었어요. 화면 머리는 글자 메뉴로 바뀌었고, TM 상담은 한 번만 연결하면 계속 열려요."
+  "notes": "AI 이름이 푸리링으로 바뀌고, 살아 움직이는 구슬로 새로 그렸어요"
 }
