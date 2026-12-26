@@ -1354,3 +1354,11 @@ a.ad3-line:hover .ad3-c1, button.ad3-line:hover .ad3-c1 { color: var(--a-blue); 
   .ad3-tmc .write textarea { height: 50px; font-size: 16px; } .ad3-tmc .write p { display: none; }
   .ad3-tmc .info { max-height: 104px; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px 10px; }
 }
+
+/* 결제 링크(261226) — 큰 금액 칸 · 결제한 분 · 보낼 문구 */
+.ad3-in.big { min-height: 56px; padding: 0 16px; border-radius: 14px; } .ad3-in.big input { height: 54px; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; } .ad3-in.big .unit { font-size: 17px; }
+.ad3-payer + .ad3-payer { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--a-line); }
+.ad3-payer .hd { display: flex; align-items: center; gap: 8px; min-height: 32px; } .ad3-payer .hd b { font-size: 15px; font-weight: 600; color: var(--a-ink); }
+.ad3-payer .hd button { margin-left: auto; height: 32px; padding: 0 12px; border: 0; border-radius: 10px; background: #E8F3FF; color: #2272EB; font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ad3-payer .hd button:hover { background: #DCEBFE; }
+.ad3-saytext { padding: 16px 18px; border-radius: 14px; background: #F7F8FA; color: var(--a-ink); font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }

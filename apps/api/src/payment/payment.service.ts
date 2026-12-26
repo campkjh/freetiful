@@ -16,6 +16,7 @@ import { REFUND_BLOCK_MESSAGE, paymentPaidAt, refundVerdict } from './refund-pol
 import { SETTLED_REFUND_BLOCK_MESSAGE, claimRefund } from '../settlement/settlement-refund';
 import { SalesService } from '../sales/sales.service';
 import { PayLinkService } from '../pay-link/pay-link.service';
+import { tossBankName } from '../common/toss-bank';
 import axios from 'axios';
 import { randomUUID } from 'crypto';
 
@@ -284,7 +285,7 @@ export class PaymentService {
         awaitingDeposit: true,
         virtualAccount: va
           ? {
-              bank: va.bankCode || va.bank || null,
+              bank: tossBankName(va.bankCode || va.bank),
               accountNumber: va.accountNumber || null,
               dueDate: va.dueDate || null,
               customerName: va.customerName || null,

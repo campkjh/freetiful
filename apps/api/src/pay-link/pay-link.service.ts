@@ -52,9 +52,17 @@ export class PayLinkService {
     return link;
   }
   private async stateOf(l: PayLink): Promise<LinkState> {
-    const claimed = l.claimId ? await this.prisma.payLinkPayment.findUnique({ where: { id: l.claimId }, select: { status: true } }) : null;
+    if (!l.claimId) return linkState(l, null);
+    let claimed = await this.prisma.payLinkPayment.findUnique({ where: { id: l.claimId } });
+    if (claimed && this.stuck(claimed)) {
+      // 승인 답을 못 받고 멈춘 결제가 자리를 잡고 있다 — 링크를 여는 것만으로 다시 물어 풀리게
+      if ((await this.settle(claimed)) === 'failed') return linkState({ ...l, claimId: null }, null);
+      claimed = await this.prisma.payLinkPayment.findUnique({ where: { id: claimed.id } });
+    }
     return linkState(l, claimed);
   }
+
+  private stuck(p: PayLinkPayment) { return p.status === 'checking' && Date.now() - p.updatedAt.getTime() > 3_000; }
 
   async publicLink(code: string) {
     const l = await this.byCode(code);
@@ -108,7 +116,7 @@ export class PayLinkService {
     const l = await this.byCode(code);
     let p = await this.prisma.payLinkPayment.findUnique({ where: { orderId: cleanText(orderId, 100) || '-' } });
     if (!p || p.linkId !== l.id) throw new NotFoundException('결제를 찾을 수 없어요');
-    if (p.status === 'checking' && Date.now() - p.updatedAt.getTime() > 3_000) { await this.settle(p); p = (await this.prisma.payLinkPayment.findUnique({ where: { id: p.id } }))!; }
+    if (this.stuck(p)) { await this.settle(p); p = (await this.prisma.payLinkPayment.findUnique({ where: { id: p.id } }))!; }
     return {
       ...(await this.publicLink(code)),
       payment: {
@@ -220,7 +228,13 @@ export class PayLinkService {
     if (!l) throw new NotFoundException('결제 링크를 찾을 수 없어요');
     return l;
   }
-  async get(id: string) { return adminShape(await this.one(id)); }
+  async get(id: string) {
+    const l = await this.one(id);
+    const stuck = l.payments.filter((p) => this.stuck(p));
+    if (!stuck.length) return adminShape(l);
+    for (const p of stuck) await this.settle(p);
+    return adminShape(await this.one(id));
+  }
 
   /** 고치기 — 결제한 사람이 있으면 금액 · 쓰는 방식은 못 바꾼다(받은 돈과 링크가 달라지지 않게) */
   async update(id: string, body: any) {

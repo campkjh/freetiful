@@ -1,3 +1,4 @@
+import { tossBankName } from '../common/toss-bank';
 import { cleanDate, cleanMultiline, cleanPhone, cleanText, kstToday } from '../sales/sales.rules';
 
 /** 결제 링크 규칙 한 곳(261226) — 화면(웹 · 앱)은 서버가 준 state 를 그대로 보여 준다 */
@@ -52,7 +53,7 @@ export function readToss(t: any): { status: 'paid' | 'waiting' | 'failed'; data:
   if (s === 'DONE') return { status: 'paid', data: { method, receiptUrl, paidAt: when(t?.approvedAt) ?? new Date() } };
   if (s === 'WAITING_FOR_DEPOSIT') {
     const va = t?.virtualAccount;
-    return { status: 'waiting', data: { method, receiptUrl, vaBank: va?.bankCode || va?.bank || null, vaNumber: va?.accountNumber || null, vaDue: when(va?.dueDate) } };
+    return { status: 'waiting', data: { method, receiptUrl, vaBank: tossBankName(va?.bankCode || va?.bank), vaNumber: va?.accountNumber || null, vaDue: when(va?.dueDate) } };
   }
   if (s === 'CANCELED' || s === 'EXPIRED' || s === 'ABORTED') return { status: 'failed', data: {} };
   return null;

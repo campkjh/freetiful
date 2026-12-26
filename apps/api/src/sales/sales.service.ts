@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { randomUUID } from 'crypto';
+import { tossBankName } from '../common/toss-bank';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   SALES_ASSIGN_STATUSES,
@@ -413,7 +414,7 @@ export class SalesService {
     const va = toss?.virtualAccount;
     return {
       ...(await this.publicQuote(code)),
-      virtualAccount: tossStatus === 'DONE' || !va ? null : { bank: va.bankCode || va.bank || null, accountNumber: va.accountNumber || null, dueDate: va.dueDate || null },
+      virtualAccount: tossStatus === 'DONE' || !va ? null : { bank: tossBankName(va.bankCode || va.bank), accountNumber: va.accountNumber || null, dueDate: va.dueDate || null },
     };
   }
 

@@ -127,7 +127,7 @@ test('가상계좌 — 입금 전에는 대기, 웹훅이 오면 토스에 물�
   const m = await make(), o = await m.start();
   m.answers.confirm = m.toss(o.orderId, 'WAITING_FOR_DEPOSIT', { method: '가상계좌', virtualAccount: { bankCode: '20', accountNumber: '123', dueDate: '2026-12-29T23:59:59' } });
   const r = await m.confirm(o.orderId);
-  assert.deepEqual([r.payment.status, r.payment.account?.number, r.state, m.told.length], ['waiting', '123', 'waiting', 0]);
+  assert.deepEqual([r.payment.status, r.payment.account?.bank, r.payment.account?.number, r.state, m.told.length], ['waiting', '우리은행', '123', 'waiting', 0]);
   assert.equal(r.payment.account?.due?.toISOString(), '2026-12-29T14:59:59.000Z');
   m.answers.get = m.answers.confirm; // 위조한 웹훅 — 토스는 아직 입금 전이라 한다
   await m.s.handleTossWebhook({ orderId: o.orderId, paymentKey: null });
@@ -138,6 +138,17 @@ test('가상계좌 — 입금 전에는 대기, 웹훅이 오면 토스에 물�
   await m.s.handleTossWebhook({ orderId: o.orderId, paymentKey: null });
   assert.deepEqual([m.t.pay[0].status, m.t.link[0].claimId], ['failed', null]);
   assert.equal(await m.s.handleTossWebhook({ orderId: '남의 주문', paymentKey: null }), 'not_mine');
+});
+
+test('답을 못 받고 멈춘 결제 — 링크를 다시 열기만 해도 토스에 물어 풀린다', async () => {
+  const m = await make(), o = await m.start();
+  m.answers.confirm = { kind: 'unknown' };
+  await m.confirm(o.orderId);
+  m.t.pay[0].updatedAt = new Date(Date.now() - 5000);
+  m.t.pay[0].createdAt = new Date(Date.now() - 2 * 3600_000);
+  m.answers.get = m.toss(o.orderId, 'IN_PROGRESS'); // 두 시간이 지나도 승인 전 = 돈이 안 나갔다
+  assert.equal((await m.s.publicLink(m.link.code)).state, 'open');
+  assert.deepEqual([m.t.pay[0].status, m.t.link[0].claimId], ['failed', null]);
 });
 
 test('환불 — 나눠서 되고, 넘치면 안 되고, 두 번 눌러도 한 번, 토스가 거절하면 되돌린다', async () => {

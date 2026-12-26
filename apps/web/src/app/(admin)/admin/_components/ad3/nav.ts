@@ -60,6 +60,7 @@ export const NAV: Array<{ label: string; items: NavItem[] }> = [
         href: '/admin/payments', label: '결제', icon: 'pay', tint: '#F6E9FC',
         tabs: [
           { href: '/admin/payments', label: '프리티풀', keys: '결제 조회', desc: '결제·환불 내역이에요. 달력에서 날짜를 누르면 그날 결제만 봐요.' },
+          { href: '/admin/payments/links', label: '결제 링크', keys: '외부결제 수강료 결제 페이지', desc: '금액을 정해 링크를 보내면 고객이 카드나 계좌로 결제해요.' },
           { href: '/admin/tm/payments', label: 'TM 상담', desc: 'TM 상담으로 들어온 결제·환불 내역이에요.' },
         ],
       },
