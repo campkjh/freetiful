@@ -1079,7 +1079,7 @@ export default function ProEditPage() {
       />
 
       <div ref={scroll.bodyRef} className="flex flex-1 flex-col">
-        <EditMenuCards items={PE_SECTIONS} onPick={scroll.jump} />
+        <div className="pe-menu-page" data-pe-page=""><EditMenuCards items={PE_SECTIONS} onPick={scroll.jump} /></div>
 
         <div className="pe-flat">
           {/* ─── 기본 정보 ─── */}
@@ -1245,8 +1245,9 @@ export default function ProEditPage() {
             </button>
           </EditCard>
 
-          {/* ─── 상세설명 — 서식 도구 + 글, 쓰는 동안 밑줄이 파랗다 ─── */}
-          <EditCard id="detail" title="상세설명" info="프로필 상세페이지에 보이는 자기소개예요." last>
+          {/* ─── 상세설명 — 서식 도구 + 글, 쓰는 동안 밑줄이 파랗다 · 회원 탈퇴와 한 장 ─── */}
+          <div className="pe-end" data-pe-page="">
+          <EditCard id="detail" title="상세설명" info="프로필 상세페이지에 보이는 자기소개예요.">
             <div className="pe-editor">
               {/* 서식 도구 — 묶음 단위로만 줄바꿈 · onMouseDown preventDefault 로 에디터 포커스(선택 영역) 유지 */}
               <div className="pe-tools">
@@ -1306,11 +1307,12 @@ export default function ProEditPage() {
 
           {/* ─── 회원 탈퇴 (프로 계정도 탈퇴 가능하도록) ─── */}
           <button type="button" className="pe-quit" onClick={() => setShowWithdraw(true)}>회원 탈퇴</button>
+          </div>
         </div>
       </div>
 
       {/* ─── 저장 — 아래 고정, 위에 흰 페이드(내용이 밑으로 스며든다) ─── */}
-      <div className="pe-foot">
+      <div className={`pe-foot${scroll.menu ? '' : ' ground'}`}>
         <button type="button" className={`pe-btn${saving ? ' busy' : ''}`} onClick={handleSave} disabled={saving}>
           <span>{saving && <span className="pe-spin" />}{saving ? '저장하는 중…' : '저장하기'}</span>
         </button>

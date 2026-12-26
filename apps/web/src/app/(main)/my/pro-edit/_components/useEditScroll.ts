@@ -4,11 +4,14 @@
  * 프로필 수정 머리 · 메뉴 스크롤 — 원라인 사규세팅(useRulesScroll)과 같은 규칙을 창 스크롤로(261226).
  *  · jump = 그 묶음으로. 서버 값 · 사진이 늦게 와 길이가 바뀌어도 1.5초 동안은 그 자리를 지킨다(손을 대면 그만).
  *  · active = 지금 머리 밑에 걸친 묶음 · menu = 위 메뉴 카드가 머리 뒤로 다 숨었나 · stuck = 조금이라도 내렸나 · away = [맨 위로]를 보일 때
- *  · 멈추면 묶음 첫머리에 착 붙는다(html[data-pe-snap]). 글칸을 쓰는 동안은 끄고, 다음에 손으로 넘길 때 다시 켠다.
+ *  · 멈추면 한 묶음이 한 화면에 딱 맞춰 선다(html[data-pe-snap] · 261226 사장). 글칸을 쓰는 동안은 끄고, 다음에 손으로 넘길 때 다시 켠다.
+ *    한 화면보다 긴 묶음(data-tall)은 끝에서도 한 번 선다 — 휙 넘겨도 아랫부분을 건너뛰지 않게.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { haptic } from '@/lib/haptics';
 
+/** 이만큼은 넘쳐야 긴 묶음으로 본다 */
+const TALL = 48;
 const isField = (t: EventTarget | null) => t instanceof HTMLElement && (t.matches('input, textarea') || t.isContentEditable);
 
 export function useEditScroll<K extends string>(keys: readonly K[]) {
@@ -26,6 +29,7 @@ export function useEditScroll<K extends string>(keys: readonly K[]) {
     const html = document.documentElement;
     let last = window.scrollY;
     let frame = 0;
+    let rest = window.scrollY, calm = 0;   // 마지막으로 멈춰 있던 자리 — 휠을 알아챘을 때는 이미 조금 움직인 뒤다
     let cur = { away: false, stuck: false, menu: false, active: keys[0] };
     const read = () => {
       frame = 0;
@@ -45,15 +49,46 @@ export function useEditScroll<K extends string>(keys: readonly K[]) {
       cur = n;
       setAt((p) => ({ ...n, active: going ? p.active : n.active }));
     };
-    const on = () => { if (!frame) frame = requestAnimationFrame(read); };
+    const on = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+      window.clearTimeout(calm);
+      calm = window.setTimeout(() => { rest = window.scrollY; }, 120);
+    };
     const typing = (e: FocusEvent) => { if (isField(e.target)) html.setAttribute('data-pe-typing', ''); };
     const moved = () => { if (html.hasAttribute('data-pe-typing') && !isField(document.activeElement)) html.removeAttribute('data-pe-typing'); };
+    // 마우스 휠 한 칸(100px 안팎)은 반 장이 안 돼 CSS 만으로는 제자리로 돌아온다 — 굴림이 멎으면 민 쪽 다음 장으로 넘긴다
+    const pages = () => [...(bodyRef.current?.querySelectorAll<HTMLElement>('[data-pe-page]') ?? [])];
+    let from = 0, sum = 0, idle = 0;
+    const turn = () => {
+      idle = 0;
+      if (Math.abs(sum) < 24 || html.hasAttribute('data-pe-typing') || document.body.style.position === 'fixed') return;
+      const tops = pages().map((p) => Math.round(window.scrollY + p.getBoundingClientRect().top - line()));
+      const i = Math.max(0, tops.findLastIndex((t) => t <= from + 4));
+      const page = tops[1] - tops[0];
+      const end = (n: number) => Math.max(tops[n], (tops[n + 1] ?? html.scrollHeight - window.innerHeight + page) - page);   // 그 장의 끝(긴 묶음은 첫머리보다 아래)
+      if (sum > 0 ? end(i) - from > TALL : from - tops[i] > TALL) return;   // 긴 묶음 안에서는 굴린 만큼만
+      const to = sum > 0 ? tops[i + 1] : end(i - 1);
+      if (to !== undefined && !Number.isNaN(to)) go(to, true);
+    };
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return;
+      if (!idle) { from = rest; sum = 0; }
+      window.clearTimeout(idle);
+      sum += e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+      idle = window.setTimeout(turn, 90);
+    };
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((all) => {
+      const page = window.innerHeight - (headRef.current?.offsetHeight ?? 0) - (bodyRef.current?.nextElementSibling?.clientHeight ?? 0);   // 다음 형제 = [저장하기] 칸
+      all.forEach(({ target }) => target.toggleAttribute('data-tall', (target as HTMLElement).offsetHeight > page + TALL));
+    });
+    pages().forEach((p) => sizes?.observe(p));
     html.setAttribute('data-pe-snap', '');
     window.addEventListener('scroll', on, { passive: true });
     window.addEventListener('resize', on);
     window.addEventListener('focusin', typing);
     window.addEventListener('touchmove', moved, { passive: true });
     window.addEventListener('wheel', moved, { passive: true });
+    window.addEventListener('wheel', wheel, { passive: true });
     read();
     return () => {
       window.removeEventListener('scroll', on);
@@ -61,6 +96,10 @@ export function useEditScroll<K extends string>(keys: readonly K[]) {
       window.removeEventListener('focusin', typing);
       window.removeEventListener('touchmove', moved);
       window.removeEventListener('wheel', moved);
+      window.removeEventListener('wheel', wheel);
+      window.clearTimeout(idle);
+      window.clearTimeout(calm);
+      sizes?.disconnect();
       cancelAnimationFrame(frame);
       stop.current?.();
       html.removeAttribute('data-pe-snap');

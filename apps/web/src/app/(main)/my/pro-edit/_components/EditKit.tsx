@@ -59,10 +59,10 @@ function Info({ text, label }: { text: ReactNode; label: string }) {
   );
 }
 
-/** 묶음 한 칸 — 제목 20 · ⓘ · 오른쪽 개수 + 내용 + 아래 선. id = 머리 메뉴 · 주소 끝(#pe-…) 자리 */
-export function EditCard({ id, title, info, aside, last, children }: { id: string; title: string; info?: ReactNode; aside?: ReactNode; last?: boolean; children: ReactNode }) {
+/** 묶음 한 장(적어도 한 화면 높이) — 제목 20 · ⓘ · 오른쪽 개수 + 내용 + 아래 선. id = 머리 메뉴 · 주소 끝(#pe-…) 자리 */
+export function EditCard({ id, title, info, aside, children }: { id: string; title: string; info?: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section id={`pe-${id}`} className={`pe-sec${last ? ' last' : ''}`}>
+    <section id={`pe-${id}`} className="pe-sec" data-pe-page={id === 'detail' ? undefined : ''}>
       <div className="pe-head">
         <div><h2>{title}</h2>{info && <Info text={info} label={title} />}</div>
         {aside && <small>{aside}</small>}
