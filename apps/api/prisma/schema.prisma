@@ -2017,3 +2017,60 @@ model SalesOrder {
   @@index([paidAt])
   @@map("sales_orders")
 }
+
+/// 결제 링크(261226) — 어드민이 이름 · 금액을 정해 만들어 보내는 결제 페이지(/pay/link/<code>)
+model PayLink {
+  id            String    @id @default(uuid())
+  code          String    @unique
+  /// lesson(수강료) · event(행사비) · extra(추가 비용) · etc(기타)
+  kind          String
+  title         String
+  /// 결제 금액(VAT 포함)
+  amount        Int
+  detail        String?
+  /// true = 한 번 결제하면 끝나는 링크 · false = 여러 명이 각자 결제
+  single        Boolean   @default(true)
+  /// 이날까지(한국 날짜) 결제할 수 있다
+  expiresOn     DateTime? @db.Date
+  closedAt      DateTime?
+  /// single 링크를 잡은 결제 — 둘이 동시에 결제해도 하나만 승인되게
+  claimId       String?
+  createdById   String
+  createdByName String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+
+  payments PayLinkPayment[]
+
+  @@index([createdAt])
+  @@map("pay_links")
+}
+
+model PayLinkPayment {
+  id           String    @id @default(uuid())
+  linkId       String
+  orderId      String    @unique
+  paymentKey   String?   @unique
+  amount       Int
+  payerName    String
+  payerPhone   String
+  /// started(결제창만 엶) · checking(승인 답을 못 받음) · waiting(가상계좌 입금 전) · paid · refunded(전액) · failed
+  status       String    @default("started")
+  method       String?
+  receiptUrl   String?
+  vaBank       String?
+  vaNumber     String?
+  vaDue        DateTime?
+  paidAt       DateTime?
+  refundAmount Int       @default(0)
+  refundedAt   DateTime?
+  refundReason String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+
+  link PayLink @relation(fields: [linkId], references: [id], onDelete: Restrict)
+
+  @@index([linkId, status])
+  @@index([paidAt])
+  @@map("pay_link_payments")
+}

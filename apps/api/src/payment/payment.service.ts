@@ -15,6 +15,7 @@ import { MessageTypeEnum } from '../chat/dto/chat.dto';
 import { REFUND_BLOCK_MESSAGE, paymentPaidAt, refundVerdict } from './refund-policy';
 import { SETTLED_REFUND_BLOCK_MESSAGE, claimRefund } from '../settlement/settlement-refund';
 import { SalesService } from '../sales/sales.service';
+import { PayLinkService } from '../pay-link/pay-link.service';
 import axios from 'axios';
 import { randomUUID } from 'crypto';
 
@@ -34,6 +35,7 @@ export class PaymentService {
     private chatService: ChatService,
     private chatRealtimeService: ChatRealtimeService,
     private salesService: SalesService,
+    private payLinks: PayLinkService,
   ) {
     this.tossSecretKey = this.config.get<string>('TOSS_SECRET_KEY', '');
   }
@@ -538,6 +540,12 @@ export class PaymentService {
           ].filter(Boolean) as any[],
         },
       });
+      if (!payment) {
+        // 결제 링크(pay_link_payments, 261226)의 결제 — 우리 표의 키로 토스에 다시 물어 그쪽이 정한다
+        const link = await this.payLinks.handleTossWebhook({ orderId: orderId || null, paymentKey: paymentKey || null });
+        if (link === 'unavailable') throw new TossLookupUnavailableError(`결제 링크 토스 조회 장애 ${tag}`);
+        if (link === 'handled') return { ok: true };
+      }
       // DEPOSIT_CALLBACK 엔 orderId 만 오는데 입금대기 결제는 confirm 때 pgTransactionId 가 paymentKey 로 바뀌어 있다
       // → 토스에 orderId 로 물어 paymentKey 를 받아 다시 찾는다.
       let toss: any = null;
