@@ -306,7 +306,7 @@ private struct RmPeopleCard: View {
             if me || room.isDm { RmLogin(text: m.login).padding(.trailing, 14) }
             else if !room.isMemo {
                 Button { FTHaptic.tap(); OtStore.shared.open(room.id, .mention(m)) } label: {
-                    OfIcon("userPlus", 16, .ftInk3).frame(width: 32, height: 28).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    OfIcon("userPlus", 16, .ftInk3).frame(width: 32, height: 28).ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .padding(.trailing, 14).frame(height: 50).contentShape(Rectangle())
                 }
                 .buttonStyle(FTPress(scale: 0.92)).accessibilityLabel("\(m.name) 멘션")

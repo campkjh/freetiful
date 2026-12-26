@@ -351,7 +351,7 @@ struct ChatVenueMap: View {
             .overlay(alignment: .bottomTrailing) {
                 if shot != nil {
                     Text("네이버 지도에서 보기").ft(11, .semibold, .ftInk2).padding(.horizontal, 9).frame(height: 24)
-                        .background(.white.opacity(0.92), in: Capsule()).padding(8)
+                        .ftButtonGlass(.white.opacity(0.92), in: Capsule()).padding(8)
                 }
             }
             .contentShape(Rectangle())

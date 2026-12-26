@@ -99,13 +99,15 @@ struct OtGiphyPanel: View {
                                 if i == 0 { OfIcon("emojiFire", 14, on ? .white : Color(uiColor: OtColor.ink2)) }
                                 Text(Self.chips[i].0).ft(14, on ? .bold : .medium, on ? .white : Color(uiColor: OtColor.ink2))
                             }
-                            .padding(.horizontal, 13).frame(height: 32).background(on ? Color.ftInk : Color(uiColor: OtColor.bubble), in: Capsule()).contentShape(Capsule())
+                            .padding(.horizontal, 13).frame(height: 32).ftButtonGlass(on ? Color.ftInk : Color(uiColor: OtColor.bubble), in: Capsule()).contentShape(Capsule())
                         }
                         .buttonStyle(FTPress(scale: 0.95)).id(i).accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.horizontal, 14)
             }
+            .ftChipScroll()
         }
         .frame(height: 32).padding(.bottom, 10)
     }
@@ -120,7 +122,7 @@ struct OtGiphyPanel: View {
                 VStack(spacing: 12) {
                     Text(problem).ft(15, .semibold, Color(uiColor: OtColor.ink2)).multilineTextAlignment(.center)
                     Button { FTHaptic.tap(); book.open(stickers, word, again: true) } label: {
-                        HStack(spacing: 6) { OfIcon("refresh", 14); Text("다시 시도").ft(14, .bold) }.padding(.horizontal, 16).frame(height: 38).background(Color(uiColor: OtColor.bubble), in: Capsule()).contentShape(Capsule())
+                        HStack(spacing: 6) { OfIcon("refresh", 14); Text("다시 시도").ft(14, .bold) }.padding(.horizontal, 16).frame(height: 38).ftButtonGlass(Color(uiColor: OtColor.bubble), in: Capsule()).contentShape(Capsule())
                     }
                     .buttonStyle(FTPress(scale: 0.95))
                 }
@@ -176,10 +178,11 @@ struct OtGifGrid: UIViewRepresentable {
             list.showsVerticalScrollIndicator = false
             list.register(OtGifCell.self, forCellWithReuseIdentifier: "gif")
             addSubview(list)
-            var c = UIButton.Configuration.plain()
+            var c: UIButton.Configuration
+            if #available(iOS 26.0, *) { c = .glass() } else { c = .plain(); c.background.backgroundColor = OtColor.bubble }
             c.attributedTitle = AttributedString("더 불러오기", attributes: AttributeContainer([.font: UIFont.ft(14, .semibold), .foregroundColor: OtColor.ink2]))
             c.image = ChatGlyph.image("of-refresh", 13, OtColor.ink2); c.imagePadding = 5
-            c.background.backgroundColor = OtColor.bubble; c.cornerStyle = .capsule
+            c.cornerStyle = .capsule
             retry.configuration = c
             retry.addAction(UIAction { [weak self] _ in FTHaptic.tap(); self?.now?.onMore() }, for: .touchUpInside)
             foot.addSubview(spin); foot.addSubview(retry)

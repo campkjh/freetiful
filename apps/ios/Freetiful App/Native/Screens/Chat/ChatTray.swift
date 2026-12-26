@@ -31,9 +31,7 @@ struct ChatTray: View {
                 ForEach(Array(thread.suggestions.enumerated()), id: \.element) { i, text in
                     Button { FTHaptic.tap(); thread.suggestionUsed = true; model.stage?.send(text) } label: {
                         Text(text).ft(16, .semibold).lineLimit(1).padding(.horizontal, 20).frame(height: 44)
-                            .background(Color.white, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Color(ft: 0xEEF0F3), lineWidth: 1))
-                            .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+                            .ftButtonGlass(Color.white, in: Capsule())
                     }
                     .buttonStyle(FTPress(scale: 0.97))
                     .modifier(ChatPopIn(index: i))

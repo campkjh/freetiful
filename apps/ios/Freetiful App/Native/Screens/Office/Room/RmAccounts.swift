@@ -77,7 +77,7 @@ private struct RmAccountRow: View {
         .onDisappear { secret = nil }
     }
     private func round(_ icon: String, _ label: String, tint: Color = .ftInk3, _ run: @escaping () -> Void) -> some View {
-        Button { FTHaptic.tap(); run() } label: { OfIcon(icon, 16, tint).frame(width: 36, height: 36).background(.white, in: Circle()).contentShape(Circle()) }
+        Button { FTHaptic.tap(); run() } label: { OfIcon(icon, 16, tint).frame(width: 36, height: 36).ftButtonGlass(.white, in: Circle()).contentShape(Circle()) }
             .buttonStyle(FTPress(scale: 0.92)).accessibilityLabel(label)
     }
     private func fetch() async -> String? {

@@ -89,13 +89,15 @@ private struct OtReactSheet: View {
                         let on = word == w
                         Button { FTHaptic.select(); q = on ? "" : w } label: {
                             Text(w).ft(14, .semibold, on ? .white : Color(uiColor: OtColor.ink2)).padding(.horizontal, 13).frame(height: 32)
-                                .background(on ? Color.ftInk : Color(uiColor: OtColor.field), in: Capsule()).contentShape(Capsule())
+                                .ftButtonGlass(on ? Color.ftInk : Color(uiColor: OtColor.field), in: Capsule()).contentShape(Capsule())
                         }
                         .buttonStyle(FTPress(scale: 0.95)).accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.horizontal, 16)
             }
+            .ftChipScroll()
         }
         .padding(.top, 2).padding(.bottom, 8).background(.white)
     }

@@ -221,7 +221,7 @@ private struct ObActiveCard: View {
     private func pick(_ title: String, _ on: Bool, _ run: @escaping () -> Void) -> some View {
         Button { FTHaptic.select(); withAnimation(.ftOut(0.4), run) } label: {
             Text(title).ft(13, on ? .bold : .semibold, on ? .white : .ftInk3, ls: -0.2).padding(.horizontal, 12).frame(height: 30)
-                .background(on ? Color.ftInk : .ftFill, in: Capsule())
+                .ftButtonGlass(on ? Color.ftInk : .ftFill, in: Capsule())
         }
         .buttonStyle(FTPress(scale: 0.95)).accessibilityAddTraits(on ? .isSelected : [])
     }

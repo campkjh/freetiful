@@ -360,7 +360,7 @@ private struct RmAudio: View {
                 Spacer()
                 Button { FTHaptic.tap(); toggle() } label: {
                     Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white).contentTransition(.symbolEffect(.replace))
-                        .frame(width: 56, height: 56).background(Color.ftBlue, in: Circle())
+                        .frame(width: 56, height: 56).ftButtonGlass(Color.ftBlue, in: Circle())
                 }
                 .buttonStyle(FTPress(scale: 0.94)).accessibilityLabel(playing ? "멈추기" : "재생")
                 Spacer()

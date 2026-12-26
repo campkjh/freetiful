@@ -151,7 +151,7 @@ struct WsChip: View {
                 if let count { Text("\(count)").ft(13.5, .semibold, (on ? fg : .ftInk2).opacity(0.6), ls: -0.2) }
             }
             .lineLimit(1).padding(.horizontal, 12).frame(height: 30)
-            .background(on ? (fg == .ftPrimary ? Color(ft: 0xEDF4FF) : fg.opacity(0.12)) : bg, in: Capsule())
+            .ftButtonGlass(on ? (fg == .ftPrimary ? Color(ft: 0xEDF4FF) : fg.opacity(0.12)) : bg, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(FTPress(scale: 0.95)).fixedSize()

@@ -87,7 +87,7 @@ struct WsField: View {
     private func put(_ v: String) { withAnimation(.ftSnappy) { text = v } }
     private var clear: some View {
         Button { FTHaptic.tap(); put("") } label: {
-            Text("지우기").ft(15, .semibold, .ftBlueDeep, ls: -0.2).frame(width: 64, height: 52).background(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Text("지우기").ft(15, .semibold, .ftBlueDeep, ls: -0.2).frame(width: 64, height: 52).ftButtonGlass(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.96)).accessibilityLabel("\(label) 지우기").transition(.opacity)
     }
@@ -122,12 +122,13 @@ struct WsField: View {
                     let on = s == text, tone = WsText.tone(s)
                     Button { FTHaptic.select(); put(on ? "" : s) } label: {
                         Text(s).ft(14.5, on ? .bold : .semibold, on ? tone.fg : .ftInk2, ls: -0.2).lineLimit(1).padding(.horizontal, 14).frame(height: 38)
-                            .background(on ? tone.bg : .ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .ftButtonGlass(on ? tone.bg : .ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tone.fg, lineWidth: 1.5).opacity(on ? 1 : 0))
                     }
                     .buttonStyle(FTPress(scale: 0.96)).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
+            .ftGlassGroup(4)
             WsInput(text: $text, hint: "직접 쓰기", height: 44)
         }
     }

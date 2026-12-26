@@ -67,8 +67,10 @@ struct WsFileScreen: View {
             if let sheets = model.view?.sheets, sheets.count > 1 {
                 ScrollViewReader { reader in
                     ScrollView(.horizontal) {
-                        HStack(spacing: 6) { ForEach(sheets) { s in WsChip(title: s.name, count: s.rows.count, on: s.name == model.tab) { model.tab = s.name }.id(s.name) } }.padding(.horizontal, 16)
+                        HStack(spacing: 6) { ForEach(sheets) { s in WsChip(title: s.name, count: s.rows.count, on: s.name == model.tab) { model.tab = s.name }.id(s.name) } }
+                        .ftGlassGroup(4).padding(.horizontal, 16)
                     }
+                    .ftChipScroll()
                     .scrollIndicators(.hidden)
                     .onChange(of: model.tab, initial: true) { _, next in if let next { withAnimation(.ftSnappy) { reader.scrollTo(next) } } }
                 }
@@ -90,8 +92,10 @@ struct WsFileScreen: View {
                             WsChip(title: s, on: model.status == s, fg: WsText.tone(s).fg) { model.status = model.status == s ? nil : s }
                         }
                     }
+                    .ftGlassGroup(4)
                     .padding(.horizontal, 16)
                 }
+                .ftChipScroll()
                 .scrollIndicators(.hidden).padding(.horizontal, -16)
             }
             if !sheet.canEdit { WsNote(icon: "info", text: "\(model.view?.file.role ?? "") 시트라 보기만 할 수 있어요. 담당자가 나인 줄은 고칠 수 있어요.") }
@@ -147,7 +151,7 @@ struct WsFileScreen: View {
     }
     private var plus: some View {
         Button { FTHaptic.tap(); add() } label: {
-            OfIcon("plus", 26, .white).frame(width: 56, height: 56).background(Color.ftPrimary, in: Circle()).shadow(color: Color(ft: 0x3180F7, 0.32), radius: 9, y: 6)
+            OfIcon("plus", 26, .white).frame(width: 56, height: 56).ftButtonGlass(Color.ftPrimary, in: Circle())
         }
         .buttonStyle(FTPress(scale: 0.93)).accessibilityLabel("줄 추가").padding(18)
     }

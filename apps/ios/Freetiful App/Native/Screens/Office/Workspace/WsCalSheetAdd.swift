@@ -85,6 +85,7 @@ struct WsCalSheetAdd: View {
                         WsChip(title: opening ? "여는 중…" : tab.name, on: opening) { Task { await pick(t, tab.name) } }
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.leading, 78).padding(.trailing, 24).padding(.bottom, 13)
             }
         }

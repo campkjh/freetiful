@@ -224,7 +224,7 @@ struct OtFoot: View {
         let n = model.picked?.count ?? 0
         return HStack(spacing: 8) {
             Button { FTHaptic.tap(); model.endCapture() } label: { Text("취소").ft(17, .semibold, Color(ft: 0x2272EB)).frame(maxWidth: .infinity).frame(height: 48).contentShape(Rectangle()) }
-                .buttonStyle(FTPress(scale: 0.97)).background(Color(ft: 0xE8F3FF), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .buttonStyle(FTPress(scale: 0.97)).ftButtonGlass(Color(ft: 0xE8F3FF), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .containerRelativeFrame(.horizontal) { w, _ in (w - 40) / 3 }
             FTButton(n > 0 ? "\(n)개 캡처" : "말풍선을 골라 주세요", loading: model.shooting, enabled: n > 0) { model.shoot() }
         }

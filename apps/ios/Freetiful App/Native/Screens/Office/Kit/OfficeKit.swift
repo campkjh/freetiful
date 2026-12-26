@@ -94,7 +94,7 @@ struct OfTrash: View {
         Button { FTHaptic.tap(); action() } label: {
             OfIcon("bin", 21, .ftSub)
                 .frame(width: FT.buttonHeight, height: FT.buttonHeight)
-                .background(Color.ftFill, in: RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous))
+                .ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.94))
         .accessibilityLabel(label)

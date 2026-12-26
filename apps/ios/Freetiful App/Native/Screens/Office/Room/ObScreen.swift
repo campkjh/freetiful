@@ -44,7 +44,7 @@ struct ObBoardView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 40)
-            .background(Color(ft: 0x3182F6, 0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .ftButtonGlass(Color(ft: 0x3182F6, 0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.98)).disabled(store.busy)
         .padding(.horizontal, 16).padding(.top, 8)

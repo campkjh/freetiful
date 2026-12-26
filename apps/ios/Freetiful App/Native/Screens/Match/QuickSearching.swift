@@ -174,28 +174,7 @@ private struct QuickFound: View {
     private var rows: [FTPro] { Array((flow.featured + flow.rest).prefix(10)) }
 
     private var tabs: some View {
-        HStack(spacing: 0) {
-            tab("평점 높은 순", on: !byReviews) { byReviews = false }
-            tab("리뷰 많은 순", on: byReviews) { byReviews = true }
-        }
-        .background {
-            GeometryReader { box in
-                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white).shadow(color: .black.opacity(0.08), radius: 2, y: 1)
-                    .frame(width: box.size.width / 2).offset(x: byReviews ? box.size.width / 2 : 0)
-            }
-        }
-        .padding(4)
-        .frame(height: 46)
-        .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .animation(.timingCurve(0.22, 0.61, 0.36, 1, duration: 0.32), value: byReviews)
-        .sensoryFeedback(.selection, trigger: byReviews)
-    }
-    private func tab(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).ft(15, .semibold, on ? .ftInk : .ftHint).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        FTSegment(items: [(false, "평점 높은 순"), (true, "리뷰 많은 순")], selection: $byReviews, height: 46, size: 15)
     }
 
     @ViewBuilder private var list: some View {

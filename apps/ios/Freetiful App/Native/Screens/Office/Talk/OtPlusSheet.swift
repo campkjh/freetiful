@@ -57,14 +57,14 @@ struct OtPlusSheet: View {
                             Text("전송\(picked.isEmpty ? "" : " \(picked.count)")").ft(13, .bold, picked.isEmpty ? .ftMute : .white).monospacedDigit().contentTransition(.numericText()).opacity(loading ? 0 : 1)
                             if loading { ProgressView().tint(.white).controlSize(.mini) }
                         }
-                        .padding(.horizontal, 14).frame(height: 30).background(picked.isEmpty ? Color.ftFill : .ftBlue, in: Capsule()).padding(.vertical, 7).contentShape(Rectangle())
+                        .padding(.horizontal, 14).frame(height: 30).ftButtonGlass(picked.isEmpty ? Color.ftFill : .ftBlue, in: Capsule()).padding(.vertical, 7).contentShape(Rectangle())
                     }
                     .buttonStyle(FTPress(scale: 0.95)).disabled(picked.isEmpty || loading).animation(.ftSnappy, value: picked.count)
                 }
                 .padding(.leading, 20).padding(.trailing, 16).padding(.top, 22).padding(.bottom, 6)
                 HStack(spacing: 4) {
                     Button { FTHaptic.tap(); run(.camera) } label: {
-                        OfIcon("camera", 30, .white).frame(width: 96, height: 96).background(Color(ft: 0xC9CCD1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        OfIcon("camera", 30, .white).frame(width: 96, height: 96).ftButtonGlass(Color(ft: 0xC9CCD1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .buttonStyle(FTPress(scale: 0.96)).accessibilityLabel("사진 찍기").padding(.leading, 12)
                     // 시스템이 그려 주는 최근 사진 줄 — 사진첩 허락 없이도 보이고, 고른 것만 앱에 온다
@@ -188,7 +188,7 @@ struct OtFileSheet: View {
             Spacer(minLength: 8)
             Button { FTHaptic.tap(); OtRecentFiles.clear(); withAnimation(.ftOut(0.2)) { recent = [] } } label: {
                 Text("전체 삭제").ft(12.5, .semibold, Color(uiColor: OtColor.ink3)).padding(.horizontal, 11).frame(height: 28)
-                    .overlay(Capsule().strokeBorder(Color(uiColor: OtColor.line))).padding(.vertical, 8).contentShape(Rectangle())
+                    .ftButtonGlass(.white, in: Capsule()).padding(.vertical, 8).contentShape(Rectangle())
             }
             .buttonStyle(FTPress(scale: 0.95)).disabled(recent.isEmpty).opacity(recent.isEmpty ? 0.6 : 1)
         }

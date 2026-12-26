@@ -143,6 +143,7 @@ struct CalForm: View {
         FTFlow(gap: 6, lineGap: 6) {
             ForEach(CalCategory.allCases) { c in FTChip(title: c.label, on: e.category == c, dark: true, height: 34) { e.category = e.category == c ? nil : c } }
         }
+        .ftGlassGroup(4)
         .padding(.leading, 56).padding(.trailing, 24).padding(.bottom, 14).frame(maxWidth: .infinity, alignment: .leading)
         Color.ftFill.frame(height: 1).padding(.leading, 56).padding(.trailing, 24)
         note("설명 추가")
@@ -226,7 +227,7 @@ struct CalForm: View {
                 HStack(spacing: 2) { Text("원문").ft(13, .regular, .ftHint); OfIcon("arrowRight", 14, .ftHint) }
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
-            .background(Color(ft: 0xF7F8FA), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .ftButtonGlass(Color(ft: 0xF7F8FA), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.98)).padding(.horizontal, 24).padding(.top, 14)
     }

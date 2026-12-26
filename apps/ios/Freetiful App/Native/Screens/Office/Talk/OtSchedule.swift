@@ -133,7 +133,7 @@ private struct OtScheduleWrite: View {
             Spacer(minLength: 4)
             Text(a.sizeLabel).ft(13, .regular, Color(uiColor: OtColor.ink3))
             if edit == nil {
-                Button { FTHaptic.tap(); withAnimation(.ftOut(0.2)) { file = nil } } label: { OfIcon("close", 12).frame(width: 24, height: 24).background(Color(ft: 0xE3E4E8), in: Circle()).padding(8).contentShape(Rectangle()) }
+                Button { FTHaptic.tap(); withAnimation(.ftOut(0.2)) { file = nil } } label: { OfIcon("close", 12).frame(width: 24, height: 24).ftButtonGlass(Color(ft: 0xE3E4E8), in: Circle()).padding(8).contentShape(Rectangle()) }
                     .buttonStyle(FTPress(scale: 0.88)).padding(-8).accessibilityLabel("첨부 빼기")
             }
         }
@@ -283,7 +283,7 @@ private struct OtScheduleList: View {
         .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
     private func button(_ title: String, _ ink: Color, _ fill: Color, _ run: @escaping () -> Void) -> some View {
-        Button { FTHaptic.tap(); run() } label: { Text(title).ft(15, .semibold, ink).frame(maxWidth: .infinity).frame(height: 42).background(fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle()) }
+        Button { FTHaptic.tap(); run() } label: { Text(title).ft(15, .semibold, ink).frame(maxWidth: .infinity).frame(height: 42).ftButtonGlass(fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle()) }
             .buttonStyle(FTPress(scale: 0.97))
     }
     private func cancel(_ m: OtMessage) {

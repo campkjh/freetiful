@@ -160,14 +160,15 @@ struct ChatRoomHead: View {
                                 Text(chip.title).ft(15, .bold)
                             }
                             .padding(.horizontal, 14).frame(height: 44)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.ftLine, lineWidth: 1))
+                            .ftButtonGlass(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(FTPress(scale: 0.97))
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.horizontal, 16).padding(.bottom, 12)
             }
+            .ftChipScroll()
             .chatPlainEdges()
             .transition(.opacity)
         }

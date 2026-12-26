@@ -35,7 +35,7 @@ struct CalDial: View {
         Button { FTHaptic.tap(); finish(pick) } label: {
             HStack(spacing: 14) {
                 Text(title).ft(15.5, .bold, .white, ls: -0.3).shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-                OfIcon(icon, size, .white).frame(width: 52, height: 52).background(Color(ft: hex), in: Circle()).shadow(color: .black.opacity(0.25), radius: 9, y: 6)
+                OfIcon(icon, size, .white).frame(width: 52, height: 52).ftButtonGlass(Color(ft: hex), in: Circle())
             }
         }
         .buttonStyle(FTPress(scale: 0.94))
@@ -265,7 +265,6 @@ private struct CalSearch: View {
 }
 
 private struct CalSettings: View {
-    @Namespace private var pill
     var body: some View {
         let store = CalStore.shared
         FTSheet("캘린더 설정") {
@@ -273,19 +272,7 @@ private struct CalSettings: View {
                 HStack {
                     Text("한 주 시작").ft(16, .medium, .ftInk)
                     Spacer(minLength: 12)
-                    HStack(spacing: 0) {
-                        ForEach([0, 1], id: \.self) { i in
-                            let on = store.weekStart == i
-                            Button { FTHaptic.select(); withAnimation(.ftSnappy) { store.weekStart = i } } label: {
-                                Text(i == 0 ? "일요일" : "월요일").ft(13.5, on ? .bold : .medium, on ? .ftInk : .ftHint, ls: -0.3)
-                                    .frame(width: 64, height: 32)
-                                    .background { if on { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white).shadow(color: .black.opacity(0.15), radius: 2, y: 1).matchedGeometryEffect(id: "week", in: pill) } }
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
-                        }
-                    }
-                    .padding(3).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    FTSegment(items: [(0, "일요일"), (1, "월요일")], selection: Binding { store.weekStart } set: { store.weekStart = $0 }, height: 36, size: 13.5).frame(width: 140)
                 }
                 .frame(minHeight: 56)
                 HStack {

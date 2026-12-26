@@ -32,7 +32,7 @@ struct ChatAttachSheet: View {
                             Text("보내기\(picked.isEmpty ? "" : " \(picked.count)")").ft(15, .bold, picked.isEmpty ? Color(ft: 0xC4C9D0) : .white).monospacedDigit().contentTransition(.numericText()).opacity(loading ? 0 : 1)
                             if loading { ProgressView().tint(.white).controlSize(.small) }
                         }
-                        .padding(.horizontal, 16).frame(height: 36).background(picked.isEmpty ? Color.ftFill : .ftBlue, in: Capsule())
+                        .padding(.horizontal, 16).frame(height: 36).ftButtonGlass(picked.isEmpty ? Color.ftFill : .ftBlue, in: Capsule())
                     }
                     .buttonStyle(FTPress(scale: 0.95)).disabled(picked.isEmpty || loading)
                     .animation(.ftSnappy, value: picked.count)
@@ -40,7 +40,7 @@ struct ChatAttachSheet: View {
                 .padding(.horizontal, 20).padding(.bottom, 12)
                 HStack(spacing: 8) {
                     Button { FTHaptic.tap(); run(.camera) } label: {
-                        Image(uiImage: ChatGlyph.image("icon-chat-kr-camera", 30, .ftInk) ?? UIImage()).frame(width: 88, height: tile).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        Image(uiImage: ChatGlyph.image("icon-chat-kr-camera", 30, .ftInk) ?? UIImage()).frame(width: 88, height: tile).ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                     .buttonStyle(FTPress(scale: 0.95)).accessibilityLabel("카메라").padding(.leading, 20)
                     // 시스템이 그려 주는 최근 사진 줄 — 사진첩 허락 없이도 보이고, 고른 것만 앱에 온다
@@ -58,7 +58,7 @@ struct ChatAttachSheet: View {
                     ForEach(Array(actions.enumerated()), id: \.offset) { i, a in
                         Button { FTHaptic.tap(); run(a.act) } label: {
                             VStack(spacing: 7) {
-                                Image(uiImage: ChatGlyph.image(a.icon, 28, UIColor(ft: a.color)) ?? UIImage()).frame(width: 58, height: 58).background(Color(ft: 0xF4F5F7), in: Circle())
+                                Image(uiImage: ChatGlyph.image(a.icon, 28, UIColor(ft: a.color)) ?? UIImage()).frame(width: 58, height: 58).ftButtonGlass(Color(ft: 0xF4F5F7), in: Circle())
                                 Text(a.title).ft(14, .regular, .ftInk3).lineLimit(1).minimumScaleFactor(0.8)
                             }
                             .frame(maxWidth: .infinity).contentShape(Rectangle())

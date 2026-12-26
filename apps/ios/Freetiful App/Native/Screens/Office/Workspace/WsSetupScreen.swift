@@ -133,8 +133,10 @@ struct WsSetupScreen: View {
                         WsChip(title: r, count: n > 0 ? n : nil, on: r == role, bg: .white) { role = r }
                     }
                 }
+                .ftGlassGroup(4)
                 .padding(.horizontal, 16)
             }
+            .ftChipScroll()
             .scrollIndicators(.hidden).padding(.horizontal, -16).padding(.bottom, 10)
             VStack(spacing: 0) {
                 if mine.isEmpty { Text("\(role)에 연결된 폴더·시트가 없어요").ft(14, .regular, .ftHint).padding(16).frame(maxWidth: .infinity, alignment: .leading) }
@@ -169,7 +171,7 @@ struct WsSetupScreen: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button { FTHaptic.tap(); Task { await remove(s) } } label: {
-                OfIcon("close", 16, .ftInk2).frame(width: 34, height: 34).background(Color.ftFill, in: Circle()).frame(width: 44, height: 44).contentShape(Rectangle())
+                OfIcon("close", 16, .ftInk2).frame(width: 34, height: 34).ftButtonGlass(Color.ftFill, in: Circle()).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(FTPress(scale: 0.88)).padding(.trailing, -5).disabled(removing.contains(s.id)).opacity(removing.contains(s.id) ? 0.4 : 1)
             .accessibilityLabel("\(s.title) 연결 빼기")

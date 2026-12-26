@@ -56,34 +56,11 @@ struct ObBlank: View {
     }
 }
 
-/// 칸 바꾸기(둥근 네모 묶음) — 고른 칸 흰 바탕이 미끄러진다
+/// 칸 바꾸기 — 시스템 세그먼트
 struct RmSegment<ID: Hashable>: View {
     let items: [(id: ID, title: String)]
     @Binding var selection: ID
-    @Namespace private var pill
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(items, id: \.id) { item in
-                let on = item.id == selection
-                Button {
-                    guard !on else { return }
-                    FTHaptic.select()
-                    withAnimation(.ftSnappy) { selection = item.id }
-                } label: {
-                    Text(item.title).ft(14, on ? .bold : .semibold, on ? .ftInk : .ftSub, ls: -0.3).lineLimit(1).minimumScaleFactor(0.85)
-                        .frame(maxWidth: .infinity).frame(height: 34)
-                        .background {
-                            if on { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white).shadow(color: .black.opacity(0.08), radius: 2, y: 1).matchedGeometryEffect(id: "on", in: pill) }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(Color(ft: 0xE5E8EB, 0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
+    var body: some View { FTSegment(items: items, selection: $selection) }
 }
 
 /// 회색 바탕 위 칩 — 안 고르면 흰색, 고르면 검정(빨간 수)
@@ -103,7 +80,7 @@ struct RmChip: View {
                 }
             }
             .padding(.horizontal, 14).frame(height: 34)
-            .background(on ? Color.ftInk : off, in: Capsule())
+            .ftButtonGlass(on ? Color.ftInk : off, in: Capsule())
             .animation(.easeOut(duration: 0.18), value: on)
         }
         .buttonStyle(FTPress(scale: 0.96))
@@ -146,7 +123,7 @@ struct ObStatusPick: View {
                 Button { FTHaptic.select(); pick(s) } label: {
                     Text(s.label).ft(14.5, on ? .bold : .semibold, on ? .white : .ftInk3, ls: -0.2)
                         .frame(maxWidth: .infinity).frame(height: 44)
-                        .background(on ? s.tone : .ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .ftButtonGlass(on ? s.tone : .ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .animation(.easeOut(duration: 0.18), value: on)
                 }
                 .buttonStyle(FTPress(scale: 0.96))

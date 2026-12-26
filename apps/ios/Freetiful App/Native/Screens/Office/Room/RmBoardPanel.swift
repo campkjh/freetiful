@@ -186,7 +186,7 @@ struct RmFileRow: View {
                         Text("\(a.sizeLabel) · \(m.senderName) · \(m.mmdd)").ft(13, .regular, .ftHint, ls: 0).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    OfIcon("eyeOn", 17, .ftBlue).frame(width: 36, height: 36).background(Color.ftBlueSoft, in: Circle())
+                    OfIcon("eyeOn", 17, .ftBlue).frame(width: 36, height: 36).ftButtonGlass(Color.ftBlueSoft, in: Circle())
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
             }
@@ -242,7 +242,7 @@ private struct RmTalkCard: View {
                         OfIcon(m.isVideo ? "video" : "file", 17, .ftInk3)
                         Text(a.name).ft(14, .semibold, .ftInk2, ls: -0.2).lineLimit(1).truncationMode(.middle)
                     }
-                    .padding(.horizontal, 12).frame(height: 40).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .padding(.horizontal, 12).frame(height: 40).ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(FTPress(scale: 0.97))
             }

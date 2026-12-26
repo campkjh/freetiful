@@ -5,7 +5,6 @@ struct PlannerScreen: View {
     @State private var store = PlannerStore()
     @State private var pane = MatchPane()
     @Environment(\.ftNav) private var nav
-    @Namespace private var pill
 
     var body: some View {
         ZStack {
@@ -44,21 +43,7 @@ struct PlannerScreen: View {
         let tab = store.tab
         return VStack(alignment: .leading, spacing: 12) {
             Text("\(home.partner) · \(home.planner) 플래너").ft(14, .semibold, .ftBlue).lineLimit(1).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 2) {
-                ForEach(PlannerTab.allCases) { t in
-                    Button { ftHideKeyboard(); withAnimation(.ftSnappy) { store.tab = t; store.made = nil } } label: {
-                        Text(t.label).ft(14.5, .semibold, tab == t ? .ftInk : Color(ft: 0x6B7684)).lineLimit(1).minimumScaleFactor(0.85)
-                            .frame(maxWidth: .infinity).frame(height: 38)
-                            .background { if tab == t { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white).shadow(color: .black.opacity(0.06), radius: 1.5, y: 1).matchedGeometryEffect(id: "pill", in: pill) } }
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(tab == t ? .isSelected : [])
-                }
-            }
-            .padding(4)
-            .background(Color(ft: 0xE9ECF1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .sensoryFeedback(.selection, trigger: tab)
+            FTSegment(items: PlannerTab.allCases.map { ($0, $0.label) }, selection: Binding { tab } set: { ftHideKeyboard(); store.tab = $0; store.made = nil }, height: 46, size: 14.5)
         }
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
@@ -177,7 +162,7 @@ struct PlannerChip: View {
         Button { FTHaptic.tap(); action() } label: {
             Text(title).ft(13.5, .semibold, tone == .gray ? Color(ft: 0x4E5968) : tone.fg).fixedSize()
                 .padding(.horizontal, 12).frame(height: 34)
-                .background(tone.bg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .ftButtonGlass(tone.bg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(FTPress(scale: 0.95))
     }

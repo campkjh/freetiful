@@ -94,9 +94,11 @@ struct ChatSectionChips: View {
                     .accessibilityValue(item.badge > 0 ? "안 읽음 \(item.badge)개" : "")
                 }
             }
+            .ftGlassGroup(4)
             .padding(.horizontal, FT.gutter)
             .animation(.ftSnappy, value: items)
         }
+        .ftChipScroll()
     }
 }
 

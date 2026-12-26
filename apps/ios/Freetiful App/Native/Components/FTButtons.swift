@@ -133,10 +133,17 @@ extension View {
         if #available(iOS 26.0, *) { contentShape(shape).glassEffect(.regular.tint(color).interactive(), in: shape) }
         else { background(color, in: shape) }
     }
+    /// 사진 · 영상 · 어두운 바탕 위의 버튼 — 어두운 유리(흰 글씨가 또렷하게)
+    func ftPhotoGlass<S: Shape>(_ color: Color = .black.opacity(0.35), in shape: S) -> some View {
+        ftButtonGlass(color, in: shape).environment(\.colorScheme, .dark)
+    }
     /// 가까이 붙은 유리 여럿 — 한 묶음으로 그려야 서로 비치지 않고 가볍다
     @ViewBuilder func ftGlassGroup(_ spacing: CGFloat = 8) -> some View {
         if #available(iOS 26.0, *) { GlassEffectContainer(spacing: spacing) { self } } else { self }
     }
+
+    /// 유리 칩이 든 가로 줄 — 위아래 그림자는 살리고 옆으로만 자른다
+    func ftChipScroll() -> some View { scrollClipDisabled().clipShape(FTSideClip()) }
 
     /// 유리(iOS 26 리퀴드 글래스 · 그 전은 흐림)
     @ViewBuilder
@@ -154,6 +161,8 @@ extension View {
     /// 키보드 내리기
     func ftHideKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 }
+
+private struct FTSideClip: Shape { func path(in r: CGRect) -> Path { Path(r.insetBy(dx: 0, dy: -24)) } }
 
 // MARK: - 칩 · 탭
 
@@ -269,6 +278,53 @@ struct FTTabBar<ID: Hashable>: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+    }
+}
+
+/// 칸 전환 — 시스템 세그먼트(iOS 26: 고른 칸이 유리로 떠서 손가락을 따라 미끄러진다). 글꼴만 프리텐다드
+struct FTSegment<ID: Hashable>: UIViewRepresentable {
+    let items: [(id: ID, title: String)]
+    @Binding var selection: ID
+    var height: CGFloat = 40
+    var size: CGFloat = 14
+
+    func makeCoordinator() -> Hand { Hand() }
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let v = UISegmentedControl(items: items.map(\.title))
+        v.setTitleTextAttributes([.font: UIFont.ft(size, .semibold), .foregroundColor: UIColor(Color.ftSub)], for: .normal)
+        v.setTitleTextAttributes([.font: UIFont.ft(size, .bold), .foregroundColor: UIColor(Color.ftInk)], for: .selected)
+        v.selectedSegmentIndex = items.firstIndex { $0.id == selection } ?? UISegmentedControl.noSegment
+        v.addTarget(context.coordinator, action: #selector(Hand.pick), for: .valueChanged)
+        context.coordinator.last = AnyHashable(selection)
+        return v
+    }
+    func updateUIView(_ v: UISegmentedControl, context: Context) {
+        let hand = context.coordinator
+        hand.run = { i in
+            guard items.indices.contains(i), items[i].id != selection else { return }
+            FTHaptic.select()
+            withAnimation(.ftSnappy) { selection = items[i].id }
+        }
+        for (i, item) in items.enumerated() {
+            if i >= v.numberOfSegments { v.insertSegment(withTitle: item.title, at: i, animated: false) }
+            else if v.titleForSegment(at: i) != item.title { v.setTitle(item.title, forSegmentAt: i) }
+        }
+        while v.numberOfSegments > items.count { v.removeSegment(at: v.numberOfSegments - 1, animated: false) }
+        // 밖에서 바뀐 것만 따라간다 — 막 누른 칸을 옛 값으로 되돌리지 않게
+        guard hand.last != AnyHashable(selection) else { return }
+        hand.last = AnyHashable(selection)
+        let at = items.firstIndex { $0.id == selection } ?? UISegmentedControl.noSegment
+        guard v.selectedSegmentIndex != at else { return }
+        if v.window != nil { UIView.animate(withDuration: 0.25) { v.selectedSegmentIndex = at; v.layoutIfNeeded() } } else { v.selectedSegmentIndex = at }
+    }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView v: UISegmentedControl, context: Context) -> CGSize? {
+        CGSize(width: proposal.width.map { $0.isFinite ? $0 : v.intrinsicContentSize.width } ?? v.intrinsicContentSize.width, height: height)
+    }
+
+    final class Hand: NSObject {
+        var run: ((Int) -> Void)?
+        var last: AnyHashable?
+        @objc func pick(_ v: UISegmentedControl) { run?(v.selectedSegmentIndex) }
     }
 }
 

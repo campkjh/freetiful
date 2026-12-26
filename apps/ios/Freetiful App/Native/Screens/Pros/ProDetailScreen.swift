@@ -16,7 +16,6 @@ struct ProDetailScreen: View {
     @State private var pinned = false
     @State private var asking = false
     @State private var began = false
-    @Namespace private var pill
 
     init(_ c: FTRoutes.Context) {
         id = c["id"]
@@ -195,7 +194,7 @@ struct ProDetailScreen: View {
             HStack(spacing: 8) {
                 inquiryButton
                 Button { FTHaptic.tap(); share() } label: {
-                    FTIcon("lu-Share2", 20, .ftInk3).frame(width: 48, height: 48).background(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    FTIcon("lu-Share2", 20, .ftInk3).frame(width: 48, height: 48).ftButtonGlass(Color.ftFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(FTPress())
                 .accessibilityLabel("공유하기")
@@ -224,29 +223,14 @@ struct ProDetailScreen: View {
 
     private var inquiryButton: some View { FTButton("이 사회자에게 문의하기", enabled: pro != nil, action: inquire) }
 
-    private func tabs(_ proxy: ScrollViewProxy, _ spot: String = "inline") -> some View {
-        HStack(spacing: 0) {
-            ForEach(parts, id: \.self) { part in
-                let on = current == part
-                Button { FTHaptic.select(); go(part, proxy) } label: {
-                    Text(part == .desc ? "서비스 설명" : part == .info ? "사회자 정보" : "리뷰 (\(total))")
-                        .ft(wide ? 14 : 13, on ? .bold : .semibold, on ? Color(ft: 0x2B313D) : Color(ft: 0xA4ABBA))
-                        .frame(maxWidth: .infinity).frame(height: 36)
-                        .background { if on { RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white).shadow(color: .black.opacity(0.06), radius: 3, y: 1).matchedGeometryEffect(id: spot, in: pill) } }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .background(Color(ft: 0xF2F3F5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .animation(.ftSlide(0.5), value: current)
+    private func tabs(_ proxy: ScrollViewProxy) -> some View {
+        FTSegment(items: parts.map { ($0, $0 == .desc ? "서비스 설명" : $0 == .info ? "사회자 정보" : "리뷰 (\(total))") },
+                  selection: Binding { current } set: { go($0, proxy) }, height: 44, size: wide ? 14 : 13)
     }
 
     /// 스크롤하면 위에 붙는 같은 탭
     private func pinnedTabs(_ proxy: ScrollViewProxy) -> some View {
-        PinnedBar(content: tabs(proxy, "pinned").frame(maxWidth: wide ? 480 : 680).padding(.horizontal, wide ? 0 : 16))
+        PinnedBar(content: tabs(proxy).frame(maxWidth: wide ? 480 : 680).padding(.horizontal, wide ? 0 : 16))
             .padding(.leading, wide ? 24 : 0).padding(.trailing, wide ? panelWidth + 52 : 0)
     }
     private struct PinnedBar<Content: View>: View {

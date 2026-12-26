@@ -82,8 +82,7 @@ private struct RmProfileView: View {
                 if canMention, let roomId { action("멘션", "userPlus") { close { OtStore.shared.open(roomId, .mention(member)) } } }
             }
             .frame(height: 46)
-            .background(.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.4), lineWidth: 1))
+            .ftPhotoGlass(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
     }
     private func action(_ title: String, _ icon: String, busy: Bool = false, _ run: @escaping () -> Void) -> some View {
