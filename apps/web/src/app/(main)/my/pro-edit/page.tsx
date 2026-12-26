@@ -3,9 +3,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, MotionConfig, motion, type Transition } from 'framer-motion';
-import { MyDetailHeader, QdBackIcon, QdBody } from '../_components/detail-ui';
-import { RgChip, RgCta, RgField, RgOption, RgToggle } from '../../pro-register/_components/RegisterKit';
-import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, LockIcon, StarIcon } from '@/components/icons/mono';
+import { EditAdd, EditCard, EditChip, EditField, EditFlag, EditIcon } from './_components/EditKit';
+import { EditHead } from './_components/EditHead';
+import { EditMenuCards } from './_components/EditMenuCards';
+import { useEditScroll } from './_components/useEditScroll';
+import './_components/pro-edit.css';
+import { ChevronDownIcon, ChevronRightIcon } from '@/components/icons/mono';
 import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import { useAuthStore } from '@/lib/store/auth.store';
 import { prosApi } from '@/lib/api/pros.api';
@@ -262,166 +265,25 @@ async function normalizeProfilePhoto(file: File): Promise<ProPhotoItem> {
   }
 }
 
-/* ─── 화면 부품 — 퀵매칭 어법(260928 사장 "태그·버튼·토글 전부 지금 톤앤매너·애니메이션에 맞게").
-   칩·선택 카드·스위치·입력 묶음·버튼은 RegisterKit(파트너 신청과 공통), 여기엔 이 화면에만 쓰는 것만 ─── */
+/* ─── 화면 부품 — 원라인 직원앱 사규세팅과 같은 모양(261226 사장 "원라인 사규 관리 디자인이랑 똑같이").
+   머리 · 메뉴 카드 · 칸은 ./_components, 값은 pro-edit.css. 파트너 신청(RegisterKit)과는 따로다 ─── */
 const SHEET_SPRING: Transition = { type: 'spring', stiffness: 380, damping: 36, mass: 0.9 };
-const POP_SPRING: Transition = { type: 'spring', stiffness: 520, damping: 26 };
-// 상세설명 서식 도구 버튼(폭 32 — 묶음 다섯 개가 375 폭에서 두 줄에 들어간다)
-const TOOL_BTN = 'flex h-9 min-w-[32px] items-center justify-center rounded-[10px] px-1.5 text-[#4E5968] transition-colors active:bg-[#E5E8EB] lg:hover:bg-[#EEF0F3]';
 
-/**
- * 위 칩(261215 사장 '프로필 작성하는 거에 상단 헤더에 해당 위치로 갈 수 있는 칩들') — 머리 바로 아래 붙어 따라오고,
- * 누르면 그 묶음으로 미끄러져 가며, 스크롤하면 지금 보는 묶음 칩이 까맣게 켜진다(켜진 칩은 줄 가운데로).
- * 묶음 = EditSection id(pe-<id>) · 칩 줄 높이 52 → 묶음 scroll-margin-top 이 머리 56 + 칩 52 + 여유 16.
- */
+/** 묶음 — 위 메뉴 카드 · 머리 밑줄 메뉴 · 본문이 같은 차례. id = 본문 칸 id(pe-<id>) = 주소 끝(#pe-press) */
 const PE_SECTIONS = [
-  { id: 'basic', label: '기본 정보' },
-  { id: 'visibility', label: '공개 설정' },
-  { id: 'intro', label: '한줄 소개' },
-  { id: 'career', label: '경력' },
-  { id: 'region', label: '지역' },
-  { id: 'photo', label: '사진' },
-  { id: 'lang', label: '언어' },
-  { id: 'video', label: '영상' },
-  { id: 'press', label: '언론 기사' },
-  { id: 'detail', label: '상세설명' },
+  { id: 'basic', label: '기본 정보', desc: '연락처·성별 바꾸기', icon: 'user' },
+  { id: 'visibility', label: '공개 설정', desc: '프로필 숨기기', icon: 'eye' },
+  { id: 'intro', label: '한줄 소개', desc: '한 문장으로 소개하기', icon: 'chat' },
+  { id: 'career', label: '경력', desc: '경력 햇수 고르기', icon: 'medal' },
+  { id: 'region', label: '지역', desc: '행사할 곳 고르기', icon: 'pin' },
+  { id: 'photo', label: '사진', desc: '대표 사진 고르기', icon: 'picture' },
+  { id: 'lang', label: '언어', desc: '진행 언어 고르기', icon: 'earth' },
+  { id: 'video', label: '영상', desc: '행사 영상 넣기', icon: 'video' },
+  { id: 'press', label: '언론 기사', desc: '기사 링크 넣기', icon: 'news' },
+  { id: 'detail', label: '상세설명', desc: '자기소개 쓰기', icon: 'document' },
 ] as const;
-type PeSectionId = (typeof PE_SECTIONS)[number]['id'];
-
-function ProEditChips() {
-  const [active, setActive] = useState<PeSectionId>('basic');
-  const barRef = useRef<HTMLDivElement>(null);
-  const lockUntil = useRef(0);
-
-  useEffect(() => {
-    let raf = 0;
-    const calc = () => {
-      raf = 0;
-      if (Date.now() < lockUntil.current) return; // 칩을 눌러 미끄러지는 동안은 누른 칩 그대로
-      const line = (barRef.current?.getBoundingClientRect().bottom ?? 110) + 28;
-      let cur: PeSectionId = PE_SECTIONS[0].id;
-      for (const sec of PE_SECTIONS) {
-        const el = document.getElementById(`pe-${sec.id}`);
-        if (el && el.getBoundingClientRect().top <= line) cur = sec.id;
-      }
-      // 맨 끝까지 내렸으면 마지막 묶음(짧아서 선까지 못 올라오는 경우)
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = PE_SECTIONS[PE_SECTIONS.length - 1].id;
-      setActive(cur);
-    };
-    const on = () => { if (!raf) raf = requestAnimationFrame(calc); };
-    window.addEventListener('scroll', on, { passive: true });
-    window.addEventListener('resize', on);
-    calc();
-    return () => {
-      window.removeEventListener('scroll', on);
-      window.removeEventListener('resize', on);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
-
-  // 켜진 칩을 줄 가운데로(세로 스크롤은 건드리지 않게 scrollLeft 만)
-  useEffect(() => {
-    const bar = barRef.current;
-    const chip = bar?.querySelector<HTMLElement>(`[data-pe-chip="${active}"]`);
-    if (!bar || !chip) return;
-    bar.scrollTo({ left: Math.max(0, chip.offsetLeft - (bar.clientWidth - chip.offsetWidth) / 2), behavior: 'smooth' });
-  }, [active]);
-
-  const go = (id: PeSectionId) => {
-    const el = document.getElementById(`pe-${id}`);
-    if (!el) return;
-    setActive(id);
-    lockUntil.current = Date.now() + 900;
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  // 다른 화면에서 '#pe-press' 처럼 묶음을 짚어 들어오면 그 묶음으로(261218 기사 신청 화면 '프로필 수정 → 언론 기사 → 링크 추가').
-  //   칸이 그려질 때까지 기다렸다가 내리고, 서버 값이 들어와 높이가 바뀌면 한 번 더 맞춘다.
-  useEffect(() => {
-    const id = window.location.hash.replace(/^#pe-/, '') as PeSectionId;
-    if (!PE_SECTIONS.some((sec) => sec.id === id)) return;
-    let tries = 0;
-    let again = 0;
-    const move = (smooth: boolean) => {
-      const el = document.getElementById(`pe-${id}`);
-      if (!el) return false;
-      setActive(id);
-      lockUntil.current = Date.now() + 1200;
-      el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
-      return true;
-    };
-    const t = window.setInterval(() => {
-      if (move(true) || ++tries > 40) {
-        window.clearInterval(t);
-        again = window.setTimeout(() => move(false), 900);
-      }
-    }, 120);
-    return () => { window.clearInterval(t); window.clearTimeout(again); };
-  }, []);
-
-  return (
-    <nav
-      aria-label="프로필 수정 묶음 바로가기"
-      className="sticky z-[19] bg-white shadow-[0_1px_0_#F2F4F6]"
-      style={{ top: 'calc(56px + var(--ft-sat))' }}
-    >
-      <div ref={barRef} className="scrollbar-hide flex gap-2 overflow-x-auto px-6 py-2">
-        {PE_SECTIONS.map((sec) => {
-          const on = sec.id === active;
-          return (
-            <button
-              key={sec.id}
-              type="button"
-              data-pe-chip={sec.id}
-              aria-current={on ? 'true' : undefined}
-              onClick={() => go(sec.id)}
-              className={`h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold transition-colors duration-200 active:scale-[0.96] ${
-                on ? 'bg-[#191F28] text-white' : 'bg-[#F2F4F6] text-[#4E5968]'
-              }`}
-            >
-              {sec.label}
-            </button>
-          );
-        })}
-      </div>
-    </nav>
-  );
-}
-
-/** 묶음 — 제목 18 · 회색 설명 · 오른쪽 보조(개수) + 내용. QdBody 직계 칸이라 차례로 들어온다 · id = 위 칩(ProEditChips) 자리 */
-function EditSection({ id, title, desc, aside, children }: { id?: PeSectionId; title: string; desc?: string; aside?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section id={id ? `pe-${id}` : undefined} style={id ? { scrollMarginTop: 'calc(56px + var(--ft-sat) + 68px)' } : undefined}>
-      <div className="mb-4 flex items-baseline justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[18px] font-semibold leading-[1.4] tracking-[-0.3px] text-[#191F28]">{title}</h2>
-          {desc && <p className="mt-1 text-[14px] leading-[1.5] text-[#8B95A1]">{desc}</p>}
-        </div>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** 'N / 최대' — 채운 수는 파랑(진행 막대 'N / 5' 와 같은 결) */
-function Count({ n, max }: { n: number; max: number }) {
-  return (
-    <span className="flex-none text-[14px] font-medium tabular-nums text-[#8B95A1]">
-      <b className={`font-semibold ${n > 0 ? 'text-[#3182F6]' : ''}`}>{n}</b> / {max}
-    </span>
-  );
-}
-
-/** 눌러서 아래 시트로 고르는 칸 — .qd-input 모양 + 오른쪽 꺾쇠 */
-function SheetPicker({ value, placeholder, onClick }: { value?: string; placeholder?: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="qd-input flex items-center justify-between gap-3 text-left active:bg-[#F9FAFB]">
-      <span className={`truncate ${value ? 'text-[#191F28]' : 'text-[#B0B8C1]'}`}>{value || placeholder}</span>
-      <ChevronDownIcon size={22} className="flex-none text-[#B0B8C1]" />
-    </button>
-  );
-}
+const PE_KEYS = PE_SECTIONS.map((sec) => sec.id);
+const CATEGORIES = ['사회자', '쇼호스트', '축가/연주'];
 
 /** 아래 시트 — 스프링으로 올라오고 닫을 땐 내려간다(PC 는 가운데 카드로 떠오름) · 떠 있는 동안 뒤 화면 잠금.
  *  AI 응답설정 시트(pro-dashboard/inquiries/AiQuoteFab)와 같은 결 — .ft-* 의 CSS 등장은 끄고 framer 로 */
@@ -734,8 +596,9 @@ export default function ProEditPage() {
       setAiLoading(false);
     }
   };
-  const [showCategorySheet, setShowCategorySheet] = useState(false);
   const [showCareerSheet, setShowCareerSheet] = useState(false);
+  const [videoInput, setVideoInput] = useState('');
+  const scroll = useEditScroll(PE_KEYS);
 
   const applyLoadedProfile = (p: any) => {
     if (!p?.id) return;
@@ -819,7 +682,7 @@ export default function ProEditPage() {
 
   /* ── Load from localStorage (즉시) + 서버(최신 기준 덮어쓰기) ── */
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (!window.location.hash.startsWith('#pe-')) window.scrollTo(0, 0);   // 묶음을 짚어 들어왔으면 그 자리(useEditScroll)
     // 1) localStorage 로 폼 즉시 채움 (체감 속도)
     // 이름은 authUser.name (로그인된 실계정 이름) 을 우선 사용. localStorage 는 fallback.
     setName(authUser?.name || ls('proRegister_name'));
@@ -1201,358 +1064,258 @@ export default function ProEditPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="mx-auto min-h-screen max-w-lg bg-white lg:max-w-2xl" style={{ letterSpacing: '-0.02em' }}>
+    <div className="pe">
       <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleFileChange} className="hidden" />
 
-      {/* ─── Header — 퀵매칭 어법(뒤로 + 큰 제목 아래→위 페이드) ─── */}
-      <MyDetailHeader title="프로필 수정" sub="고객에게 보이는 사회자 프로필이에요" />
-      <ProEditChips />
+      <EditHead
+        headRef={scroll.headRef}
+        title="프로필 수정"
+        items={PE_SECTIONS}
+        active={scroll.active}
+        stuck={scroll.stuck}
+        menu={scroll.menu}
+        onPick={scroll.jump}
+        onBack={() => router.back()}
+      />
 
-      {/* ─── 본문 — 묶음(직계 칸)이 오른쪽→왼쪽으로 차례 등장. 시트·토스트는 밖에(안에 두면 늦게 미끄러진다) ─── */}
-      <QdBody className="space-y-11 px-6 pb-8 pt-5">
-        {/* ─── 1. 기본 정보 ─── */}
-        <EditSection id="basic" title="기본 정보">
-          <RgField label="이름" hint={<span className="inline-flex items-center gap-1"><LockIcon size={12} />이름은 바꿀 수 없어요</span>}>
-            <div className="qd-input flex items-center !bg-[#F9FAFB] !text-[#8B95A1]">
-              <span className="truncate">{name || '-'}</span>
+      <div ref={scroll.bodyRef} className="flex flex-1 flex-col">
+        <EditMenuCards items={PE_SECTIONS} onPick={scroll.jump} />
+
+        <div className="pe-flat">
+          {/* ─── 기본 정보 ─── */}
+          <EditCard id="basic" title="기본 정보" info="이름은 가입할 때 쓴 이름이라 바꿀 수 없어요.">
+            <div className="pe-two">
+              <EditField label="이름" value={name || '-'} readOnly tabIndex={-1} />
+              <EditField label="전화번호" type="tel" value={phone} onChange={(e) => setPhone(formatPhoneNumber(e.target.value))} placeholder="010-0000-0000" />
             </div>
-          </RgField>
+            {/* 성별 — 한 번 더 누르면 해제 */}
+            <EditField label="성별">
+              <div className="pe-chips" role="radiogroup" aria-label="성별">
+                {['남성', '여성'].map((g) => (
+                  <EditChip key={g} radio on={gender === g} onClick={() => setGender(gender === g ? '' : g)}>{g}</EditChip>
+                ))}
+              </div>
+            </EditField>
+            <EditField label="사회자분류">
+              <div className="pe-chips" role="radiogroup" aria-label="사회자분류">
+                {(category && !CATEGORIES.includes(category) ? [category, ...CATEGORIES] : CATEGORIES).map((c) => (
+                  <EditChip key={c} radio on={category === c} onClick={() => setCategory(c)}>{c}</EditChip>
+                ))}
+              </div>
+            </EditField>
+          </EditCard>
 
-          <RgField label="전화번호">
+          {/* ─── 프로필 공개 설정 — 누르는 즉시 서버 반영 ─── */}
+          <EditCard id="visibility" title="프로필 공개 설정" info="켜 두면 홈, 리스트, 검색에서 내 프로필이 보이지 않아요. 저장하지 않아도 바로 바뀌어요.">
+            <div className="pe-flags" style={{ gridTemplateColumns: '1fr' }}>
+              <EditFlag on={isProfileHidden} disabled={visibilitySaving} onClick={() => void handleToggleProfileVisibility()}>프로필 숨김</EditFlag>
+            </div>
+          </EditCard>
+
+          {/* ─── 한줄 소개 ─── */}
+          <EditCard id="intro" title="한줄 소개" aside={`${intro.length} / 50`}>
             <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(formatPhoneNumber(e.target.value))}
-              placeholder="010-0000-0000"
-              className="qd-input"
+              type="text"
+              value={intro}
+              onChange={(e) => { if (e.target.value.length <= 50) setIntro(e.target.value); }}
+              maxLength={50}
+              placeholder="한줄로 자신을 소개해주세요"
+              aria-label="한줄 소개"
+              className="pe-input"
             />
-          </RgField>
+          </EditCard>
 
-          {/* 성별 — 한 번 더 누르면 해제 */}
-          <RgField label="성별">
-            <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="성별">
-              {['남성', '여성'].map((g) => (
-                <RgOption key={g} role="radio" on={gender === g} onClick={() => setGender(gender === g ? '' : g)} label={g} />
+          {/* ─── 경력 — 칸을 누르면 1~30년 시트, 아래 칩은 바로 고르기 ─── */}
+          <EditCard id="career" title="경력">
+            <button type="button" className="pe-input pe-pick" onClick={() => setShowCareerSheet(true)}>
+              <span>{careerYears}년</span><ChevronDownIcon size={22} />
+            </button>
+            <div className="pe-chips mt-4">
+              {[1, 3, 5, 7, 10, 15, 20, 25, 30].map((y) => (
+                <EditChip key={y} on={careerYears === y} onClick={() => setCareerYears(y)}>{y}년</EditChip>
               ))}
             </div>
-          </RgField>
+          </EditCard>
 
-          <RgField label="사회자분류">
-            <SheetPicker value={category} placeholder="선택해주세요" onClick={() => setShowCategorySheet(true)} />
-          </RgField>
-        </EditSection>
+          {/* ─── 행사 가능 지역 ─── */}
+          <EditCard id="region" title="행사 가능 지역" info="여러 곳을 켤 수 있어요." aside={selectedRegions.length > 0 ? `${selectedRegions.length}곳` : undefined}>
+            <div className="pe-flags">
+              {REGIONS.map((region) => (
+                <EditFlag key={region} on={selectedRegions.includes(region)} onClick={() => toggleRegion(region)}>{region}</EditFlag>
+              ))}
+            </div>
+          </EditCard>
 
-        {/* ─── 프로필 공개 설정 — 누르는 즉시 서버 반영 ─── */}
-        <EditSection id="visibility" title="프로필 공개 설정">
-          <div className="qd-card px-[18px] py-2.5">
-            <RgToggle
-              checked={isProfileHidden}
-              onChange={() => handleToggleProfileVisibility()}
-              disabled={visibilitySaving}
-              label="프로필 숨김"
-              hint="켜 두면 홈, 리스트, 검색에서 내 프로필이 보이지 않아요"
-            />
-          </div>
-        </EditSection>
-
-        {/* ─── 2. 한줄 소개 ─── */}
-        <EditSection id="intro" title="한줄 소개" aside={<Count n={intro.length} max={50} />}>
-          <input
-            type="text"
-            value={intro}
-            onChange={(e) => { if (e.target.value.length <= 50) setIntro(e.target.value); }}
-            maxLength={50}
-            placeholder="한줄로 자신을 소개해주세요"
-            className="qd-input"
-          />
-        </EditSection>
-
-        {/* ─── 3. 경력 — 칸을 누르면 1~30년 시트, 아래 칩은 바로 고르기 ─── */}
-        <EditSection id="career" title="경력">
-          <SheetPicker value={`${careerYears}년`} onClick={() => setShowCareerSheet(true)} />
-          <div className="mt-3 flex flex-wrap gap-2">
-            {[1, 3, 5, 7, 10, 15, 20, 25, 30].map((y) => (
-              <RgChip key={y} on={careerYears === y} onClick={() => setCareerYears(y)}>{y}년</RgChip>
-            ))}
-          </div>
-        </EditSection>
-
-        {/* ─── 5. 행사 가능 지역 ─── */}
-        <EditSection id="region" title="행사 가능 지역" desc="여러 곳을 고를 수 있어요">
-          <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-            {REGIONS.map((region) => (
-              <RgOption key={region} on={selectedRegions.includes(region)} onClick={() => toggleRegion(region)} label={region} />
-            ))}
-          </div>
-        </EditSection>
-
-        {/* ─── 6. 프로필 사진 — 대표는 파란 테두리 + 배지(톡), 나머지는 '대표로' ─── */}
-        <EditSection id="photo" title="프로필 사진" aside={<Count n={photos.length} max={10} />}>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            <button
-              type="button"
-              onClick={handleAddPhoto}
-              className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-[16px] bg-[#F2F4F6] text-[#8B95A1] transition-[transform,background-color] active:scale-[0.97] active:bg-[#E5E8EB] lg:hover:bg-[#EEF0F3]"
-            >
-              <CameraIcon size={26} />
-              <span className="text-[13px] font-semibold text-[#4E5968]">여러 장 추가</span>
-            </button>
-
-            {photos.map((photo, index) => (
-              <div key={photo.id || `${photo.url}-${index}`} className="relative aspect-square overflow-hidden rounded-[16px] bg-[#F2F4F6]">
-                <img src={photo.url} alt={`프로필 사진 ${index + 1}`} className="h-full w-full object-cover" />
-                {mainPhotoIndex === index ? (
-                  <>
-                    <motion.span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-[16px] ring-2 ring-inset ring-[#3182F6]"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.2 }}
-                    />
-                    <motion.span
-                      className="absolute left-1.5 top-1.5 flex items-center gap-0.5 rounded-full bg-[#3182F6] px-2 py-[3px] text-[11px] font-semibold text-white"
-                      initial={{ scale: 0.5, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={POP_SPRING}
-                    >
-                      <StarIcon size={10} /> 대표
-                    </motion.span>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleSetMain(index)}
-                    className="absolute bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold text-[#333D4B] shadow-[0_2px_8px_rgba(0,0,0,0.12)] backdrop-blur-sm transition-transform active:scale-95"
-                  >
-                    대표로
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => handleRemovePhoto(index)}
-                  aria-label="사진 삭제"
-                  className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white transition-transform active:scale-90"
-                >
-                  <CloseIcon size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
-          {photos.length > 0 && (
-            <p className="rg-hint">여러 장을 한 번에 고를 수 있어요. ‘대표로’를 누르면 대표 사진이 바뀌어요</p>
-          )}
-        </EditSection>
-
-        {/* ─── 8. 언어 ─── */}
-        <EditSection id="lang" title="언어" desc="여러 개 고를 수 있어요">
-          <div className="flex flex-wrap gap-2">
-            {LANGUAGES.map((lang) => (
-              <RgChip key={lang} on={languages.includes(lang)} onClick={() => toggleLanguage(lang)}>{lang}</RgChip>
-            ))}
-          </div>
-        </EditSection>
-
-        {/* ─── 10. 소개영상 ─── */}
-        <EditSection id="video" title="소개영상">
-          <div className="space-y-2.5">
-            {videos.map((url, i) => {
-              const isUploadedVideo = url.includes('/uploads/');
-              const embedSrc = url.replace('watch?v=', 'embed/').replace('youtu.be/', 'www.youtube.com/embed/');
-              return (
-                <div key={i} className="relative overflow-hidden rounded-[16px] bg-[#F2F4F6]">
-                  {/* 업로드 영상은 원본 비율 그대로(세로 영상 — aspect-video 래퍼 금지) */}
-                  {isUploadedVideo ? (
-                    <video
-                      src={`${url}#t=0.1`}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      className="block w-full bg-black object-contain"
-                      style={{ maxHeight: '70vh' }}
-                    />
-                  ) : (
-                    <div className="aspect-video">
-                      <iframe src={embedSrc} className="h-full w-full" allowFullScreen title={`영상 ${i + 1}`} />
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => removeVideo(url)}
-                    aria-label="영상 삭제"
-                    className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white transition-transform active:scale-90"
-                  >
-                    <CloseIcon size={16} />
-                  </button>
+          {/* ─── 프로필 사진 — 대표는 파란 테두리, 나머지는 '대표로' ─── */}
+          <EditCard id="photo" title="프로필 사진" info="여러 장을 한 번에 고를 수 있어요. ‘대표로’를 누르면 대표 사진이 바뀌어요." aside={`${photos.length} / 10`}>
+            <div className="pe-photos">
+              <button type="button" onClick={handleAddPhoto}><EditIcon name="camera" size={26} />사진 추가</button>
+              {photos.map((photo, index) => (
+                <div key={photo.id || `${photo.url}-${index}`} className={mainPhotoIndex === index ? 'main' : undefined}>
+                  <img src={photo.url} alt={`프로필 사진 ${index + 1}`} />
+                  {mainPhotoIndex === index
+                    ? <span className="pe-photo-main">대표</span>
+                    : <button type="button" className="pe-photo-main" onClick={() => handleSetMain(index)}>대표로</button>}
+                  <button type="button" className="pe-x" onClick={() => handleRemovePhoto(index)} aria-label="사진 삭제"><EditIcon name="close" size={16} /></button>
                 </div>
-              );
-            })}
-            <RgCta ghost onClick={() => setShowYoutubeSearch(true)}>영상 추가 (YouTube 검색)</RgCta>
-            {/* 동영상 파일 직접 업로드 — 올라가는 만큼 버튼이 연파랑으로 차오른다 */}
-            <input
-              ref={videoFileInputRef}
-              type="file"
-              accept="video/*"
-              className="hidden"
-              onChange={handleVideoFileSelected}
-            />
-            <button
-              type="button"
-              disabled={videoUploading}
-              onClick={() => videoFileInputRef.current?.click()}
-              className="qd-cta ghost relative overflow-hidden disabled:!text-[#3182F6]"
-            >
-              {videoUploading && (
-                <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-[#E8F3FF] transition-[width] duration-300 ease-out" style={{ width: `${videoUploadPct}%` }} />
-              )}
-              <span className="relative flex items-center gap-2">
-                {videoUploading ? (
-                  <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                    업로드 중... {videoUploadPct}%
-                  </>
-                ) : (
-                  '동영상 파일 업로드 (100MB 이하)'
-                )}
-              </span>
-            </button>
-            {/* URL 직접 입력 — 엔터로 추가 */}
-            <input
-              type="url"
-              placeholder="또는 YouTube 링크 직접 입력"
-              className="qd-input"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const val = (e.target as HTMLInputElement).value;
-                  if (val.trim()) { addVideoUrl(val.trim()); (e.target as HTMLInputElement).value = ''; }
-                }
-              }}
-            />
-          </div>
-        </EditSection>
+              ))}
+            </div>
+          </EditCard>
 
-        {/* ─── 언론 기사 링크(261215) — 넣으면 카톡 링크 카드처럼(그림·제목·설명) · 상세 화면 '언론 보도'에 보인다 ─── */}
-        <EditSection id="press" title="언론 기사" desc="기사 링크를 넣으면 카드로 보여요" aside={<Count n={articles.length} max={10} />}>
-          <div className="space-y-2.5">
-            {/* 행사 기사 작성 신청(261215 사장 '행사기사 작성하기는 프로필 수정에 있게끔') — 기사가 나오면 아래에 링크를 넣는다 */}
-            <button
-              type="button"
-              onClick={() => router.push('/my/article-request')}
-              className="qd-card flex w-full items-center gap-3 p-4 text-left transition-transform active:scale-[0.985]"
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-[#E8F3FF]">
-                <img src="/icons/toss/document.svg" alt="" className="h-6 w-6" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[16px] font-bold text-[#191F28]">행사 기사 작성 신청하기</span>
-                <span className="mt-0.5 block text-[13.5px] text-[#8B95A1]">행사 경력을 기사로 남겨보세요</span>
-              </span>
-              <ChevronRightIcon size={18} className="shrink-0 text-[#B0B8C1]" />
-            </button>
-            {articles.map((a) => (
-              <ArticleLinkCard key={a.url} link={a} onRemove={() => removeArticle(a.url)} />
-            ))}
-            <div className="flex gap-2">
-              <input
+          {/* ─── 언어 ─── */}
+          <EditCard id="lang" title="언어" info="여러 개를 고를 수 있어요." aside={languages.length > 0 ? `${languages.length}개` : undefined}>
+            <div className="pe-chips">
+              {LANGUAGES.map((lang) => (
+                <EditChip key={lang} on={languages.includes(lang)} onClick={() => toggleLanguage(lang)}>{lang}</EditChip>
+              ))}
+            </div>
+          </EditCard>
+
+          {/* ─── 소개영상 — 링크 붙여넣기 · YouTube 에서 찾기 · 파일 올리기 ─── */}
+          <EditCard id="video" title="소개영상" info="YouTube 링크를 붙여 넣거나, YouTube 에서 찾거나, 동영상 파일(100MB 이하)을 올릴 수 있어요." aside={videos.length > 0 ? `${videos.length}개` : undefined}>
+            <div className="pe-stack">
+              {videos.map((url, i) => {
+                const isUploadedVideo = url.includes('/uploads/');
+                const embedSrc = url.replace('watch?v=', 'embed/').replace('youtu.be/', 'www.youtube.com/embed/');
+                return (
+                  <div key={i} className="pe-media">
+                    {/* 업로드 영상은 원본 비율 그대로(세로 영상 — aspect-video 래퍼 금지) */}
+                    {isUploadedVideo ? (
+                      <video
+                        src={`${url}#t=0.1`}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="block w-full bg-black object-contain"
+                        style={{ maxHeight: '70vh' }}
+                      />
+                    ) : (
+                      <div className="aspect-video">
+                        <iframe src={embedSrc} className="h-full w-full" allowFullScreen title={`영상 ${i + 1}`} />
+                      </div>
+                    )}
+                    <button type="button" className="pe-x" onClick={() => removeVideo(url)} aria-label="영상 삭제"><EditIcon name="close" size={16} /></button>
+                  </div>
+                );
+              })}
+              <EditAdd
                 type="url"
                 inputMode="url"
-                value={articleInput}
-                onChange={(e) => setArticleInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addArticle(); } }}
-                placeholder="기사 링크 붙여넣기 (https://…)"
-                disabled={!articlesReady}
-                className="qd-input min-w-0 flex-1 disabled:bg-[#F9FAFB]"
+                placeholder="YouTube 링크 붙여넣기"
+                label="영상 추가"
+                value={videoInput}
+                ready={!!videoInput.trim()}
+                onChange={(e) => setVideoInput(e.target.value)}
+                onAdd={() => { if (videoInput.trim()) { addVideoUrl(videoInput.trim()); setVideoInput(''); } }}
               />
-              <button
-                type="button"
-                onClick={() => void addArticle()}
-                disabled={!articleInput.trim() || articleAdding || !articlesReady}
-                className="flex h-[60px] shrink-0 items-center justify-center rounded-[16px] bg-[#E8F3FF] px-5 text-[16px] font-semibold text-[#3182F6] transition-transform active:scale-[0.97] disabled:opacity-50"
-              >
-                {articleAdding ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-label="불러오는 중" /> : '추가'}
-              </button>
-            </div>
-          </div>
-        </EditSection>
-
-        {/* ─── 10-1. 상세설명 (서식 도구 + 에디터 한 칸, 포커스면 파란 테두리) ─── */}
-        <EditSection id="detail" title="상세설명" desc="프로필 상세페이지에 보이는 자기소개예요">
-          <div className="overflow-hidden rounded-[16px] border-[1.5px] border-[#E5E8EB] transition-colors focus-within:border-[#3182F6]">
-            {/* 서식 도구 — 묶음 단위로만 줄바꿈 · onMouseDown preventDefault 로 에디터 포커스(선택 영역) 유지 */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-[#F2F4F6] bg-[#F9FAFB] px-2 py-1.5">
-              <div className="flex items-center gap-0.5">
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('bold'); }} className={`${TOOL_BTN} text-[15px] font-bold`} title="굵게" aria-label="굵게">B</button>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('italic'); }} className={`${TOOL_BTN} text-[15px] italic`} title="기울임" aria-label="기울임">I</button>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('underline'); }} className={`${TOOL_BTN} text-[15px] underline`} title="밑줄" aria-label="밑줄">U</button>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('strikeThrough'); }} className={`${TOOL_BTN} text-[15px] line-through`} title="취소선" aria-label="취소선">S</button>
-              </div>
-              <div className="flex items-center gap-0.5">
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('formatBlock', '<h3>'); }} className={`${TOOL_BTN} text-[13px] font-bold`} title="제목" aria-label="제목">H</button>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('formatBlock', '<p>'); }} className={`${TOOL_BTN} text-[13px]`} title="본문" aria-label="본문">P</button>
-              </div>
-              <div className="flex items-center gap-0.5">
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('justifyLeft'); }} className={TOOL_BTN} title="왼쪽" aria-label="왼쪽 정렬">
-                  <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><rect x="0" y="0" width="16" height="2" rx="1"/><rect x="0" y="6" width="10" height="2" rx="1"/><rect x="0" y="12" width="13" height="2" rx="1"/></svg>
-                </button>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('justifyCenter'); }} className={TOOL_BTN} title="중앙" aria-label="가운데 정렬">
-                  <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><rect x="0" y="0" width="16" height="2" rx="1"/><rect x="3" y="6" width="10" height="2" rx="1"/><rect x="1.5" y="12" width="13" height="2" rx="1"/></svg>
-                </button>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('justifyRight'); }} className={TOOL_BTN} title="오른쪽" aria-label="오른쪽 정렬">
-                  <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><rect x="0" y="0" width="16" height="2" rx="1"/><rect x="6" y="6" width="10" height="2" rx="1"/><rect x="3" y="12" width="13" height="2" rx="1"/></svg>
-                </button>
-              </div>
-              <div className="flex items-center gap-0.5">
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('insertUnorderedList'); }} className={TOOL_BTN} title="글머리기호" aria-label="글머리기호">
-                  <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1" width="11" height="2" rx="1"/><circle cx="1.5" cy="7" r="1.5"/><rect x="5" y="6" width="11" height="2" rx="1"/><circle cx="1.5" cy="12" r="1.5"/><rect x="5" y="11" width="11" height="2" rx="1"/></svg>
-                </button>
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('insertOrderedList'); }} className={`${TOOL_BTN} text-[13px] font-bold`} title="번호목록" aria-label="번호목록">1.</button>
-              </div>
-              <div className="flex items-center gap-0.5">
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); detailColorInputRef.current?.click(); }} className={TOOL_BTN} title="글자색" aria-label="글자색">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><text x="8" y="11" textAnchor="middle" fill="#333D4B" fontSize="10" fontWeight="bold">A</text><rect x="4" y="13" width="8" height="2" fill="#3182F6"/></svg>
-                </button>
-                <input ref={detailColorInputRef} type="color" className="hidden" onChange={(e) => execDetailFormat('foreColor', e.target.value)} />
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); detailImageInputRef.current?.click(); }} className={TOOL_BTN} title="사진 삽입" aria-label="사진 삽입">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-                </button>
-                <input ref={detailImageInputRef} type="file" accept="image/*" className="hidden" onChange={onDetailImageSelected} />
-                <button type="button" onMouseDown={(e) => { e.preventDefault(); const url = window.prompt('링크 URL'); if (url) execDetailFormat('createLink', url); }} className={TOOL_BTN} title="링크" aria-label="링크">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+              {/* 동영상 파일 직접 업로드 — 올라가는 만큼 버튼이 진해진다 */}
+              <input ref={videoFileInputRef} type="file" accept="video/*" className="hidden" onChange={handleVideoFileSelected} />
+              <div className="pe-btns mt-1.5">
+                <button type="button" className="pe-btn soft" onClick={() => setShowYoutubeSearch(true)}>YouTube 찾기</button>
+                <button type="button" className={`pe-btn soft${videoUploading ? ' busy' : ''}`} disabled={videoUploading} onClick={() => videoFileInputRef.current?.click()}>
+                  {videoUploading && <i aria-hidden="true" style={{ width: `${videoUploadPct}%` }} />}
+                  <span>{videoUploading ? `올리는 중 ${videoUploadPct}%` : '파일 올리기'}</span>
                 </button>
               </div>
             </div>
+          </EditCard>
 
-            {/* Editable content */}
-            <div
-              ref={setDetailEditorRef}
-              contentEditable
-              suppressContentEditableWarning
-              onInput={(e) => { detailDirtyRef.current = true; setDetailHtml(e.currentTarget.innerHTML); }}
-              className="min-h-[220px] px-[18px] py-4 text-[16px] leading-[1.7] text-[#191F28] outline-none [&_a]:text-[#3182F6] [&_a]:underline [&_h3]:mt-3 [&_h3]:text-[18px] [&_h3]:font-bold [&_img]:my-2 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-[12px] [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 empty:before:text-[#B0B8C1] empty:before:content-['상세_소개를_자유롭게_작성해_주세요']"
-            />
-          </div>
-        </EditSection>
+          {/* ─── 언론 기사 링크(261215) — 넣으면 카톡 링크 카드처럼(그림·제목·설명) · 상세 화면 '언론 보도'에 보인다 ─── */}
+          <EditCard id="press" title="언론 기사" info="기사 링크를 넣으면 카드로 보여요. 기사가 없으면 행사 기사 작성을 신청해 보세요." aside={`${articles.length} / 10`}>
+            <div className="pe-stack">
+              {articles.map((a) => (
+                <ArticleLinkCard key={a.url} link={a} onRemove={() => removeArticle(a.url)} />
+              ))}
+              <EditAdd
+                type="url"
+                inputMode="url"
+                placeholder="기사 링크 붙여넣기"
+                label="기사 추가"
+                value={articleInput}
+                disabled={!articlesReady}
+                ready={!!articleInput.trim() && articlesReady}
+                busy={articleAdding}
+                onChange={(e) => setArticleInput(e.target.value)}
+                onAdd={() => void addArticle()}
+              />
+            </div>
+            {/* 행사 기사 작성 신청(261215 사장 '행사기사 작성하기는 프로필 수정에 있게끔') — 기사가 나오면 위에 링크를 넣는다 */}
+            <button type="button" className="pe-link mt-3" style={{ borderBottom: 0, marginBottom: -14 }} onClick={() => router.push('/my/article-request')}>
+              <span>행사 기사 작성 신청하기</span><ChevronRightIcon size={18} />
+            </button>
+          </EditCard>
 
-        {/* ─── 회원 탈퇴 (프로 계정도 탈퇴 가능하도록) ─── */}
-        <div className="text-center">
-          <button
-            type="button"
-            onClick={() => setShowWithdraw(true)}
-            className="text-[13px] font-medium text-[#E5484D]/70 transition-colors hover:text-[#E5484D]"
-          >
-            회원 탈퇴
-          </button>
+          {/* ─── 상세설명 — 서식 도구 + 글, 쓰는 동안 밑줄이 파랗다 ─── */}
+          <EditCard id="detail" title="상세설명" info="프로필 상세페이지에 보이는 자기소개예요." last>
+            <div className="pe-editor">
+              {/* 서식 도구 — 묶음 단위로만 줄바꿈 · onMouseDown preventDefault 로 에디터 포커스(선택 영역) 유지 */}
+              <div className="pe-tools">
+                <div>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('bold'); }} className="font-bold" title="굵게" aria-label="굵게">B</button>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('italic'); }} className="italic" title="기울임" aria-label="기울임">I</button>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('underline'); }} className="underline" title="밑줄" aria-label="밑줄">U</button>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('strikeThrough'); }} className="line-through" title="취소선" aria-label="취소선">S</button>
+                </div>
+                <div>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('formatBlock', '<h3>'); }} className="font-bold" title="제목" aria-label="제목">H</button>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('formatBlock', '<p>'); }} title="본문" aria-label="본문">P</button>
+                </div>
+                <div>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('justifyLeft'); }} title="왼쪽" aria-label="왼쪽 정렬">
+                    <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><rect x="0" y="0" width="16" height="2" rx="1"/><rect x="0" y="6" width="10" height="2" rx="1"/><rect x="0" y="12" width="13" height="2" rx="1"/></svg>
+                  </button>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('justifyCenter'); }} title="중앙" aria-label="가운데 정렬">
+                    <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><rect x="0" y="0" width="16" height="2" rx="1"/><rect x="3" y="6" width="10" height="2" rx="1"/><rect x="1.5" y="12" width="13" height="2" rx="1"/></svg>
+                  </button>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('justifyRight'); }} title="오른쪽" aria-label="오른쪽 정렬">
+                    <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><rect x="0" y="0" width="16" height="2" rx="1"/><rect x="6" y="6" width="10" height="2" rx="1"/><rect x="3" y="12" width="13" height="2" rx="1"/></svg>
+                  </button>
+                </div>
+                <div>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('insertUnorderedList'); }} title="글머리기호" aria-label="글머리기호">
+                    <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><circle cx="1.5" cy="2" r="1.5"/><rect x="5" y="1" width="11" height="2" rx="1"/><circle cx="1.5" cy="7" r="1.5"/><rect x="5" y="6" width="11" height="2" rx="1"/><circle cx="1.5" cy="12" r="1.5"/><rect x="5" y="11" width="11" height="2" rx="1"/></svg>
+                  </button>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); execDetailFormat('insertOrderedList'); }} className="font-bold" title="번호목록" aria-label="번호목록">1.</button>
+                </div>
+                <div>
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); detailColorInputRef.current?.click(); }} title="글자색" aria-label="글자색">
+                    <svg width="18" height="18" viewBox="0 0 16 16" fill="none"><text x="8" y="11" textAnchor="middle" fill="#333D4B" fontSize="10" fontWeight="bold">A</text><rect x="4" y="13" width="8" height="2" fill="#3182F6"/></svg>
+                  </button>
+                  <input ref={detailColorInputRef} type="color" className="hidden" onChange={(e) => execDetailFormat('foreColor', e.target.value)} />
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); detailImageInputRef.current?.click(); }} title="사진 삽입" aria-label="사진 삽입">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                  </button>
+                  <input ref={detailImageInputRef} type="file" accept="image/*" className="hidden" onChange={onDetailImageSelected} />
+                  <button type="button" onMouseDown={(e) => { e.preventDefault(); const url = window.prompt('링크 URL'); if (url) execDetailFormat('createLink', url); }} title="링크" aria-label="링크">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div
+                ref={setDetailEditorRef}
+                contentEditable
+                suppressContentEditableWarning
+                role="textbox"
+                aria-multiline="true"
+                aria-label="상세설명"
+                onInput={(e) => { detailDirtyRef.current = true; setDetailHtml(e.currentTarget.innerHTML); }}
+                className="pe-text"
+              />
+            </div>
+          </EditCard>
+
+          {/* ─── 회원 탈퇴 (프로 계정도 탈퇴 가능하도록) ─── */}
+          <button type="button" className="pe-quit" onClick={() => setShowWithdraw(true)}>회원 탈퇴</button>
         </div>
-      </QdBody>
+      </div>
 
       {/* ─── 저장 — 아래 고정, 위에 흰 페이드(내용이 밑으로 스며든다) ─── */}
-      <div className="sticky bottom-0 z-10 bg-white px-5 pt-2.5" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}>
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-gradient-to-t from-white to-white/0" />
-        <RgCta onClick={handleSave} disabled={saving}>
-          {saving && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
-          {saving ? '저장 중...' : '저장하기'}
-        </RgCta>
+      <div className="pe-foot">
+        <button type="button" className={`pe-btn${saving ? ' busy' : ''}`} onClick={handleSave} disabled={saving}>
+          <span>{saving && <span className="pe-spin" />}{saving ? '저장하는 중…' : '저장하기'}</span>
+        </button>
       </div>
+      <button type="button" className={`pe-top${scroll.away ? ' on' : ''}`} aria-label="맨 위로" tabIndex={scroll.away ? 0 : -1} aria-hidden={!scroll.away} onClick={scroll.toTop}><i aria-hidden="true" /></button>
 
       {/* ─── Toast — 앱 공통 토스트(AppToaster)와 같은 유리 알약, 톡 내려오고 위로 사라진다 ─── */}
       {/* iOS 앱(261014)은 머리줄이 상태바 칸(--ft-sat)만큼 길어 그만큼 더 내린다 */}
@@ -1577,8 +1340,8 @@ export default function ProEditPage() {
       <Sheet open={showWithdraw} onClose={() => setShowWithdraw(false)}>
         <p className="ft-title">정말 탈퇴하시겠어요?</p>
         <p className="ft-desc">탈퇴 시 모든 데이터가 삭제되며<br />복구할 수 없습니다.</p>
-        <div className="ft-actions">
-          <button type="button" onClick={() => setShowWithdraw(false)} className="ft-btn secondary">아니오</button>
+        <div className="pe-btns pe-sheet-btns">
+          <button type="button" onClick={() => setShowWithdraw(false)} className="pe-btn soft">아니오</button>
           <button
             type="button"
             onClick={() => {
@@ -1587,174 +1350,93 @@ export default function ProEditPage() {
                 .then(() => { useAuthStore.getState().logout(); try { localStorage.clear(); } catch {} router.push('/'); })
                 .catch(() => { useAuthStore.getState().logout(); try { localStorage.clear(); } catch {} router.push('/'); });
             }}
-            className="ft-btn danger"
+            className="pe-btn"
           >탈퇴하기</button>
-        </div>
-      </Sheet>
-
-      {/* ─── 사회자분류 시트 — 고르면 체크가 톡 튄 뒤 내려간다(퀵매칭 단일 선택처럼) ─── */}
-      <Sheet open={showCategorySheet} onClose={() => setShowCategorySheet(false)}>
-        <h2 className="ft-title">사회자분류를 선택해주세요</h2>
-        <p className="ft-desc">선택한 사회자분류로 활동이 가능합니다</p>
-        <div className="rg-list mt-6" role="radiogroup" aria-label="사회자분류">
-          {['사회자', '쇼호스트', '축가/연주'].map((item) => (
-            <RgOption
-              key={item}
-              role="radio"
-              on={category === item}
-              label={item}
-              onClick={() => { setCategory(item); setTimeout(() => setShowCategorySheet(false), 180); }}
-            />
-          ))}
         </div>
       </Sheet>
 
       {/* ─── 경력 시트 — 30개 목록: 높이 60vh 유지, 제목은 두고 목록만 스크롤 ─── */}
       <Sheet open={showCareerSheet} onClose={() => setShowCareerSheet(false)} className="flex flex-col" style={{ maxHeight: '60vh' }}>
         <h2 className="ft-title">경력을 선택해주세요</h2>
-        <div className="rg-list mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain" role="radiogroup" aria-label="경력">
+        <div className="pe-sheet-list" role="radiogroup" aria-label="경력">
           {CAREER_YEARS.map((y) => (
-            <RgOption
-              key={y}
-              role="radio"
-              on={careerYears === y}
-              label={`${y}년`}
-              onClick={() => { setCareerYears(y); setTimeout(() => setShowCareerSheet(false), 180); }}
-            />
+            <button key={y} type="button" role="radio" aria-checked={careerYears === y} className={`pe-flag${careerYears === y ? ' on' : ''}`} onClick={() => { setCareerYears(y); setTimeout(() => setShowCareerSheet(false), 180); }}>
+              <span>{y}년</span><span className={`pe-radio${careerYears === y ? ' on' : ''}`} aria-hidden="true" />
+            </button>
           ))}
         </div>
       </Sheet>
 
-      {/* ─── YouTube 검색 — 오른쪽에서 밀려 들어오는 전체 화면(닫으면 다시 오른쪽으로) ─── */}
+      {/* ─── YouTube 찾기 — 오른쪽에서 밀려 들어오는 전체 화면(닫으면 다시 오른쪽으로) ─── */}
       <AnimatePresence>
         {showYoutubeSearch && (
           <motion.div
             key="yt-search"
-            className="fixed inset-0 z-50 flex flex-col bg-white"
+            className="pe pe-find"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%', transition: { duration: 0.28, ease: [0.4, 0, 1, 1] } }}
             transition={SHEET_SPRING}
           >
-            {/* iOS 앱(261014)은 상태바 칸(--ft-sat)만큼 위를 띄운다 */}
-            <header className="flex h-[calc(56px+var(--ft-sat))] flex-none items-center px-2 pt-[var(--ft-sat)]">
-              <button type="button" onClick={closeYoutubeSearch} aria-label="뒤로가기" className="qd-back" data-native-glass="icon">
-                <QdBackIcon />
-              </button>
-            </header>
-            <div className="flex-none px-6 pb-4">
-              <h2 className="text-[24px] font-semibold leading-[1.4] tracking-[-0.4px] text-[#191F28]">YouTube 영상 검색</h2>
-              <div className="mt-4 flex gap-2">
-                <input
-                  type="text"
-                  data-native-glass="search"
-                  value={ytChannelQuery}
-                  onChange={(e) => setYtChannelQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && searchYtChannels()}
-                  placeholder="채널명을 검색하세요"
-                  className="qd-input min-w-0 flex-1"
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  onClick={searchYtChannels}
-                  className="h-[60px] flex-none rounded-[16px] bg-[#3182F6] px-5 text-[17px] font-semibold text-white transition-[transform,background-color] active:scale-[0.97] active:bg-[#2272EB]"
-                >
-                  검색
-                </button>
+            <EditHead title="YouTube 찾기" onBack={closeYoutubeSearch} />
+            <div className="pe-find-in pb-4">
+              <EditAdd
+                type="text"
+                data-native-glass="search"
+                placeholder="채널명을 검색하세요"
+                label="검색"
+                icon="search"
+                autoFocus
+                value={ytChannelQuery}
+                ready={!!ytChannelQuery.trim()}
+                busy={ytLoading}
+                onChange={(e) => setYtChannelQuery(e.target.value)}
+                onAdd={() => void searchYtChannels()}
+              />
+            </div>
+
+            <div className="pe-find-list">
+              <div className="pe-find-in">
+                {ytLoading && <div className="flex justify-center py-14 text-[#3182F6]"><span className="pe-spin" style={{ width: 24, height: 24 }} /></div>}
+
+                {!ytSelectedChannel && ytChannels.length > 0 && !ytLoading && ytChannels.map((ch) => (
+                  <button key={ch.id} type="button" className="pe-ch" onClick={() => loadYtVideos(ch.id)}>
+                    <img src={ch.thumbnail} alt="" />
+                    <span><b>{ch.title}</b><em>{ch.description}</em></span>
+                    <ChevronRightIcon size={18} />
+                  </button>
+                ))}
+
+                {ytSelectedChannel && !ytLoading && (
+                  <>
+                    <button type="button" className="pe-link" style={{ borderBottom: 0 }} onClick={() => { setYtSelectedChannel(null); setYtVideos([]); }}>
+                      <span>채널 다시 고르기</span><ChevronRightIcon size={18} />
+                    </button>
+                    {ytVideos.length > 0 ? (
+                      <div className="pe-vids">
+                        {ytVideos.map((v) => {
+                          const url = `https://www.youtube.com/watch?v=${v.id}`;
+                          const already = videos.includes(url);
+                          return (
+                            <button key={v.id} type="button" className={`pe-vid${already ? ' on' : ''}`} onClick={() => { if (!already) addVideoUrl(url); }}>
+                              <span><img src={v.thumbnail} alt="" />{already && <span className="ck"><EditIcon name="check" size={18} /></span>}</span>
+                              <b>{v.title}</b>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : <p className="pe-none">올린 영상이 없어요</p>}
+                  </>
+                )}
+
+                {!ytLoading && !ytChannelQuery && ytChannels.length === 0 && <p className="pe-none">채널명을 검색해주세요</p>}
+                {!ytLoading && ytChannels.length === 0 && !ytSelectedChannel && ytChannelQuery && <p className="pe-none">검색 결과가 없어요</p>}
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6">
-              {ytLoading && (
-                <div className="flex items-center justify-center py-14">
-                  <span className="h-6 w-6 animate-spin rounded-full border-2 border-[#3182F6] border-t-transparent" />
-                </div>
-              )}
-
-              {/* 결과 줄은 새로 뜰 때만 오른쪽→왼쪽으로 차례 등장 */}
-              {!ytSelectedChannel && ytChannels.length > 0 && !ytLoading && (
-                <div>
-                  <p className="mb-3 px-1 text-[15px] font-semibold text-[#4E5968]">채널 선택</p>
-                  <div className="space-y-2.5">
-                    {ytChannels.map((ch, i) => (
-                      <button
-                        key={ch.id}
-                        type="button"
-                        onClick={() => loadYtVideos(ch.id)}
-                        className="qd-card qd-a-item flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors active:bg-[#F8F9FA]"
-                        style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}
-                      >
-                        <img src={ch.thumbnail} alt="" className="h-11 w-11 flex-none rounded-full bg-[#F2F4F6] object-cover" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[16px] font-semibold text-[#191F28]">{ch.title}</span>
-                          <span className="mt-0.5 block truncate text-[13px] text-[#8B95A1]">{ch.description}</span>
-                        </span>
-                        <ChevronRightIcon size={18} className="flex-none text-[#B0B8C1]" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {ytSelectedChannel && ytVideos.length > 0 && !ytLoading && (
-                <div>
-                  <div className="mb-3 flex items-center justify-between px-1">
-                    <p className="text-[15px] font-semibold text-[#4E5968]">영상 선택</p>
-                    <button type="button" onClick={() => { setYtSelectedChannel(null); setYtVideos([]); }} className="text-[14px] font-semibold text-[#3182F6]">
-                      채널 다시 선택
-                    </button>
-                  </div>
-                  <div className="space-y-3">
-                    {ytVideos.map((v, i) => {
-                      const url = `https://www.youtube.com/watch?v=${v.id}`;
-                      const already = videos.includes(url);
-                      return (
-                        <button
-                          key={v.id}
-                          type="button"
-                          onClick={() => { if (!already) addVideoUrl(url); }}
-                          className={`qd-a-item block w-full overflow-hidden rounded-[16px] border-[1.5px] text-left transition-colors ${already ? 'border-[#3182F6] bg-[#EDF4FF]' : 'border-[#E5E8EB] bg-white active:bg-[#F8F9FA]'}`}
-                          style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}
-                        >
-                          <div className="relative w-full bg-[#F2F4F6]" style={{ paddingBottom: '56.25%' }}>
-                            <img src={v.thumbnail} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                            {already && (
-                              <motion.span
-                                className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#3182F6] text-white shadow-[0_2px_8px_rgba(49,130,246,0.4)]"
-                                initial={{ scale: 0.4, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                transition={POP_SPRING}
-                              >
-                                <CheckIcon size={16} />
-                              </motion.span>
-                            )}
-                          </div>
-                          <p className={`line-clamp-2 px-4 py-3 text-[15px] font-semibold leading-[1.45] ${already ? 'text-[#3182F6]' : 'text-[#191F28]'}`}>{v.title}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {!ytLoading && !ytChannelQuery && ytChannels.length === 0 && (
-                <div className="flex flex-col items-center py-16 text-center">
-                  <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[#F2F4F6]">
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4" fill="#DCEBFF"/><path d="M10 8.5v7l6-3.5-6-3.5z" fill="#3182F6"/></svg>
-                  </span>
-                  <p className="mt-4 text-[15px] text-[#8B95A1]">채널명을 검색해주세요</p>
-                </div>
-              )}
-              {!ytLoading && ytChannels.length === 0 && !ytSelectedChannel && ytChannelQuery && (
-                <p className="py-14 text-center text-[15px] text-[#8B95A1]">검색 결과가 없어요</p>
-              )}
-            </div>
-
             {videos.length > 0 && (
-              <div className="relative flex-none bg-white px-5 pt-2.5" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}>
-                <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-gradient-to-t from-white to-white/0" />
-                <RgCta onClick={closeYoutubeSearch}>완료 ({videos.length}개 영상)</RgCta>
+              <div className="pe-foot">
+                <button type="button" className="pe-btn" onClick={closeYoutubeSearch}>완료 ({videos.length}개 영상)</button>
               </div>
             )}
           </motion.div>

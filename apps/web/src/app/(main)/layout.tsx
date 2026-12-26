@@ -227,6 +227,8 @@ export default function MainLayout({ children }: { children: ReactNode }) {
   // 비즈 모든 화면(261009) — 폭 제한 없이. 공용 흰 머리줄(BizHeader) · 장면 · 맺음 띠가 화면 끝까지 깔리는데 max-w-7xl·px-8 칸에 넣으면
   // PC 양옆에 회색 띠가 비쳤다(예전엔 첫 화면 · lab · news 만). 글 폭은 각 화면이 직접(1100 · 880 등)
   const bizFullRoute = /^\/biz(\/|$)/.test(pathname);
+  // 프로필 수정(261226) — 회색 바탕 · 흰 본문이 화면 끝까지. 글 폭 760 은 화면이 직접
+  const proEditRoute = pathname === '/my/pro-edit';
   // PC 웨딩숲 검색창(전체 헤더) — 웨딩숲 글 목록이 같은 값으로 찾는다. 웨딩숲을 벗어나면 비운다.
   const communityQuery = useCommunitySearch((s) => s.query);
   const setCommunityQuery = useCommunitySearch((s) => s.setQuery);
@@ -725,7 +727,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
           (예전 pb-24 가 푸터 위에 흰 빈칸 96px 을 더 만들었다, 260926)
           탭 화면 아래 여백 96 + --ft-sab: iOS 앱(261014 화면 끝까지)은 웹뷰가 화면 바닥까지 내려가 네이티브 탭바(80)가 홈 표시줄 칸까지 덮으므로
           그만큼(34) 더 띄워 지금과 같은 여유를 둔다. 토큰이 0 인 곳(안드·사파리·옛 앱)은 pb-24 와 같은 96. */}
-      <main className={`${communityRoute || bizFullRoute ? '' : 'lg:max-w-7xl lg:mx-auto lg:px-8'} ${hideNav ? '' : communityRoute ? 'pb-[calc(96px+var(--ft-sab-static))] lg:pb-0' : mobileFooterShown ? 'pb-4 lg:pb-12' : 'pb-[calc(96px+var(--ft-sab-static))] lg:pb-12'}`}>
+      <main className={`${communityRoute || bizFullRoute || proEditRoute ? '' : 'lg:max-w-7xl lg:mx-auto lg:px-8'} ${hideNav ? '' : communityRoute ? 'pb-[calc(96px+var(--ft-sab-static))] lg:pb-0' : mobileFooterShown ? 'pb-4 lg:pb-12' : 'pb-[calc(96px+var(--ft-sab-static))] lg:pb-12'}`}>
         <div className="lg:max-w-none">
           <PageTransition>{children}</PageTransition>
         </div>
