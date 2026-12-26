@@ -4,7 +4,7 @@
  * 261226 사장 "핸드폰은 거의 열람 느낌이고 조작하기 힘들다 · 입력 최소화 · 원라인 사규관리처럼 세련되고 간편하게 · PC 는 PC 답게":
  *  · 폰 = 할 일을 날짜로 묶은 목록 하나(지난 일 · 오늘 · 내일 …) → 누르면 그 줄이 아래에서 열리고 누르는 대로 저장 · 그 밑에 시트 · 사진
  *  · PC(칸이 860 보다 넓을 때) = 왼쪽에 할 일 · 시트 · 사진, 오른쪽에 할 일 또는 시트 표/보드, 줄은 오른쪽 판
- *  · 직함 = 밑줄 글자 탭. 볼 수 있는 직함이 하나면 탭이 없다
+ *  · 직함 = 폰은 밑줄 글자 탭, PC 는 왼쪽 위 제목 메뉴(좁은 칸에서 탭이 잘리지 않게). 볼 수 있는 직함이 하나면 고를 것이 없다
  *  · 캘린더 딥링크 /chat?office=workspace&ws_file=…&ws_sheet=…&ws_r=…(&ws_back=1) → 그 줄을 바로 연다 · ws_back 이면 닫을 때 캘린더로
  *  · 채팅 업로드 알림 [바로가기] /chat?office=workspace&ws_m=사진첩(&ws_f=하위 폴더&ws_t=폴더 열쇠)
  * 데이터·권한 판정은 서버(ws_*) — 화면은 숨김만 한다.
@@ -20,6 +20,7 @@ import { OFFICE_CSS, useOcClass, EmptyState } from '../office-chat/officeKit'
 import { TossIcon } from '../office-chat/TossIcon'
 import { WS_CSS, agoText, dateParts, relDayText, timeText } from './wsKit'
 import { HomeRow, ROW_CSS, StatusText } from './RowPanel'
+import { Pop } from './fields'
 import FileView from './FileView'
 import SetupView from './SetupView'
 import MediaView, { AlbumCover, albumLine } from './MediaView'
@@ -178,6 +179,8 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
 
   const openRow = (it: WsRowRef) => setAt({ file_id: it.file_id, sheet: it.sheet, r: it.r, title: it.title || `${it.sheet} ${it.r}행` })
   const openFile = (f: WsFile) => { setAt(null); setPanel({ kind: 'file', file_id: f.id, title: f.title }) }
+  const [roleAt, setRoleAt] = useState<DOMRect | null>(null)
+  const closeRoles = useCallback(() => setRoleAt(null), [])
   const openSetup = () => setPanel({ kind: 'setup', role })
   const closeMedia = useCallback(() => setPanel(null), [])
   const closePanel = useCallback(() => {
@@ -205,6 +208,25 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
         {roles.length > 1 && roles.map((c) => <button key={c.role} type="button" role="tab" aria-selected={role === c.role} data-ws-role={c.role} className={`ws-tab${role === c.role ? ' on' : ''}`} onClick={() => pickRole(c.role)}>{c.role}</button>)}
       </div>
       {me?.can_setup && <button type="button" className="oc-ibtn" aria-label="구글 드라이브 연결 설정" onClick={openSetup}><TossIcon name="setting" size={22} /></button>}
+    </div>
+  )
+  const roleHead = role && (
+    <div className="ws-top wp-role">
+      {roles.length > 1
+        ? <button type="button" className="wp-role-b" aria-haspopup="menu" aria-expanded={!!roleAt} aria-label={`직함 ${role}`} onClick={(e) => setRoleAt(e.currentTarget.getBoundingClientRect())}>{role}<TossIcon name="arrowDown" size={16} /></button>
+        : <b>{role}</b>}
+      {me?.can_setup && <button type="button" className="oc-ibtn" aria-label="구글 드라이브 연결 설정" onClick={openSetup}><TossIcon name="setting" size={22} /></button>}
+      {roleAt && (
+        <Pop at={new DOMRect(roleAt.left, roleAt.top, 216, roleAt.height)} width={216} onClose={closeRoles}>
+          <div className="wf-menu" role="menu" aria-label="이사 직함" style={{ paddingTop: 8 }}>
+            {roles.map((c) => (
+              <button key={c.role} type="button" role="menuitemradio" aria-checked={c.role === role} className={c.role === role ? 'on' : ''} onClick={() => { closeRoles(); if (c.role !== role) pickRole(c.role) }}>
+                <span>{c.role}</span><small>{c.names.join(', ')}</small>
+              </button>
+            ))}
+          </div>
+        </Pop>
+      )}
     </div>
   )
   const rowPanel = at && <HomeRow key={`${at.file_id}|${at.sheet}|${at.r}`} at={at} today={today} side={!!wide} onChanged={changed} onClose={closeRow}
@@ -248,7 +270,7 @@ export default function WorkspaceScreen({ session }: { session: EmployeeSession 
       {wide && (
         <div className="wp">
           <nav className="wp-side" aria-label="워크스페이스">
-            {tabs}
+            {roleHead}
             <button type="button" className={`wp-i${file ? '' : ' on'}`} onClick={() => { setPanel(null); setAt(null) }}><TossIcon name="checkCircleLine" size={19} /><span>할 일</span></button>
             {cur && <Shelf slim view={cur} role={cur.role} nowMs={nowMs} current={file?.file_id ?? null} onFile={openFile} onAlbum={(source, album) => setPanel({ kind: 'media', source, album })} />}
           </nav>
@@ -434,8 +456,10 @@ const HOME_CSS = `
 .ws-root.wide { container: wsroot / inline-size; }
 .wp { flex: 1; min-height: 0; display: flex; }
 .wp-side { flex: 0 0 248px; min-height: 0; overflow-y: auto; padding: 10px 0 20px; border-right: 1px solid var(--ws-line); }
-.wp-side .ws-top { padding: 0 6px 8px 0; }
-.wp-side .ws-tabs { padding: 0 20px; gap: 16px; }
+.wp-role { justify-content: space-between; padding: 0 6px 8px 0; }
+.wp-role b, .oc-root .wp-role-b { height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 20px; border: 0; background: none; font-size: 20px; font-weight: 700; letter-spacing: -0.4px; color: var(--oc-t1); }
+.oc-root .wp-role-b { cursor: pointer; }
+.wp-role-b svg { color: var(--oc-t3); }
 .wp-g h4 { margin: 0; padding: 18px 20px 6px; font-size: 13px; font-weight: 600; color: var(--oc-t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oc-root .wp-i { width: calc(100% - 20px); min-height: 40px; margin: 1px 10px; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 11px; background: none; text-align: left; font-size: 15px; font-weight: 500; color: var(--oc-t2); cursor: pointer; }
 .wp-i svg { color: var(--oc-t4); }

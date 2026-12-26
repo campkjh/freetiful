@@ -174,7 +174,7 @@ export function colName(sheet: WsSheet, c: number): string {
 /** 시트에 보이는 날짜 글자 → 'YYYY-MM-DD'(시각 있으면 'YYYY-MM-DDTHH:mm') · 못 읽으면 null(서버가 d 를 안 준 줄 — 충돌 최신값 등) */
 export function parseSheetDate(text: string | null | undefined): string | null {
   const t = String(text ?? '').trim()
-  const m = /^(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*[.일]?(?:\s*\([^)]*\))?(?:\s+(?:(오전|오후)\s*)?(\d{1,2}):(\d{2}))?/.exec(t)
+  const m = /^(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})(?:\s*[.일])?(?:\s*\([^)]*\))?(?:[\sT]+(?:(오전|오후)\s*)?(\d{1,2}):(\d{2}))?/.exec(t)
   if (!m) return null
   const ymd = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
   if (!m[5]) return ymd

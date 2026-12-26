@@ -108,7 +108,7 @@ export function HomeRow({ at, today, side, onOpenSheet, onChanged, onClose }: {
       <style>{FIELD_CSS}</style><style>{ROW_CSS}</style>
       {got && row
         ? <RowDetail file={got.file} sheet={got.sheet} row={row} save={save} today={today} side={side} canDelete={!got.limited}
-            onOpenSheet={() => { close(); onOpenSheet(got.file, got.sheet.name) }} onDeleted={onChanged} onClose={close} />
+            onOpenSheet={() => onOpenSheet(got.file, got.sheet.name)} onDeleted={onChanged} onClose={close} />
         : (
           <div className="wr">
             <Head kicker={at.sheet} title={at.title} actions={side ? <button type="button" className="oc-ibtn" aria-label="닫기" onClick={close}><TossIcon name="close" size={20} /></button> : undefined} />
