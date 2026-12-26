@@ -34,6 +34,8 @@ export function dayText(iso: string, fmt: string): string {
   const [y, m, d] = iso.slice(0, 10).split('-')
   return fmt.replace(/yyyy|yy|MM|M|dd|d/g, (t) => ({ yyyy: y, yy: y.slice(2), MM: m, M: String(+m), dd: d, d: String(+d) })[t] as string)
 }
+/** 시각까지 고른 날짜 — 구글 시트는 가운데 T 가 있으면 날짜가 아니라 글자로 적을 수 있어 사람이 치는 모양으로 바꾼다 */
+export const sheetDay = (v: string) => v.replace(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/, '$1 $2')
 /** 적힌 날짜 글 → 모양(모르는 꼴이면 null) */
 export function dayFormat(v: string): string | null {
   const t = v.trim()

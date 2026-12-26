@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseSheet } from './workspace-parse'
-import { dayFormat, dayText, phoneOf, stepsOf, usesOf } from './workspace-use'
+import { dayFormat, dayText, phoneOf, stepsOf, usesOf, sheetDay } from './workspace-use'
 
 const TODAY = '2026-12-26'
 const sheet = (head: string[], rows: string[][]) => parseSheet({ name: 't', display: [head, ...rows] }, TODAY)
@@ -69,4 +69,10 @@ test('한 가지 글자로만 표시하던 전달 칸은 체크 · 날짜와 말
   assert.deepEqual(usesOf(s, TODAY)[1], { use: 'check', on: '1', off: '' })
   assert.equal(stepsOf(s, s.rows[0], TODAY)[0].done, true)
   assert.equal(usesOf(sheet(['업무', '자료전달'], ['10/15', '거절', '10/15', '통화', '거절', '통화', '10/15'].map((v, i) => [`업체 ${i}`, v])), TODAY)[1].use, 'choice')
+})
+
+test('시각까지 고른 날짜는 시트가 날짜로 알아보는 모양으로 보낸다', () => {
+  assert.equal(sheetDay('2027-01-05T13:00'), '2027-01-05 13:00')
+  assert.equal(sheetDay('2027-01-05'), '2027-01-05')
+  assert.equal(sheetDay('회의 2027-01-05T13:00 메모'), '회의 2027-01-05T13:00 메모')
 })

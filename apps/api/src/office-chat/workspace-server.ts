@@ -18,7 +18,7 @@ import { mediaAlbums, mediaPage, verifyFolderToken, forgetAlbum, folderTitle, DR
 import { announceUploads } from './workspace-notify'
 import { mentionPushPortFromEnv, messagePushPortFromEnv } from './lib/mention-server'
 import { parseSheet, calendarRows, colOf, rowTitle, isDone, personTokens, ownerMatches, wellFormed, type ParsedSheet, type RawSheet, type WsRow } from './workspace-parse'
-import { phoneOf, placeOf, stepsOf, usesOf, type WsStep, type WsUse } from './workspace-use'
+import { phoneOf, placeOf, stepsOf, usesOf, type WsStep, type WsUse, sheetDay } from './workspace-use'
 
 export const WS_ACTIONS = new Set(['ws_home', 'ws_role', 'ws_file', 'ws_row', 'ws_row_save', 'ws_row_add', 'ws_row_delete', 'ws_setup', 'ws_connect', 'ws_browse', 'ws_source_add', 'ws_source_remove', 'ws_sync', 'ws_media', 'ws_media_list', 'ws_cal_targets'])
 export const WS_ROLES = ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장']
@@ -686,7 +686,7 @@ function editsOf(raw: unknown, withExpect: boolean): CellEdit[] | null {
     const o = x as Record<string, unknown>
     const c = Number(o.c)
     if (!Number.isInteger(c) || c < 0 || c >= 30) return null
-    out.push({ c, v: wellFormed(noNul(typeof o.v === 'string' ? o.v : String(o.v ?? ''))).slice(0, 5000), expect: withExpect ? (typeof o.expect === 'string' ? o.expect : String(o.expect ?? '')) : '' })
+    out.push({ c, v: sheetDay(wellFormed(noNul(typeof o.v === 'string' ? o.v : String(o.v ?? ''))).slice(0, 5000)), expect: withExpect ? (typeof o.expect === 'string' ? o.expect : String(o.expect ?? '')) : '' })
   }
   return out
 }
