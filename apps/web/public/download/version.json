@@ -1,14 +1,14 @@
 {
   "mac": {
-    "version": "2.0.0",
-    "url": "/download/FreetifulAdmin-mac-2.0.0.zip",
-    "sha256": "f2389b018e93197ee82d775cfae9b75d6ede91344f37f8d57c38fab6a8c93aa9",
-    "size": 41412982,
+    "version": "2.1.0",
+    "url": "/download/FreetifulAdmin-mac-2.1.0.zip",
+    "sha256": "c9cde31857b15af7cb762da8fd5995ec42c380b40bf0d6d95600c831b4244fda",
+    "size": 43534165,
     "min": "15.0",
     "dmg": {
-      "url": "/download/FreetifulAdmin-mac-2.0.0.dmg",
-      "sha256": "8a1a7e808fccaaa1bebfe547f5e26f62d74cc50d31a50d6a137552ce26ed314b",
-      "size": 33962700
+      "url": "/download/FreetifulAdmin-mac-2.1.0.dmg",
+      "sha256": "b1b73afa924a8edd2ca28ef1fe22504186bb84a0618e4203586f1ae075ce88fa",
+      "size": 35409269
     }
   },
   "windows": {
@@ -17,5 +17,5 @@
     "sha256": "35cecb85973e880b930fdf5d7d7a67759453ce780455d678267b1c9c7a5c129e",
     "size": 2495935
   },
-  "notes": "화면을 전부 네이티브로 새로 만들었어요. 더 빠르고, 톡방을 창으로 따로 띄울 수 있어요."
+  "notes": "화면을 원래 프리티풀 어드민 디자인 그대로 맞췄어요. TM 상담도 따로 로그인하지 않고 열려요."
 }
