@@ -8,7 +8,7 @@ import { IcX } from './ad3/icons';
 export function AdminAiAnnouncement({ scope, used, onOpen, trigger }: {
   scope: string; used: boolean; onOpen: () => void; trigger: RefObject<HTMLButtonElement>;
 }) {
-  const storageKey = `ft-admin-ai-announcement-v1:${scope}`;
+  const storageKey = `ft-admin-puriring-v1:${scope}`;
   const [phase, setPhase] = useState<'hidden' | 'in' | 'out'>('hidden');
   const [dismissed, setDismissed] = useState(false);
   const [width, setWidth] = useState(340);
@@ -63,14 +63,14 @@ export function AdminAiAnnouncement({ scope, used, onOpen, trigger }: {
 
   if (used || phase === 'hidden') return null;
   return <div ref={wrap} className="ad3-ai-hint" onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); dismiss(true); } }}>
-    <div className={`qm-bubble biz ad3-ai-bub${phase === 'out' ? ' is-out' : ''}`} style={{ transformOrigin: `${width - 40}px 0` }} role="group" aria-label="새 AI 기능 안내">
+    <div className={`qm-bubble biz ad3-ai-bub${phase === 'out' ? ' is-out' : ''}`} style={{ transformOrigin: `${width - 40}px 0` }} role="group" aria-label="푸리링 안내">
       <span className="qm-bubble-shadow" aria-hidden="true" />
       <QuickMatchBubbleGlass tailX={width - 40} />
       <div className="qm-bubble-body">
-        <button type="button" className="ad3-ai-hint-open" aria-label="새로운 AI로 오늘 하루 요약 열기" onClick={() => { dismiss(); onOpen(); }} />
+        <button type="button" className="ad3-ai-hint-open" aria-label="푸리링으로 오늘 하루 요약 열기" onClick={() => { dismiss(); onOpen(); }} />
         <span className="qm-bubble-ic" aria-hidden="true"><AiIcon size={26} tile={false} /></span>
-        <div className="ad3-ai-hint-copy" role="status"><p className="qm-bubble-title">새로운 AI가 도착했어요</p><p className="qm-bubble-sub">오늘의 매출과 운영 흐름을 한눈에</p></div>
-        <button type="button" className="qm-bubble-x" aria-label="AI 안내 말풍선 닫기" onClick={() => dismiss(true)}><IcX size={10} /></button>
+        <div className="ad3-ai-hint-copy" role="status"><p className="qm-bubble-title">안녕하세요, AI 푸리링이에요</p><p className="qm-bubble-sub">오늘의 매출과 운영 흐름을 정리해 드려요</p></div>
+        <button type="button" className="qm-bubble-x" aria-label="푸리링 안내 말풍선 닫기" onClick={() => dismiss(true)}><IcX size={10} /></button>
       </div>
     </div>
   </div>;

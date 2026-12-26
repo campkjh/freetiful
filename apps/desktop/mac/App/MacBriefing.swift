@@ -1,7 +1,6 @@
-import MetalKit
 import SwiftUI
 
-// 오늘 하루 요약 — 어드민 판 오른쪽 아래의 유리 구슬. 누르면 작은 판이 뜬다(웹 AdminDailyBriefing · AdminAiOrb · AdminAiAnnouncement 와 같은 모양).
+// 푸리링(프리티풀 AI) — 어드민 판 오른쪽 아래의 구슬. 누르면 오늘 하루 요약이 뜬다(웹 AdminDailyBriefing · AdminAiOrb · AdminAiAnnouncement 와 같은 모양).
 // 2시간마다 서버가 새로 정리한다(응답의 expiresAt)
 
 @MainActor @Observable
@@ -12,10 +11,10 @@ final class MacBrief {
     private(set) var data: J?
     private(set) var loading = false
     private(set) var failed = false
-    /// "새로운 AI가 도착했어요" 풍선 — 닫거나 열어 보면 다시 안 뜬다
+    /// 첫인사 풍선 — 닫거나 열어 보면 다시 안 뜬다
     private(set) var hint = Hint.off
     @ObservationIgnored private var timer: Task<Void, Never>?
-    private var seenKey: String { "ft-admin-ai-announcement-v1:\(FTSession.shared.user?.id ?? "")" }
+    private var seenKey: String { "ft-admin-puriring-v1:\(FTSession.shared.user?.id ?? "")" }
 
     func toggle() { open ? close() : show() }
     func show() {
@@ -130,12 +129,12 @@ private struct MacBriefLayer: View {
     }
     private var launch: some View {
         Button { brief.toggle() } label: {
-            MacOrb(live: !gone && !away).frame(width: 80, height: 80).contentShape(Circle())
+            FTPuriOrb(size: 80, live: !gone && !away, busy: brief.loading).contentShape(Circle())
         }
         .buttonStyle(FTPress(scale: 0.94))
         .scaleEffect(over ? 1.05 : 1).offset(y: over ? -2 : 0)
         .overlay(alignment: .leading) {
-            Text("오늘 하루 요약").ft(12.5, .medium, .white).fixedSize().padding(.horizontal, 11).padding(.vertical, 7)
+            Text("푸리링에게 오늘 요약 듣기").ft(12.5, .medium, .white).fixedSize().padding(.horizontal, 11).padding(.vertical, 7)
                 .background(DA.dark, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .alignmentGuide(.leading) { $0.width + 4 }
                 .opacity(over && brief.hint == .off && !brief.open ? 1 : 0).offset(x: over ? 0 : 5).allowsHitTesting(false)
@@ -144,7 +143,7 @@ private struct MacBriefLayer: View {
         .spot("orb", spot)
         .offset(y: away ? 130 : 0)
         .animation(DA.ease, value: over).animation(DA.ease, value: away)
-        .accessibilityLabel("오늘 하루 요약")
+        .accessibilityLabel("푸리링 · 오늘 하루 요약")
     }
 }
 private extension View {
@@ -162,8 +161,8 @@ private struct MacBriefHint: View {
             HStack(spacing: 12) {
                 FTAiIcon(size: 26, tile: false)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("새로운 AI가 도착했어요").font(.ft(14, .bold)).foregroundStyle(LinearGradient(stops: FTBubbleTitle.blue, startPoint: .leading, endPoint: .trailing))
-                    Text("오늘의 매출과 운영 흐름을 한눈에").ft(12, .medium, DA.sub)
+                    Text("안녕하세요, AI 푸리링이에요").font(.ft(14, .bold)).foregroundStyle(LinearGradient(stops: FTBubbleTitle.blue, startPoint: .leading, endPoint: .trailing))
+                    Text("오늘의 매출과 운영 흐름을 정리해 드려요").ft(12, .medium, DA.sub)
                 }
                 Spacer(minLength: 20)
             }
@@ -183,7 +182,7 @@ private struct MacBriefHint: View {
             Button { MacBrief.shared.dropHint() } label: {
                 Mo("x", 10, Color(ft: 0x9398A3)).frame(width: 20, height: 20).background(Color(ft: 0xE9EBF0), in: Circle()).padding(10).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).padding(.trailing, 10).padding(.bottom, FTBubbleShape.tailHeight).accessibilityLabel("AI 안내 말풍선 닫기")
+            .buttonStyle(.plain).padding(.trailing, 10).padding(.bottom, FTBubbleShape.tailHeight).accessibilityLabel("푸리링 안내 말풍선 닫기")
         }
     }
 }
@@ -198,10 +197,11 @@ private struct MacBriefPanel: View {
     var body: some View {
         let d = brief.data
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: 11) {
+                FTAiIcon(size: 36, spin: brief.loading).id(brief.loading).padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("오늘 하루 요약").ft(17, .bold, DA.ink)
-                    Text(d.map { "\(FTDate.text($0.generatedAt.date, "M월 d일")) \(Self.clock($0.generatedAt.date))까지" } ?? "오늘의 운영 숫자를 살펴볼게요").ft(12.5, .regular, DA.mute)
+                    Text("푸리링").ft(17, .bold, DA.ink)
+                    Text(d.map { "\(FTDate.text($0.generatedAt.date, "M월 d일")) \(Self.clock($0.generatedAt.date))까지 정리했어요" } ?? "오늘의 운영 숫자를 살펴볼게요").ft(12.5, .regular, DA.mute)
                 }
                 Spacer(minLength: 0)
                 DAIcon("x", "오늘 요약 닫기") { brief.close() }
@@ -214,24 +214,24 @@ private struct MacBriefPanel: View {
             .frame(height: min(tall, max(120, limit - 118)))
             VStack(spacing: 0) {
                 DA.line.frame(height: 1)
-                Text("2시간마다 새로 정리해요\(d.map { " · 다음 " + Self.clock($0.expiresAt.date) } ?? "")").ft(12.5, .regular, DA.dis).frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: 12, leading: 24, bottom: 14, trailing: 24))
+                Text("AI가 쓴 요약이에요 · 2시간마다 새로 정리해요\(d.map { " · 다음 " + Self.clock($0.expiresAt.date) } ?? "")").ft(12.5, .regular, DA.dis).frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: 12, leading: 24, bottom: 14, trailing: 24))
             }
         }
         .frame(width: 400)
         .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(DA.frame, lineWidth: 1) }
+        .overlay { FTPuriGlow(radius: 24, busy: brief.loading) }
         .shadow(color: Color(ft: 0x14183C, 0.14), radius: 32, y: 20).shadow(color: Color(ft: 0x14183C, 0.05), radius: 4, y: 2)
     }
     @ViewBuilder private func inside(_ d: J?) -> some View {
         if let d {
             VStack(alignment: .leading, spacing: 8) {
-                title(d.source.str == "rule" ? "숫자로 정리한 오늘" : "AI가 정리한 오늘의 흐름")
+                title(d.source.str == "rule" ? "숫자로 정리한 오늘" : "푸리링이 정리한 오늘의 흐름")
                 MacBriefWords(text: d.summary.str).id(d.generatedAt.str)
             }
             .padding(EdgeInsets(top: 8, leading: 24, bottom: 18, trailing: 24))
         } else if brief.loading {
-            VStack(alignment: .leading, spacing: 8) { title("AI가 정리한 오늘의 흐름"); MacBriefWait() }.padding(EdgeInsets(top: 8, leading: 24, bottom: 18, trailing: 24))
+            VStack(alignment: .leading, spacing: 8) { title("푸리링이 정리한 오늘의 흐름"); MacBriefWait() }.padding(EdgeInsets(top: 8, leading: 24, bottom: 18, trailing: 24))
         }
         if brief.failed {
             VStack(alignment: .leading, spacing: 10) {
@@ -275,7 +275,7 @@ private struct MacBriefPanel: View {
     private func title(_ t: String) -> some View {
         HStack(spacing: 7) {
             FTAiIcon(size: 18, tile: false, spin: brief.loading)
-            Text(t).font(.ft(14, .bold)).foregroundStyle(LinearGradient(colors: [Color(ft: 0x2469CB), Color(ft: 0x6660B6)], startPoint: .leading, endPoint: .trailing))
+            Text(t).font(.ft(14, .bold)).foregroundStyle(FTPuri.ink)
         }
     }
     private func go(_ path: String) { brief.close(); FTNav.shared.root?.travel(path) }
@@ -306,118 +306,5 @@ private struct MacBriefWords: View {
             .font(.ft(14, .regular)).lineSpacing(6.5).fixedSize(horizontal: false, vertical: true)
         }
         .task { began = Date(); try? await Task.sleep(for: .seconds(end)); done = true }
-    }
-}
-
-// MARK: - 구슬
-
-/// 웹의 투명 셰이더(AdminAiOrb)를 그대로 — 초당 30장, 안 보이거나 앞에 있지 않으면 쉰다
-private struct MacOrb: View {
-    let live: Bool
-    @State private var ready = false
-    @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.scenePhase) private var phase
-    var body: some View {
-        ZStack {
-            if !ready {
-                Circle().fill(Color(ft: 0xC5E2FF, 0.27))
-                    .overlay { Circle().fill(RadialGradient(colors: [Color(ft: 0x3D8AFF, 0.4), .clear], center: UnitPoint(x: 0.3, y: 0.34), startRadius: 0, endRadius: 34)) }
-                    .overlay { Circle().fill(RadialGradient(colors: [Color(ft: 0x58D9EA, 0.47), .clear], center: UnitPoint(x: 0.7, y: 0.68), startRadius: 0, endRadius: 34)) }
-                    .overlay { Circle().strokeBorder(Color(ft: 0xB6D7FF), lineWidth: 1) }.padding(9)
-            }
-            MacOrbView(run: live && !still && phase == .active) { ready = true }
-            Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .clear, Color(ft: 0x6FAFF4, 0.3)], startPoint: .top, endPoint: .bottom), lineWidth: 1).padding(8).allowsHitTesting(false)
-        }
-    }
-}
-private struct MacOrbView: UIViewRepresentable {
-    let run: Bool
-    let ready: () -> Void
-    func makeCoordinator() -> Paint { Paint() }
-    func makeUIView(context: Context) -> MTKView {
-        let v = MTKView(frame: CGRect(x: 0, y: 0, width: 80, height: 80), device: MTLCreateSystemDefaultDevice())
-        v.isOpaque = false
-        v.backgroundColor = .clear
-        v.isUserInteractionEnabled = false
-        v.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        v.colorPixelFormat = .bgra8Unorm
-        v.preferredFramesPerSecond = 30
-        v.isPaused = true
-        v.enableSetNeedsDisplay = true
-        v.delegate = context.coordinator
-        context.coordinator.prepare(v, ready)
-        return v
-    }
-    func updateUIView(_ v: MTKView, context: Context) { context.coordinator.set(v, run) }
-    static func dismantleUIView(_ v: MTKView, coordinator: Paint) { v.isPaused = true; v.delegate = nil }
-
-    @MainActor
-    final class Paint: NSObject, MTKViewDelegate {
-        private var pipe: MTLRenderPipelineState?
-        private var queue: MTLCommandQueue?
-        private var run = false
-        private var spent = 0.0
-        private var last: CFTimeInterval?
-
-        func prepare(_ v: MTKView, _ ready: @escaping () -> Void) {
-            guard let device = v.device else { return }
-            queue = device.makeCommandQueue()
-            device.makeLibrary(source: Self.source, options: nil) { [weak self, weak v] lib, _ in
-                guard let lib, let vert = lib.makeFunction(name: "orbVertex"), let frag = lib.makeFunction(name: "orbFragment") else { return }
-                let d = MTLRenderPipelineDescriptor()
-                d.vertexFunction = vert; d.fragmentFunction = frag
-                d.colorAttachments[0].pixelFormat = .bgra8Unorm
-                guard let made = try? device.makeRenderPipelineState(descriptor: d) else { return }
-                DispatchQueue.main.async { self?.pipe = made; v?.setNeedsDisplay(); if let self, let v { self.set(v, self.run) }; ready() }
-            }
-        }
-        func set(_ v: MTKView, _ on: Bool) {
-            run = on
-            let go = on && pipe != nil
-            if v.isPaused == go { v.enableSetNeedsDisplay = !go; v.isPaused = !go; last = nil }
-        }
-        func mtkView(_ v: MTKView, drawableSizeWillChange size: CGSize) {}
-        func draw(in v: MTKView) {
-            guard let pipe, let pass = v.currentRenderPassDescriptor, let to = v.currentDrawable, let b = queue?.makeCommandBuffer(), let e = b.makeRenderCommandEncoder(descriptor: pass) else { return }
-            let now = CACurrentMediaTime()
-            if let last { spent += min(0.1, now - last) }
-            last = now
-            var t = Float(spent)
-            e.setRenderPipelineState(pipe)
-            e.setFragmentBytes(&t, length: 4, index: 0)
-            e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
-            e.endEncoding()
-            b.present(to); b.commit()
-        }
-        private static let source = """
-        #include <metal_stdlib>
-        using namespace metal;
-        struct V { float4 at [[position]]; float2 p; };
-        vertex V orbVertex(uint i [[vertex_id]]) {
-          float2 c = float2(i & 1 ? 1.0 : -1.0, i & 2 ? 1.0 : -1.0);
-          return { float4(c, 0.0, 1.0), c / 0.82 };
-        }
-        fragment float4 orbFragment(V in [[stage_in]], constant float &time [[buffer(0)]]) {
-          float2 p = in.p;
-          float r = length(p);
-          if (r > 1.06) discard_fragment();
-          float z = sqrt(max(0.0, 1.0 - r*r));
-          float t = time * 0.38;
-          float curve = p.y + 0.30*sin(p.x*2.5 + t) + 0.09*sin(p.x*4.2 - t*0.7);
-          float a = (curve - 0.22) / 0.32, b = (curve + 0.28) / 0.24, c = (curve - 0.02) / 0.18, d = (curve + 0.39) / 0.022, e = (r - 0.985) / 0.018;
-          float blue = exp(-a*a), cyan = exp(-b*b), violet = exp(-c*c) * smoothstep(-0.5, 0.9, p.x);
-          float3 color = mix(float3(0.50,0.73,0.98), float3(0.16,0.40,0.98), blue*0.85);
-          color = mix(color, float3(0.18,0.81,0.95), cyan*0.85);
-          color = mix(color, float3(0.48,0.35,0.98), violet*0.65);
-          color += float3(0.2,0.34,0.38) * exp(-d*d) * (0.5 + 0.5*p.x);
-          float rim = pow(1.0 - z, 3.4);
-          color = mix(color, float3(0.67,0.84,1.0), rim*0.7);
-          color += float3(0.17,0.2,0.24) * exp(-e*e);
-          color += float3(0.22) * exp(-length(p - float2(-0.4,0.55))*12.0);
-          float alpha = (0.2 + 0.4*max(blue,cyan) + 0.25*rim) * (1.0 - smoothstep(0.99,1.015,r));
-          if (r > 1.0) alpha *= 0.3;
-          return float4(saturate(color) * alpha, alpha);
-        }
-        """
     }
 }

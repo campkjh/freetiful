@@ -57,7 +57,7 @@ export default function IssueCard({ issue, canHandoff, employeeId, onChanged, co
     <div style={{ background: 'var(--oc-card)', border: '1px solid var(--oc-line)', borderRadius: 20, padding: compact ? 16 : 18, boxShadow: compact ? 'none' : 'var(--oc-shadow-sm)', maxWidth: 520 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={{ height: 24, padding: '0 9px', borderRadius: 12, background: 'var(--oc-accent-soft)', color: 'var(--oc-accent)', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <TossIcon name="twinkle" size={11} />AI 분석
+          <TossIcon name="twinkle" size={11} />푸리링 분석
         </span>
         <span style={{ height: 24, padding: '0 9px', borderRadius: 12, background: tone.bg, color: tone.fg, fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}>{OFFICE_CATEGORY_LABEL[issue.category]}</span>
         {!issue.ai && <span style={{ fontSize: 12, color: 'var(--oc-t3)' }}>규칙 분석</span>}

@@ -64,7 +64,7 @@ private struct RmAskSheet: View {
     var body: some View {
         FTSheet {
             VStack(alignment: .leading, spacing: 0) {
-                RmSheetTitle(icon: "twinkle", tint: .ftBlue, text: "AI 에게 묻기")
+                RmSheetTitle(icon: "twinkle", tint: .ftBlue, text: "푸리링에게 묻기")
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(m.senderName) · \(OtFormat.clock(m.at))").ft(13, .bold, .ftInk, ls: -0.2)
                     Text(m.line).ft(13.5, .regular, .ftInk3, lh: 1.5).lineLimit(4)
@@ -87,7 +87,7 @@ private struct RmAskSheet: View {
         .task {
             let r = await OfficeAPI.call("ask_ai", ["id": m.id], timeout: 20)
             guard !r.cancelled else { return }
-            withAnimation(.ftSnappy) { if let j = r.j { answer = j.answer.str } else { failed = r.fail?.say("AI 가 잠깐 바빠요") ?? "AI 가 잠깐 바빠요" } }
+            withAnimation(.ftSnappy) { if let j = r.j { answer = j.answer.str } else { failed = r.fail?.say("푸리링이 잠깐 바빠요") ?? "푸리링이 잠깐 바빠요" } }
         }
     }
 }
@@ -96,7 +96,7 @@ private struct RmSummarySheet: View {
     struct Result { let summary: String; let decisions, todos, schedule: [String]; let count: Int
         var text: String {
             func part(_ title: String, _ list: [String]) -> String? { list.isEmpty ? nil : "\n\(title)\n" + list.map { "• " + $0 }.joined(separator: "\n") }
-            return ["[AI 정리]", summary.ofNil, part("정해진 일", decisions), part("할 일", todos), part("일정", schedule)].compactMap { $0 }.joined(separator: "\n")
+            return ["[푸리링 정리]", summary.ofNil, part("정해진 일", decisions), part("할 일", todos), part("일정", schedule)].compactMap { $0 }.joined(separator: "\n")
         }
     }
     let roomId: String
@@ -106,7 +106,7 @@ private struct RmSummarySheet: View {
     var body: some View {
         FTSheet {
             VStack(alignment: .leading, spacing: 0) {
-                RmSheetTitle(icon: "robot", text: "AI 정리", note: "beta")
+                RmSheetTitle(icon: "robot", text: "푸리링 정리", note: "beta")
                 if let r = result {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("최근 글 \(r.count)개를 정리했어요").ft(13, .regular, .ftHint)
@@ -138,7 +138,7 @@ private struct RmSummarySheet: View {
                 if let j = r.j {
                     let s = j.summary
                     result = Result(summary: s.summary.str, decisions: s.decisions.strings, todos: s.todos.strings, schedule: s.schedule.strings, count: j["count"].int)
-                } else { failed = r.fail?.say("AI 가 잠깐 바빠요") ?? "AI 가 잠깐 바빠요" }
+                } else { failed = r.fail?.say("푸리링이 잠깐 바빠요") ?? "푸리링이 잠깐 바빠요" }
             }
         }
     }

@@ -11,7 +11,7 @@ struct PartnerAISection: View {
         let short = facts.short, few = short.utf16.count
         VStack(spacing: 0) {
             VStack(spacing: 0) {
-                HStack(spacing: 6) { FTAiIcon(size: 18, tile: false); Text("AI 분석").ft(13, .medium, Color(ft: 0x7C6AE6), lh: 1.4, ls: 0.7) }
+                HStack(spacing: 6) { FTAiIcon(size: 18, tile: false); Text("푸리링 분석").ft(13, .medium, Color(ft: 0x7C6AE6), lh: 1.4, ls: 0.7) }
                 (Text("업체 정보로 정리한\n") + PartnerInk.name(short)).ft(24, .bold, .ftInk, lh: 1.42, ls: -0.6).padding(.top, 8).accessibilityAddTraits(.isHeader)
                 Text("분야 · 지역 · 업체 정보를 모아 한눈에 보기 좋게 정리했어요").ft(15, .regular, .ftSub, lh: 1.65, ls: -0.2).padding(.top, 10)
             }

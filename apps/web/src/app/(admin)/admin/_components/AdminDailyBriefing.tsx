@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import AiIcon from '@/components/icons/AiIcon';
 import StyleIntroCard from '@/components/pros/StyleIntroCard';
 import { useAuthStore } from '@/lib/store/auth.store';
 import { num } from './ad3/bits';
@@ -12,7 +13,8 @@ import { AdminAiAnnouncement } from './AdminAiAnnouncement';
 import { AdminAiOrb } from './AdminAiOrb';
 import { adminFetch } from './adminFetch';
 
-/* 오늘 하루 요약 — 오른쪽 아래 구슬을 누르면 뜨는 작은 판. 2시간마다 서버가 새로 정리한다(응답의 expiresAt). */
+/* 푸리링(프리티풀 AI) — 오른쪽 아래 구슬을 누르면 오늘 하루 요약이 뜬다. 창 둘레로 시리처럼 여러 빛이 흐르고, 정리하는 동안은 빨라진다.
+   2시간마다 서버가 새로 정리한다(응답의 expiresAt). */
 
 type Metrics = { revenue: number; payments: number; requests: number; connected: number; visits: number; signups: number; inquiries: number; unresponded: number };
 interface Briefing {
@@ -100,15 +102,16 @@ export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
       <AnimatePresence>
         {open && (
           <motion.div
-            ref={panel} id="admin-daily-briefing" role="dialog" aria-modal={false} aria-labelledby="admin-briefing-title" aria-busy={loading} tabIndex={-1} className="ad3-ai-panel"
+            ref={panel} id="admin-daily-briefing" role="dialog" aria-modal={false} aria-labelledby="admin-briefing-title" aria-busy={loading} tabIndex={-1} className="ad3-ai-panel" data-busy={loading || undefined}
             initial={{ opacity: 0, y: 20, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.97 }} transition={{ duration: reduced ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
           >
+            <span className="glow soft" aria-hidden="true" /><span className="glow" aria-hidden="true" />
             <header>
-              <div><h2 id="admin-briefing-title">오늘 하루 요약</h2><p>{data ? `${dayText(data.date)} ${clock(data.generatedAt)}까지` : '오늘의 운영 숫자를 살펴볼게요'}</p></div>
+              <div className="who"><AiIcon size={36} spin={loading} /><div><h2 id="admin-briefing-title">푸리링</h2><p>{data ? `${dayText(data.date)} ${clock(data.generatedAt)}까지 정리했어요` : '오늘의 운영 숫자를 살펴볼게요'}</p></div></div>
               <button type="button" className="ad3-ib" aria-label="오늘 요약 닫기" onClick={() => close(true)}><IcX size={18} /></button>
             </header>
             <div className="scroll" data-lenis-prevent>
-              <StyleIntroCard className="ad3-ai-sum" compact title={data?.source === 'rule' ? '숫자로 정리한 오늘' : 'AI가 정리한 오늘의 흐름'} waitText="매출과 의뢰 흐름을 살펴보고 있어요" loading={loading && !data} summary={data ? { summary: data.summary, keywords: [], source: data.source, reviewCount: 0 } : null} />
+              <StyleIntroCard className="ad3-ai-sum" compact title={data?.source === 'rule' ? '숫자로 정리한 오늘' : '푸리링이 정리한 오늘의 흐름'} waitText="매출과 의뢰 흐름을 살펴보고 있어요" loading={loading && !data} summary={data ? { summary: data.summary, keywords: [], source: data.source, reviewCount: 0 } : null} />
               {error && <div role="status" className="err"><p>{data ? '새 요약을 받지 못해서 앞의 요약을 보여 드려요' : '요약을 불러오지 못했어요'}</p><button type="button" className="ad3-hb sm" onClick={() => void load()} disabled={loading}>다시 받기</button></div>}
               {data && (
                 <div key={data.generatedAt} className="more">
@@ -118,12 +121,12 @@ export function AdminDailyBriefing({ hidden = false }: { hidden?: boolean }) {
                 </div>
               )}
             </div>
-            <footer>2시간마다 새로 정리해요{data && ` · 다음 ${clock(data.expiresAt)}`}</footer>
+            <footer>AI가 쓴 요약이에요 · 2시간마다 새로 정리해요{data && ` · 다음 ${clock(data.expiresAt)}`}</footer>
           </motion.div>
         )}
       </AnimatePresence>
-      <button ref={trigger} type="button" className="ad3-ai-launch" aria-label="오늘 하루 요약" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'admin-daily-briefing' : undefined} onClick={() => setOpen((v) => !v)}>
-        <AdminAiOrb /><span className="label">오늘 하루 요약</span>
+      <button ref={trigger} type="button" className="ad3-ai-launch" aria-label="푸리링 · 오늘 하루 요약" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'admin-daily-briefing' : undefined} onClick={() => setOpen((v) => !v)}>
+        <AdminAiOrb busy={loading} /><span className="label">푸리링에게 오늘 요약 듣기</span>
       </button>
     </div>,
     document.body,

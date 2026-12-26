@@ -416,7 +416,7 @@ export default function TossComposer({
                   onClick={() => setPickerOpen((v) => !v)}
                 >
                   {groupSource === "ai" && currentSub && (
-                    <AiIcon size={18} title="AI 추천" />
+                    <AiIcon size={18} title="푸리링 추천" />
                   )}
                   <span className="tcomp-cat-label">
                     {currentSub ? `${currentSub.majorName} · ${currentSub.name}` : analyzing ? "카테고리 찾는 중…" : "카테고리 선택"}
@@ -568,7 +568,7 @@ export default function TossComposer({
               ) : (
                 tags.length === 0 && (
                   <span className="tcomp-tags-hint">
-                    {trimmed.length < MIN_SUGGEST_CHARS ? "글을 쓰면 AI가 태그를 달아드려요" : "어울리는 태그가 없어요"}
+                    {trimmed.length < MIN_SUGGEST_CHARS ? "글을 쓰면 푸리링이 태그를 달아드려요" : "어울리는 태그가 없어요"}
                   </span>
                 )
               )}

@@ -406,7 +406,7 @@ export const MessageRow = memo(function MessageRow({ m, mine, head, tail, fresh,
           )}
           {/* 자동응답 말풍선에 '자동응답' 표지를 안 붙인다(261116 사장 "없애줘") — 사장이 직접 쓴 글과 똑같이 보인다 */}
           {showChip && (
-            <span title={m.category_source === 'ai' ? 'AI 가 고름' : '직접 고름'}
+            <span title={m.category_source === 'ai' ? '푸리링이 고름' : '직접 고름'}
               style={{ fontSize: 11, height: 20, padding: '0 7px', borderRadius: 10, background: tone.bg, color: tone.fg, fontWeight: 700, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 3, marginBottom: 5 }}>
               {m.category_source === 'ai' ? <TossIcon name="twinkle" size={9} /> : <span style={{ width: 5, height: 5, borderRadius: 3, background: tone.dot }} />}{OFFICE_CATEGORY_LABEL[m.category]}
             </span>
@@ -475,7 +475,7 @@ export const MessageRow = memo(function MessageRow({ m, mine, head, tail, fresh,
       )}
       {!noAi && !issue && (m.category === 'bug' || m.category === 'feature') && m.ai_status === 'pending' && !m.pending && !m.scheduled_at && (
         <div className="k-fade" style={{ marginTop: 6, paddingLeft: mine ? 0 : BUBBLE_X - AVATAR_X, textAlign: mine ? 'right' : 'left', fontSize: 12, color: 'var(--k-blue)', display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'center', gap: 4, fontWeight: 600 }}>
-          <span className="oc-dot-live" style={{ display: 'flex' }}><TossIcon name="twinkle" size={11} /></span>AI 가 원라인 기능과 맞춰 보는 중
+          <span className="oc-dot-live" style={{ display: 'flex' }}><TossIcon name="twinkle" size={11} /></span>푸리링이 프리티풀 기능과 맞춰 보는 중
         </div>
       )}
     </div>

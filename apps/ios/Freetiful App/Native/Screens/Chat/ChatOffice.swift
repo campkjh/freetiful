@@ -86,6 +86,7 @@ struct ChatSectionChips: View {
                                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                             }
                         }
+                        .fixedSize()   // 칸이 여럿이어도 글자를 줄이지 않고 옆으로 민다
                         .padding(.horizontal, 16).frame(height: 38)
                         .ftButtonGlass(on ? Color.ftInk : Color.ftFill, in: Capsule())
                     }

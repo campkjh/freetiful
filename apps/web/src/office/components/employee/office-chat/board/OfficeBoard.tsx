@@ -138,7 +138,7 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
     try {
       for (; rounds < 6; rounds++) {
         const r = await officeCall<{ added: number; updated: number; more: boolean }>(employeeId, 'board_analyze', { room_id: roomId }, 70_000)
-        if (!r.data?.ok) { toast(r.data?.error ?? 'AI 정리를 못 했어요'); break }
+        if (!r.data?.ok) { toast(r.data?.error ?? '푸리링 정리를 못 했어요'); break }
         added += r.data.added; updated += r.data.updated
         if (!r.data.more) break
       }
@@ -221,7 +221,7 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
         <button type="button" className="k-press" onClick={() => void analyze()} disabled={busy}
           style={{ margin: '8px 16px 0', width: 'calc(100% - 32px)', minHeight: 40, padding: '8px 14px', borderRadius: 12, border: 0, background: 'var(--k-hit)', color: 'var(--k-blue)', fontSize: 13.5, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left' }}>
           {busy ? <Spinner size={14} color="var(--k-blue)" /> : <TossIcon name="twinkle" size={16} />}
-          <span style={{ flex: 1 }}>{busy ? 'AI가 새 대화를 읽고 정리하는 중…' : `아직 정리 안 된 새 글 ${data.pending.toLocaleString()}개 — 눌러서 AI로 정리`}</span>
+          <span style={{ flex: 1 }}>{busy ? '푸리링이 새 대화를 읽고 정리하는 중…' : `아직 정리 안 된 새 글 ${data.pending.toLocaleString()}개 — 눌러서 푸리링으로 정리`}</span>
         </button>
       )}
 
@@ -304,7 +304,7 @@ export function OfficeBoard({ employeeId, roomId, native, cmd, onOverlay }: {
         <div style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(var(--k-sb) + 14px)', zIndex: 6, pointerEvents: 'none', display: 'flex', justifyContent: 'center' }}>
           <button type="button" className="k-glass k-press" onClick={() => void analyze()} disabled={busy}
             style={{ pointerEvents: 'auto', height: 46, padding: '0 20px', borderRadius: 23, border: 0, color: 'var(--k-t1)', fontSize: 15, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 7 }}>
-            {busy ? <Spinner size={16} /> : <TossIcon name="twinkle" size={18} />}AI로 정리
+            {busy ? <Spinner size={16} /> : <TossIcon name="twinkle" size={18} />}푸리링으로 정리
           </button>
           <button type="button" aria-label="할 일 넣기" className="k-circle k-glass" onClick={() => setSheet({ k: 'new' })}
             style={{ pointerEvents: 'auto', position: 'absolute', right: 16, bottom: -2, width: 50, height: 50, borderRadius: 25 }}>
@@ -368,7 +368,7 @@ function TodoSheet({ t, onClose, onStatus, onEdit, onDelete }: { t: Todo; onClos
           <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--k-t3)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {t.requested_by && <span>{t.requested_by} 요청</span>}
             {t.first_date && <span>{ymd(t.first_date)}{t.last_date && t.last_date !== t.first_date ? ` ~ ${ymd(t.last_date)}` : ''}</span>}
-            <span>{t.source === 'user' ? '직접 넣음' : 'AI 정리'}</span>
+            <span>{t.source === 'user' ? '직접 넣음' : '푸리링 정리'}</span>
           </div>
           {!!t.evidence?.length && (
             <div style={{ marginTop: 14, borderRadius: 12, background: 'var(--k-card2)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -451,7 +451,7 @@ function EditSheet({ employeeId, roomId, roles, todo, defaultRole, onClose, onSa
 function StatusView({ data, onRole, nameOfRole, openCount }: { data: BoardResp; onRole: (r: string) => void; nameOfRole: (r: string) => string; openCount: Map<string, number> }) {
   const o = data.brief?.overview ?? {}
   const people = data.brief?.people ?? []
-  if (!o.summary && !people.length) return <div className="ob-empty" style={{ textAlign: 'center', padding: '40px 20px' }}>아직 정리된 현황이 없어요 — 아래 'AI로 정리'를 눌러 주세요</div>
+  if (!o.summary && !people.length) return <div className="ob-empty" style={{ textAlign: 'center', padding: '40px 20px' }}>아직 정리된 현황이 없어요 — 아래 '푸리링으로 정리'를 눌러 주세요</div>
   return (
     <div>
       {o.summary && (
@@ -511,7 +511,7 @@ function StatusView({ data, onRole, nameOfRole, openCount }: { data: BoardResp; 
       </>}
       {!!o.notes?.length && (
         <div className="ob-card" style={{ padding: '14px 18px' }}>
-          <div className="ob-h">최근 AI가 더한 사실</div>
+          <div className="ob-h">최근 푸리링이 더한 사실</div>
           <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {[...o.notes].reverse().slice(0, 12).map((x, i) => <div key={i} className="ob-li">{x.text}</div>)}
           </div>

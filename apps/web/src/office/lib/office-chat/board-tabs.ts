@@ -45,7 +45,7 @@ export function boardTabFromId(id: string): BoardTab | null {
 export function boardChips(board: Pick<OfficeBoard, 'counts' | 'folders' | 'files'> | null, openIssues: number): BoardChip[] {
   return [
     { key: 'account', label: OFFICE_CATEGORY_LABEL.account, n: board?.folders.reduce((a, f) => a + f.items.length, 0) ?? 0, cat: 'account' },
-    { key: 'issues', label: 'AI 이슈', n: openIssues },
+    { key: 'issues', label: '푸리링 이슈', n: openIssues },
     { key: 'files', label: '파일', n: board?.files.length ?? 0 },
     ...OFFICE_CATEGORIES.filter((c) => c !== 'account').map((c): BoardChip => ({ key: c, label: OFFICE_CATEGORY_LABEL[c], n: board?.counts[c] ?? 0, cat: c })),
   ]

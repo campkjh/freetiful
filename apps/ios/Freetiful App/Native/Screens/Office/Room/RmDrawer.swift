@@ -156,7 +156,7 @@ struct RmDrawerScreen: View {
         .padding(.vertical, 4).obCard().ftRise(0.03, distance: 8)
 
         VStack(spacing: 0) {
-            RmLine("robot", Color(ft: 0x9DA3AD), "AI 정리", note: "beta") { OtSheets.summary(roomId: roomId) }
+            RmLine("robot", Color(ft: 0x9DA3AD), "푸리링 정리", note: "beta") { OtSheets.summary(roomId: roomId) }
             if let d = room.detail, d.canAutoReply, !room.isDm { RmRule(); autoReply(d.autoReply) }
         }
         .padding(.vertical, 2).obCard().ftRise(0.06, distance: 8)

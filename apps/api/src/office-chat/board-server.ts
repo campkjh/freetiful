@@ -215,9 +215,9 @@ async function boardAnalyze(db: DiQueryable, body: Record<string, unknown>, gemi
       lines.join('\n'),
     ].join('\n\n')
     const res = await callGemini({ system: SYSTEM, user, env: gemini ?? readGeminiEnv(), maxOutputTokens: 8192, temperature: 0.2 })
-    if (!res.ok) { await release(); return json(502, { ok: false, code: 'AI', error: res.code === 'credits' ? 'AI 크레딧이 떨어졌어요' : 'AI 가 답하지 않았어요 — 잠시 뒤 다시' }) }
+    if (!res.ok) { await release(); return json(502, { ok: false, code: 'AI', error: res.code === 'credits' ? '푸리링 크레딧이 떨어졌어요' : '푸리링이 답하지 않았어요 — 잠시 뒤 다시' }) }
     let out: Record<string, unknown> = {}
-    try { out = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { await release(); return json(502, { ok: false, code: 'AI_JSON', error: 'AI 답을 읽지 못했어요 — 다시 해 주세요' }) }
+    try { out = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { await release(); return json(502, { ok: false, code: 'AI_JSON', error: '푸리링 답을 읽지 못했어요 — 다시 해 주세요' }) }
 
     const openIds = new Set(open.rows.map((x) => String(x.id)))
     const openTitles = new Set(open.rows.map((x) => `${x.exec_role ?? ''}|${String(x.title).replace(/\s+/g, '')}`))

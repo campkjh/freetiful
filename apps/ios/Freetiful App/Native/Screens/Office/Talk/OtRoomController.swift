@@ -138,7 +138,7 @@ final class OtRoomController: UIViewController {
         let model = model
         let rows = OtCategory.allCases.map { c in UIAction(title: c.label, state: model.category == c ? .on : .off) { _ in model.choose(c) } }
         guard model.chosen != nil else { return UIMenu(title: "카테고리 골라 보내기", options: .displayInline, children: rows) }
-        let auto = UIAction(title: "AI 에게 맡기기", image: ChatGlyph.image("of-twinkle", 18, OtColor.blue)) { _ in model.choose(nil) }
+        let auto = UIAction(title: "푸리링에게 맡기기", image: ChatGlyph.image("of-twinkle", 18, OtColor.blue)) { _ in model.choose(nil) }
         return UIMenu(options: .displayInline, children: [UIMenu(title: "카테고리 골라 보내기", options: .displayInline, children: rows), UIMenu(options: .displayInline, children: [auto])])
     }
 

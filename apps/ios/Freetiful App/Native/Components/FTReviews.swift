@@ -224,46 +224,7 @@ struct FTProReviewsSheet: View {
     }
 }
 
-// MARK: - AI
-
-/// 프리티풀 AI 아이콘(보라 → 하늘 네 갈래 별) — 웹 components/icons/AiIcon
-struct FTAiIcon: View {
-    var size: CGFloat = 24
-    var tile = true
-    var spin = false
-    @State private var turn = false
-    var body: some View {
-        ZStack {
-            if tile {
-                RoundedRectangle(cornerRadius: size * 0.31, style: .continuous).fill(LinearGradient(colors: [Color(ft: 0xF8FBFF), Color(ft: 0xEDF3FE)], startPoint: .top, endPoint: .bottom))
-                    .overlay(RoundedRectangle(cornerRadius: size * 0.31, style: .continuous).strokeBorder(Color(ft: 0xE3EBFA), lineWidth: max(0.5, size * 0.033)))
-            }
-            FTStarShape().fill(LinearGradient(stops: [.init(color: Color(ft: 0xA9A4FA), location: 0), .init(color: Color(ft: 0x6A6CF6), location: 0.42), .init(color: Color(ft: 0x4F86F4), location: 0.72), .init(color: Color(ft: 0x7BD0FA), location: 1)],
-                                              startPoint: UnitPoint(x: 0.24, y: 0.05), endPoint: UnitPoint(x: 0.66, y: 1)))
-                .frame(width: size * (tile ? 0.6 : 0.8), height: size * (tile ? 0.6 : 0.8))
-                .rotationEffect(.degrees(spin && turn ? 360 : 0))
-                .animation(spin ? .linear(duration: 2.4).repeatForever(autoreverses: false) : .default, value: turn)
-        }
-        .frame(width: size, height: size)
-        .onAppear { turn = true }
-        .accessibilityHidden(true)
-    }
-}
-private struct FTStarShape: Shape {
-    func path(in r: CGRect) -> Path {
-        let c = CGPoint(x: r.midX, y: r.midY), k = r.width / 19
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + (x - 2.5) * k, y: r.minY + (y - 2.5) * k) }
-        var path = Path()
-        path.move(to: p(12, 2.5))
-        path.addCurve(to: p(21.5, 12), control1: p(12.8, 8.4), control2: p(15.4, 11.1))
-        path.addCurve(to: p(12, 21.5), control1: p(15.4, 12.9), control2: p(12.8, 15.6))
-        path.addCurve(to: p(2.5, 12), control1: p(11.2, 15.6), control2: p(8.6, 12.9))
-        path.addCurve(to: p(12, 2.5), control1: p(8.6, 11.1), control2: p(11.2, 8.4))
-        path.closeSubpath()
-        _ = c
-        return path
-    }
-}
+// MARK: - 푸리링이 정리한 카드
 
 /// '이 사회자의 스타일을 소개합니다' — 실제 리뷰 AI 요약. 칸이 펼쳐지고 문장이 낱말마다 또렷해진다. 웨딩 파트너 상세도 같은 카드
 struct FTStyleCard: View {

@@ -132,7 +132,7 @@ export default function BoardPanel({ employeeId, canHandoff, onClose, onOpenFile
             {notReady ? <NotReady what="사내 채팅" /> : !board ? <PanelSkeleton /> : tab === 'account' ? (
               <Accounts employeeId={employeeId} folders={board.folders} onChanged={load} toast={toast} />
             ) : tab === 'issues' ? (
-              openIssues.length === 0 ? <EmptyState icon={<TossIcon name="twinkle" size={26} />} title="AI 가 짚은 이슈가 없어요" desc="버그제보·추가개발 글을 보내면 여기에 모여요" /> : (
+              openIssues.length === 0 ? <EmptyState icon={<TossIcon name="twinkle" size={26} />} title="푸리링이 짚은 이슈가 없어요" desc="버그제보·추가개발 글을 보내면 여기에 모여요" /> : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {openIssues.map((i, n) => <div key={i.id} className="k-rise" style={stagger(n)}><IssueCard issue={i} canHandoff={canHandoff} employeeId={employeeId} onChanged={load} compact /></div>)}
                 </div>
@@ -315,7 +315,7 @@ function CredRow({ c, employeeId, onChanged, toast }: { c: OfficeCredential; emp
       </div>
       )}
       <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, color: 'var(--oc-t3)' }}>
-        <span>{c.count > 1 ? `${c.count}번 공유 · ` : ''}{mmdd(c.last_seen)}{c.folder_source === 'ai' ? ' · AI 분류' : ''}</span>
+        <span>{c.count > 1 ? `${c.count}번 공유 · ` : ''}{mmdd(c.last_seen)}{c.folder_source === 'ai' ? ' · 푸리링 분류' : ''}</span>
         <button type="button" onClick={() => { if (!editing) setFolder(c.folder); setDelArmed(false); setEditing((v) => !v) }} style={{ marginLeft: 'auto', border: 'none', background: 'none', color: 'var(--oc-accent)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '4px 0' }}>{editing ? '닫기' : '폴더 바꾸기'}</button>
       </div>
       {editing && (

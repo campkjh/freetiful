@@ -95,7 +95,7 @@ final class OtWatchingView: UIView {
     private var mine = false
     override init(frame: CGRect) {
         super.init(frame: frame)
-        text.text = "AI 가 원라인 기능과 맞춰 보는 중"
+        text.text = "푸리링이 프리티풀 기능과 맞춰 보는 중"
         text.font = .ft(12, .semibold); text.textColor = OtColor.blue
         addSubview(star); addSubview(text)
         isUserInteractionEnabled = false

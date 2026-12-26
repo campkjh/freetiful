@@ -1107,25 +1107,34 @@ a.ad3-line:hover .ad3-c1, button.ad3-line:hover .ad3-c1 { color: var(--a-blue); 
 .ad3-ai-launch:hover { transform: translateY(-2px) scale(1.05); } .ad3-ai-launch:active { transform: scale(.94); }
 .ad3-ai[data-away]:not(:has(.ad3-ai-bub, .ad3-ai-launch:focus-visible)) .ad3-ai-launch { transform: translateY(130px); transition-duration: .42s; }
 .ad3-ai-orb { position: absolute; inset: 0; display: block; }
-.ad3-ai-orb::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: radial-gradient(ellipse at 30% 34%, #3D8AFF66, transparent 55%), radial-gradient(ellipse at 70% 68%, #58D9EA77, transparent 56%), #C5E2FF44; box-shadow: inset 0 0 3px 1px #B6D7FF; }
-.ad3-ai-orb::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; box-shadow: inset 0 1px 2px rgba(255, 255, 255, .7), inset 0 -1px 2px rgba(111, 175, 244, .3); pointer-events: none; }
+/* 셰이더가 뜨기 전 · WebGL 이 없을 때 — 같은 다섯 빛의 멈춘 구슬 */
+.ad3-ai-orb::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: radial-gradient(circle at 28% 24%, #FF5FA8, transparent 46%), radial-gradient(circle at 76% 24%, #FF9A5A, transparent 42%), radial-gradient(circle at 80% 72%, #38D6F5, transparent 46%), radial-gradient(circle at 26% 76%, #3D7BFF, transparent 50%), #A79BFF; box-shadow: 0 0 14px rgba(139, 92, 255, .35); }
+.ad3-ai-orb::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; box-shadow: inset 0 1px 2px rgba(255, 255, 255, .75), inset 0 -1px 3px rgba(255, 255, 255, .35); pointer-events: none; }
 .ad3-ai-orb.ready::before { display: none; }
-.ad3-ai-orb canvas { display: block; width: 80px; height: 80px; pointer-events: none; }
+.ad3-ai-orb canvas { display: block; pointer-events: none; }
 .ad3-ai-launch .label { position: absolute; top: 50%; right: calc(100% + 4px); transform: translate(5px, -50%); opacity: 0; border-radius: 9px; padding: 7px 11px; background: var(--a-dark); color: #fff; font-size: 12.5px; font-weight: 500; white-space: nowrap; pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
 .ad3-ai-launch:hover .label, .ad3-ai-launch:focus-visible .label { opacity: 1; transform: translate(0, -50%); }
 .ad3-ai:has(.ad3-ai-bub) .label { opacity: 0; }
-.ad3-ai-panel { position: absolute; right: 4px; bottom: 92px; display: flex; flex-direction: column; box-sizing: border-box; width: min(400px, calc(100vw - 32px)); max-height: min(720px, calc(100dvh - 140px)); border: 1px solid var(--a-frame); border-radius: 24px; background: #fff; box-shadow: 0 24px 70px rgba(20, 24, 60, .14), 0 2px 8px rgba(20, 24, 60, .05); transform-origin: calc(100% - 34px) calc(100% + 45px); outline: none !important; }
+.ad3-ai-panel { position: absolute; right: 4px; bottom: 92px; display: flex; flex-direction: column; box-sizing: border-box; width: min(400px, calc(100vw - 32px)); max-height: min(720px, calc(100dvh - 140px)); border-radius: 24px; background: #fff; box-shadow: 0 24px 70px rgba(20, 24, 60, .14), 0 2px 8px rgba(20, 24, 60, .05); transform-origin: calc(100% - 34px) calc(100% + 45px); outline: none !important; }
+/* 창 둘레의 빛 — 선 하나와 번진 빛 한 겹이 같이 돈다. 정리하는 동안은 밝고 빠르게 */
+@property --pr-turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes prTurn { to { --pr-turn: 360deg; } }
+.ad3-ai-panel .glow { position: absolute; inset: -2px; z-index: -1; border-radius: 26px; pointer-events: none; transition: opacity .5s ease; }
+.ad3-ai-panel .glow::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; background: conic-gradient(from var(--pr-turn), #FF5FA8, #FF9A5A, #38D6F5, #3D7BFF, #8B5CFF, #FF5FA8); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: prTurn 7s linear infinite; }
+.ad3-ai-panel .glow.soft { inset: -5px; border-radius: 29px; filter: blur(9px); opacity: .5; } .ad3-ai-panel .glow.soft::before { padding: 9px; }
+.ad3-ai-panel[data-busy] .glow.soft { opacity: 1; } .ad3-ai-panel[data-busy] .glow::before { animation-duration: 2.4s; }
+.ad3-ai-panel .who { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .ad3-ai-panel header { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 14px 10px 24px; }
 .ad3-ai-panel h2 { color: var(--a-ink); font-size: 17px; font-weight: 700; } .ad3-ai-panel header p { margin-top: 3px; color: var(--a-mute); font-size: 12.5px; }
 .ad3-ai-panel .scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #D5D5DC transparent; }
 .ad3-ai-panel .ad3-ai-sum { border: 0; border-radius: 0; padding: 8px 24px 18px; background: none; }
-.ad3-ai-sum .style-intro-title { background: linear-gradient(90deg, #2469CB, #6660B6); -webkit-background-clip: text; background-clip: text; font-size: 14px; letter-spacing: 0; }
+.ad3-ai-sum .style-intro-title { background: linear-gradient(90deg, #2F6BEB, #7A4FE0 55%, #D9468F); -webkit-background-clip: text; background-clip: text; font-size: 14px; letter-spacing: 0; }
 .ad3-ai-sum .style-intro-body p { display: block; overflow: visible; font-size: 14px; line-height: 1.7; letter-spacing: 0; -webkit-line-clamp: unset; }
 .ad3-ai-panel .more { padding: 0 24px 20px; }
-.ad3-ai-panel dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; margin: 0; border-top: 1px solid var(--a-line); border-bottom: 1px solid var(--a-line); padding: 18px 0; }
+.ad3-ai-panel dl { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 16px 12px; margin: 0; border-top: 1px solid var(--a-line); border-bottom: 1px solid var(--a-line); padding: 18px 0; }
 .ad3-ai-panel dl > div { min-width: 0; animation: ad3In .4s var(--a-ease) both; }
 .ad3-ai-panel dt { color: var(--a-mute); font-size: 12.5px; }
-.ad3-ai-panel dd { margin: 2px 0 0; color: var(--a-ink); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .ad3-ai-panel dd small { margin-left: 1px; color: var(--a-sub); font-size: 13px; font-weight: 500; }
+.ad3-ai-panel dd { margin: 2px 0 0; color: var(--a-ink); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; } .ad3-ai-panel dd small { margin-left: 1px; color: var(--a-sub); font-size: 13px; font-weight: 500; }
 .ad3-ai-panel h3 { margin: 18px 0 4px; color: var(--a-ink); font-size: 14px; font-weight: 600; }
 .ad3-ai-panel ul { margin: 0; padding: 0; list-style: none; }
 .ad3-ai-panel li { padding: 9px 0; color: var(--a-text); font-size: 13.5px; line-height: 1.6; overflow-wrap: anywhere; animation: ad3In .42s var(--a-ease) both; } .ad3-ai-panel li + li { border-top: 1px solid var(--a-line); }
@@ -1200,7 +1209,7 @@ a.ad3-line:hover .ad3-c1, button.ad3-line:hover .ad3-c1 { color: var(--a-blue); 
 .ad3-rev-skeleton span { display: block; height: 12px; border-radius: 6px; background: var(--a-skel); animation: ad3Breath 1.5s ease-in-out infinite; } .ad3-rev-skeleton span:first-child { flex: none; width: 38px; height: 38px; border-radius: 50%; } .ad3-rev-skeleton span:nth-child(2) { width: 64px; } .ad3-rev-skeleton span:last-child { width: 72px; margin-left: auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ad3-viewer, .ad3-viewer > img, .ad3-iss-up, .ad3-iss-row, .ad3-ai-panel dl > div, .ad3-ai-panel li, .ad3-datepop-row, .ad3-rev-row, .ad3-rev-shadow, .ad3-rev-content, .ad3-rev-glass .qm-bubble-glass { animation: none; }
+  .ad3-viewer, .ad3-viewer > img, .ad3-iss-up, .ad3-iss-row, .ad3-ai-panel dl > div, .ad3-ai-panel li, .ad3-datepop-row, .ad3-rev-row, .ad3-rev-shadow, .ad3-rev-content, .ad3-rev-glass .qm-bubble-glass, .ad3-ai-panel .glow::before { animation: none; }
   .ad3-roll-strip, .ad3-zoom, .ad3-ai-launch { transition: none; }
 }
 

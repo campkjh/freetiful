@@ -39,7 +39,7 @@ struct ObBoardView: View {
         Button { FTHaptic.tap(); store.analyze() } label: {
             HStack(spacing: 8) {
                 if store.busy { ProgressView().controlSize(.small).tint(.ftBlue) } else { OfIcon("twinkle", 16, .ftBlueDeep) }
-                Text(store.busy ? "AI가 새 대화를 읽고 정리하는 중…" : "아직 정리 안 된 새 글 \(board.pending.comma)개 — 눌러서 AI로 정리")
+                Text(store.busy ? "푸리링이 새 대화를 읽고 정리하는 중…" : "아직 정리 안 된 새 글 \(board.pending.comma)개 — 눌러서 푸리링으로 정리")
                     .ft(13.5, .semibold, .ftBlueDeep, lh: 1.4, ls: -0.3).multilineTextAlignment(.leading).contentTransition(.opacity)
                 Spacer(minLength: 0)
             }
@@ -59,7 +59,7 @@ struct ObFloating: View {
             Button { FTHaptic.tap(); store.analyze() } label: {
                 HStack(spacing: 7) {
                     if store.busy { ProgressView().controlSize(.small).tint(.ftInk3) } else { OfIcon("twinkle", 18, .ftInk) }
-                    Text("AI로 정리").ft(15, .semibold, .ftInk, ls: -0.3)
+                    Text("푸리링으로 정리").ft(15, .semibold, .ftInk, ls: -0.3)
                 }
                 .padding(.horizontal, 20).frame(height: 46).contentShape(Capsule())
                 .ftGlass(Capsule(), interactive: true)

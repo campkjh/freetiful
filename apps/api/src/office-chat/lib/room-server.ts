@@ -602,7 +602,7 @@ async function actSpell(deps: OfficeDeps, body: Record<string, unknown>): Promis
   const red = redactReversible(text)
   const ai = await callGemini({ system: SPELL_SYSTEM, user: `<text>\n${red.text}\n</text>`, env, fetchImpl: deps.fetchImpl, budgetMs: 12_000, maxOutputTokens: 2048 })
   const p = ai.ok ? parseSpell(ai.text, red.text) : null
-  if (!p) return json(200, { ok: true, result: { original: text, corrected: text, edits: [], ai: false }, note: ai.ok ? '검사 결과를 읽지 못했어요' : 'AI 가 잠깐 바빠요' })
+  if (!p) return json(200, { ok: true, result: { original: text, corrected: text, edits: [], ai: false }, note: ai.ok ? '검사 결과를 읽지 못했어요' : '푸리링이 잠깐 바빠요' })
   return json(200, {
     ok: true,
     result: { original: text, corrected: unredact(p.corrected, red.refs), edits: p.edits.map((e) => ({ ...e, from: unredact(e.from, red.refs), to: unredact(e.to, red.refs) })), ai: true },
@@ -618,7 +618,7 @@ async function actTranslate(deps: OfficeDeps, body: Record<string, unknown>): Pr
   const red = redactReversible(text)
   const ai = await callGemini({ system: TRANSLATE_SYSTEM, user: `<text>\n${red.text}\n</text>`, env, fetchImpl: deps.fetchImpl, budgetMs: 12_000, maxOutputTokens: 2048 })
   const p = ai.ok ? parseTranslate(ai.text) : null
-  if (!p) return json(502, { ok: false, code: 'AI', error: 'AI 가 잠깐 바빠요 — 다시 눌러 주세요' })
+  if (!p) return json(502, { ok: false, code: 'AI', error: '푸리링이 잠깐 바빠요 — 다시 눌러 주세요' })
   return json(200, { ok: true, text: unredact(p.text, red.refs), to: p.to ?? (looksKorean(text) ? 'en' : 'ko') })
 }
 
@@ -631,7 +631,7 @@ async function actAsk(db: DiDb, deps: OfficeDeps, auth: OfficeAuthed, body: Reco
   const m = r.rows[0]
   if (!m) return json(404, { ok: false, code: 'NOT_FOUND', error: '없는 글이에요' })
   // GIF 만 있는 글은 AI 가 볼 게 없다(GIF 는 AI 로 보내지 않는다, 261116)
-  if (!String(m.body ?? '').trim() && (m.attachment as Record<string, unknown> | null)?.kind === 'gif') return json(400, { ok: false, code: 'GIF', error: 'GIF 는 AI 가 보지 않아요' })
+  if (!String(m.body ?? '').trim() && (m.attachment as Record<string, unknown> | null)?.kind === 'gif') return json(400, { ok: false, code: 'GIF', error: 'GIF 는 푸리링이 보지 않아요' })
   const before = await q(db, `select sender_name, body from office.office_chat_messages where room_id = $1 and deleted_at is null and ${visibleSql(v2)} and created_at < $2
       order by created_at desc limit 6`, [m.room_id, m.created_at])
   const env = geminiEnv(deps)
@@ -641,7 +641,7 @@ async function actAsk(db: DiDb, deps: OfficeDeps, auth: OfficeAuthed, body: Reco
   const msg = [redactSecrets(String(m.body ?? '')).text, att ? `[첨부] ${att.name}` : '', m.image_summary ? `[이미지 AI 요약] ${String(m.image_summary)}` : ''].filter(Boolean).join('\n')
   const ai = await callGemini({ system: ASK_SYSTEM, user: `<before>\n${ctx}\n</before>\n<msg sender="${String(m.sender_name ?? '').replace(/["<>]/g, '')}">\n${clip(msg, 3000)}\n</msg>`, env, fetchImpl: deps.fetchImpl, budgetMs: 15_000, maxOutputTokens: 1024 })
   const answer = ai.ok ? parseAnswer(ai.text) : null
-  if (!answer) return json(502, { ok: false, code: 'AI', error: 'AI 가 잠깐 바빠요 — 다시 눌러 주세요' })
+  if (!answer) return json(502, { ok: false, code: 'AI', error: '푸리링이 잠깐 바빠요 — 다시 눌러 주세요' })
   return json(200, { ok: true, answer })
 }
 
@@ -659,6 +659,6 @@ async function actSummarize(db: DiDb, deps: OfficeDeps, room: RoomRow, v2: boole
   })
   const ai = await callGemini({ system: SUMMARY_SYSTEM, user: `<chat room="${room.name.replace(/["<>]/g, '')}">\n${clip(lines.join('\n'), 24_000)}\n</chat>`, env, fetchImpl: deps.fetchImpl, budgetMs: 25_000, maxOutputTokens: 2048 })
   const p = ai.ok ? parseSummary(ai.text) : null
-  if (!p) return json(502, { ok: false, code: 'AI', error: 'AI 가 잠깐 바빠요 — 다시 눌러 주세요' })
+  if (!p) return json(502, { ok: false, code: 'AI', error: '푸리링이 잠깐 바빠요 — 다시 눌러 주세요' })
   return json(200, { ok: true, summary: p, count: r.rows.length })
 }

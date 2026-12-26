@@ -32,8 +32,8 @@ const GROUPS: Array<Array<{ key: PlusKey; label: string; icon: TossIconName; col
   [
     { key: 'calendar', label: '일정', icon: 'calendarCheck', color: '#3B8BFF' },
     { key: 'board', label: '게시판', icon: 'board', color: '#3B8BFF' },
-    { key: 'summary', label: 'AI 정리', icon: 'robot', color: '#2FCB6E' },
-    { key: 'issues', label: 'AI 이슈', icon: 'twinkle', color: '#FF5F6D' },
+    { key: 'summary', label: '푸리링 정리', icon: 'robot', color: '#2FCB6E' },
+    { key: 'issues', label: '푸리링 이슈', icon: 'twinkle', color: '#FF5F6D' },
   ],
   [
     { key: 'files', label: '사내 파일함', icon: 'folderCloud', color: '#3B8BFF' },
@@ -133,7 +133,7 @@ export function PlusSheet({ employeeId, roomId, maxTop, onPick, onResend, onClos
             <button type="button" className="k-press" onClick={() => go('toolbar')}
               style={{ display: 'flex', alignItems: 'center', gap: 10, width: 'calc(100% - 24px)', margin: '6px 12px 0', padding: '12px 14px', borderRadius: 12, border: 0, background: 'var(--k-card2)', color: 'var(--k-t1)', textAlign: 'left' }}>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>맞춤법, 번역 그리고 AI 분류까지!</span>
+                <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>맞춤법, 번역 그리고 푸리링 분류까지!</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 2, fontSize: 11.5, color: 'var(--k-t3)', marginTop: 3 }}>툴바 써보기 <TossIcon name="arrowRight" size={10} /></span>
               </span>
               <span aria-hidden style={{ position: 'relative', width: 46, height: 30, flexShrink: 0 }}>

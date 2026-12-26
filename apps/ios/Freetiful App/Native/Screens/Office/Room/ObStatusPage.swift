@@ -8,7 +8,7 @@ struct ObStatusPage: View {
     var body: some View {
         let o = board.overview
         if o.summary.isEmpty, board.people.isEmpty {
-            ObBlank("아직 정리된 현황이 없어요 — 아래 'AI로 정리'를 눌러 주세요")
+            ObBlank("아직 정리된 현황이 없어요 — 아래 '푸리링으로 정리'를 눌러 주세요")
         } else {
             if !o.summary.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -34,7 +34,7 @@ struct ObStatusPage: View {
                     person(p).obRow(first: p.id == board.people.first?.id, last: p.id == board.people.last?.id, inset: 16)
                 }
             }
-            if !o.notes.isEmpty { bullets("최근 AI가 더한 사실", o.notes) }
+            if !o.notes.isEmpty { bullets("최근 푸리링이 더한 사실", o.notes) }
         }
     }
 

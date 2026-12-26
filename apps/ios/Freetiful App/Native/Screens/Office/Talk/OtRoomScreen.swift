@@ -74,7 +74,7 @@ struct OtRoomScreen: View {
         return VStack(spacing: 0) {
             OfIcon("chat", 28, Color(uiColor: OtColor.ink3)).frame(width: 64, height: 64).background(Color(uiColor: OtColor.field), in: Circle())
             Text(model.isMemo ? "나에게 보낸 메시지가 여기에 모여요" : model.isDm ? "\(room?.title ?? "")님과 1:1 대화를 시작해 보세요" : "첫 메시지를 남겨 보세요").ft(16, .bold).padding(.top, 14)
-            Text(model.isMemo ? "나만 보는 메모예요\nAI 가 읽거나 정리하지 않아요" : model.isDm ? "두 사람만 볼 수 있어요" : "버그·추가개발·미팅 일정·계정 정보를 보내면\nAI 가 알아서 정리해요")
+            Text(model.isMemo ? "나만 보는 메모예요\n푸리링(AI)이 읽거나 정리하지 않아요" : model.isDm ? "두 사람만 볼 수 있어요" : "버그·추가개발·미팅 일정·계정 정보를 보내면\nAI 가 알아서 정리해요")
                 .ft(13.5, .regular, Color(uiColor: OtColor.ink3), lh: 1.6).padding(.top, 6)
         }
         .multilineTextAlignment(.center).padding(.horizontal, 30).padding(.top, 90)

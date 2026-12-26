@@ -176,7 +176,7 @@ private struct ObTodoSheet: View {
                 HStack(spacing: 8) {
                     if let asker = t.asker { Text("\(asker) 요청") }
                     if !days(t).isEmpty { Text(days(t)) }
-                    Text(t.byHand ? "직접 넣음" : "AI 정리")
+                    Text(t.byHand ? "직접 넣음" : "푸리링 정리")
                 }
                 .ft(12.5, .regular, .ftHint).padding(.top, 10)
                 if !t.proofs.isEmpty {

@@ -91,11 +91,11 @@ struct OtPlusSheet: View {
         let all = [
             [Row(act: .photo, title: "사진", icon: "picture", color: 0x2FCB6E), Row(act: .file, title: "파일", icon: "file", color: 0x9DA3AD), Row(act: .schedule, title: "예약메시지", icon: "calendarClock", color: 0xA970FF)],
             [Row(act: .account, title: "계정정보", icon: "key", color: 0x2FCB6E), Row(act: .notice, title: "공지", icon: "loudspeaker", color: 0xFF5F6D), Row(act: .bookmarks, title: "책갈피", icon: "bookmark", color: 0xF5B800)],
-            [Row(act: .calendar, title: "일정", icon: "calendarCheck", color: 0x3B8BFF), Row(act: .board, title: "게시판", icon: "board", color: 0x3B8BFF), Row(act: .summary, title: "AI 정리", icon: "robot", color: 0x2FCB6E), Row(act: .issues, title: "AI 이슈", icon: "twinkle", color: 0xFF5F6D)],
+            [Row(act: .calendar, title: "일정", icon: "calendarCheck", color: 0x3B8BFF), Row(act: .board, title: "게시판", icon: "board", color: 0x3B8BFF), Row(act: .summary, title: "푸리링 정리", icon: "robot", color: 0x2FCB6E), Row(act: .issues, title: "푸리링 이슈", icon: "twinkle", color: 0xFF5F6D)],
             [Row(act: .files, title: "사내 파일함", icon: "folderCloud", color: 0x3B8BFF), Row(act: .members, title: "대화상대", icon: "userTwo", color: 0x2FCB6E), Row(act: .scan, title: "문서 스캔", icon: "scan", color: 0xFF5F6D), Row(act: .capture, title: "캡처", icon: "crop", color: 0x9DA3AD), Row(act: .days, title: "날짜로 이동", icon: "calendar31", color: 0x3B8BFF)],
         ]
         // 1:1 은 AI 가 읽지 않아 계정정보 · AI 이슈가 늘 비어 있다
-        return model.isDm ? all.map { $0.filter { $0.title != "계정정보" && $0.title != "AI 이슈" } } : all
+        return model.isDm ? all.map { $0.filter { $0.title != "계정정보" && $0.title != "푸리링 이슈" } } : all
     }
     private func row(_ r: Row) -> some View {
         Button { FTHaptic.tap(); run(r.act) } label: {
@@ -112,7 +112,7 @@ struct OtPlusSheet: View {
         Button { FTHaptic.tap(); run(.toolbar) } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("맞춤법, 번역 그리고 AI 분류까지!").ft(14, .bold)
+                    Text("맞춤법, 번역 그리고 푸리링 분류까지!").ft(14, .bold)
                     HStack(spacing: 2) { Text("툴바 써보기").ft(12.5, .regular, Color(uiColor: OtColor.ink3)); OfIcon("arrowRight", 10, Color(uiColor: OtColor.ink3)) }
                 }
                 Spacer(minLength: 0)

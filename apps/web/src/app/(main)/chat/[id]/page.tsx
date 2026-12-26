@@ -2180,12 +2180,12 @@ export default function ChatRoomPage({
             aria-label="답장 추천"
             className="pointer-events-auto flex w-max max-w-full items-center gap-2 overflow-x-auto pb-1 pl-[max(1.5rem,calc(env(safe-area-inset-left)_+_0.75rem))] pr-[max(1.5rem,calc(env(safe-area-inset-right)_+_0.75rem))] pt-2.5 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden"
           >
-            {/* AI 아이콘 — 공용 AiIcon(사장이 준 아이콘: 옅은 하늘 타일 + 네 갈래 그라데이션 별). 추천 받는 중엔 별이 돈다 */}
+            {/* AI 아이콘 — 공용 AiIcon(푸리링 구슬). 추천 받는 중엔 안의 빛이 돈다 */}
             <button
               type="button"
               onClick={() => loadReplySuggest(true)}
-              aria-label="AI 답장 다시 추천"
-              title="AI 답장 다시 추천"
+              aria-label="푸리링 답장 다시 추천"
+              title="푸리링 답장 다시 추천"
               className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center transition-transform active:scale-95"
             >
               <AiIcon size={44} spin={suggestLoading} />

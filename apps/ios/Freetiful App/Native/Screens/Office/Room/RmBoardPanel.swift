@@ -33,7 +33,7 @@ final class RmBoardModel {
             }
         }
         var title: String {
-            switch self { case .account: OtCategory.account.label; case .issues: "AI 이슈"; case .files: "파일"; case .talk(let c): c.label }
+            switch self { case .account: OtCategory.account.label; case .issues: "푸리링 이슈"; case .files: "파일"; case .talk(let c): c.label }
         }
     }
 
@@ -148,7 +148,7 @@ struct RmBoardScreen: View {
             switch tab {
             case .account: RmAccounts(model: model)
             case .issues:
-                if model.issues.isEmpty { OfEmpty("twinkle", "AI 가 짚은 이슈가 없어요", "버그제보·추가개발 글을 보내면 여기에 모여요").obCard(top: 0) }
+                if model.issues.isEmpty { OfEmpty("twinkle", "푸리링이 짚은 이슈가 없어요", "버그제보·추가개발 글을 보내면 여기에 모여요").obCard(top: 0) }
                 ForEach(Array(model.issues.enumerated()), id: \.element.id) { i, x in OtIssueCard(issue: x, canHandoff: model.canHandOff) { Task { await model.load() } }.padding(.horizontal, 16).ftRise(rise(i), distance: 8) }
             case .files:
                 if model.files.isEmpty { OfEmpty("file", "올린 파일이 없어요").obCard(top: 0) } else {

@@ -39,12 +39,12 @@ export function AiAnswerSheet({ employeeId, m, onClose, toast }: { employeeId: s
     void officeCall<{ answer: string }>(employeeId, 'ask_ai', { id: m.id }, 20_000).then((r) => {
       if (!alive) return
       if (r.data?.ok) setAnswer(r.data.answer)
-      else setErr(r.data?.error ?? 'AI 가 잠깐 바빠요')
+      else setErr(r.data?.error ?? '푸리링이 잠깐 바빠요')
     })
     return () => { alive = false }
   }, [employeeId, m.id])
   return (
-    <KSheet onClose={onClose} height={0.62} expandable title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><TossIcon name="twinkle" size={16} color="var(--k-blue)" />AI 에게 묻기</span>}>
+    <KSheet onClose={onClose} height={0.62} expandable title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><TossIcon name="twinkle" size={16} color="var(--k-blue)" />푸리링에게 묻기</span>}>
       {(close) => (
         <div>
           <div style={{ margin: '6px 20px 0', padding: '10px 12px', borderRadius: 12, background: 'var(--k-card2)', fontSize: 13, color: 'var(--k-t2)', lineHeight: 1.5 }}>
@@ -77,12 +77,12 @@ export function SummarySheet({ employeeId, roomId, onClose, onSend, toast }: { e
     void officeCall<{ summary: ParsedSummary; count: number }>(employeeId, 'summarize', { room_id: roomId }, 32_000).then((r) => {
       if (!alive) return
       if (r.data?.ok) setRes({ s: r.data.summary, count: r.data.count })
-      else setErr(r.data?.error ?? 'AI 가 잠깐 바빠요')
+      else setErr(r.data?.error ?? '푸리링이 잠깐 바빠요')
     })
     return () => { alive = false }
   }, [employeeId, roomId])
   const asText = (s: ParsedSummary) => [
-    '[AI 정리]', s.summary,
+    '[푸리링 정리]', s.summary,
     s.decisions.length ? `\n정해진 일\n${s.decisions.map((x) => `• ${x}`).join('\n')}` : '',
     s.todos.length ? `\n할 일\n${s.todos.map((x) => `• ${x}`).join('\n')}` : '',
     s.schedule.length ? `\n일정\n${s.schedule.map((x) => `• ${x}`).join('\n')}` : '',
@@ -94,7 +94,7 @@ export function SummarySheet({ employeeId, roomId, onClose, onSend, toast }: { e
     </div>
   )
   return (
-    <KSheet onClose={onClose} height={0.7} expandable title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><TossIcon name="robot" size={16} />AI 정리 <i style={{ fontSize: 11, fontWeight: 600, color: 'var(--k-t3)' }}>beta</i></span>}>
+    <KSheet onClose={onClose} height={0.7} expandable title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><TossIcon name="robot" size={16} />푸리링 정리 <i style={{ fontSize: 11, fontWeight: 600, color: 'var(--k-t3)' }}>beta</i></span>}>
       {(close) => (
         <div>
           <div style={{ padding: '8px 22px 4px', minHeight: 160 }}>

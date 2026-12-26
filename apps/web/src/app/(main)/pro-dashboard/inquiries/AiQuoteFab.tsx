@@ -167,7 +167,7 @@ export default function AiQuoteFab() {
       await autoReplyApi.savePersona({ aiEnabled: enabled }).catch(() => undefined);
       setSettings(next);
       setOpen(false);
-      toast.success(enabled ? 'AI 응답을 켰어요' : '저장했어요 (AI 응답은 꺼 둠)');
+      toast.success(enabled ? '푸리링 응답을 켰어요' : '저장했어요 (푸리링 응답은 꺼 둠)');
     } catch (e: any) {
       toast.error(e?.response?.data?.message || '저장하지 못했어요');
     } finally {
@@ -185,7 +185,7 @@ export default function AiQuoteFab() {
         className="fixed right-4 z-40 flex h-12 items-center gap-2 rounded-full border border-[#E5E8EB] bg-white pl-2 pr-[18px] text-[15px] font-semibold tracking-[-0.2px] text-[#191F28] shadow-[0_6px_20px_rgba(15,23,42,0.08)] transition active:scale-95 bottom-[calc(env(safe-area-inset-bottom,0px)+74px)] lg:bottom-8 lg:right-8"
       >
         <AiIcon size={32} />
-        AI 응답설정
+        푸리링 응답설정
       </button>
 
       {/* 동작 줄이기 설정이면 움직임(위치·크기)은 빼고 옅어짐만 */}
@@ -216,7 +216,7 @@ export default function AiQuoteFab() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="ft-grab" aria-hidden="true" />
-              <h2 className="ft-title flex items-center gap-2"><AiIcon size={28} />AI 응답설정</h2>
+              <h2 className="ft-title flex items-center gap-2"><AiIcon size={28} />푸리링 응답설정</h2>
               <p className="ft-desc">견적을 적어 두면 고객이 &lsquo;견적 얼마예요?&rsquo; 하고 물을 때 바로 답해 드려요.</p>
 
               <AnimatePresence initial={false} mode="popLayout">
@@ -355,7 +355,7 @@ export default function AiQuoteFab() {
                           className="mt-5 flex w-full items-center justify-between py-2 text-left"
                           aria-pressed={enabled}
                         >
-                          <span className="text-[16px] font-semibold text-[#191F28]">AI 응답 켜기</span>
+                          <span className="text-[16px] font-semibold text-[#191F28]">푸리링 응답 켜기</span>
                           <span className={`relative h-7 w-12 rounded-full transition-colors duration-200 ${enabled ? 'bg-[#3182F6]' : 'bg-[#D1D6DB]'}`}>
                             <motion.span
                               className="absolute left-0 top-0.5 h-6 w-6 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]"

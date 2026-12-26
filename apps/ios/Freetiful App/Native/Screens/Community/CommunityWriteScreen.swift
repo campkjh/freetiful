@@ -119,7 +119,7 @@ struct CommunityWriteScreen: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 5) {
                     FTAiIcon(size: 20, spin: draft.analyzing).id(draft.analyzing)
-                    Text(draft.analyzing ? "AI가 태그를 고르는 중…" : "태그 \(draft.tags.count)/\(CommunityDraft.maxTags)").ft(13, .semibold, .ftHint).contentTransition(.numericText())
+                    Text(draft.analyzing ? "푸리링이 태그를 고르는 중…" : "태그 \(draft.tags.count)/\(CommunityDraft.maxTags)").ft(13, .semibold, .ftHint).contentTransition(.numericText())
                 }
                 FTFlow(gap: 6, lineGap: 6) {
                     ForEach(all) { tag in

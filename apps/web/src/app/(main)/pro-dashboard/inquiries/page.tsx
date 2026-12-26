@@ -666,7 +666,7 @@ export default function ProRequestsPage() {
                 {declineAi && (
                   <p className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-[#3182F6]">
                     <AiIcon size={18} />
-                    AI 추천
+                    푸리링 추천
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">

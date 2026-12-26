@@ -103,8 +103,8 @@ final class MacRoomHands: NSObject, UIContextMenuInteractionDelegate, UIDropInte
         func row(_ title: String, _ icon: String, _ run: @escaping () -> Void) -> UIAction { UIAction(title: title, image: ChatGlyph.image("of-" + icon, 18, OtColor.ink2)) { _ in run() } }
         func act(_ title: String, _ icon: String, _ a: OtPlusSheet.Act) -> UIAction { row(title, icon) { OtPlus.run(a, model) } }
         func part(_ rows: [UIMenuElement]) -> UIMenu { UIMenu(options: .displayInline, children: rows) }
-        var ai = [act("AI 정리", "robot", .summary)]
-        if !model.isDm { ai += [act("AI 이슈", "twinkle", .issues), act("계정정보", "key", .account)] }
+        var ai = [act("푸리링 정리", "robot", .summary)]
+        if !model.isDm { ai += [act("푸리링 이슈", "twinkle", .issues), act("계정정보", "key", .account)] }
         return UIMenu(children: [
             part([row("파일 보내기…", "file") { Task { model.send(files: await OtPick.files()) } }, act("사진 보관함에서…", "picture", .photo), act("최근에 보낸 파일 · 사내 파일함…", "folderCloud", .file)]),
             part([act("예약 메시지", "alarm", .schedule), act("책갈피", "bookmark", .bookmarks), act("공지", "loudspeaker", .notice)]),

@@ -106,7 +106,7 @@ struct CommunityIdentitySheet: View {
                     Button { suggest() } label: {
                         HStack(spacing: 6) {
                             FTAiIcon(size: 20, spin: suggesting).id(suggesting)
-                            Text(suggestions.isEmpty ? "AI 추천" : "다시 추천").ft(14.5, .semibold, .ftBlueDeep)
+                            Text(suggestions.isEmpty ? "푸리링 추천" : "다시 추천").ft(14.5, .semibold, .ftBlueDeep)
                         }
                         .padding(.horizontal, 12).frame(height: 38).ftButtonGlass(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }

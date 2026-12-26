@@ -278,8 +278,8 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
       accessory: [
         { id: 'acc.spell', label: '맞춤법', text: '맞춤법', icon: 'spell' },
         { id: 'acc.translate', label: '번역', text: '번역', icon: 'translate' },
-        { id: 'acc.summary', label: 'AI 정리', text: 'AI 정리', icon: 'robot' },
-        { id: 'acc.category', label: 'AI 분류', text: `AI 분류 · ${OFFICE_CATEGORY_LABEL[cat.value]}`, icon: cat.ai && !cat.picked ? 'twinkle' : 'hashtag' },
+        { id: 'acc.summary', label: '푸리링 정리', text: '푸리링 정리', icon: 'robot' },
+        { id: 'acc.category', label: '푸리링 분류', text: `분류 · ${OFFICE_CATEGORY_LABEL[cat.value]}`, icon: cat.ai && !cat.picked ? 'twinkle' : 'hashtag' },
       ],
       // 덮개·웹 판 동안엔 setText·focus 토큰을 보내지 않는다 — 앱이 hidden 중에 받은 focus 토큰은 쓰지도 않고 '본 것'으로 삼아, 시트·서랍이 닫히는 중에 부른
       // 도구줄 단축·서랍 @멘션이 키보드를 못 올렸다(리뷰 O). 닫힌 뒤 첫 spec 에 실려 가면 새 토큰이라 바로 적용된다(이미 나간 앱 그대로 동작).
@@ -682,7 +682,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
   }
   const reanalyze = async (m: Msg) => {
     const r = await officeCall(employeeId, 'reanalyze', { id: m.id })
-    if (r.data?.ok) toast('AI 가 다시 볼게요')
+    if (r.data?.ok) toast('푸리링이 다시 볼게요')
     else toast(r.data?.error ?? '다시 분석하지 못했어요')
   }
 
@@ -866,13 +866,13 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
     items.push({ key: 'share', label: '공유', icon: 'share', run: () => void share(m) })
     if (v2 && !isMemo) items.push({ key: 'memo', label: '나에게', icon: 'user', run: () => void memo(m) })
     // GIF 만 있는 글은 AI 가 볼 게 없다(GIF 는 AI 로 보내지 않는다)
-    if (m.body || m.attachment?.kind !== 'gif') items.push({ key: 'ai', label: 'AI에게 묻기', icon: 'twinkle', run: () => setSheet({ k: 'ai', m }) })
+    if (m.body || m.attachment?.kind !== 'gif') items.push({ key: 'ai', label: '푸리링에게 묻기', icon: 'twinkle', run: () => setSheet({ k: 'ai', m }) })
     if (v2) items.push({ key: 'notice', label: detail?.notice?.id === m.id ? '공지 내리기' : '공지', icon: 'loudspeaker', run: () => void setNotice(detail?.notice?.id === m.id ? null : m) })
     if (v2) items.push({ key: 'bookmark', label: bookmarks.has(m.id) ? '책갈피 해제' : '책갈피 설정', icon: 'bookmark', run: () => void toggleBookmark(m) })
     // 판을 닫을 땐 closePanel — 판에서 넣은 글(이모지)·웹에서 보낸 뒤 빈 글을 앱 입력창에 다시 넣는다(2차 7)
     items.push({ key: 'capture', label: '캡처', icon: 'crop', run: () => { if (panel) closePanel(false); setCapture([m.id]) } })
     // 나와의 채팅·1:1 은 AI 가 읽지 않는다(서버도 거절 — 1:1 = 400 PRIVATE) — 리뷰 A
-    if (!isMemo && !isDm && (m.category === 'bug' || m.category === 'feature' || m.attachment?.kind === 'image')) items.push({ key: 'reanalyze', label: 'AI 다시 분석', icon: 'refresh', run: () => void reanalyze(m) })
+    if (!isMemo && !isDm && (m.category === 'bug' || m.category === 'feature' || m.attachment?.kind === 'image')) items.push({ key: 'reanalyze', label: '푸리링 다시 분석', icon: 'refresh', run: () => void reanalyze(m) })
     // 사장이 남의 글을 지우는 건 단체방만 — 나와의 채팅·1:1(두 사람만 보는 방)은 보낸 사람만(서버 actDelete 와 같은 규칙)
     if (mine || (handoff && !isMemo && !isDm)) items.push({ key: 'delete', label: '삭제', icon: 'bin', danger: true, run: () => setSheet({ k: 'delete', m }) })
     return items
@@ -961,7 +961,7 @@ export default function ChatRoom({ session, roomId, initial, jump, otherUnread, 
                 <div style={{ width: 64, height: 64, borderRadius: 32, margin: '0 auto', background: 'var(--k-card2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--k-t3)' }}><TossIcon name="chat" size={28} /></div>
                 <div style={{ fontSize: 16, fontWeight: 700, marginTop: 14 }}>{isMemo ? '나에게 보낸 메시지가 여기에 모여요' : isDm ? `${title}님과 1:1 대화를 시작해 보세요` : '첫 메시지를 남겨 보세요'}</div>
                 <div style={{ fontSize: 13.5, color: 'var(--k-t3)', marginTop: 6, lineHeight: 1.6, whiteSpace: 'pre-line' }}>
-                  {isMemo ? '나만 보는 메모예요\nAI 가 읽거나 정리하지 않아요' : isDm ? '두 사람만 볼 수 있어요' : '버그·추가개발·미팅 일정·계정 정보를 보내면\nAI 가 알아서 정리해요'}
+                  {isMemo ? '나만 보는 메모예요\n푸리링(AI)이 읽거나 정리하지 않아요' : isDm ? '두 사람만 볼 수 있어요' : '버그·추가개발·미팅 일정·계정 정보를 보내면\nAI 가 알아서 정리해요'}
                 </div>
               </div>
             )}

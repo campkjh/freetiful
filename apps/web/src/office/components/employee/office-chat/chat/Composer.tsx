@@ -318,10 +318,10 @@ export function KeyboardToolbar({ cat, onSpell, onTranslate, onSummary, onCat, o
     <div className="k-fade" style={{ height: 40, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 0 12px', overflowX: 'auto' }}>
       {item('spell', '맞춤법', onSpell)}
       {item('translate', '번역', onTranslate)}
-      {item('robot', 'AI 정리', onSummary)}
+      {item('robot', '푸리링 정리', onSummary)}
       <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onCat} className="k-press"
         style={{ height: 28, borderRadius: 14, border: 0, background: 'var(--k-card2)', color: cat.value === 'free' ? 'var(--k-t1)' : tone.fg, display: 'flex', alignItems: 'center', gap: 4, fontSize: 12.5, fontWeight: 600, padding: '0 10px', flexShrink: 0 }}>
-        {cat.ai && !cat.picked ? <TossIcon name="twinkle" size={11} /> : <TossIcon name="hashtag" size={12} />}AI 분류 · {OFFICE_CATEGORY_LABEL[cat.value]}
+        {cat.ai && !cat.picked ? <TossIcon name="twinkle" size={11} /> : <TossIcon name="hashtag" size={12} />}분류 · {OFFICE_CATEGORY_LABEL[cat.value]}
       </button>
       <span style={{ flex: 1 }} />
       <button type="button" aria-label="더 보기" onMouseDown={(e) => e.preventDefault()} onClick={onMore}
@@ -356,7 +356,7 @@ export function CategoryMenu({ cat, onPick, onAuto, onClose, bottom, right = 16 
         {cat.picked && (
           <button type="button" className="k-item" onMouseDown={(e) => e.preventDefault()} onClick={onAuto}
             style={{ animationDelay: `${30 + OFFICE_CATEGORIES.length * 26}ms`, width: '100%', height: 42, marginTop: 4, border: 0, borderTop: '1px solid var(--k-menu-line)', background: 'transparent', color: 'var(--k-blue)', fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px' }}>
-            <TossIcon name="twinkle" size={13} /> AI 에게 맡기기
+            <TossIcon name="twinkle" size={13} /> 푸리링에게 맡기기
           </button>
         )}
       </div>

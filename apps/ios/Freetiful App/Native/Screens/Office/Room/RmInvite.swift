@@ -153,7 +153,7 @@ private struct RmStaffCard: View {
             }
             head("사내")
             VStack(spacing: 0) {
-                perm("사내 채팅", "사내 채팅방 · 1:1 · AI 정리", $chat)
+                perm("사내 채팅", "사내 채팅방 · 1:1 · 푸리링 정리", $chat)
                 RmRule(inset: 16)
                 perm("캘린더", "사내 캘린더 보기 · 일정 등록", $calendar)
             }

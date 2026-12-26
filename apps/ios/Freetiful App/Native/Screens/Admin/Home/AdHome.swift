@@ -7,6 +7,7 @@ struct AdHomePage: View {
     @State private var pref = AdHomePref.load()
     @State private var editing = false
     @State private var briefing = false
+    @State private var away = false
     @Environment(\.adWide) private var wide
     @Environment(\.adActive) private var active
     @Environment(\.adTop) private var top
@@ -32,11 +33,22 @@ struct AdHomePage: View {
             }
             .ftRefresh { await model.load(pref) }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
+            // 목록을 내리면 구슬이 비켜나고, 올리거나 끝에 닿으면 돌아온다(웹과 같게)
+            .onScrollGeometryChange(for: [CGFloat].self) { [$0.contentOffset.y + $0.contentInsets.top, $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height] } action: { old, now in
+                guard abs(now[0] - old[0]) > 2 else { return }
+                away = now[0] > old[0] && now[0] > 24 && now[0] < now[1] - 60
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Button { FTHaptic.tap(); briefing = true } label: { FTPuriOrb(size: 76, live: active && !briefing && !away).contentShape(Circle()) }
+                .buttonStyle(FTPress(scale: 0.94)).accessibilityLabel("푸리링 · 오늘 하루 요약")
+                .padding(.trailing, 10).padding(.bottom, 8)
+                .offset(y: away ? 150 : 0).opacity(away ? 0 : 1).animation(.ftSlide(), value: away)
         }
         .adBar("관리자", items: [
             FTBarItem("search", .icon("ic-HeaderSearch"), "전체 찾기") { nav.push("/admin/search") },
             .bell(dot: AdIssues.shared.unseen > 0) { nav.push("/admin/issues") },
-            .more([FTMenuItem("오늘 하루 요약", symbol: "sparkles") { briefing = true },
+            .more([FTMenuItem("푸리링 · 오늘 하루 요약", symbol: "sparkles") { briefing = true },
                    FTMenuItem("보기 바꾸기", symbol: "slider.horizontal.3") { editing = true }]),
         ])
         .task { await model.load(pref) }
@@ -421,11 +433,11 @@ struct AdAIAlert: View {
     @State private var code = 0
     @State private var busy = false
     private var text: (String, String)? {
-        let rule = "자동답변 · 답장 추천 · 리뷰 요약 · 웨딩숲 AI가 규칙으로만 돌고 있어요."
+        let rule = "자동답변 · 답장 추천 · 리뷰 요약 · 웨딩숲 태그가 규칙으로만 돌고 있어요."
         return switch status {
-        case "credits": ("AI 크레딧이 다 떨어졌어요", rule + " 충전하면 다시 켜져요.")
-        case "nokey": ("AI 키가 없어요", rule + " 서버의 Gemini 키 설정을 확인해 주세요.")
-        case "error": ("AI 연결에 문제가 있어요", rule + " 서버의 Gemini 키 설정을 확인해 주세요.")
+        case "credits": ("푸리링(AI) 크레딧이 다 떨어졌어요", rule + " 충전하면 다시 켜져요.")
+        case "nokey": ("푸리링(AI) 키가 없어요", rule + " 서버의 Gemini 키 설정을 확인해 주세요.")
+        case "error": ("푸리링(AI) 연결에 문제가 있어요", rule + " 서버의 Gemini 키 설정을 확인해 주세요.")
         default: nil
         }
     }
@@ -460,14 +472,21 @@ struct AdBriefingSheet: View {
     private static let metrics = [("revenue", "완료 매출", "원"), ("payments", "완료 결제", "건"), ("requests", "견적 의뢰", "건"), ("connected", "사회자 연결", "건"),
                                   ("visits", "방문 세션", "회"), ("signups", "신규 가입", "명")]
     var body: some View {
-        FTSheet("오늘 하루 요약", desc: data.map { "\(FTDate.text($0.generatedAt.date, "M월 d일 HH:mm"))까지" } ?? "오늘의 운영 숫자를 살펴볼게요") {
+        FTSheet {
+            VStack(spacing: 6) {
+                FTPuriOrb(size: 128, busy: data == nil && !failed)
+                Text("푸리링").ft(21, .bold, lh: 1.42, ls: -0.4).accessibilityAddTraits(.isHeader)
+                Text(data.map { "\(FTDate.text($0.generatedAt.date, "M월 d일 HH:mm"))까지 정리했어요" } ?? "오늘의 운영 숫자를 살펴볼게요").ft(15, .regular, .ftSub)
+            }
+            .frame(maxWidth: .infinity).padding(.top, -14).padding(.bottom, 24)
             if let data {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(data.source.str == "rule" ? "숫자로 정리한 오늘" : "AI가 정리한 오늘의 흐름").ft(14, .bold, .ftBlueDeep)
+                        Text(data.source.str == "rule" ? "숫자로 정리한 오늘" : "푸리링이 정리한 오늘의 흐름").font(.ft(14, .bold)).foregroundStyle(FTPuri.ink)
                         Text(data.summary.str).ft(16, .medium, .ftInk2, lh: 1.56)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(18).background(Color.ftBlueSoft.opacity(0.6), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay { FTPuriGlow(radius: 20, soft: 7) }
                     AdStats(Self.metrics.filter { data.today[$0.0].exists }.map { AdStat($0.1, data.today[$0.0].int, unit: $0.2, sub: data.previous[$0.0].i.map { "어제 \($0.comma)" }) }, columns: 2)
                     if !data.insights.strings.isEmpty {
                         AdSec("확인할 흐름") { VStack(alignment: .leading, spacing: 10) { ForEach(data.insights.strings, id: \.self) { Text($0).ft(15, .medium, .ftInk3, lh: 1.53) } } }
@@ -476,7 +495,7 @@ struct AdBriefingSheet: View {
                         FTPill(title: "응답 대기 \(data.today.unresponded.int.comma)건") { go("/admin/chat-connections") }
                         FTPill(title: "승인 대기 \(data.pendingPros.int.comma)명") { go("/admin/pros?status=pending") }
                     }
-                    Text("2시간마다 새로 정리해요\(data.expiresAt.date.map { " · 다음 " + FTDate.text($0, "HH:mm") } ?? "")").ft(13, .medium, .ftHint)
+                    Text("AI가 쓴 요약이에요 · 2시간마다 새로 정리해요\(data.expiresAt.date.map { " · 다음 " + FTDate.text($0, "HH:mm") } ?? "")").ft(13, .medium, .ftHint)
                 }
                 .padding(.bottom, 24)
             } else if failed {

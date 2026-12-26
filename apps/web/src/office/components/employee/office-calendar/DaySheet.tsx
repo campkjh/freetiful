@@ -58,7 +58,7 @@ export function EventRow({ it, onOpen, onToggle, i = 0 }: { it: CalItem; onOpen:
       )}
       <span className="cal-evtxt">
         <b style={it.done ? { textDecoration: 'line-through', color: 'var(--c-t3)' } : hol ? { color: 'var(--c-sun)' } : undefined}>
-          {it.title}{it.ai && <span className="cal-ai"><TossIcon name="twinkle" size={9} />AI</span>}<SheetTag it={it} />
+          {it.title}{it.ai && <span className="cal-ai"><TossIcon name="twinkle" size={9} />푸리링</span>}<SheetTag it={it} />
         </b>
         <small>{itemSub(it)}</small>
       </span>

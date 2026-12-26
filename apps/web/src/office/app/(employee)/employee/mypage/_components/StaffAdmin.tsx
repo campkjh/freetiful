@@ -30,7 +30,7 @@ async function call(employeeId: string, action: string, extra: Record<string, un
 
 const ROLE_LABEL: Record<string, string> = { pro: '사회자', business: '업체', general: '일반', admin: '관리자' }
 const PERM_ROWS: ReadonlyArray<{ key: keyof OfficePerms; label: string; desc: string }> = [
-  { key: 'chat', label: '사내 채팅', desc: '사내 채팅방 · 1:1 · AI 정리' },
+  { key: 'chat', label: '사내 채팅', desc: '사내 채팅방 · 1:1 · 푸리링 정리' },
   { key: 'calendar', label: '캘린더', desc: '사내 캘린더 보기 · 일정 등록' },
 ]
 const inputCls = 'h-[52px] w-full rounded-[14px] border-[1.5px] border-solid border-[#E5E8EB] bg-[#FFFFFF] px-4 text-[16px] text-[#191F28] outline-none placeholder:text-[#B0B8C1] focus:border-[#3182F6]'

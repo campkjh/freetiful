@@ -382,7 +382,7 @@ final class OtTalk {
     }
     func reanalyze(_ m: OtMessage) async {
         let r = await OfficeAPI.call("reanalyze", ["id": m.id], timeout: 15)
-        ofToast(r.j != nil ? "AI 가 다시 볼게요" : r.fail?.say("다시 분석하지 못했어요") ?? "다시 분석하지 못했어요", error: r.j == nil)
+        ofToast(r.j != nil ? "푸리링이 다시 볼게요" : r.fail?.say("다시 분석하지 못했어요") ?? "다시 분석하지 못했어요", error: r.j == nil)
     }
 }
 

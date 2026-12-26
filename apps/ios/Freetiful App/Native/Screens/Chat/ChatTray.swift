@@ -27,7 +27,7 @@ struct ChatTray: View {
             HStack(spacing: 8) {
                 Button { FTHaptic.tap(); model.reSuggest() } label: { FTAiIcon(size: 44, spin: thread.suggesting) }
                     .buttonStyle(FTPress(scale: 0.95))
-                    .accessibilityLabel("AI 답장 다시 추천")
+                    .accessibilityLabel("푸리링 답장 다시 추천")
                 ForEach(Array(thread.suggestions.enumerated()), id: \.element) { i, text in
                     Button { FTHaptic.tap(); thread.suggestionUsed = true; model.stage?.send(text) } label: {
                         Text(text).ft(16, .semibold).lineLimit(1).padding(.horizontal, 20).frame(height: 44)

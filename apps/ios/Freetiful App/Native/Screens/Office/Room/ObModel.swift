@@ -265,7 +265,7 @@ final class ObStore {
             var added = 0, updated = 0, stopped = false
             for _ in 0..<6 {
                 let r = await OfficeAPI.call("board_analyze", ["room_id": roomId], timeout: 70)
-                guard let j = r.j else { say(r.fail?.say("AI 정리를 못 했어요") ?? "AI 정리를 못 했어요", error: true); stopped = true; break }
+                guard let j = r.j else { say(r.fail?.say("푸리링 정리를 못 했어요") ?? "푸리링 정리를 못 했어요", error: true); stopped = true; break }
                 added += j.added.int
                 updated += j.updated.int
                 if !j.more.bool { break }

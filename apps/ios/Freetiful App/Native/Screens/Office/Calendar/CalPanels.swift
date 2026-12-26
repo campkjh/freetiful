@@ -157,7 +157,7 @@ private struct CalBell: View {
                     CalGroup(title: "다가오는 7일")
                     if soon.isEmpty { none("7일 안에 일정이 없어요") }
                     ForEach(Array(soon.enumerated()), id: \.element.id) { i, it in row(it, i, today) }
-                    CalGroup(title: "AI가 채팅에서 추가").padding(.top, 8)
+                    CalGroup(title: "푸리링이 채팅에서 추가").padding(.top, 8)
                     if ai.isEmpty { none("최근 2주 동안 채팅에서 온 일정이 없어요") }
                     ForEach(Array(ai.enumerated()), id: \.element.id) { i, e in aiRow(e, i) }
                 } else {
@@ -191,7 +191,7 @@ private struct CalBell: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(it.title).ft(16, .semibold, it.isHoliday ? .ftRed : .ftInk, ls: -0.4).lineLimit(1)
-                    if it.ai { OfTag(text: "AI", icon: "twinkle") }
+                    if it.ai { OfTag(text: "푸리링", icon: "twinkle") }
                     if let e = it.ev, e.isSheet { OfTag(text: e.row?.role.ofNil ?? "시트", icon: "excel", fg: Color(ft: 0x03A66A), bg: Color(ft: 0x03A66A, 0.14)) }
                 }
                 Text(sub).ft(12.5, .regular, .ftHint, ls: -0.3).lineLimit(1)
@@ -206,7 +206,7 @@ private struct CalBell: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.title).ft(16, .semibold, .ftInk, ls: -0.4).lineLimit(1)
                 Text(sub).ft(12.5, .regular, .ftHint, ls: -0.3).lineLimit(1)
-                OfTag(text: "AI가 채팅에서 추가", icon: "twinkle").padding(.top, 3)
+                OfTag(text: "푸리링이 채팅에서 추가", icon: "twinkle").padding(.top, 3)
             }
         } pill: {
             if let m = e.messageId { OfLinePill(title: "원문", icon: "chat", trailing: true) { source(m) } }

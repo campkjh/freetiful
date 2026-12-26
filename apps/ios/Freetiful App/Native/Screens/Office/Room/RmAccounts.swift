@@ -65,7 +65,7 @@ private struct RmAccountRow: View {
                 .disabled(busy).opacity(busy ? 0.6 : 1)
             }
             HStack(spacing: 8) {
-                Text((c.count > 1 ? "\(c.count)번 공유 · " : "") + (OtFormat.date(c.lastSeen).map { FTDate.text($0, "MM/dd") } ?? "") + (c.ai ? " · AI 분류" : "")).ft(12.5, .regular, .ftHint, ls: 0)
+                Text((c.count > 1 ? "\(c.count)번 공유 · " : "") + (OtFormat.date(c.lastSeen).map { FTDate.text($0, "MM/dd") } ?? "") + (c.ai ? " · 푸리링 분류" : "")).ft(12.5, .regular, .ftHint, ls: 0)
                 Spacer(minLength: 0)
                 Button { FTHaptic.tap(); RmFolderSheet.open(c, model) } label: { Text("폴더 바꾸기").ft(13.5, .semibold, .ftBlue, ls: -0.2).padding(.vertical, 6).contentShape(Rectangle()) }.buttonStyle(FTPress(scale: 0.96))
             }

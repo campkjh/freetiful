@@ -222,7 +222,7 @@ struct CalForm: View {
         Button { FTHaptic.tap(); done(.source(m)) } label: {
             HStack(spacing: 8) {
                 OfIcon("twinkle", 16, .ftBlue)
-                Text(origin.source == "manual" ? "채팅에서 온 일정이에요(손으로 고침)" : "채팅에서 AI가 추가한 일정이에요 · 고치면 손 일정이 돼요")
+                Text(origin.source == "manual" ? "채팅에서 온 일정이에요(손으로 고침)" : "채팅에서 푸리링이 추가한 일정이에요 · 고치면 손 일정이 돼요")
                     .ft(13, .regular, .ftInk2, lh: 1.4).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 2) { Text("원문").ft(13, .regular, .ftHint); OfIcon("arrowRight", 14, .ftHint) }
             }

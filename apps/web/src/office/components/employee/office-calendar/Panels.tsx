@@ -91,7 +91,7 @@ export function BellSheet({ employeeId, today, onOpen, onClose }: { employeeId: 
                   : upcoming.map((it, i) => (
                     <BellRow key={it.key} it={it} i={i} label={relDay(it.start < today ? today : it.start, today)} onOpen={() => { if (it.ev) { onOpen(it.ev); close() } }} />
                   ))}
-                <div className="cal-grp" style={{ marginTop: 8 }}>AI가 채팅에서 추가</div>
+                <div className="cal-grp" style={{ marginTop: 8 }}>푸리링이 채팅에서 추가</div>
                 {ai.length === 0 ? <div style={{ padding: '6px 20px 14px', color: 'var(--c-t3)', fontSize: 14 }}>최근 2주 동안 채팅에서 온 일정이 없어요</div>
                   : ai.map((e, i) => {
                     const c = e.color ?? KIND_COLOR[kindOf(e)]
@@ -102,7 +102,7 @@ export function BellSheet({ employeeId, today, onOpen, onClose }: { employeeId: 
                         <span className="cal-evtxt">
                           <b>{e.title}</b>
                           <small>{shortDateLabel(e.start_date)}{e.start_date !== e.end_date ? ` - ${shortDateLabel(e.end_date)}` : ''} · {e.start_time ? timeLabel(e.start_time) : '하루 종일'}{e.approximate ? ' · 대략' : ''}</small>
-                          <span className="cal-ai" style={{ marginLeft: 0, marginTop: 4 }}><TossIcon name="twinkle" size={9} />AI가 채팅에서 추가</span>
+                          <span className="cal-ai" style={{ marginLeft: 0, marginTop: 4 }}><TossIcon name="twinkle" size={9} />푸리링이 채팅에서 추가</span>
                         </span>
                         {e.source_message_id && <Link href={chatLink(e.source_message_id)} className="cal-pill" onClick={(ev) => ev.stopPropagation()}>원문 <TossIcon name="chat" size={12} /></Link>}
                       </div>
@@ -124,7 +124,7 @@ function BellRow({ it, i, label, onOpen }: { it: CalItem; i: number; label: stri
       <span className="cal-evbar" style={{ background: it.color }} />
       <span style={{ width: 44, flexShrink: 0, fontSize: 12.5, fontWeight: 700, color: label === '오늘' ? 'var(--c-blue)' : 'var(--c-t2)' }}>{label}</span>
       <span className="cal-evtxt">
-        <b style={hol ? { color: 'var(--c-sun)' } : undefined}>{it.title}{it.ai && <span className="cal-ai"><TossIcon name="twinkle" size={9} />AI</span>}<SheetTag it={it} /></b>
+        <b style={hol ? { color: 'var(--c-sun)' } : undefined}>{it.title}{it.ai && <span className="cal-ai"><TossIcon name="twinkle" size={9} />푸리링</span>}<SheetTag it={it} /></b>
         <small>{hol ? '대한민국 공휴일' : it.kind === 'todo' ? `할 일${it.time ? ` · 알림 ${timeLabel(it.time)}` : ''}` : it.time ? timeLabel(it.time) : '하루 종일'}{it.ev?.remind_minutes != null ? ' · 알림 설정됨' : ''}</small>
       </span>
     </div>

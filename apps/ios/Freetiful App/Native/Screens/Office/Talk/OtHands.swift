@@ -239,14 +239,14 @@ enum OtMenus {
         add("공유", "share") { FTNav.shared.share([a?.kind == .gif ? a?.url ?? "GIF" : m.quote]) }
         if v2, !model.isMemo { add("나에게", "user") { Task { await talk.memo(m) } } }
         // GIF 만 있는 글은 AI 가 볼 것이 없다
-        if !m.body.isEmpty || a?.kind != .gif { add("AI에게 묻기", "twinkle") { OtSheets.ask(m) } }
+        if !m.body.isEmpty || a?.kind != .gif { add("푸리링에게 묻기", "twinkle") { OtSheets.ask(m) } }
         if v2 {
             let up = room?.notice?.id == m.id, marked = room?.prefs.bookmarks.contains(m.id) == true
             add(up ? "공지 내리기" : "공지", "loudspeaker") { Task { await talk.notice(up ? nil : m) } }
             add(marked ? "책갈피 해제" : "책갈피 설정", "bookmark") { Task { await talk.bookmark(m) } }
         }
         add("캡처", "crop") { model.startCapture([m.key]) }
-        if !model.quiet, m.category == .bug || m.category == .feature || a?.kind == .image { add("AI 다시 분석", "refresh") { Task { await talk.reanalyze(m) } } }
+        if !model.quiet, m.category == .bug || m.category == .feature || a?.kind == .image { add("푸리링 다시 분석", "refresh") { Task { await talk.reanalyze(m) } } }
         if mine || (OtStore.shared.isBoss && !model.quiet) { add("삭제", "bin", danger: true) { remove(m, model) } }
         groups.append(UIMenu(options: .displayInline, children: rows))
         return UIMenu(children: groups)

@@ -62,7 +62,7 @@ struct CalRow: View {
                     HStack(spacing: 5) {
                         Text(item.title).ft(16, .semibold, item.done ? .ftHint : item.isHoliday ? .ftRed : .ftInk, ls: -0.4)
                             .strikethrough(item.done).lineLimit(1)
-                        if item.ai { OfTag(text: "AI", icon: "twinkle") }
+                        if item.ai { OfTag(text: "푸리링", icon: "twinkle") }
                         if let e = item.ev, e.isSheet { OfTag(text: e.row?.role.ofNil ?? "시트", icon: "excel", fg: Color(ft: 0x03A66A), bg: Color(ft: 0x03A66A, 0.14)) }
                     }
                     Text(item.sub).ft(12.5, .regular, .ftHint, ls: -0.3).lineLimit(1)

@@ -149,7 +149,7 @@ export function RoomDrawer({ employeeId, detail, meId, canInvite, onClose, onPre
         else if (id === 'board.analyze' || id === 'board.new') setQaCmd((c) => ({ k: id === 'board.analyze' ? 'analyze' : 'new', n: (c?.n ?? 0) + 1 }))
       }}
       floating={tab === 'notion' && !qaSheet ? {
-        center: { id: 'board.analyze', text: 'AI로 정리', label: 'AI로 정리' },
+        center: { id: 'board.analyze', text: '푸리링으로 정리', label: '푸리링으로 정리' },
         trailing: { id: 'board.new', icon: 'plus', label: '할 일 넣기' },
       } : undefined}
       dim={!!confirm || !!profile || (tab === 'notion' && qaSheet)}>
@@ -194,7 +194,7 @@ export function RoomDrawer({ employeeId, detail, meId, canInvite, onClose, onPre
           </Card>
 
           <Card style={{ padding: '2px 0' }}>
-            <Line icon="robot" color="#9DA3AD" label={<span>AI 정리 <i style={{ fontSize: 11, color: 'var(--k-t3)', fontWeight: 600, marginLeft: 2 }}>beta</i></span>} onClick={() => go('summary', close)} />
+            <Line icon="robot" color="#9DA3AD" label={<span>푸리링 정리 <i style={{ fontSize: 11, color: 'var(--k-t3)', fontWeight: 600, marginLeft: 2 }}>beta</i></span>} onClick={() => go('summary', close)} />
             {detail.can_auto_reply && onAutoReply && !isDm && <>
               <div style={{ height: .5, background: 'var(--k-line)', margin: '0 14px' }} />
               {/* 00372 자동응답 — 켜면 이 방에서 사장 아닌 사람 글에 내 말투로 대신 답한다(버그 = 되물어 작업으로 · 추가개발 = 할 일) */}

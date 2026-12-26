@@ -608,7 +608,7 @@ export default function PartnerLanding({
       {/* ④ AI 분석 — 사회자 상세와 같은 소개 카드 + 동그라미·별 키워드 판 */}
       <section className="pl-sec">
         <div className="pl-center" data-rv="">
-          <div className="pl-ai-head"><AiIcon size={18} tile={false} /><span className="pl-eyebrow">AI 분석</span></div>
+          <div className="pl-ai-head"><AiIcon size={18} tile={false} /><span className="pl-eyebrow">푸리링 분석</span></div>
           <h2 className="pl-h2">업체 정보로 정리한<br /><span className="pl-grad-text">{short}</span></h2>
           <p className="pl-lead">분야 · 지역 · 업체 정보를 모아 한눈에 보기 좋게 정리했어요</p>
         </div>

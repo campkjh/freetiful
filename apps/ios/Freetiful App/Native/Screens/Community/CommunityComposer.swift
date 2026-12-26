@@ -239,7 +239,7 @@ struct CommunityTagLine: View {
         FTFlow(gap: 6, lineGap: 6) {
             HStack(spacing: 6) {
                 FTAiIcon(size: 24, spin: draft.analyzing).id(draft.analyzing)
-                Text("AI 태그").ft(13, .bold, Color(ft: 0x5B6CF9))
+                Text("푸리링 태그").ft(13, .bold, Color(ft: 0x5B6CF9))
             }
             .frame(height: 28).padding(.trailing, 4)
             ForEach(draft.tags) { tag in
@@ -258,7 +258,7 @@ struct CommunityTagLine: View {
                 FTSkeleton(56, 28, radius: 14)
                 if draft.tags.isEmpty { FTSkeleton(72, 28, radius: 14) }
             } else if draft.tags.isEmpty {
-                Text(draft.trimmed.count < 8 ? "글을 쓰면 AI가 태그를 달아드려요" : "어울리는 태그가 없어요").ft(13, .regular, .ftMute).frame(height: 28)
+                Text(draft.trimmed.count < 8 ? "글을 쓰면 푸리링이 태그를 달아드려요" : "어울리는 태그가 없어요").ft(13, .regular, .ftMute).frame(height: 28)
             }
         }
         .ftGlassGroup(4)

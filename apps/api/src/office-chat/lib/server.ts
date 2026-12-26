@@ -346,10 +346,10 @@ export async function handleOffice(req: Request, deps: OfficeDeps): Promise<Resp
         const hit = await accessibleMessage(db, auth, id, v2)
         if (!hit) return json(404, { ok: false, code: 'NOT_FOUND', error: '없는 글이에요' })
         // 나와의 채팅·1:1 은 AI 가 읽지 않는다(공용 계정판·일정·이슈로 새어 나간다) — 리뷰 A · 00390
-        if (hit.room.is_memo) return json(400, { ok: false, code: 'PRIVATE', error: '나와의 채팅 글은 AI 가 읽지 않아요' })
-        if (hit.room.is_dm) return json(400, { ok: false, code: 'PRIVATE', error: '1:1 채팅 글은 AI 가 읽지 않아요' })
+        if (hit.room.is_memo) return json(400, { ok: false, code: 'PRIVATE', error: '나와의 채팅 글은 푸리링이 읽지 않아요' })
+        if (hit.room.is_dm) return json(400, { ok: false, code: 'PRIVATE', error: '1:1 채팅 글은 푸리링이 읽지 않아요' })
         // GIF 는 AI 가 보지 않는다(261116)
-        if (attachmentOf(hit.row.attachment)?.kind === 'gif' || (hit.row.attachment as Record<string, unknown> | null)?.kind === 'gif') return json(400, { ok: false, code: 'GIF', error: 'GIF 는 AI 가 보지 않아요' })
+        if (attachmentOf(hit.row.attachment)?.kind === 'gif' || (hit.row.attachment as Record<string, unknown> | null)?.kind === 'gif') return json(400, { ok: false, code: 'GIF', error: 'GIF 는 푸리링이 보지 않아요' })
         // 'scheduled-claimed' 표식을 같이 — 폴의 claimDueScheduled 가 이 글을 한 번 더 잡아 두 번 분석하지 않게(리뷰 H). 분석 끝 update 가 지운다
         const u = await q(db, `update office.office_chat_messages set ai_status = 'pending', ai_error = 'scheduled-claimed', updated_at = now()
             where id = $1 and deleted_at is null returning id`, [id])
@@ -1225,7 +1225,7 @@ export async function analyzeMessage(deps: OfficeDeps, db: DiDb, id: string): Pr
   if (category === 'bug' || category === 'feature') {
     const issue = parsed?.issue ?? {
       title: shortTitle(red.text || imageSummary || '사내 채팅 제보', 60),
-      explanation: `AI 분석을 못 해 원문 그대로 보여 드려요(${aiError ?? '규칙'}). ${clip(red.text, 400)}${imageSummary ? `\n이미지: ${clip(imageSummary, 300)}` : ''}`,
+      explanation: `푸리링 분석을 못 해 원문 그대로 보여 드려요(${aiError ?? '규칙'}). ${clip(red.text, 400)}${imageSummary ? `\n이미지: ${clip(imageSummary, 300)}` : ''}`,
       features: [] as string[],
       prompt: '',
     }

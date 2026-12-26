@@ -266,7 +266,7 @@ export function EventForm({ employeeId, init, onClose, onSaved }: { employeeId: 
           {e0?.source_message_id && (
             <Link href={chatLink(e0.source_message_id)} className="cal-src">
               <TossIcon name="twinkle" size={16} color="var(--c-blue)" />
-              <span style={{ flex: 1 }}>{e0.source === 'manual' ? '채팅에서 온 일정이에요(손으로 고침)' : '채팅에서 AI가 추가한 일정이에요 · 고치면 손 일정이 돼요'}</span>
+              <span style={{ flex: 1 }}>{e0.source === 'manual' ? '채팅에서 온 일정이에요(손으로 고침)' : '채팅에서 푸리링이 추가한 일정이에요 · 고치면 손 일정이 돼요'}</span>
               <span style={{ color: 'var(--c-t3)', display: 'flex', alignItems: 'center', gap: 2 }}>원문<TossIcon name="arrowRight" size={14} /></span>
             </Link>
           )}

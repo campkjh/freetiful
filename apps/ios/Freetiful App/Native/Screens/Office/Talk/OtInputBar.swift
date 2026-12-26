@@ -297,7 +297,7 @@ final class OtToolRow: UIView {
         scroll.layer.cornerRadius = 20
         if #available(iOS 26.0, *) { for e in [scroll.leftEdgeEffect, scroll.rightEdgeEffect, scroll.topEdgeEffect, scroll.bottomEdgeEffect] { e.isHidden = true } }
         addSubview(scroll)
-        items = [button("of-spell", "맞춤법", .spell), button("of-translate", "번역", .translate), button("of-robot", "AI 정리", .summary), sort]
+        items = [button("of-spell", "맞춤법", .spell), button("of-translate", "번역", .translate), button("of-robot", "푸리링 정리", .summary), sort]
         items.forEach(scroll.addSubview)
         more = ChatIconButton(ChatGlyph.image("of-dots", 18, OtColor.ink2), label: "더 보기") { [weak self] in FTHaptic.tap(); self?.onTap?(.more) }
         addSubview(more)
@@ -322,7 +322,7 @@ final class OtToolRow: UIView {
         sort.fill(menu)
         guard sorted != "\(c)\(ai)" else { return }
         sorted = "\(c)\(ai)"
-        var look = Self.look(ai ? "of-twinkle" : "of-hashtag", ai ? 11 : 12, "AI 분류 · \(c.label)", 12.5, .semibold, c == .free ? OtColor.ink : c.ink)
+        var look = Self.look(ai ? "of-twinkle" : "of-hashtag", ai ? 11 : 12, "분류 · \(c.label)", 12.5, .semibold, c == .free ? OtColor.ink : c.ink)
         look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
         look.background.backgroundColor = UIColor.black.withAlphaComponent(0.06)
         look.background.cornerRadius = 14

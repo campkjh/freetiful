@@ -14,7 +14,7 @@ struct OtIssueCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                HStack(spacing: 4) { OfIcon("twinkle", 11, .ftBlue); Text("AI 분석").ft(12.5, .bold, .ftBlue) }
+                HStack(spacing: 4) { OfIcon("twinkle", 11, .ftBlue); Text("푸리링 분석").ft(12.5, .bold, .ftBlue) }
                     .padding(.horizontal, 9).frame(height: 24).background(Color(ft: 0xE8F3FF), in: Capsule())
                 Text(issue.category.label).ft(12.5, .bold, issue.category.fg).padding(.horizontal, 9).frame(height: 24).background(issue.category.bg, in: Capsule())
                 if !issue.ai { Text("규칙 분석").ft(12, .regular, .ftHint) }

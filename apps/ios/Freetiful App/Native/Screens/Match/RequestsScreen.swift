@@ -239,7 +239,7 @@ private struct RejectSheet: View {
                 if byAI {
                     HStack(spacing: 6) {
                         Image(decorative: "ic-Ai").resizable().scaledToFit().frame(width: 18, height: 18)
-                        Text("AI 추천").ft(13, .semibold, .ftBlue)
+                        Text("푸리링 추천").ft(13, .semibold, .ftBlue)
                     }
                     .padding(.bottom, 8)
                     .transition(.opacity)
