@@ -2,7 +2,7 @@ import { Body, Controller, Header, Headers, HttpCode, HttpException, Logger, Pos
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminGuard } from '../common/guards/admin.guard';
 import { TmError } from './rpc';
-import { TmService } from './tm.service';
+import { TmShared } from './tm.shared';
 
 /** 어드민 — TM 상담(따로 떠 있는 TM 서비스를 우리 어드민에서). 요청 · 응답 모양은 contract.ts */
 @ApiTags('admin-tm')
@@ -10,12 +10,12 @@ import { TmService } from './tm.service';
 @Controller(['admin/tm', 'api/v1/admin/tm'])
 export class TmController {
   private readonly log = new Logger('TM');
-  constructor(private readonly tm: TmService) {}
+  constructor(private readonly tm: TmShared) {}
 
   @Post('login')
   @HttpCode(200)
   @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({ summary: 'TM 서비스 로그인 { email, password } → { token, me }' })
+  @ApiOperation({ summary: 'TM 서비스 로그인 { email, password, share? } → { token, me, shared }' })
   login(@Body() body: Record<string, unknown>) {
     return this.safe('login', () => this.tm.login(body));
   }

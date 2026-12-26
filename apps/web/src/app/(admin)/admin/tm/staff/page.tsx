@@ -23,7 +23,7 @@ const shift = (s: TmSeat) => (s.h24 ? '24시간' : `${clock(s.start)} ~ ${clock(
 
 export default function TmStaffPage() {
   const link = useUrlState({ open: '' });
-  const { me, duty, label, signOut } = useTmStore();
+  const { me, duty, label, signOut, common } = useTmStore();
   const { data, error, act, busy, reload } = useTm({ view: 'staff' });
   const rows = useMemo<Row[] | null>(() => data && [...data.admins.map((s) => ({ ...s, admin: true })), ...data.tms.map((s) => ({ ...s, admin: false }))], [data]);
   const list = useTmRows(rows, '');
@@ -118,7 +118,7 @@ export default function TmStaffPage() {
         <section className="ad3-block ad3-tm-mine">
           <h2 className="ad3-block-t">내 TM 계정</h2>
           <Info rows={[['이메일', me.email], ['자리', me.label]]} />
-          <div className="ad3-tm-row"><Hb onClick={() => setPw(true)}>비밀번호 바꾸기</Hb><Hb onClick={() => signOut()}>다른 TM 계정으로</Hb></div>
+          <div className="ad3-tm-row">{!common && <Hb onClick={() => setPw(true)}>비밀번호 바꾸기</Hb>}<Hb onClick={() => signOut()}>다른 TM 계정으로</Hb></div>
         </section>
       )}
       <PasswordModal open={pw} onClose={() => setPw(false)} />

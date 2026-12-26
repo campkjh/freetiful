@@ -13,7 +13,7 @@ function Card({ title, desc, children }: { title: string; desc: string; children
 }
 
 function LoginCard() {
-  const { login, why } = useTmStore();
+  const { login, why, switching, join } = useTmStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,15 +23,15 @@ function LoginCard() {
     if (!email.trim() || !password) { setBad('이메일과 비밀번호를 입력해 주세요'); return; }
     setBusy(true);
     setBad('');
-    try { await login(email, password); } catch (x) { setBad(failText(x, '로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요')); setBusy(false); }
+    try { await login(email, password, !switching); } catch (x) { setBad(failText(x, '로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요')); setBusy(false); }
   };
   return (
-    <Card title="TM 상담 로그인" desc={why || 'TM 서비스에서 쓰는 이메일과 비밀번호로 한 번만 로그인하면 돼요.'}>
+    <Card title={switching ? '다른 TM 계정으로' : 'TM 상담 연결하기'} desc={switching ? '이 브라우저에서만 그 계정으로 봐요.' : why || 'TM 관리자 계정으로 한 번만 연결하면, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요.'}>
       <form onSubmit={(e) => void submit(e)}>
         <Field label="이메일"><Input type="email" autoComplete="username" value={email} placeholder="name@gmail.com" onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
         <Field label="비밀번호"><Input type="password" autoComplete="current-password" value={password} placeholder="비밀번호" onChange={(e) => setPassword(e.target.value)} /></Field>
         {bad && <p className="bad" role="alert">{bad}</p>}
-        <Foot><button type="submit" className="main" disabled={busy}>{busy ? '로그인하는 중' : '로그인'}</button></Foot>
+        <Foot>{switching && <button type="button" disabled={busy} onClick={join}>돌아가기</button>}<button type="submit" className="main" disabled={busy}>{switching ? (busy ? '로그인하는 중' : '로그인') : busy ? '연결하는 중' : '연결하기'}</button></Foot>
       </form>
     </Card>
   );

@@ -1,7 +1,8 @@
 'use client';
 
 /* TM 상담 — 로그인 토큰과 읽기 · 바꾸기 한곳(261226).
- *  · 토큰은 이 브라우저에만 둔다. 끊기면(tm_auth) 지우고 로그인 카드로.
+ *  · 우리 관리자면 로그인 없이 — 서버가 갖고 있는 연결(SHARED)을 함께 쓴다. 아직 연결 전이거나 끊겼을 때만 연결 카드.
+ *  · 내 TM 계정으로 따로 들어가면 그 토큰은 이 브라우저에만. 끊기면(tm_auth) 지우고 함께 쓰는 연결로.
  *  · 화면이 보일 때만 몇 초마다 새로 받고, 바뀐 게 없으면 서버가 { same } 만 준다.
  *  · 바꾸는 요청은 끝날 때까지 하나씩. 그사이 떠난 읽기 응답은 버린다(앞 화면이 새 화면을 덮지 않게). */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -18,7 +19,9 @@ const KEY = 'ft-admin-tm';
 const PATH = '/api/v1/admin/tm';
 /** 저장은 읽기 + 저장이라 20초까지 걸릴 수 있다 */
 const WAIT = 25_000;
-const readToken = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
+/** 서버가 갖고 있는 연결을 쓴다는 표시 — 진짜 토큰이 아니다(api tm.shared.ts) */
+const SHARED = 'freetiful-shared';
+const readToken = () => { try { return localStorage.getItem(KEY) || SHARED; } catch { return SHARED; } };
 const writeToken = (t: string) => { try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch { /* 저장이 막힌 브라우저 — 이번에만 */ } };
 export const tmCode = (e: unknown) => (e as { response?: { data?: { code?: TmErrorCode } } })?.response?.data?.code;
 
@@ -33,8 +36,16 @@ type Store = {
   why: string;
   send: <T>(body: object) => Promise<T>;
   take: (res: TmLoaded) => void;
-  login: (email: string, password: string) => Promise<void>;
-  signOut: (why?: string) => void;
+  /** share = 우리 관리자 모두가 로그인 없이 쓰게 연결한다 */
+  login: (email: string, password: string, share: boolean) => Promise<void>;
+  /** 다른 TM 계정으로 — 로그인 카드를 연다 */
+  signOut: () => void;
+  /** 스스로 로그인 카드를 연 상태 */
+  switching: boolean;
+  /** 함께 쓰는 연결로 */
+  join: () => void;
+  /** 함께 쓰는 연결로 보고 있다(비밀번호는 못 바꾼다) */
+  common: boolean;
   /** 새 비밀번호를 정했다 — 토큰은 그대로라 바로 이어서 쓴다 */
   passed: () => void;
   /** 지금 보고 있는 상담(없으면 0) — 다른 상담원에게 '보는 중'으로 보인다 */
@@ -49,6 +60,7 @@ const cache = new Map<string, TmLoaded>();
 export function TmProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState(readToken);
   const [why, setWhy] = useState('');
+  const [switching, setSwitching] = useState(false);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [online, setOnline] = useState<TmPing['online']>([]);
   const live = useRef(token);
@@ -58,17 +70,18 @@ export function TmProvider({ children }: { children: ReactNode }) {
   seatRef.current = meta?.me.seat || '';
   const count = useRef<number | null>(null);
 
-  const drop = useCallback((reason = '') => {
+  const drop = useCallback((next: string, reason = '') => {
     cache.clear();
     count.current = null;
     setMeta(null);
     setOnline([]);
     setWhy(reason);
-    setToken('');
+    setSwitching(false);
+    setToken(next);
   }, []);
   // 다른 탭에서 로그인 · 로그아웃하면 따라간다
   useEffect(() => {
-    const on = (e: StorageEvent) => { if (e.key === KEY && (e.newValue || '') !== live.current) { drop(); setToken(e.newValue || ''); } };
+    const on = (e: StorageEvent) => { if (e.key === KEY && (e.newValue || SHARED) !== live.current) drop(e.newValue || SHARED); };
     window.addEventListener('storage', on);
     return () => window.removeEventListener('storage', on);
   }, [drop]);
@@ -78,7 +91,10 @@ export function TmProvider({ children }: { children: ReactNode }) {
     try {
       return await adminFetch('POST', PATH, body, { headers: { 'x-tm-token': mine }, timeout: WAIT, keepCache: true });
     } catch (e) {
-      if (tmCode(e) === 'tm_auth' && live.current === mine) { writeToken(''); drop('TM 로그인이 끊겼어요. 다시 로그인해 주세요'); }
+      if (tmCode(e) === 'tm_auth' && live.current === mine) {
+        writeToken('');
+        if (mine === SHARED) drop('', failText(e, '')); else drop(SHARED); // 내 토큰이 끊기면 함께 쓰는 연결로
+      }
       throw e;
     }
   }, [drop]);
@@ -89,19 +105,21 @@ export function TmProvider({ children }: { children: ReactNode }) {
     count.current = res.latest.count;
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const r: TmLoginResult = await adminFetch('POST', `${PATH}/login`, { email, password }, { timeout: WAIT, keepCache: true });
-    drop();
-    writeToken(r.token);
+  const login = useCallback(async (email: string, password: string, share: boolean) => {
+    const r: TmLoginResult = await adminFetch('POST', `${PATH}/login`, { email, password, share }, { timeout: WAIT, keepCache: true });
+    drop(r.shared ? SHARED : r.token);
+    writeToken(r.shared ? '' : r.token);
+    if (share && !r.shared) toast(r.me.admin ? '이 브라우저에서만 로그인했어요' : 'TM 관리자 자리가 아니라 이 브라우저에서만 로그인했어요');
     setMeta({ me: r.me, seats: [{ id: r.me.seat, label: r.me.label }], duty: [], latest: { count: 0, name: '' } });
-    setToken(r.token);
   }, [drop]);
 
-  const signOut = useCallback((reason = '') => {
+  const signOut = useCallback(() => {
     if (seatRef.current) void send({ action: 'ping', who: seatRef.current, off: true }).catch(() => undefined);
     writeToken('');
-    drop(reason);
+    drop('');
+    setSwitching(true);
   }, [drop, send]);
+  const join = useCallback(() => drop(SHARED), [drop]);
 
   const passed = useCallback(() => setMeta((m) => m && { ...m, me: { ...m.me, must: false } }), []);
 
@@ -131,7 +149,7 @@ export function TmProvider({ children }: { children: ReactNode }) {
   const watch = useCallback((id: number) => { if (room.current !== id) { room.current = id; beat.current(); } }, []);
 
   const label = useCallback((id: string) => meta?.seats.find((s) => s.id === id)?.label || id, [meta]);
-  const store = useMemo<Store>(() => ({ token, me: meta?.me || null, duty: meta?.duty || [], online, label, why, send, take, login, signOut, passed, watch }), [token, meta, online, label, why, send, take, login, signOut, passed, watch]);
+  const store = useMemo<Store>(() => ({ token, me: meta?.me || null, duty: meta?.duty || [], online, label, why, send, take, login, signOut, switching, join, common: token === SHARED, passed, watch }), [token, meta, online, label, why, send, take, login, signOut, switching, join, passed, watch]);
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }
 

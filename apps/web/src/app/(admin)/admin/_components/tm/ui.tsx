@@ -64,14 +64,14 @@ export function SaveInput({ value, onSave, back, area, ...rest }: { value: strin
 
 /** 지금 접속 · 근무 중 한 줄 + 내 TM 계정 */
 export function TmNow() {
-  const { me, online, duty, label, signOut } = useTmStore();
+  const { me, online, duty, label, signOut, common } = useTmStore();
   const [pw, setPw] = useState(false);
   if (!me) return null;
   return (
     <div className="ad3-tm-now">
       <p><span>지금 접속</span><b>{me.label} (나)</b>{online.map((o) => <b key={o.who}>{label(o.who)}</b>)}</p>
       <p><span>근무 중</span>{duty.length ? duty.map((id) => <b key={id}>{label(id)}</b>) : <b>없음</b>}</p>
-      <PopMenu label="내 TM 계정" title={me.email} items={[{ key: 'pw', label: '비밀번호 바꾸기', onClick: () => setPw(true) }, { key: 'out', label: '다른 TM 계정으로', onClick: () => signOut() }]}><IcMore size={18} /></PopMenu>
+      <PopMenu label="내 TM 계정" title={me.email} items={[...(common ? [] : [{ key: 'pw', label: '비밀번호 바꾸기', onClick: () => setPw(true) }]), { key: 'out', label: '다른 TM 계정으로', onClick: () => signOut() }]}><IcMore size={18} /></PopMenu>
       <PasswordModal open={pw} onClose={() => setPw(false)} />
     </div>
   );

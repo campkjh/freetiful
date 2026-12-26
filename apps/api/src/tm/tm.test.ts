@@ -6,6 +6,8 @@ import { VIEWS } from './views';
 import type { TmLoadQuery } from './contract';
 import { dday, dt, evWall, inShift, md, mdhm } from './kst';
 import { TmService } from './tm.service';
+import { TmError } from './rpc';
+import { SHARED, TmShared } from './tm.shared';
 
 const NOW = Date.UTC(2026, 11, 25, 16, 5); // 한국 12월 26일 오전 1:05
 const room = (more: Partial<Room> = {}): Room => ({ id: 5, name: '김하나', phone: '010-1111-2222', st: '신규', ev: '2027-04-17', region: '서울', plan: 'standard', ts: NOW, tok: 'k5', msgs: [{ f: 'c', x: '문의', t: NOW - 60000 }], 모르는칸: { a: 1 }, ...more });
@@ -78,3 +80,83 @@ test('저장 답이 끊기면 다시 보내지 않고 unsure', async () => {
     assert.equal(calls.filter((c) => c === 'tm_save').length, 1);
   } finally { globalThis.fetch = keep; }
 });
+
+/* ── 함께 쓰는 연결 ── */
+
+const fakeDb = (table = true) => {
+  const db = { row: null as null | { id: string; sealed: string }, table, made: 0 };
+  const need = () => { if (!db.table) throw Object.assign(new Error('표 없음'), { code: 'P2021' }); };
+  const prisma = {
+    tmLink: {
+      findUnique: async () => { need(); return db.row && { ...db.row }; },
+      upsert: async ({ create }: any) => { need(); db.row = { ...create }; },
+      deleteMany: async ({ where }: any) => { need(); if (db.row?.sealed === where.sealed) db.row = null; },
+    },
+    $executeRawUnsafe: async () => { db.table = true; db.made++; },
+  };
+  return { db, prisma: prisma as any };
+};
+const fakeTm = (live: Set<string>, me: object = {}) => {
+  const seen: string[] = [];
+  let n = 0;
+  return { seen, live, tm: {
+    login: async (b: any) => { if (b.password !== 'good') throw new TmError('login', '틀림'); const token = `t${++n}`; live.add(token); return { token, me: { admin: true, must: false, ...me } }; },
+    run: async (t: string, b: any) => { seen.push(`${t}:${b.action}`); if (!live.has(t)) throw new TmError('tm_auth', '끊김'); return { ok: true }; },
+  } as any };
+};
+const withEnv = async (env: Record<string, string>, fn: () => Promise<void>) => {
+  const keep = { ...process.env };
+  Object.assign(process.env, { JWT_SECRET: 'test' }, env);
+  try { await fn(); } finally { process.env = keep; }
+};
+
+test('한 번 연결하면 다른 관리자도 로그인 없이 — 토큰은 잠겨서 저장', () => withEnv({}, async () => {
+  const { db, prisma } = fakeDb(false), t = fakeTm(new Set());
+  await assert.rejects(new TmShared(prisma, t.tm).run(SHARED, { action: 'load' }), { code: 'tm_auth' });
+  const first = await new TmShared(prisma, t.tm).login({ email: 'a', password: 'good', share: true });
+  assert.deepEqual([first.shared, db.made, db.row?.sealed.includes('t1')], [true, 2, false]);
+  await new TmShared(prisma, t.tm).run(SHARED, { action: 'load' }); // 서버가 다시 떠도
+  assert.deepEqual(t.seen, ['t1:load']);
+  await assert.rejects(new TmShared(prisma, t.tm).run(SHARED, { action: 'password', password: '12345678' }), { code: 'denied' });
+  process.env.JWT_SECRET = '다른 열쇠';
+  await assert.rejects(new TmShared(prisma, t.tm).run(SHARED, { action: 'load' }), { code: 'tm_auth' });
+}));
+
+test('함께 쓰기를 고르지 않았거나 상담원 · 임시 비밀번호면 저장하지 않는다', () => withEnv({}, async () => {
+  for (const [me, share] of [[{}, undefined], [{}, 'true'], [{ admin: false }, true], [{ must: true }, true]] as const) {
+    const { db, prisma } = fakeDb();
+    const r = await new TmShared(prisma, fakeTm(new Set(), me).tm).login({ email: 'a', password: 'good', share });
+    assert.deepEqual([r.shared, db.row], [false, null]);
+  }
+}));
+
+test('끊기면 지우고, 내 토큰은 그대로 지나간다', () => withEnv({}, async () => {
+  const { db, prisma } = fakeDb(), t = fakeTm(new Set()), s = new TmShared(prisma, t.tm);
+  await s.login({ email: 'a', password: 'good', share: true });
+  t.live.clear();
+  t.live.add('mine');
+  await assert.rejects(s.run(SHARED, { action: 'load' }), { code: 'tm_auth' });
+  assert.equal(db.row, null);
+  await s.run('mine', { action: 'password' });
+  assert.equal(t.seen.slice(-1)[0], 'mine:password');
+}));
+
+test('넣어 둔 계정이 있으면 스스로 다시 연결 — 읽기만 이어서, 바꾸는 일은 다시 보내지 않는다', () => withEnv({ TM_LOGIN_EMAIL: 'a', TM_LOGIN_PASSWORD: 'good' }, async () => {
+  const { prisma } = fakeDb(), t = fakeTm(new Set()), s = new TmShared(prisma, t.tm);
+  await Promise.all([s.run(SHARED, { action: 'load' }), s.run(SHARED, { action: 'ping' })]);
+  assert.deepEqual([...t.live], ['t1']); // 한꺼번에 와도 로그인은 한 번
+  t.live.clear();
+  await s.run(SHARED, { action: 'load' });
+  t.live.clear();
+  await assert.rejects(s.run(SHARED, { action: 'reply' }), { code: 'unsure' });
+  assert.equal(t.seen.filter((x) => x.endsWith(':reply')).length, 1);
+}));
+
+test('넣어 둔 비밀번호가 틀리면 쉬었다가', () => withEnv({ TM_LOGIN_EMAIL: 'a', TM_LOGIN_PASSWORD: 'bad' }, async () => {
+  const { prisma } = fakeDb(), t = fakeTm(new Set()), s = new TmShared(prisma, t.tm);
+  let tries = 0;
+  const login = t.tm.login;
+  t.tm.login = (b: any) => { tries++; return login(b); };
+  for (let i = 0; i < 3; i++) await assert.rejects(s.run(SHARED, { action: 'load' }), { code: 'tm_auth' });
+  assert.equal(tries, 1);
+}));

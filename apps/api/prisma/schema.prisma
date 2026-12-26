@@ -1875,6 +1875,15 @@ model WelcomeSecretEntry {
   @@map("welcome_secret_entries")
 }
 
+/// TM 상담 연결(261226) — 우리 관리자가 TM 로그인 없이 쓰는 토큰 한 줄(잠겨 있음). 표는 처음 연결할 때 tm.shared.ts 가 만든다
+model TmLink {
+  id        String   @id
+  sealed    String
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("tm_link")
+}
+
 // ─── 플래너 판매 제휴(261214 조앤힐컨설팅부터) ─────────────────────────────
 // 웨딩플래너·컨설팅 업체가 고객에게 프리티풀 전문사회자를 판다. 플래너마다 고유 링크(/planner/<token>)로 견적을 만들고,
 // 플래너 계정(role planner)이 빌지(고객·예식·총액·입금자명)를 써서 프리티풀에 넘긴다 → 고객은 프리티풀 계좌로 입금 →

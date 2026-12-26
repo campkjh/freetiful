@@ -5,11 +5,13 @@
  *
  * [부르는 법]
  *   모든 요청 = 어드민 로그인(Authorization: Bearer …). 어드민이 아니면 401 · 403(기존 어드민과 같다).
- *   POST /api/v1/admin/tm/login   { email, password }                      → TmLoginResult
+ *   POST /api/v1/admin/tm/login   { email, password, share? }              → TmLoginResult
  *   POST /api/v1/admin/tm         머리글 x-tm-token: <token> + TmRequest   → TmLoad · TmDone · TmPing
  *   성공은 늘 200.
  *
- * [토큰] 서버는 저장하지 않는다. 웹 = localStorage, 앱 = 키체인. 로그아웃 = 토큰을 지우기 + ping { off:true }.
+ * [토큰] 처음에는 머리글에 'freetiful-shared' 를 보낸다 = 우리 관리자 모두가 함께 쓰는 연결(서버가 잠가서 갖고 있음 · tm.shared.ts).
+ *   아직 연결 전이면 tm_auth → 연결 카드에서 { share: true } 로 로그인하면 다음부터 모두 로그인 없이 열린다(shared: true 가 오면 계속 'freetiful-shared').
+ *   자기 TM 계정으로 따로 들어가면 그 토큰은 서버가 저장하지 않는다. 웹 = localStorage, 앱 = 키체인. 로그아웃 = 토큰을 지우기 + ping { off:true }.
  *
  * [오류] { code: TmErrorCode, message: 한국어 한 줄 } — message 는 그대로 보여 줘도 된다.
  *   tm_auth(419) 가 오면 토큰을 지우고 TM 로그인 카드로. 어드민 로그인이 끊긴 401 과는 다른 것이다.
@@ -36,8 +38,8 @@ export interface TmErrorBody { code: TmErrorCode; message: string }
 
 /* ── 로그인 ── */
 
-export interface TmLogin { email: string; password: string }
-export interface TmLoginResult { token: string; me: TmMe }
+export interface TmLogin { email: string; password: string; share?: boolean }
+export interface TmLoginResult { token: string; me: TmMe; /** 우리 관리자 모두가 쓰는 연결로 저장됐다 */ shared?: boolean }
 
 /** 나 */
 export interface TmMe {
