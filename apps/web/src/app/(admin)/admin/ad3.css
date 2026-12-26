@@ -373,7 +373,7 @@ button.ad3-link { padding: 0; border: 0; background: none; font-family: inherit;
 
 /* 빈 칸 · 더 불러오기 · 오류 */
 .ad3-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 300px; padding: 40px 20px; text-align: center; animation: ad3In .5s var(--a-ease) both; }
-.ad3-empty svg { margin-bottom: 8px; color: #C9C9D2; }
+.ad3-empty .paper { display: block; margin-bottom: 6px; } .ad3-empty .paper img { display: block; object-fit: contain; pointer-events: none; user-select: none; } .ad3-empty.mini .paper { margin-bottom: 0; }
 .ad3-empty b { color: var(--a-ink); font-size: 15px; font-weight: 600; }
 .ad3-empty p { color: var(--a-mute); font-size: 13.5px; line-height: 1.55; white-space: pre-line; }
 .ad3-empty .ad3-hb { margin-top: 10px; }

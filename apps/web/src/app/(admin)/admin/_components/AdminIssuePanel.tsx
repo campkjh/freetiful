@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { popItemDelay } from '@/lib/pop-menu';
 import { adminFetch } from './adminFetch';
+import { PaperArt } from './ad3/bits';
 import { jumpHere } from './ad3/hooks';
 
 /* ════════════════════════════════════════════════════════════════
@@ -282,10 +283,7 @@ export function AdminIssuePanel({ open, onClose, onUnseen }: { open: boolean; on
                 <div className="px-5 pt-2" aria-hidden="true">{[0, 1, 2, 3].map((i) => <div key={i} className="ad3-iss-sk" style={{ animationDelay: `${i * 0.09}s` }} />)}</div>
               ) : !fresh.length && !past.length ? (
                 <div className="ad3-iss-up flex flex-col items-center px-5 pt-24 text-center" style={{ animationDelay: '.18s' }}>
-                  <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[#F2F4F6]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/icons/toss/alarm.svg" alt="" className="h-9 w-9" />
-                  </span>
+                  <PaperArt />
                   <p className="mt-4 text-[17px] font-semibold text-[#333D4B]">{filter === 'all' ? '확인할 이슈가 없어요' : `${current.label} 이슈가 없어요`}</p>
                   <p className="mt-1.5 text-[14px] text-[#8B95A1]">결제 · 정산 대기 · 승인 대기가 생기면 여기에서 알려 드릴게요</p>
                 </div>

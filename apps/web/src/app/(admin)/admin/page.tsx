@@ -273,7 +273,7 @@ export default function AdminDashboardPage() {
       {on('funnel') && (
         <section className="ad3-block" aria-label="전환 퍼널">
           <h2 className="ad3-block-t">전환 퍼널 <span className="n">최근 {pref.days}일</span><Help label="전환 퍼널">오른쪽 비율은 바로 앞 단계에서 넘어온 비율이에요. 견적 요청부터는 같은 사람들을 따라가요.</Help></h2>
-          {funnel.error ? <Empty mini title="퍼널을 불러오지 못했어요" action="다시 불러오기" onAction={() => void funnel.reload()} /> : !funnel.data ? <FunnelSkeleton /> : <FunnelCards key={funnel.data.days} data={funnel.data} />}
+          {funnel.error ? <Empty mini plain title="퍼널을 불러오지 못했어요" action="다시 불러오기" onAction={() => void funnel.reload()} /> : !funnel.data ? <FunnelSkeleton /> : <FunnelCards key={funnel.data.days} data={funnel.data} />}
         </section>
       )}
       {(on('top') || on('quick')) && (
@@ -287,7 +287,7 @@ export default function AdminDashboardPage() {
           {on('quick') && (
             <section className="ad3-block">
               <h2 className="ad3-block-t">새로운 퀵매칭 {quick.data && <span className="n">오늘 {num(quick.data.today)}건 · 7일 {num(quick.data.last7d)}건</span>}</h2>
-              {quick.error ? <Empty mini title="퀵매칭을 불러오지 못했어요" action="다시 불러오기" onAction={() => void quick.reload()} /> : !requests ? <TopRowsSkeleton /> : requests.length ? <TopRows rows={requests} unit="건" /> : <Empty mini title="아직 퀵매칭 요청이 없어요" />}
+              {quick.error ? <Empty mini plain title="퀵매칭을 불러오지 못했어요" action="다시 불러오기" onAction={() => void quick.reload()} /> : !requests ? <TopRowsSkeleton /> : requests.length ? <TopRows rows={requests} unit="건" /> : <Empty mini title="아직 퀵매칭 요청이 없어요" />}
             </section>
           )}
         </div>

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { adminFetch } from '../adminFetch';
 import { formatPhone } from '../adminEvent';
-import { Avatar, num } from './bits';
+import { Avatar, Empty, num } from './bits';
 import { canLeave } from './head';
 import { jumpHere, useIsoLayoutEffect } from './hooks';
 import { IcSearch } from './icons';
@@ -153,7 +153,7 @@ export function Palette({ open, seed = '', onClose }: { open: boolean; seed?: st
               </div>
             );
           })}
-          {!all.length && !busy && <div className="ad3-empty mini"><b>찾은 게 없어요</b><p>이름은 두 글자, 전화번호는 네 자리부터 찾아요</p></div>}
+          {!all.length && !busy && <Empty mini title="찾은 게 없어요" desc="이름은 두 글자, 전화번호는 네 자리부터 찾아요" />}
           {!all.length && busy && <div className="ad3-empty mini"><p>찾고 있어요</p></div>}
         </div>
         <div className="ad3-pal-foot"><span><kbd>↑↓</kbd>옮기기</span><span><kbd>Enter</kbd>열기</span><span><kbd>Esc</kbd>닫기</span></div>

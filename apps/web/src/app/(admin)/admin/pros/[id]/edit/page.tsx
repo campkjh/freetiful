@@ -116,7 +116,7 @@ function YoutubeFinder({ open, onClose, videos, onToggle }: { open: boolean; onC
       <CtlSearch value="" onSearch={(q) => void find(q)} placeholder="채널 이름" />
       <div style={{ minHeight: 300, marginTop: 14 }}>
         {busy ? <div style={{ display: 'grid', gap: 8 }}>{[0, 1, 2, 3].map((i) => <Sk key={i} h={56} style={{ borderRadius: 12 }} />)}</div>
-          : bad ? <Empty mini title="유튜브에서 답을 받지 못했어요" desc="잠시 뒤 다시 찾아 주세요" />
+          : bad ? <Empty mini plain title="유튜브에서 답을 받지 못했어요" desc="잠시 뒤 다시 찾아 주세요" />
             : channel ? (
               <>
                 <div className="ad3-listtop"><p className="n"><b>{channel.title}</b></p><button type="button" className="ad3-link" onClick={() => { setChannel(null); setClips(null); }}>채널 다시 고르기</button></div>
@@ -144,7 +144,7 @@ function YoutubeFinder({ open, onClose, videos, onToggle }: { open: boolean; onC
                   </button>
                 ))}
               </div>
-            ) : <Empty mini title={channels ? '그런 이름의 채널이 없어요' : '채널 이름으로 찾아보세요'} desc={channels ? undefined : '채널을 고르면 올린 영상이 나와요'} />}
+            ) : <Empty mini plain={!channels} title={channels ? '그런 이름의 채널이 없어요' : '채널 이름으로 찾아보세요'} desc={channels ? undefined : '채널을 고르면 올린 영상이 나와요'} />}
       </div>
     </Modal>
   );

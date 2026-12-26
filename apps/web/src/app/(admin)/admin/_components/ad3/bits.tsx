@@ -62,17 +62,22 @@ export function Stats({ items, loading, grid }: { items: StatItem[]; loading?: b
   );
 }
 
-export function Empty({ title, desc, action, onAction, mini }: { title: string; desc?: string; action?: string; onAction?: () => void; mini?: boolean }) {
+/** 빈 화면 그림(261226 사장) — 종이가 날아와 한 장으로 펴지고 잠깐 쉰다. 앱 · 맥의 FTPaper 와 같은 그림 */
+export function PaperArt({ size = 96 }: { size?: number }) {
+  return (
+    <picture className="paper" aria-hidden="true">
+      <source media="(prefers-reduced-motion: reduce)" srcSet="/empty/paper-still.webp" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- 움직이는 webp 는 next/image 를 거치면 첫 장만 남는다 */}
+      <img src="/empty/paper.webp" alt="" width={size} height={size} draggable={false} />
+    </picture>
+  );
+}
+
+/** plain = 비어 있는 게 아니라 못 불러왔거나 먼저 할 일이 있을 때 — 그림 없이 글만 */
+export function Empty({ title, desc, action, onAction, mini, plain }: { title: string; desc?: string; action?: string; onAction?: () => void; mini?: boolean; plain?: boolean }) {
   return (
     <div className={`ad3-empty ${mini ? 'mini' : ''}`}>
-      {!mini && (
-        <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-          <rect x="7" y="9" width="34" height="30" rx="8" fill="#F4F4F6" />
-          <rect x="13" y="16" width="15" height="4" rx="2" fill="#DADAE1" />
-          <rect x="13" y="24" width="22" height="4" rx="2" fill="#E6E6EB" />
-          <rect x="13" y="31" width="10" height="3" rx="1.5" fill="#E6E6EB" />
-        </svg>
-      )}
+      {!plain && <PaperArt size={mini ? 64 : 96} />}
       <b>{title}</b>
       {desc && <p>{desc}</p>}
       {action && onAction && <button type="button" className="ad3-hb" onClick={onAction}>{action}</button>}

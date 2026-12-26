@@ -363,7 +363,7 @@ function PlannerAddModal({ open, partner, onClose, onAssign }: { open: boolean; 
     <Modal open={open} onClose={onClose} title="어떤 회원을 플래너로 둘까요?" sub={`${partner.name} 소속이 돼요`} foot={<Foot><button type="button" onClick={onClose}>닫기</button></Foot>}>
       <CtlSearch value={q} onSearch={setQ} placeholder="이름 · 이메일 · 휴대폰 4자리 이상" />
       <div style={{ minHeight: 236 }}>
-        {q.length < 2 ? <Empty mini title="두 글자 이상 적어 주세요" desc="플래너가 먼저 프리티풀에 가입해 있어야 해요" />
+        {q.length < 2 ? <Empty mini plain title="두 글자 이상 적어 주세요" desc="플래너가 먼저 프리티풀에 가입해 있어야 해요" />
           : loading ? <div className="ad3-lines">{[0, 1, 2].map((i) => <div key={i} className="ad3-line"><Sk w={`${70 - i * 12}%`} /></div>)}</div>
             : !data?.length ? <Empty mini title="찾는 회원이 없어요" desc="플래너가 먼저 프리티풀에 가입해야 해요" />
               : (

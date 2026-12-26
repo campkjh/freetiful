@@ -31,7 +31,7 @@ export function AdminBillModal({ id, fresh, onClose }: { id: string | null; fres
       foot={bill && <SettlementBillActions bill={bill} admin />}
     >
       <div className="ad3-bill">
-        {error ? <Empty mini title="명세서를 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요" /> : !bill ? <Sk h={480} style={{ maxWidth: 360, margin: '0 auto', borderRadius: 24, background: '#fff' }} /> : <SettlementBillCard bill={bill} />}
+        {error ? <Empty mini plain title="명세서를 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요" /> : !bill ? <Sk h={480} style={{ maxWidth: 360, margin: '0 auto', borderRadius: 24, background: '#fff' }} /> : <SettlementBillCard bill={bill} />}
       </div>
       {bill?.note && <p className="ad3-c2" style={{ whiteSpace: 'normal' }}>관리자 메모 · {bill.note}</p>}
     </Modal>
