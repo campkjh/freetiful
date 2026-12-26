@@ -261,7 +261,8 @@ struct FTStyleCard: View {
                     }
                 } else {
                     Text(waiting).ft(14, .regular, Color(ft: 0x9A8FAE)).padding(.top, 10).opacity(breathe ? 0.45 : 1)
-                        .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { breathe = true } }
+                        .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: breathe)
+                        .onAppear { breathe = true }
                 }
             }
             .padding(.horizontal, 18).padding(.vertical, 16)

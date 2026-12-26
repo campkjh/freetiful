@@ -7,14 +7,15 @@ import SwiftUI
 final class RmStaffModel {
     struct Member: Identifiable, Hashable {
         let id, login, name: String
-        let root, chat, calendar: Bool
+        let root, chat, calendar, admin: Bool
         let photo, role, exec: String?
         init(_ j: J) {
             id = j.id.str; login = j.login_id.str; name = j.nickname.text ?? j.login_id.str; root = j.is_root.bool
             chat = !j.perms.chat.exists || j.perms.chat.bool; calendar = !j.perms.calendar.exists || j.perms.calendar.bool
+            admin = j.perms.admin.bool   // 어드민만은 켜 준 사람만
             photo = j.profile_image.text; role = RmStaffModel.roles[j.role.str]; exec = j.exec_role.text
         }
-        var allowed: Int { (chat ? 1 : 0) + (calendar ? 1 : 0) }
+        var allowed: Int { (chat ? 1 : 0) + (calendar ? 1 : 0) + (admin ? 1 : 0) }
     }
     static let roles = ["pro": "사회자", "business": "업체", "general": "일반", "admin": "관리자"]
     static let execs = ["CEO", "COO", "CSO", "CTO", "CMO", "CPO", "CFO", "본부장"]
@@ -115,9 +116,10 @@ private struct RmStaffCard: View {
     let toggle: () -> Void
     @State private var chat = true
     @State private var calendar = true
+    @State private var admin = false
     @State private var armed = false
     private var manageable: Bool { model.isRoot && !m.root && m.id != model.me }
-    private var changed: Bool { chat != m.chat || calendar != m.calendar }
+    private var changed: Bool { chat != m.chat || calendar != m.calendar || admin != m.admin }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -129,7 +131,7 @@ private struct RmStaffCard: View {
                         FTFlow(gap: 5, lineGap: 4) {
                             Text(m.name).ft(16, .bold, .ftInk, ls: -0.3).lineLimit(1)
                             if let exec = m.exec { RmStaffTag(exec, fg: .white, bg: .ftInk) }
-                            if m.root { RmStaffTag("최종 관리자", fg: .ftBlue, bg: .ftBlueSoft) }
+                            if m.root { RmStaffTag("최종 관리자", fg: .ftBlue, bg: .ftBlueSoft) } else if m.admin { RmStaffTag("어드민", fg: .ftBlue, bg: .ftBlueSoft) }
                             if let role = m.role { RmStaffTag(role) }
                             if m.id == model.me { RmStaffTag("나") }
                         }
@@ -144,7 +146,7 @@ private struct RmStaffCard: View {
             if open { detail.padding(.horizontal, 16).padding(.bottom, 16).transition(.opacity.combined(with: .offset(y: -8))) }
         }
         .background(.white).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .onChange(of: open, initial: true) { chat = m.root || m.chat; calendar = m.root || m.calendar; armed = false }
+        .onChange(of: open, initial: true) { chat = m.root || m.chat; calendar = m.root || m.calendar; admin = m.root || m.admin; armed = false }
     }
     private var detail: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -156,6 +158,8 @@ private struct RmStaffCard: View {
                 perm("사내 채팅", "사내 채팅방 · 1:1 · 푸리링 정리", $chat)
                 RmRule(inset: 16)
                 perm("캘린더", "사내 캘린더 보기 · 일정 등록", $calendar)
+                RmRule(inset: 16)
+                perm("어드민", "회원 · 결제 · 정산 · 결제 링크까지 모두", $admin)
             }
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.ftLine, lineWidth: 1))
             .disabled(!manageable).opacity(manageable ? 1 : 0.5)
@@ -179,7 +183,7 @@ private struct RmStaffCard: View {
                         Task { await model.run("staff_remove", ["id": m.id], done: "사내에서 뺐어요") }
                     }
                     FTButton("권한 저장", enabled: changed && !model.busy) {
-                        Task { await model.run("staff_set_perms", ["id": m.id, "perms": ["chat": chat, "calendar": calendar]], done: "권한을 저장했어요") }
+                        Task { await model.run("staff_set_perms", ["id": m.id, "perms": ["chat": chat, "calendar": calendar, "admin": admin]], done: "권한을 저장했어요") }
                     }
                 }
                 .padding(.top, 16)

@@ -650,8 +650,12 @@ private final class BizGlassTabButton: UIControl {
         iconView.center = CGPoint(x: bounds.midX, y: dy + Self.iconTop + size * 0.6)
         let labelHeight = ceil(titleLabel.font.lineHeight)
         titleLabel.frame = CGRect(x: 2, y: dy + Self.labelCenterY - labelHeight / 2, width: max(0, bounds.width - 4), height: labelHeight)
+        // 아주 낮은 기둥(접은 가로 · 라이브 활동)에서 46 아래로 줄어든 칸은 글자를 빼고 아이콘만 가운데
+        let iconOnly = bounds.height > 0 && bounds.height < FTRailPlan.tabMin
+        titleLabel.isHidden = iconOnly
+        if iconOnly { iconView.center.y = bounds.midY + size * 0.1 }
         // 점 = 아이콘 칸 위쪽 끝, 오른쪽으로 4 삐져나오게(FreetifulNativeTabBar 와 같은 자리)
-        dotView.frame = CGRect(x: bounds.midX + size / 2 - 2, y: dy + Self.iconTop, width: 6, height: 6)
+        dotView.frame = CGRect(x: bounds.midX + size / 2 - 2, y: iconOnly ? bounds.midY - size / 2 : dy + Self.iconTop, width: 6, height: 6)
     }
 
     @objc private func pressDown() {
@@ -673,14 +677,13 @@ private final class BizGlassTabButton: UIControl {
 ///  · 칸 = 비즈 바 단추 그대로(아이콘 26 위 · 글자 11 아래 · 고르면 채운 아이콘 · 진한 글자) · 고른 칸 뒤 옅은 회색 캡슐이 위아래로 미끄러진다.
 ///  · 비즈 묶음이면 알약 위에 동그란 ← 단추(비즈 바와 같은 뜻 — 비즈 밖 화면으로 한 번에).
 ///  · 바깥(LiquidGlassNavigationBar)은 FTRootController.layoutRail 이 기둥 가운데 · 홈 막대 위에 이 막대 길이(length)로 세운다.
-///    기둥이 낮아(접은 가로 466) 다 안 들어가면 칸을 46까지 줄인다.
+///    기둥이 낮아 다 안 들어가면 칸을 줄이고, 그래도 모자라면 아이콘만 · 아주 낮으면 알약을 접는다(FTRailPlan).
 private final class RailGlassTabBar: UIView {
     var onSelect: ((Int) -> Void)?
     var onBack: (() -> Void)?
 
     static let width: CGFloat = 64
     static let slot: CGFloat = 56
-    static let minSlot: CGFloat = 46
     private static let backSize: CGFloat = 56
     private let padY: CGFloat = 6           // 알약 위아래 안쪽 — 칸은 이 안을 등분
     private let backGap: CGFloat = 10       // ← 단추 ↔ 알약
@@ -714,8 +717,16 @@ private final class RailGlassTabBar: UIView {
         didSet {
             guard oldValue != pillHidden else { return }
             UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                self.pillSurface.alpha = self.pillHidden ? 0 : 1
+                self.pillSurface.alpha = self.pillHidden || self.folded ? 0 : 1
             }
+        }
+    }
+    /// 기둥이 너무 낮아 탭이 위 알약의 ⋯ 메뉴로 들어간 상태 — 막대에는 ← 만 남는다(FTRailPlan)
+    var folded = false {
+        didSet {
+            guard oldValue != folded else { return }
+            pillSurface.alpha = pillHidden || folded ? 0 : 1
+            setNeedsLayout()
         }
     }
 
@@ -747,11 +758,7 @@ private final class RailGlassTabBar: UIView {
         }.withRenderingMode(.alwaysOriginal)
     }()
 
-    /// 이 칸 높이로 그릴 때 막대 전체 길이(← 단추 포함)
-    func length(slot: CGFloat = RailGlassTabBar.slot) -> CGFloat {
-        let pill = CGFloat(max(1, items.count)) * slot + padY * 2
-        return showsBack ? pill + Self.backSize + backGap : pill
-    }
+    var count: Int { items.count }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -808,12 +815,12 @@ private final class RailGlassTabBar: UIView {
         guard W > 0, H > 0 else { return }
         let n = CGFloat(max(1, buttons.count))
         let backSpace = showsBack ? Self.backSize + backGap : 0
-        slotHeight = max(Self.minSlot, min(Self.slot, (H - backSpace - padY * 2) / n))
-        let pillH = n * slotHeight + padY * 2
+        slotHeight = max(FTRailPlan.iconMin, min(Self.slot, (H - backSpace - padY * 2) / n))
+        let pillH = folded ? 0 : n * slotHeight + padY * 2
         // 알약은 아래 끝에 붙인다(홈 막대 쪽 — 엄지가 닿는 곳) · ← 는 그 위
         pillFrame = CGRect(x: 0, y: H - pillH, width: W, height: pillH)
         backFrame = showsBack
-            ? CGRect(x: (W - Self.backSize) / 2, y: pillFrame.minY - backGap - Self.backSize, width: Self.backSize, height: Self.backSize)
+            ? CGRect(x: (W - Self.backSize) / 2, y: pillFrame.minY - (folded ? 0 : backGap) - Self.backSize, width: Self.backSize, height: Self.backSize)
             : .zero
         backSurface.isHidden = !showsBack
         backSurface.bounds = CGRect(origin: .zero, size: backFrame.size)
@@ -915,7 +922,7 @@ private final class RailGlassTabBar: UIView {
         guard !isHidden, alpha > 0.01, isUserInteractionEnabled else { return nil }
         if let hit = super.hitTest(point, with: event), hit !== self, hit !== tabsContainer { return hit }
         if showsBack, backFrame.insetBy(dx: -touchSlop, dy: -touchSlop).contains(point) { return backButton }
-        guard !pillHidden, pillFrame.insetBy(dx: -touchSlop, dy: -touchSlop).contains(point) else { return nil }
+        guard !pillHidden, !folded, pillFrame.insetBy(dx: -touchSlop, dy: -touchSlop).contains(point) else { return nil }
         let y = point.y - pillFrame.minY
         return buttons.min { abs($0.frame.midY - y) < abs($1.frame.midY - y) }
     }
@@ -1328,11 +1335,11 @@ final class LiquidGlassNavigationBar: UIView, UITabBarDelegate {
         didSet { if oldValue != railBackRequested { applyBarStyle() } }
     }
 
-    /// 옆 기둥 막대 길이 — 칸 56 이면(다 들어가면) 이만큼, 낮은 기둥이면 칸을 줄여 minRailLength 까지
-    var railLength: CGFloat { railBar.length() }
+    /// 옆 기둥 탭 칸 수 · 탭을 접었는지(길이는 FTRailPlan 이 정한다)
+    var railCount: Int { railBar.count }
+    func setRailFolded(_ folded: Bool) { railBar.folded = folded }
     /// 지금 기둥 막대에 ← 가 서 있는지(기둥 위 알림 · 검색 알약 자리를 잴 때 — ← 가 생겨도 알약이 들고나지 않게)
     var isRailBackShown: Bool { isRail && (isBizStyle || railBackRequested) }
-    var minRailLength: CGFloat { railBar.length(slot: RailGlassTabBar.minSlot) }
 
     private func rebuildTabBarItems() {
         tabBar.items = items.enumerated().map { index, item in

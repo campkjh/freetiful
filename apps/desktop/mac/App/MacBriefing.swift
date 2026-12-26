@@ -287,7 +287,7 @@ private struct MacBriefRise: ViewModifier {
 }
 private struct MacBriefWait: View {
     @State private var dim = false
-    var body: some View { Text("매출과 의뢰 흐름을 살펴보고 있어요").ft(14, .medium, DA.sub, lh: 1.7).opacity(dim ? 0.45 : 1).onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { dim = true } } }
+    var body: some View { Text("매출과 의뢰 흐름을 살펴보고 있어요").ft(14, .medium, DA.sub, lh: 1.7).opacity(dim ? 0.45 : 1).animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: dim).onAppear { dim = true } }
 }
 /// 요약 글 — 낱말마다 흐림에서 또렷하게 차례로
 private struct MacBriefWords: View {

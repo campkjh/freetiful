@@ -30,7 +30,7 @@ struct UserEdit: View {
     private var dirty: Bool { form != saved }
     private var badEmail: Bool { !form.email.isEmpty && form.email.range(of: "^\\S+@\\S+\\.\\S+$", options: .regularExpression) == nil }
     /// 플래너는 업체를 골라야 해서 이미 플래너일 때만 보인다
-    private var roles: [(String, String)] { MbText.roles.filter { $0.0 != "planner" || form.role == "planner" || saved.role == "planner" } }
+    private var roles: [(String, String)] { MbText.roles(for: saved.role).filter { $0.0 != "planner" || form.role == "planner" || saved.role == "planner" } }
 
     var body: some View {
         ScrollView {
@@ -92,7 +92,6 @@ struct UserEdit: View {
         if form.banned != saved.banned { body["isBanned"] = form.banned }
         if form.noti != saved.noti { body["notificationSettings"] = Dictionary(uniqueKeysWithValues: Self.kinds.map { ($0.0, form.noti.contains($0.0)) }) }
         if body["role"] as? String == "pro" { guard await FTDialog.ask("사회자로 바꿀까요?", "사회자 프로필이 없으면 승인된 프로필이 저절로 만들어져요.", ok: "바꾸기") else { return } }
-        if body["role"] as? String == "admin" { guard await FTDialog.ask("관리자로 바꿀까요?", "모든 관리자 화면을 쓸 수 있게 돼요.", ok: "바꾸기") else { return } }
         busy = true
         defer { busy = false }
         do {

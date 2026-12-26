@@ -152,8 +152,8 @@ struct PlannerAdd: View {
             VStack(spacing: 12) {
                 FTSearchField("이름 · 이메일 · 휴대폰 4자리 이상", text: $query, autofocus: true)
                 Group {
-                    if term.count < 2 { FTEmpty("두 글자 이상 적어 주세요", "플래너가 먼저 프리티풀에 가입해 있어야 해요").padding(.top, 50) }
-                    else if failed { FTEmpty("회원을 찾지 못했어요", "잠시 뒤 다시 해 주세요").padding(.top, 50) }
+                    if term.count < 2 { FTEmpty("두 글자 이상 적어 주세요", "플래너가 먼저 프리티풀에 가입해 있어야 해요", paper: 0).padding(.top, 50) }
+                    else if failed { FTEmpty("회원을 찾지 못했어요", "잠시 뒤 다시 해 주세요", paper: 0).padding(.top, 50) }
                     else if let found {
                         if found.isEmpty { FTEmpty("찾는 회원이 없어요", "플래너가 먼저 프리티풀에 가입해야 해요").padding(.top, 50) }
                         else { LazyVStack(spacing: 0) { ForEach(found) { row($0) } } }

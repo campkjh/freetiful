@@ -82,35 +82,99 @@ struct FTPuriOrb: View {
     }
 }
 
-/// 둘레의 빛 — 가는 선 하나와 번진 빛 한 겹이 같이 돈다. 바탕 뒤가 아니라 위에 얹는다(누름은 지나간다)
-struct FTPuriGlow: View {
+/// 둘레의 빛 — 가는 선 하나와 번진 빛 한 겹이 같이 돈다. 바탕 뒤가 아니라 위에 얹는다(누름은 지나간다).
+/// 도는 일은 화면 장치(Core Animation)가 한다 — SwiftUI 로 돌리면 매 장면 앱이 다시 그려 CPU 를 쓴다(261226 맥 40%)
+struct FTPuriGlow: UIViewRepresentable {
     let radius: CGFloat
     var busy = false
     var soft: CGFloat = 9
-    @State private var turn = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
-    var body: some View {
-        Ring(turn: turn, radius: radius, busy: busy, soft: soft)
-            .allowsHitTesting(false).accessibilityHidden(true)
-            .task(id: busy) {
-                guard !still else { return }
-                var stop = Transaction(); stop.disablesAnimations = true
-                withTransaction(stop) { turn = 0 }
-                await Task.yield()
-                withAnimation(.linear(duration: busy ? 2.4 : 7).repeatForever(autoreverses: false)) { turn = 360 }
+
+    func makeUIView(context: Context) -> Glow { Glow() }
+    func updateUIView(_ v: Glow, context: Context) { v.set(radius: radius, soft: soft, busy: busy, still: still) }
+
+    final class Glow: UIView {
+        /// 원뿔 빛은 가운데서 돌고, 고리 모양 틀(mask)은 가만히 있다
+        private let halo = CALayer(), line = CALayer()
+        private let haloLight = CAGradientLayer(), lineLight = CAGradientLayer()
+        private let haloRing = CALayer(), lineRing = CAShapeLayer()
+        private var radius: CGFloat = 0, soft: CGFloat = 0, busy = false, still = false, drawn = CGSize.zero
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            isAccessibilityElement = false
+            for (box, light, ring) in [(halo, haloLight, haloRing), (line, lineLight, lineRing as CALayer)] {
+                light.type = .conic
+                light.colors = FTPuri.round.map { UIColor($0).cgColor }
+                light.startPoint = CGPoint(x: 0.5, y: 0.5)
+                light.endPoint = CGPoint(x: 0.5, y: 0)
+                box.addSublayer(light)
+                box.mask = ring
+                layer.addSublayer(box)
             }
-    }
-    private struct Ring: View, Animatable {
-        var turn: Double
-        let radius: CGFloat
-        let busy: Bool
-        let soft: CGFloat
-        var animatableData: Double { get { turn } set { turn = newValue } }
-        var body: some View {
-            let light = AngularGradient(colors: FTPuri.round, center: .center, angle: .degrees(turn - 90))
-            ZStack {
-                RoundedRectangle(cornerRadius: radius + 1, style: .continuous).inset(by: -1).stroke(light, lineWidth: soft).blur(radius: soft).opacity(busy ? 0.95 : 0.5)
-                RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(light, lineWidth: 2)
+            lineRing.fillColor = nil
+            lineRing.strokeColor = UIColor.black.cgColor
+            lineRing.lineWidth = 2
+            NotificationCenter.default.addObserver(self, selector: #selector(spin), name: UIApplication.willEnterForegroundNotification, object: nil)
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+        override func didMoveToWindow() { super.didMoveToWindow(); spin() }
+
+        func set(radius: CGFloat, soft: CGFloat, busy: Bool, still: Bool) {
+            if radius != self.radius || soft != self.soft { self.radius = radius; self.soft = soft; drawn = .zero; setNeedsLayout() }
+            halo.opacity = busy ? 0.95 : 0.5
+            guard busy != self.busy || still != self.still else { return }
+            self.busy = busy
+            self.still = still
+            spin()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.size != drawn, bounds.width > 1, bounds.height > 1 else { return }
+            drawn = bounds.size
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let out = soft * 3, wide = bounds.insetBy(dx: -out, dy: -out), side = hypot(wide.width, wide.height)
+            halo.frame = wide
+            line.frame = bounds
+            for (box, light) in [(halo, haloLight), (line, lineLight)] {
+                light.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+                light.position = CGPoint(x: box.bounds.midX, y: box.bounds.midY)
+            }
+            lineRing.frame = line.bounds
+            lineRing.path = UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath
+            haloRing.frame = halo.bounds
+            haloRing.contents = ring(size: wide.size, inset: out).cgImage
+            CATransaction.commit()
+        }
+        /// 번진 고리 한 장 — 선을 그리고 그 그림자를 겹친다(크기가 바뀔 때만 다시)
+        private func ring(size: CGSize, inset: CGFloat) -> UIImage {
+            let format = UIGraphicsImageRendererFormat.preferred()
+            format.opaque = false
+            format.scale = 1   // 번진 그림이라 낮은 해상도로 넉넉하다
+            return UIGraphicsImageRenderer(size: size, format: format).image { c in
+                let path = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: inset - 1, dy: inset - 1), cornerRadius: radius + 1)
+                path.lineWidth = soft
+                // 선은 화면 밖에 그리고 그림자만 안에 남긴다 → 고르게 번진 고리
+                c.cgContext.setShadow(offset: CGSize(width: size.width * 2, height: 0), blur: soft * 2, color: UIColor.black.cgColor)
+                c.cgContext.translateBy(x: -size.width * 2, y: 0)
+                UIColor.black.setStroke()
+                path.stroke()
+            }
+        }
+        @objc private func spin() {
+            for light in [haloLight, lineLight] {
+                light.removeAnimation(forKey: "turn")
+                guard window != nil, !still else { continue }
+                let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+                turn.fromValue = 0
+                turn.toValue = Double.pi * 2
+                turn.duration = busy ? 2.4 : 7
+                turn.repeatCount = .infinity
+                turn.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+                light.add(turn, forKey: "turn")
             }
         }
     }

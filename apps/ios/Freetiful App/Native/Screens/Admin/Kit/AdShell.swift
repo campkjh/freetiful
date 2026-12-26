@@ -55,6 +55,7 @@ enum AdMenu {
     ])
     static let pay = AdGroup(id: "pay", title: "결제", icon: "pay", tint: 0xF6E9FC, items: [
         AdItem("/admin/payments", "프리티풀", alone: "결제", keys: "결제 조회", desc: "결제 · 환불 내역이에요. 달력에서 날짜를 누르면 그날 결제만 봐요."),
+        AdItem("/admin/payments/links", "결제 링크", keys: "외부결제 수강료 결제 페이지", desc: "금액을 정해 링크를 보내면 고객이 카드나 계좌로 결제해요."),
         AdItem("/admin/tm/payments", "TM 상담", alone: "TM 결제", desc: "TM 상담으로 들어온 결제·환불 내역이에요."),
     ])
     static let settle = AdGroup(id: "settle", title: "정산", icon: "settle", tint: 0xDFF6EA, items: [
@@ -139,7 +140,7 @@ enum AdPages {
     static func add<V: View>(_ path: String, @ViewBuilder _ make: @escaping (AdOpen) -> V) { makers[path] = { AnyView(make($0)) } }
     static func has(_ path: String) -> Bool { makers[path] != nil }
     static func view(_ path: String, _ open: AdOpen) -> AnyView {
-        makers[path]?(open) ?? AnyView(FTEmpty("준비하고 있어요", "곧 여기에서 바로 볼 수 있어요").frame(maxWidth: .infinity, maxHeight: .infinity)
+        makers[path]?(open) ?? AnyView(FTEmpty("준비하고 있어요", "곧 여기에서 바로 볼 수 있어요", paper: 0).frame(maxWidth: .infinity, maxHeight: .infinity)
             .adBar(AdMenu.items.first { $0.path == path }?.alone ?? "관리자"))
     }
 }
@@ -297,7 +298,7 @@ struct AdminTabsScreen: View {
             .ftDock("/admin", Self.items, selected: tab, action: select)
             .task { await AdBadge.shared.watch() }
         } else {
-            FTEmpty("관리자만 볼 수 있어요", "관리자 계정으로 로그인해 주세요")
+            FTEmpty("허락받은 계정만 볼 수 있어요", "최고 관리자가 어드민을 켜 준 카카오 · 네이버 같은 소셜 계정으로 로그인해 주세요", paper: 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ftBar("관리자")
         }

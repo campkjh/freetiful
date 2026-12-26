@@ -10,8 +10,8 @@ final class FTRootController: UIViewController {
     // 듀오 기둥
     private var rail: FTLayout.Rail?
     private let cluster = FTRailCluster()
-    private var clusterFits = false
-    private var clusterCapacity = 0
+    /// 기둥을 나눈 값(탭 칸 · 머리 단추 수) — layoutRail 이 정한다
+    private var plan = FTRailPlan(tab: FTRailPlan.tabMax, capacity: 2, slot: FTRailPlan.slotMax)
     private var keyboardUp = false
     private weak var barOwner: FTScreenController?
     private var shownUser = FTSession.shared.user?.id
@@ -188,7 +188,7 @@ final class FTRootController: UIViewController {
         screenChanged()
     }
 
-    /// 기둥 자리 — 가운데 · 홈 막대 위 4 · 위 끝은 시계 · 카메라(가림 영역) 아래. 다 안 들어가면 탭 칸을 줄인다(56 → 최소 46)
+    /// 기둥 자리 — 가운데 · 홈 막대 위 4 · 위 끝은 시계 · 카메라(가림 영역) 아래. 나누는 셈은 FTRailPlan
     private func layoutRail() {
         guard let side = rail else {
             cluster.isHidden = true
@@ -204,42 +204,39 @@ final class FTRootController: UIViewController {
         }
         FTLayout.shared.setRailClear(max(top, 150))
         let gap = max(safe.bottom, 8) + 4
-        let avail = max(0, b.height - gap - top)
-        // ← 가 없을 때도 그 몫(66)을 비워 두고 재서, 상세 ↔ 탭을 오갈 때 단추가 들락거리지 않는다
-        let backReserve: CGFloat = bar.isRailBackShown ? 0 : 66
-        let least = bar.minRailLength
-        let need = FTRailCluster.length(2) + 8
-        let fits = avail - least - backReserve >= need
-        var length = max(min(bar.railLength, avail), min(least, b.height - gap - 8))
-        if fits { length = max(least, min(length, avail - backReserve - need)) }
+        let next = FTRailPlan.make(height: max(0, b.height - gap - top), tabs: bar.railCount)
+        bar.setRailFolded(next.foldsTabs)
+        let length = next.bar(tabs: bar.railCount, back: bar.isRailBackShown)
         let centerX = side == .right ? b.width - width / 2 : width / 2
         let frame = CGRect(x: centerX - 32, y: b.height - gap - length, width: 64, height: length)
         if bar.bounds.size != frame.size { bar.bounds.size = frame.size }
         let center = CGPoint(x: frame.midX, y: frame.midY)
         if bar.center != center { bar.center = center }
-        let room = avail - length - backReserve - 8
-        let capacity = fits ? max(2, Int((room - FTRailCluster.padY * 2) / FTRailCluster.slot)) : 0
-        cluster.frame = CGRect(x: centerX - FTRailCluster.width / 2, y: top, width: FTRailCluster.width, height: cluster.length)
-        if fits != clusterFits || capacity != clusterCapacity {
-            clusterFits = fits
-            clusterCapacity = capacity
+        cluster.slot = next.slot
+        let size = CGSize(width: FTRailCluster.width, height: cluster.length)
+        if cluster.bounds.size != size { cluster.bounds.size = size }   // 나타나는 중엔 줄어 있어서(transform) frame 대신 bounds · center 로
+        cluster.center = CGPoint(x: centerX, y: top + size.height / 2)
+        clusterTop = top
+        if next != plan {
+            plan = next
             DispatchQueue.main.async { [weak self] in self?.screenChanged(force: true) }
         }
     }
+    private var clusterTop: CGFloat = 0
 
     // MARK: 머리 단추 → 기둥
 
     /// 이 화면의 머리 단추가 기둥으로 가 있는가 — 한 칸이면 맨 위 화면, 두 칸이면 목록 칸 화면
     func takesBarItems(of screen: FTScreenController) -> Bool {
-        guard rail != nil, clusterFits, !screen.model.bar.items.contains(where: { if case .text = $0.look { true } else { false } }) else { return false }
-        return screen === currentOwner
+        rail != nil && screen === currentOwner
     }
-    /// 기둥 자리보다 단추가 많으면 앞의 것만 세우고 나머지는 ⋯ 메뉴로 접는다(머리줄에 두면 시스템이 기둥에 세워 ← 와 겹친다)
+    /// 기둥 자리보다 단추가 많으면 앞의 것만 세우고 나머지는 ⋯ 메뉴로 접는다(머리줄에 두면 시스템이 기둥에 세워 ← 와 겹친다).
+    /// 탭까지 접힌 아주 낮은 기둥이면 탭도 이 메뉴에
     private func railItems(of screen: FTScreenController) -> [FTBarItem] {
         let model = screen.model, items = model.bar.items
-        guard items.count > clusterCapacity, clusterCapacity > 0 else { return items }
-        let head = items.filter(\.menu.isEmpty).prefix(clusterCapacity - 1), rest = items.filter { item in !head.contains { $0.id == item.id } }
-        let menu = rest.enumerated().flatMap { index, item -> [FTMenuItem] in
+        guard items.count > plan.capacity || plan.foldsTabs else { return items }
+        let head = items.filter(\.menu.isEmpty).prefix(plan.capacity - 1), rest = items.filter { item in !head.contains { $0.id == item.id } }
+        var menu = rest.enumerated().flatMap { index, item -> [FTMenuItem] in
             guard item.menu.isEmpty else {
                 return item.menu.enumerated().map { i, line in
                     FTMenuItem(line.title, icon: line.icon, symbol: line.symbol, on: line.on, danger: line.danger, separated: line.separated || (i == 0 && index > 0)) { model.runMenu(item.id, line) }
@@ -248,6 +245,9 @@ final class FTRootController: UIViewController {
             var icon: String?, symbol: String?
             switch item.look { case .icon(let name): icon = name; case .symbol(let name): symbol = name; case .text: break }
             return [FTMenuItem(item.label, icon: icon, symbol: symbol) { model.run(item.id) }]
+        }
+        if plan.foldsTabs {
+            menu += tabs.railTabs.enumerated().map { i, tab in FTMenuItem(tab.title, on: tab.on, separated: i == 0 && !menu.isEmpty, action: tab.open) }
         }
         return head + [FTBarItem(FTRailCluster.folded, .symbol("ellipsis"), "더보기", dot: rest.contains(where: \.dot), menu: menu)]
     }
@@ -301,7 +301,10 @@ final class FTRootController: UIViewController {
         }
         let items = owner.map { takesBarItems(of: $0) ? railItems(of: $0) : [] } ?? []
         cluster.set(items, model: owner?.model)
-        cluster.frame.size.height = cluster.length
+        if cluster.bounds.height != cluster.length {
+            cluster.bounds.size.height = cluster.length
+            cluster.center.y = clusterTop + cluster.length / 2
+        }
         let show = !items.isEmpty
         guard (cluster.alpha > 0.5) != show || cluster.isHidden == show else { return }
         if show { cluster.isHidden = false }
@@ -320,9 +323,9 @@ final class FTRailCluster: UIView {
     /// 넘친 단추를 모은 ⋯ 의 이름
     static let folded = "rail-more"
     static let width: CGFloat = 64
-    static let slot: CGFloat = 52
     static let padY: CGFloat = 6
-    static func length(_ count: Int) -> CGFloat { count == 0 ? 0 : CGFloat(count) * slot + padY * 2 }
+    /// 단추 한 칸 — 낮은 기둥에서는 52 → 44
+    var slot = FTRailPlan.slotMax { didSet { if slot != oldValue { setNeedsLayout() } } }
 
     private let native = LiquidGlassEffectFactory.supportsNativeLiquidGlass
     private let surface = UIVisualEffectView(effect: LiquidGlassEffectFactory.bizSurfaceEffect(interactive: true))
@@ -330,7 +333,7 @@ final class FTRailCluster: UIView {
     private var buttons: [UIButton] = []
     private var items: [FTBarItem] = []
     private weak var model: FTScreenModel?
-    var length: CGFloat { Self.length(items.count) }
+    var length: CGFloat { items.isEmpty ? 0 : CGFloat(items.count) * slot + Self.padY * 2 }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -354,7 +357,15 @@ final class FTRailCluster: UIView {
         buttons.forEach { $0.removeFromSuperview() }
         buttons = next.map { item in
             let b = UIButton(type: .system)
-            b.setImage(item.image, for: .normal)
+            if case .text(let text) = item.look {
+                b.setTitle(text, for: .normal)
+                b.titleLabel?.font = .ft(14, .semibold)
+                b.titleLabel?.adjustsFontSizeToFitWidth = true
+                b.titleLabel?.minimumScaleFactor = 0.7
+                b.contentEdgeInsets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: 6)
+                b.setTitleColor(item.strong ? .ftBlue : .ftInk, for: .normal)
+                b.setTitleColor(UIColor(ft: 0xB0B8C1), for: .disabled)
+            } else { b.setImage(item.image, for: .normal) }
             b.accessibilityLabel = item.label
             b.accessibilityValue = item.dot ? "새 소식 있음" : nil
             b.isEnabled = item.enabled
@@ -376,6 +387,6 @@ final class FTRailCluster: UIView {
         veil.frame = surface.contentView.bounds
         surface.layer.cornerRadius = min(bounds.width, bounds.height) / 2
         if #available(iOS 26.0, *) { surface.cornerConfiguration = .capsule() }
-        for (i, b) in buttons.enumerated() { b.frame = CGRect(x: 0, y: Self.padY + CGFloat(i) * Self.slot, width: bounds.width, height: Self.slot) }
+        for (i, b) in buttons.enumerated() { b.frame = CGRect(x: 0, y: Self.padY + CGFloat(i) * slot, width: bounds.width, height: slot) }
     }
 }

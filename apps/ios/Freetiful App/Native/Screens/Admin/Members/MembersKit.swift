@@ -3,9 +3,12 @@ import SwiftUI
 // 회원 · 사회자 화면이 같이 쓰는 이름과 조각(웹 ad3/people.ts · bits.tsx 와 같은 말)
 
 enum MbText {
-    static let roles = [("general", "고객"), ("pro", "사회자"), ("business", "비즈"), ("admin", "관리자"), ("planner", "플래너")]
+    /// 고를 수 있는 권한 — '관리자'는 없다. 어드민은 사내 계정 관리에서 켠다(261226)
+    static let roles = [("general", "고객"), ("pro", "사회자"), ("business", "비즈"), ("planner", "플래너")]
+    /// 지금 값이 목록에 없으면(옛 관리자 역할) 그 값도 보이게
+    static func roles(for now: String) -> [(String, String)] { roles.contains { $0.0 == roleKey(now) } ? roles : [(now, role(now))] + roles }
     static func roleKey(_ r: String?) -> String { r == nil || r == "" || r == "user" ? "general" : r! }
-    static func role(_ r: String?) -> String { let key = roleKey(r); return roles.first { $0.0 == key }?.1 ?? key }
+    static func role(_ r: String?) -> String { let key = roleKey(r); return key == "admin" ? "관리자" : roles.first { $0.0 == key }?.1 ?? key }
     static func roleTag(_ r: String?) -> AdTag {
         let tone: AdTone = switch roleKey(r) { case "admin": .dark; case "pro": .blue; case "planner": .orange; case "business": .green; default: .gray }
         return AdTag(role(r), tone)

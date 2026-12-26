@@ -53,7 +53,7 @@ struct MacPalette: View {
                                 ForEach(g.hits) { h in row(h, all.firstIndex { $0.id == h.id } == at) { i in cur = i } .id(h.id) }
                             }
                             if all.isEmpty {
-                                VStack(spacing: 5) { if !busy { Text("찾은 게 없어요").ft(14, .semibold, DA.ink) }; Text(busy ? "찾고 있어요" : "이름은 두 글자, 전화번호는 네 자리부터 찾아요").ft(13, .regular, DA.mute) }.frame(maxWidth: .infinity).padding(.vertical, 40)
+                                VStack(spacing: 5) { if !busy { FTPaper(size: 64); Text("찾은 게 없어요").ft(14, .semibold, DA.ink) }; Text(busy ? "찾고 있어요" : "이름은 두 글자, 전화번호는 네 자리부터 찾아요").ft(13, .regular, DA.mute) }.frame(maxWidth: .infinity).padding(.vertical, 40)
                             }
                         }
                         .padding(8)
@@ -175,7 +175,7 @@ struct MacIssueDrawer: View {
                 VStack(alignment: .leading, spacing: 12) { Text("이슈를 불러오지 못했어요").ft(16, .regular, Color(ft: 0x4E5968)); DAButton("다시 받기", .blue) { Task { await issues.load() } } }.padding(20)
             } else if !issues.loaded { ForEach(0..<4, id: \.self) { _ in AdRowSkeleton() } } else if new.isEmpty, past.isEmpty {
                 VStack(spacing: 6) {
-                    Mo("bell-stroke", 30, DA.mute).frame(width: 64, height: 64).background(Color(ft: 0xF2F4F6), in: RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(.bottom, 10)
+                    FTPaper().padding(.bottom, 6)
                     Text(kind == "all" ? "확인할 이슈가 없어요" : "\(Self.kinds.first { $0.0 == kind }?.1 ?? "") 이슈가 없어요").ft(17, .semibold, Color(ft: 0x333D4B))
                     Text("결제 · 정산 대기 · 승인 대기가 생기면 여기에서 알려 드릴게요").ft(14, .regular, Color(ft: 0x8B95A1))
                 }

@@ -19,7 +19,7 @@ enum MembersCols {
             AdCol("joined", "가입한 날", .px(96), p: 3) { DA1(AdText.day($0.joined), color: DA.text).monospacedDigit() },
             AdCol("role", "권한", .px(124), align: .trailing, help: "플래너로 고르면 어느 업체 소속인지 물어봐요.") { u in
                 VStack(alignment: .trailing, spacing: 2) {
-                    DASelect("\(u.shown) 권한", MbText.roles, u.role, width: 104) { next in if next != u.role { Task { await users.setRole(u, next) } } }
+                    DASelect("\(u.shown) 권한", MbText.roles(for: u.role), u.role, width: 104) { next in if next != u.role { Task { await users.setRole(u, next) } } }
                     if let partner = u.partner { DA2(partner) }
                 }
             },

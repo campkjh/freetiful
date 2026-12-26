@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// TM 상담 화면의 문 — 토큰이 없으면 로그인 카드, 임시 비밀번호면 새 비밀번호 카드, 자리가 없으면 안내.
+/// TM 상담 화면의 문 — 토큰이 없으면 연결 카드(구글), 임시 비밀번호면 새 비밀번호 카드, 자리가 없으면 안내.
 /// 통과하면 내용을 그리고, 보이는 동안 자료를 새로 받고 '지금 접속'에 올린다
 struct TmPage<Content: View>: View {
     let title: String
@@ -20,7 +20,7 @@ struct TmPage<Content: View>: View {
         Group {
             if store.token.isEmpty {
                 if store.switching { card("다른 TM 계정으로", "이 기기에서만 그 계정으로 봐요.") { TmLoginForm(share: false) } }
-                else { card("TM 상담 연결하기", store.why.isEmpty ? "TM 관리자 계정으로 딱 한 번만 연결해 주세요. 계정은 잠가서 보관하고 끊겨도 스스로 다시 연결해서, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요." : store.why) { TmLoginForm(share: true) } }
+                else { card("TM 상담 연결하기", store.why.isEmpty ? "TM 관리자의 구글 계정으로 한 번만 연결해 주세요. 그다음부터는 프리티풀 관리자 모두 TM 로그인 없이 열려요." : store.why) { TmLinkForm() } }
             } else if let me, me.must {
                 card("새 비밀번호를 정해 주세요", "임시 비밀번호로 로그인하셨어요. 본인만 아는 비밀번호로 바꿔야 시작할 수 있어요.") { TmPasswordForm { store.passed() } }
             } else if let me, me.seat.isEmpty {
@@ -56,6 +56,22 @@ struct TmPage<Content: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .adBar(title)
+    }
+}
+
+/// 구글 로그인은 앱 안 웹 창에서 막혀 있어(구글 규칙) 브라우저의 우리 어드민에서 한 번 잇는다. 이으면 서버가 갖고 있어 앱 · 맥도 바로 열린다
+private struct TmLinkForm: View {
+    @State private var mail = false
+    var body: some View {
+        if mail { TmLoginForm(share: true) } else {
+            VStack(spacing: 14) {
+                HStack(spacing: FT.buttonGap) {
+                    FTButton("다시 확인", .secondary) { TmStore.shared.join() }
+                    FTButton("구글로 연결하기") { FTNav.shared.openExternal("https://freetiful.com/admin/tm") }
+                }
+                Button { mail = true } label: { Text("이메일로 연결").ft(14, .medium, .ftSub).frame(height: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
+            }
+        }
     }
 }
 

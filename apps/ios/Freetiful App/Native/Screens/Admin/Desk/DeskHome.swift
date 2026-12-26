@@ -57,24 +57,24 @@ struct DeskHome: View {
     }
     @ViewBuilder private var trend: some View {
         if let points = model.points {
-            if points.isEmpty { DABlock("최근 14일") { FTEmpty("지금은 그래프를 불러오지 못해요").frame(maxWidth: .infinity, minHeight: 160) } } else { DeskTrend(points: points, metric: pref.metric).id(pref.metric) }
+            if points.isEmpty { DABlock("최근 14일") { FTEmpty("지금은 그래프를 불러오지 못해요", paper: 0).frame(maxWidth: .infinity, minHeight: 160) } } else { DeskTrend(points: points, metric: pref.metric).id(pref.metric) }
         } else { FTSkeleton(nil, 270, radius: 18) }
     }
     private var funnel: some View {
         DABlock("전환 퍼널", note: "최근 \(pref.days)일", help: "오른쪽 비율은 바로 앞 단계에서 넘어온 비율이에요. 견적 요청부터는 같은 사람들을 따라가요.") {
             if let steps = model.funnel?.steps.arr, !steps.isEmpty { DeskFunnel(days: pref.days, data: model.funnel, steps: steps) }
-            else if model.funnelFailed { FTEmpty("퍼널을 불러오지 못했어요", button: "다시 불러오기") { Task { await model.loadFunnel(pref.days) } }.frame(maxWidth: .infinity, minHeight: 160) }
+            else if model.funnelFailed { FTEmpty("퍼널을 불러오지 못했어요", button: "다시 불러오기", paper: 0) { Task { await model.loadFunnel(pref.days) } }.frame(maxWidth: .infinity, minHeight: 160) }
             else { FTSkeleton(nil, 300, radius: 24) }
         }
     }
     private var ranking: some View {
         DABlock(pref.top == "viewed" ? "많이 본 사회자" : pref.top == "reply" ? "답장이 빠른 사회자" : "매출이 높은 사회자") {
-            if let rows = model.top(pref.top) { if rows.isEmpty { FTEmpty("아직 순위가 없어요").frame(maxWidth: .infinity, minHeight: 160) } else { DATopRows(rows: rows, unit: "명").id(pref.top) } } else { DARowsSkeleton() }
+            if let rows = model.top(pref.top) { if rows.isEmpty { FTEmpty("아직 순위가 없어요", paper: 64).frame(maxWidth: .infinity, minHeight: 160) } else { DATopRows(rows: rows, unit: "명").id(pref.top) } } else { DARowsSkeleton() }
         }
     }
     private var quick: some View {
         DABlock("새로운 퀵매칭", note: model.quick.map { "오늘 \($0.today.int.comma)건 · 7일 \($0.last7d.int.comma)건" }) {
-            if let rows = model.quickRows { if rows.isEmpty { FTEmpty("아직 퀵매칭이 없어요").frame(maxWidth: .infinity, minHeight: 160) } else { DATopRows(rows: rows, unit: "건") } } else { DARowsSkeleton() }
+            if let rows = model.quickRows { if rows.isEmpty { FTEmpty("아직 퀵매칭이 없어요", paper: 64).frame(maxWidth: .infinity, minHeight: 160) } else { DATopRows(rows: rows, unit: "건") } } else { DARowsSkeleton() }
         }
     }
 }

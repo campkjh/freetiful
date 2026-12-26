@@ -10,20 +10,97 @@ struct FTSkeleton: View {
     var body: some View { FTShimmer().frame(width: width, height: height).clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous)) }
 }
 
-struct FTShimmer: View {
+/// 지나가는 띠는 화면 장치(Core Animation)가 민다. SwiftUI 의 withAnimation(.repeatForever) 로 켜면 같은 순간 바뀐 다른 화면에까지
+/// 반복이 옮겨붙어, 다 불러온 뒤에도 앱이 매 장면을 다시 그린다(261226 맥 · 폰 배터리)
+struct FTShimmer: UIViewRepresentable {
     @Environment(\.accessibilityReduceMotion) private var still
-    @State private var x: CGFloat = -1
-    var body: some View {
-        GeometryReader { box in
-            Color(ft: 0xF3F4F6).overlay {
-                LinearGradient(colors: [Color(ft: 0xE5E7EB, 0), Color(ft: 0xE5E7EB), Color(ft: 0xE5E7EB, 0)], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: max(80, box.size.width * 0.7))
-                    .offset(x: x * box.size.width * 1.2)
-            }
-            .clipped()
+    func makeUIView(context: Context) -> Band { Band() }
+    func updateUIView(_ v: Band, context: Context) { v.still = still }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: Band, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
+
+    final class Band: UIView {
+        private let band = CAGradientLayer()
+        private var drawn = CGSize.zero
+        var still = false { didSet { if still != oldValue { run() } } }
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            isAccessibilityElement = false
+            clipsToBounds = true
+            backgroundColor = UIColor(ft: 0xF3F4F6)
+            let light = UIColor(ft: 0xE5E7EB)
+            band.colors = [light.withAlphaComponent(0).cgColor, light.cgColor, light.withAlphaComponent(0).cgColor]
+            band.startPoint = CGPoint(x: 0, y: 0.5)
+            band.endPoint = CGPoint(x: 1, y: 0.5)
+            layer.addSublayer(band)
+            NotificationCenter.default.addObserver(self, selector: #selector(run), name: UIApplication.willEnterForegroundNotification, object: nil)
         }
-        .onAppear { if !still { withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: false)) { x = 1 } } }
-        .accessibilityHidden(true)
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+        override func didMoveToWindow() { super.didMoveToWindow(); run() }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.size != drawn else { return }
+            drawn = bounds.size
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            band.bounds = CGRect(x: 0, y: 0, width: max(80, bounds.width * 0.7), height: bounds.height)
+            band.position = CGPoint(x: bounds.midX - bounds.width * 1.2, y: bounds.midY)
+            CATransaction.commit()
+            run()
+        }
+        @objc private func run() {
+            band.removeAnimation(forKey: "run")
+            guard window != nil, !still, bounds.width > 0 else { return }
+            let move = CABasicAnimation(keyPath: "position.x")
+            move.fromValue = bounds.midX - bounds.width * 1.2
+            move.toValue = bounds.midX + bounds.width * 1.2
+            move.duration = 1.5
+            move.repeatCount = .infinity
+            band.add(move, forKey: "run")
+        }
+    }
+}
+
+/// 숨 쉬듯 커졌다 작아지는 옅은 동그라미(그래프의 오늘 점 둘레) — 이것도 화면 장치가 돌린다
+struct FTHalo: UIViewRepresentable {
+    let color: Color
+    var size: CGFloat = 24
+    @Environment(\.accessibilityReduceMotion) private var still
+    func makeUIView(context: Context) -> Dot { Dot() }
+    func updateUIView(_ v: Dot, context: Context) { v.dot.backgroundColor = UIColor(color.opacity(0.18)).cgColor; v.still = still }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: Dot, context: Context) -> CGSize? { CGSize(width: size, height: size) }
+
+    final class Dot: UIView {
+        let dot = CALayer()
+        var still = false { didSet { if still != oldValue { run() } } }
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            isAccessibilityElement = false
+            layer.addSublayer(dot)
+            NotificationCenter.default.addObserver(self, selector: #selector(run), name: UIApplication.willEnterForegroundNotification, object: nil)
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+        override func didMoveToWindow() { super.didMoveToWindow(); run() }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            dot.bounds = bounds
+            dot.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            dot.cornerRadius = bounds.width / 2
+        }
+        @objc private func run() {
+            dot.removeAnimation(forKey: "breathe")
+            guard window != nil, !still else { return }
+            let breathe = CABasicAnimation(keyPath: "transform.scale")
+            breathe.fromValue = 0.7
+            breathe.toValue = 1
+            breathe.duration = 1.2
+            breathe.autoreverses = true
+            breathe.repeatCount = .infinity
+            breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            breathe.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+            dot.add(breathe, forKey: "breathe")
+        }
     }
 }
 
@@ -35,14 +112,18 @@ struct FTEmpty: View {
     let title: String
     var message: String?
     var button: String?
+    /// 어드민의 종이 그림 크기 — 좁은 칸은 64, 비어 있는 게 아니라 못 불러왔거나 먼저 할 일이 있을 때는 0(그림 없음)
+    var paper: CGFloat
     var action: () -> Void = {}
+    @Environment(\.ftPaper) private var admin
 
-    init(_ title: String, _ message: String? = nil, icon: String? = nil, image: String? = nil, button: String? = nil, action: @escaping () -> Void = {}) {
-        self.title = title; self.message = message; self.icon = icon; self.image = image; self.button = button; self.action = action
+    init(_ title: String, _ message: String? = nil, icon: String? = nil, image: String? = nil, button: String? = nil, paper: CGFloat = 96, action: @escaping () -> Void = {}) {
+        self.title = title; self.message = message; self.icon = icon; self.image = image; self.button = button; self.paper = paper; self.action = action
     }
     var body: some View {
         VStack(spacing: 0) {
-            if let image { Image(image).resizable().scaledToFit().frame(width: 96, height: 96).padding(.bottom, 16) }
+            if admin, icon == nil, image == nil, paper > 0 { FTPaper(size: paper).padding(.bottom, paper > 70 ? 12 : 6) }
+            else if let image { Image(image).resizable().scaledToFit().frame(width: 96, height: 96).padding(.bottom, 16) }
             else if let icon { FTIcon(icon, 44, .ftDash).padding(.bottom, 14) }
             Text(title).ft(17, .semibold, .ftInk2).multilineTextAlignment(.center)
             if let message { Text(message).ft(15, .regular, .ftHint, lh: 1.5).multilineTextAlignment(.center).padding(.top, 6) }

@@ -68,7 +68,7 @@ final class MbUsers {
             }
             let heavy = [role, u.role].contains { $0 == "pro" || $0 == "admin" }
             if heavy {
-                let why = role == "pro" ? "사회자 프로필이 없으면 승인된 프로필이 저절로 만들어져요." : role == "admin" ? "모든 관리자 화면을 쓸 수 있게 돼요." : "지금은 \(MbText.role(u.role))예요."
+                let why = role == "pro" ? "사회자 프로필이 없으면 승인된 프로필이 저절로 만들어져요." : "지금은 \(MbText.role(u.role))예요."
                 guard await FTDialog.ask("\(name)님을 \(to) 바꿀까요?", why, ok: "바꾸기") else { return }
             }
             try await putRole(u.id, role)

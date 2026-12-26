@@ -153,7 +153,7 @@ struct AdMoneyLine: View {
                 }
                 line(last, at).stroke(AdLook.desk ? Color(ft: 0xDADAE1) : Color.ftDash, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
                 line(cur, at).trim(from: 0, to: drawn ? 1 : 0).stroke(up ? Color.ftBlue : Color(ft: 0xE5484D), style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
-                if AdLook.desk, let v = cur.last { DAHalo(color: up ? .ftBlue : Color(ft: 0xE5484D)).position(at(v, cur.count - 1)).opacity(drawn ? 1 : 0) }
+                if AdLook.desk, let v = cur.last { FTHalo(color: up ? .ftBlue : Color(ft: 0xE5484D)).position(at(v, cur.count - 1)).opacity(drawn ? 1 : 0) }
                 if let v = cur.last { Circle().fill(up ? Color.ftBlue : Color(ft: 0xE5484D)).frame(width: 10, height: 10).position(at(v, cur.count - 1)).opacity(drawn ? 1 : 0) }
             }
             .frame(width: AdLook.desk ? 150 : 140, height: AdLook.desk ? 66 : 64)
@@ -163,15 +163,5 @@ struct AdMoneyLine: View {
     }
     private func line(_ values: [Int], _ at: (Int, Int) -> CGPoint) -> Path {
         Path { p in for (i, v) in values.enumerated() { if i == 0 { p.move(to: at(v, i)) } else { p.addLine(to: at(v, i)) } } }
-    }
-}
-
-/// 오늘 점 둘레의 숨 쉬는 동그라미(맥 — ad3-spark .halo)
-private struct DAHalo: View {
-    let color: Color
-    @State private var on = false
-    var body: some View {
-        Circle().fill(color.opacity(0.18)).frame(width: 24, height: 24).scaleEffect(on ? 1 : 0.7)
-            .onAppear { withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { on = true } }
     }
 }

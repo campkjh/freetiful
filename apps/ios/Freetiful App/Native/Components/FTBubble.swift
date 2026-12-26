@@ -137,7 +137,8 @@ struct FTFlame: View {
                 .scaleEffect(up ? 1.06 : 0.94, anchor: UnitPoint(x: 0.51, y: 0.88))
         }
         .rotationEffect(.degrees(up ? 2 : -2), anchor: .bottom)
-        .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { up = true } }
+        .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: up)
+        .onAppear { up = true }
         .accessibilityHidden(true)
     }
     private static let outer = Path { p in

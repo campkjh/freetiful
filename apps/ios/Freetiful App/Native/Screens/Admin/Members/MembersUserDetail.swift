@@ -26,7 +26,7 @@ struct UserDetail: View {
                 if let data { numbers(data) }
                 AdSec("기본 정보") { AdInfo(lines(u)) }
                 AdSec("권한") {
-                    MbPick(title: MbText.role(u.role), help: "플래너로 고르면 어느 업체 소속인지 물어봐요.", value: u.role, options: MbText.roles) { next in Task { await users.setRole(u, next) } }
+                    MbPick(title: MbText.role(u.role), help: "플래너로 고르면 어느 업체 소속인지 물어봐요.", value: u.role, options: MbText.roles(for: u.role)) { next in Task { await users.setRole(u, next) } }
                 }
                 if let pro = u.pro { proPart(pro) }
                 if data != nil {
@@ -70,7 +70,7 @@ struct UserDetail: View {
     @ViewBuilder private func desk(_ u: MbUser) -> some View {
         let me = data?.user ?? .null
         Button { if let photo = u.photo { FTPhotoViewer.show([photo]) } } label: {
-            AdPersonHero(name: u.shown, photo: u.photo, sub: u.email ?? "이메일 없음", trailing: AnyView(DASelect("권한", MbText.roles, u.role, width: 108) { next in if next != u.role { Task { await users.setRole(u, next) } } }))
+            AdPersonHero(name: u.shown, photo: u.photo, sub: u.email ?? "이메일 없음", trailing: AnyView(DASelect("권한", MbText.roles(for: u.role), u.role, width: 108) { next in if next != u.role { Task { await users.setRole(u, next) } } }))
         }
         .buttonStyle(.plain)
         AdSec("기본 정보") { AdInfo(lines(u)) }

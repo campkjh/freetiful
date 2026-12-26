@@ -23,7 +23,7 @@ struct MbRelations: View {
                           selection: Binding(get: { kind.key }, set: { tab = $0; all = false }), inset: 22)
                     .padding(.horizontal, -22)
                 VStack(spacing: 0) {
-                    if items.isEmpty { FTEmpty("\(kind.label) 기록이 없어요").frame(maxWidth: .infinity, minHeight: 120) }
+                    if items.isEmpty { FTEmpty("\(kind.label) 기록이 없어요", paper: 64).frame(maxWidth: .infinity, minHeight: 120) }
                     ForEach(Array((all ? items : Array(items.prefix(12))).enumerated()), id: \.element.id.str) { i, it in
                         if i > 0 { Rectangle().fill(Color.ftFill).frame(height: 1) }
                         line(it, kind)
@@ -38,7 +38,7 @@ struct MbRelations: View {
                 .id(kind.key).transition(.opacity)
             }
             .animation(.easeOut(duration: 0.2), value: kind.key)
-        } else { FTEmpty("이어진 기록이 없어요").frame(maxWidth: .infinity, minHeight: 120) }
+        } else { FTEmpty("이어진 기록이 없어요", paper: 64).frame(maxWidth: .infinity, minHeight: 120) }
     }
 
     private func line(_ it: J, _ kind: Kind) -> some View {

@@ -16,12 +16,8 @@ struct FTUser: Equatable, Identifiable {
     var isPro: Bool { role == "pro" }
     var isPlanner: Bool { role == "planner" }
 
-    /// 웹 lib/admin-access.ts · API admin.guard.ts 와 같은 기준 — 바꿀 땐 셋 다
-    var isAdmin: Bool {
-        role == "admin"
-            || ["admin@freetiful.com", "freetiful2025@naver.com", "freetiful2025@admin.com"].contains((email ?? "").lowercased())
-            || id == "a7c23078-a2cd-4643-87c0-c9292321bc3b"
-    }
+    /// 어드민에 들어올 수 있는 로그인인가 — 서버가 정해서 알려 준다(API common/admin-access.ts · 소셜 로그인 + 사내 계정의 '어드민' 허락)
+    var isAdmin: Bool { raw.adminAccess.bool }
 
     init?(_ j: J) {
         guard j.id.text != nil else { return nil }
@@ -71,7 +67,7 @@ final class FTSession {
                 // 지난번에 켰을 때 로그인한 그대로 — 껐다 켜도 로그인이 남는지 볼 때
             } else if let role, role != "guest" {
                 if let me = FTUser(J(["id": "mock-\(role)", "name": ["pro": "박도윤", "planner": "이하린", "admin": "김정현"][role] ?? "한서윤",
-                                 "email": "mock-\(role)@example.com", "phone": "01000000000", "role": role] as [String: Any])) { apply(me) }
+                                 "email": "mock-\(role)@example.com", "phone": "01000000000", "role": role, "adminAccess": role == "admin"] as [String: Any])) { apply(me) }
                 let tokens = FTTokens(access: "mock.\(role).a", refresh: "mock.\(role).r")
                 Task { await FTTokenBox.shared.set(tokens) }
             } else {
@@ -199,8 +195,8 @@ final class FTSession {
         if isPro, let photo = user?.image { dict["profileImageUrl"] = photo }
         guard let next = FTUser(J(dict)) else { return }
         apply(next)
-        // 신청이 승인되는 등 회원 종류가 바뀌었으면 탭 묶음부터 새로
-        if next.role != me.role { NotificationCenter.default.post(name: .ftSessionChanged, object: nil, userInfo: ["quiet": true]) }
+        // 신청이 승인되는 등 회원 종류가 바뀌었거나, 어드민 허락이 켜지고 꺼졌으면 탭 묶음부터 새로
+        if next.role != me.role || next.isAdmin != me.isAdmin { NotificationCenter.default.post(name: .ftSessionChanged, object: nil, userInfo: ["quiet": true]) }
         guard isPro, let mine = try? await FTAPI.get("/pro/profile"), user?.id == me.id else { return }
         let photos = mine.images.arr
         let photo = (photos.first { $0.isPrimary.bool } ?? photos.first)?.imageUrl.text ?? mine.user.profileImageUrl.text

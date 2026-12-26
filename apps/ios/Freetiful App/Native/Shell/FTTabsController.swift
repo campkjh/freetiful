@@ -160,6 +160,17 @@ final class FTTabsController: UIViewController, LiquidGlassNavigationBarDelegate
 
     // MARK: 누름
 
+    /// 지금 기둥에 설 탭들 — 기둥이 너무 낮아 탭 알약을 접었을 때 ⋯ 메뉴에 담는다(FTRootController)
+    var railTabs: [(title: String, on: Bool, open: () -> Void)] {
+        let dock = FTNav.shared.root?.dockScreen?.model.dock
+        return (dock?.items ?? items.map(\.item)).map { item in
+            (item.title, item.id == (dock?.selected ?? selected), { [weak self] in
+                guard let self else { return }
+                self.liquidGlassNavigationBar(self.bar, didSelect: item)
+            })
+        }
+    }
+
     func liquidGlassNavigationBar(_ navBar: LiquidGlassNavigationBar, didSelect item: LiquidNavItem) {
         guard let root = FTNav.shared.root else { return }
         if barInRail, root.dockScreen != nil { root.runDock(item.id); return }

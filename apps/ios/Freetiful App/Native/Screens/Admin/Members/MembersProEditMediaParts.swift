@@ -178,7 +178,7 @@ private struct MbYouTubeSheet: View {
         // 치고 잠깐 쉬면 찾는다
         .task(id: query) { try? await Task.sleep(for: .milliseconds(450)); if !Task.isCancelled { await find() } }
     }
-    private func note(_ title: String, _ desc: String?) -> some View { FTEmpty(title, desc).frame(maxWidth: .infinity, minHeight: 200) }
+    private func note(_ title: String, _ desc: String?) -> some View { FTEmpty(title, desc, paper: title.hasSuffix("없어요") ? 64 : 0).frame(maxWidth: .infinity, minHeight: 200) }
 
     private func row(_ c: Item) -> some View {
         Button { Task { await enter(c) } } label: {

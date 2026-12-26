@@ -72,7 +72,7 @@ struct ChatDetail: View {
         AdSec("대화", count: messages.map { $0.count.comma }) {
             if let messages { DealChatLog(messages: messages, customer: customer, pro: pro) }
             else if let error {
-                FTEmpty(error, button: "다시 시도") { Task { await load() } }.padding(.vertical, 24)
+                FTEmpty(error, button: "다시 시도", paper: 0) { Task { await load() } }.padding(.vertical, 24)
             } else { DealChatSkeleton() }
         }
     }

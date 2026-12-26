@@ -41,7 +41,7 @@ struct MbPlannerSheet: View {
                 if partners == nil {
                     VStack(spacing: 10) { ForEach(0..<2, id: \.self) { _ in FTSkeleton(nil, 48, radius: 12) } }.padding(.horizontal, 24)
                 } else if live.isEmpty {
-                    FTEmpty("쓰고 있는 플래너 업체가 없어요", "플래너 업체 화면에서 먼저 만들어 주세요").frame(maxWidth: .infinity, minHeight: 160)
+                    FTEmpty("쓰고 있는 플래너 업체가 없어요", "플래너 업체 화면에서 먼저 만들어 주세요", paper: 64).frame(maxWidth: .infinity, minHeight: 160)
                 } else {
                     ForEach(live) { p in
                         Button { FTHaptic.select(); withAnimation(.ftSnappy) { picked = p.id } } label: {

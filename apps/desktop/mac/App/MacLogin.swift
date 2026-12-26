@@ -2,12 +2,18 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// 로그인 — 이메일 · 비밀번호, 또는 카카오 · 네이버(작은 웹 창에서 로그인하면 그 로그인을 가져온다)
+/// 로그인 — 소셜만(261226 사장 "각 소셜계정으로 어드민 허락이 된 계정들만"). 작은 웹 창에서 로그인하면 그 로그인을 가져온다
 struct MacLogin: View {
-    @State private var auth = EmailAuth(signup: false)
-    @State private var web = false
+    enum Way: String, Identifiable {
+        case kakao, naver
+        var id: String { rawValue }
+        var title: String { self == .kakao ? "카카오로 로그인" : "네이버로 로그인" }
+        var icon: String { self == .kakao ? "login-kakao" : "login-naver" }
+        var fill: Color { self == .kakao ? Color(ft: 0xFEE500) : Color(ft: 0x03C75A) }
+        var ink: Color { self == .kakao ? Color(ft: 0x191919) : .white }
+    }
+    @State private var way: Way?
     @State private var looking = !FTSession.migrated && !FTAPI.isMock
-    @FocusState private var field: EmailAuth.Step?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,15 +21,8 @@ struct MacLogin: View {
             VStack(spacing: 0) {
                 Image(uiImage: UIImage(named: "mac-icon") ?? UIImage()).resizable().frame(width: 84, height: 84)
                 Text("프리티풀 어드민").ft(24, .bold, .ftInk, ls: -0.5).padding(.top, 16)
-                Text("사내 톡방 · 캘린더 · 워크스페이스 · 어드민").ft(14, .regular, .ftSub).padding(.top, 6)
-                VStack(spacing: 10) {
-                    box { TextField("", text: $auth.email, prompt: Text("이메일").foregroundStyle(Color.ftHint)).textContentType(.username).focused($field, equals: .email).onSubmit { field = .password } }
-                    box { SecureField("", text: $auth.password, prompt: Text("비밀번호").foregroundStyle(Color.ftHint)).textContentType(.password).focused($field, equals: .password).onSubmit(go) }
-                    if let e = auth.error { Text(e).ft(13, .medium, .ftRed, lh: 1.4).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
-                    FTButton("로그인", loading: auth.busy, enabled: !auth.email.isEmpty && !auth.password.isEmpty, action: go).padding(.top, 4)
-                    FTButton("카카오 · 네이버로 로그인", .secondary) { web = true }
-                }
-                .padding(.top, 28)
+                Text("허락받은 카카오 · 네이버 계정으로 들어와 주세요").ft(14, .regular, .ftSub).padding(.top, 6)
+                VStack(spacing: 8) { button(.kakao); button(.naver) }.padding(.top, 28)
                 if looking { HStack(spacing: 7) { ProgressView().controlSize(.mini); Text("쓰던 로그인을 찾는 중이에요").ft(12.5, .regular, .ftHint) }.padding(.top, 16) }
             }
             .frame(width: 340)
@@ -31,36 +30,37 @@ struct MacLogin: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.white.ignoresSafeArea())
-        .onAppear { field = .email }
         .task { try? await Task.sleep(for: .seconds(12)); looking = false }
-        .sheet(isPresented: $web) { MacWebLogin { web = false } }
+        .sheet(item: $way) { w in MacWebLogin(way: w) { way = nil } }
     }
-    private func box(@ViewBuilder _ content: () -> some View) -> some View {
-        content().textFieldStyle(.plain).font(.ft(15, .medium)).foregroundStyle(Color.ftInk).autocorrectionDisabled().textInputAutocapitalization(.never)
-            .padding(.horizontal, 14).frame(height: 48).background(Color.ftFillSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.ftLine))
-    }
-    private func go() {
-        guard !auth.busy else { return }
-        auth.error = auth.problem(.email) ?? auth.problem(.password)
-        guard auth.error == nil else { return }
-        Task { if case .ok(let user, let tokens) = await auth.submit() { await FTSession.shared.signIn(user: user, tokens: tokens); await FTSession.shared.refreshProfile() } }
+    private func button(_ w: Way) -> some View {
+        Button { way = w } label: {
+            HStack(spacing: 8) {
+                Image(w.icon).resizable().scaledToFit().frame(width: 18, height: 18)
+                Text(w.title).ft(17, .semibold, w.ink, ls: -0.2)
+            }
+            .frame(maxWidth: .infinity).frame(height: FT.buttonHeight)
+            .background(w.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(FTPress(scale: 0.985))
     }
 }
 
-/// 웹 로그인 창 — freetiful.com 의 로그인 화면을 열고, 로그인이 끝나면 그 토큰을 가져온 뒤 웹 쪽 것은 지운다
+/// 웹 로그인 창 — freetiful.com 의 로그인을 열고, 로그인이 끝나면 그 토큰을 가져온 뒤 웹 쪽 것은 지운다
 private struct MacWebLogin: View {
+    let way: MacLogin.Way
     let close: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            HStack { Text("소셜 로그인").ft(16, .bold, .ftInk); Spacer(); Button(action: close) { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ftInk3).frame(width: 30, height: 30).ftButtonGlass(.white.opacity(0.6), in: Circle()) }.buttonStyle(.plain).accessibilityLabel("닫기").keyboardShortcut(.cancelAction) }
+            HStack { Text(way.title).ft(16, .bold, .ftInk); Spacer(); Button(action: close) { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.ftInk3).frame(width: 30, height: 30).contentShape(Circle()) }.buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel("닫기") }
                 .padding(.horizontal, 18).frame(height: 54)
-            MacLoginWeb(done: close)
+            MacLoginWeb(way: way, done: close)
         }
         .frame(width: 440, height: 680).background(.white)
     }
 }
 private struct MacLoginWeb: UIViewRepresentable {
+    let way: MacLogin.Way
     let done: () -> Void
     func makeCoordinator() -> Watch { Watch(done) }
     func makeUIView(context: Context) -> WKWebView {
@@ -70,7 +70,7 @@ private struct MacLoginWeb: UIViewRepresentable {
         let w = WKWebView(frame: .zero, configuration: c)
         w.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
         w.uiDelegate = context.coordinator
-        w.load(URLRequest(url: URL(string: FTAPI.webBase + "/desk?pane=login")!))
+        w.load(URLRequest(url: URL(string: FTAPI.webBase + "/desk?pane=login&go=\(way.rawValue)")!))
         context.coordinator.watch(w)
         return w
     }

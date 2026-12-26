@@ -7,7 +7,6 @@ struct AdHomePage: View {
     @State private var pref = AdHomePref.load()
     @State private var editing = false
     @State private var briefing = false
-    @State private var away = false
     @Environment(\.adWide) private var wide
     @Environment(\.adActive) private var active
     @Environment(\.adTop) private var top
@@ -33,17 +32,6 @@ struct AdHomePage: View {
             }
             .ftRefresh { await model.load(pref) }
             .onChange(of: top) { _, _ in withAnimation(.ftSlide()) { reader.scrollTo("위", anchor: .top) } }
-            // 목록을 내리면 구슬이 비켜나고, 올리거나 끝에 닿으면 돌아온다(웹과 같게)
-            .onScrollGeometryChange(for: [CGFloat].self) { [$0.contentOffset.y + $0.contentInsets.top, $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height] } action: { old, now in
-                guard abs(now[0] - old[0]) > 2 else { return }
-                away = now[0] > old[0] && now[0] > 24 && now[0] < now[1] - 60
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            Button { FTHaptic.tap(); briefing = true } label: { FTPuriOrb(size: 76, live: active && !briefing && !away).contentShape(Circle()) }
-                .buttonStyle(FTPress(scale: 0.94)).accessibilityLabel("푸리링 · 오늘 하루 요약")
-                .padding(.trailing, 10).padding(.bottom, 8)
-                .offset(y: away ? 150 : 0).opacity(away ? 0 : 1).animation(.ftSlide(), value: away)
         }
         .adBar("관리자", items: [
             FTBarItem("search", .icon("ic-HeaderSearch"), "전체 찾기") { nav.push("/admin/search") },
@@ -60,11 +48,17 @@ struct AdHomePage: View {
     }
 
     private var hello: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(FTDate.text(Date(), "M월 d일 EEEE")).ft(14, .medium, .ftSub)
-            Text("안녕하세요, \(FTSession.shared.user?.name ?? "관리자")님").ft(24, .bold, .ftInk, lh: 1.33)
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(FTDate.text(Date(), "M월 d일 EEEE")).ft(14, .medium, .ftSub)
+                Text("안녕하세요, \(FTSession.shared.user?.name ?? "관리자")님").ft(24, .bold, .ftInk, lh: 1.33)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // 푸리링은 인사 옆에 — 아래에 띄우면 달력의 오늘 칸을 가린다(261226 사장 사진)
+            Button { FTHaptic.tap(); briefing = true } label: { FTPuriOrb(size: 68, live: active && !briefing).contentShape(Circle()) }
+                .buttonStyle(FTPress(scale: 0.94)).accessibilityLabel("푸리링 · 오늘 하루 요약").padding(.vertical, -6)
         }
-        .padding(.horizontal, 4).padding(.vertical, 6)
+        .padding(.leading, 4).padding(.vertical, 6)
     }
 
     /// 넓으면 나란히, 좁으면 위아래

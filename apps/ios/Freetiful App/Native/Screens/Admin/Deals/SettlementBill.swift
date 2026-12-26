@@ -20,7 +20,7 @@ struct SettlementBill: View {
             VStack(spacing: 14) {
                 Group {
                     if let bill { DealBillPaper(b: bill).shadow(color: Color(ft: 0x022047, 0.08), radius: 12, y: 8) }
-                    else if failed { FTEmpty("명세서를 불러오지 못했어요", "잠시 뒤 다시 열어 주세요").frame(height: 300) }
+                    else if failed { FTEmpty("명세서를 불러오지 못했어요", "잠시 뒤 다시 열어 주세요", paper: 0).frame(height: 300) }
                     else { FTSkeleton(330, 520, radius: 24) }
                 }
                 .frame(maxWidth: .infinity)

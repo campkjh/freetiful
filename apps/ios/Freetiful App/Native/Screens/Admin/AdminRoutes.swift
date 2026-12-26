@@ -8,7 +8,7 @@ enum AdminRoutes {
         FTRoutes.register("/admin/search", login: true, full: true) { _ in AdSearchScreen() }
         FTRoutes.register("/admin/issues", login: true, full: true) { _ in AdIssuesScreen() }
         FTRoutes.register("/admin/detail/:id", login: true, full: true) { c in
-            if let seed = c.seed as? AdDetailSeed { seed.view } else { FTEmpty("다시 열어 주세요").ftBar("상세") }
+            if let seed = c.seed as? AdDetailSeed { seed.view } else { FTEmpty("다시 열어 주세요", paper: 0).ftBar("상세") }
         }
         pages()
         // 메뉴의 주소마다 한 번 — 채워지지 않은 화면은 저절로 웹으로 열린다
