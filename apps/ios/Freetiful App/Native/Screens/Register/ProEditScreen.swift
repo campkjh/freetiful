@@ -1,37 +1,13 @@
 import SwiftUI
 
-/// 프로필 수정의 묶음들 — 위 칩 줄의 차례이자 주소 끝 #pe-<이름>
-enum ProEditPart: String, CaseIterable, Identifiable {
-    case basic, visibility, intro, career, region, photo, lang, video, press, detail
-    var id: String { "pe-" + rawValue }
-    var label: String {
-        switch self {
-        case .basic: "기본 정보"
-        case .visibility: "공개 설정"
-        case .intro: "한줄 소개"
-        case .career: "경력"
-        case .region: "지역"
-        case .photo: "사진"
-        case .lang: "언어"
-        case .video: "영상"
-        case .press: "언론 기사"
-        case .detail: "상세설명"
-        }
-    }
-}
-
-/// 사회자가 자기 프로필을 고치는 화면 — 웹 my/pro-edit.
-/// 위 칩을 누르면 그 묶음으로 미끄러지고, 내려가면 지금 보는 묶음 칩이 켜진다
+/// 사회자가 자기 프로필을 고치는 화면 — 웹 my/pro-edit. 모양은 원라인 직원앱 '사규세팅' 과 같다(부품 = ProEditKit).
+/// 위 메뉴 카드를 누르면 그 묶음으로 미끄러지고, 카드가 머리 뒤로 숨으면 머리가 밑줄 메뉴로 바뀐다
 struct ProEditScreen: View {
     /// 주소로 바로 찾아온 묶음
     private let target: ProEditPart?
     @State private var model = ProEditModel()
-    @State private var now = ProEditPart.basic
-    /// 칩 줄 아래 선을 지나간 묶음들
-    @State private var passed: Set<ProEditPart> = []
-    @State private var atEnd = false
-    /// 칩을 눌러 미끄러지는 동안은 누른 칩 그대로
-    @State private var sliding: Date?
+    @State private var guide = ProEditGuide()
+    @State private var arrived = false
     @State private var size = CGSize(width: 393, height: 700)
     @State private var letGo = false
     @Environment(\.ftNav) private var nav
@@ -45,15 +21,13 @@ struct ProEditScreen: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    MyHead(title: "프로필 수정", sub: "고객에게 보이는 사회자 프로필이에요")
-                        .frame(maxWidth: 640).frame(maxWidth: .infinity)
-                        .padding(.horizontal, 24)
-                        .padding(.top, FTLayout.shared.hasRail ? 20 : 4)
-                        .padding(.bottom, 12)
-                        .id("pe-top")
+                    ground.frame(height: PE.head + 4).id("pe-top")
                     if model.shown {
-                        LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-                            Section { parts } header: { ProEditChips(now: now) { slide(proxy, to: $0) } }
+                        VStack(spacing: 0) {
+                            ProEditMenu(wide: size.width >= 600) { slide(proxy, to: $0) }
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("pe")).maxY } action: { guide.menuEnd = $0 }
+                                .padding(.bottom, 20).background { ground }
+                            parts
                         }
                         .transition(.opacity)
                         .onAppear { arrive(proxy) }
@@ -61,86 +35,109 @@ struct ProEditScreen: View {
                         FTErrorView(message: error) { Task { await model.load() } }.padding(.top, 60)
                     } else { waiting }
                 }
+                .coordinateSpace(.named("pe"))
             }
+            .scrollTargetBehavior(ProEditSnap(guide: guide))
             .scrollDismissesKeyboard(.interactively)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .onScrollGeometryChange(for: Bool.self) { $0.visibleRect.maxY >= $0.contentSize.height - 4 } action: { _, on in atEnd = on; follow() }
-            .onChange(of: screen?.scrollToTop) { withAnimation(.ftOut(0.5)) { proxy.scrollTo("pe-top", anchor: .top) } }
+            .onScrollGeometryChange(for: Place.self) { Place(y: $0.contentOffset.y + $0.contentInsets.top, end: $0.visibleRect.maxY >= $0.contentSize.height - 2) } action: { _, now in guide.move(now.y, end: now.end) }
+            .simultaneousGesture(TapGesture().onEnded { guide.close() })
+            .onChange(of: screen?.scrollToTop) { top(proxy) }
+            .overlay(alignment: .bottomTrailing) { up(proxy) }
+            .overlay(alignment: .top) { ProEditHead(guide: guide, back: { if leave() { nav.pop() } }) { slide(proxy, to: $0) } }
         }
-        // 보통 아이폰 — 붙은 칩 줄 위(시계 · 머리줄 자리)로 지나가는 본문이 비치지 않게
-        .overlay(alignment: .top) { if !FTLayout.shared.hasRail { Color.white.frame(height: 0).background(Color.white, ignoresSafeAreaEdges: .top) } }
-        .background(Color.white.ignoresSafeArea())
+        // 위로 더 당기면 회색, 아래로 더 당기면 흰 면이 이어진다
+        .background { VStack(spacing: 0) { PE.ground; Color.white }.ignoresSafeArea() }
+        .environment(guide)
         .registerBar { FTButton("저장하기", loading: model.saving, enabled: model.dirty && model.upload.progress == nil, action: save) }
-        .ftBar("프로필 수정", style: FTLayout.shared.hasRail ? .hidden : .clear, onBack: leave)
+        .ftBar("프로필 수정", style: .hidden, onBack: leave)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in guide.typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in guide.typing = false }
         .task { await model.load() }
     }
+    private struct Place: Equatable { let y: CGFloat, end: Bool }
+    /// 메뉴 카드 뒤 바탕 — 듀오에서는 옆 기둥 밑까지
+    private var ground: some View { PE.ground.ignoresSafeArea(edges: .horizontal) }
 
+    /// 흰 면 한 장 — 제목 · 내용 · 아래 선이 이어진다
     private var parts: some View {
         let wide = size.width >= 600
-        return VStack(spacing: 44) {
-            ProEditBasics(model: model).part(.basic, 0, mark)
-            ProEditVisibility(model: model).part(.visibility, 1, mark)
-            ProEditIntro(model: model).part(.intro, 2, mark)
-            ProEditCareer(model: model).part(.career, 3, mark)
-            ProEditRegions(model: model, wide: wide).part(.region, 4, mark)
-            ProEditPhotos(model: model, wide: wide, retry: save).part(.photo, 5, mark)
-            ProEditLanguages(model: model).part(.lang, 6, mark)
-            ProEditVideos(model: model, tall: size.height * 0.7).part(.video, 7, mark)
-            ProEditPress(model: model).part(.press, 8, mark)
-            ProEditSection("상세설명", "프로필 상세페이지에 보이는 자기소개예요") { RegisterEditor(model: model.editor, edit: true) }.part(.detail, 9, mark)
-            Button { Task { await withdraw() } } label: { Text("회원 탈퇴").ft(13, .medium, .ftRed.opacity(0.7)).padding(14).contentShape(Rectangle()) }
+        return VStack(spacing: 0) {
+            ProEditBasics(model: model)
+            ProEditVisibility(model: model)
+            ProEditIntro(model: model)
+            ProEditCareer(model: model)
+            ProEditRegions(model: model, wide: wide)
+            ProEditPhotos(model: model, wide: wide, retry: save)
+            ProEditLanguages(model: model)
+            ProEditVideos(model: model, tall: size.height * 0.7)
+            ProEditPress(model: model)
+            ProEditSection(.detail, "상세설명", info: "프로필 상세페이지에 보이는 자기소개예요.") { RegisterEditor(model: model.editor, edit: true) }
+            Button { Task { await withdraw() } } label: { Text("회원 탈퇴").ft(15, .medium, .ftHint).padding(.horizontal, 16).frame(height: 48).contentShape(Rectangle()) }
                 .buttonStyle(FTPress(scale: 0.96))
-                .padding(.vertical, -14)
         }
-        .frame(maxWidth: 640)
+        .frame(maxWidth: PE.width)
+        .padding(.horizontal, PE.side).padding(.bottom, 40)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 32)
+        .background { Color.white.ignoresSafeArea(edges: .horizontal) }
         .registerTapAway()
     }
 
-    /// 처음 받는 동안의 뼈대
+    /// 처음 받는 동안의 뼈대 — 메뉴 카드 여섯 칸 + 흰 면
     private var waiting: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            FTSkeleton(nil, 36, radius: 18)
-            ForEach(0..<4, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: 10) { FTSkeleton(84, 16); FTSkeleton(nil, 52, radius: 14) }
+        let wide = size.width >= 600
+        return VStack(spacing: 0) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: wide ? 12 : 10), count: wide ? 3 : 2), spacing: wide ? 12 : 10) {
+                ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white).frame(height: 104) }
             }
+            .padding(.horizontal, FT.gutter).frame(maxWidth: PE.width + FT.gutter * 2)
+            .padding(.bottom, 20).frame(maxWidth: .infinity).background { ground }
+            VStack(alignment: .leading, spacing: 32) {
+                ForEach(0..<4, id: \.self) { _ in VStack(alignment: .leading, spacing: 16) { FTSkeleton(96, 20); FTSkeleton(nil, 44, radius: 12) } }
+            }
+            .frame(maxWidth: PE.width, minHeight: max(300, size.height - 420), alignment: .topLeading)
+            .padding(.horizontal, PE.side).padding(.vertical, 28)
+            .frame(maxWidth: .infinity)
+            .background { Color.white.ignoresSafeArea(edges: .horizontal) }
         }
-        .frame(maxWidth: 640).frame(maxWidth: .infinity)
-        .padding(.horizontal, 24).padding(.top, 8)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("불러오는 중")
     }
 
-    // MARK: 칩과 묶음 맞추기
+    /// [맨 위로] — 올릴 때만
+    private func up(_ proxy: ScrollViewProxy) -> some View {
+        Button { FTHaptic.tap(); top(proxy) } label: {
+            FTIcon("icon-line-up", 22, .ftInk3).frame(width: 48, height: 48).ftGlass(Circle(), interactive: true).contentShape(Circle())
+        }
+        .buttonStyle(FTPress(scale: 0.93))
+        .accessibilityLabel("맨 위로")
+        .padding(.trailing, 16).padding(.bottom, 12)
+        .opacity(guide.away ? 1 : 0).scaleEffect(guide.away ? 1 : 0.9).offset(y: guide.away ? 0 : 12)
+        .allowsHitTesting(guide.away).accessibilityHidden(!guide.away)
+        .animation(.peHead, value: guide.away)
+    }
 
-    private func mark(_ part: ProEditPart, _ on: Bool) {
-        if on { passed.insert(part) } else { passed.remove(part) }
-        follow()
-    }
-    private func follow() {
-        if let sliding, Date() < sliding { return }
-        let next = atEnd && !passed.isEmpty ? .detail : ProEditPart.allCases.last { passed.contains($0) } ?? .basic
-        if next != now { now = next }
-    }
+    // MARK: 묶음으로 가기
+
+    private func top(_ proxy: ScrollViewProxy) { withAnimation(.ftOut(0.5)) { proxy.scrollTo("pe-top", anchor: .top) } }
     private func slide(_ proxy: ScrollViewProxy, to part: ProEditPart) {
         FTHaptic.select()
         ftHideKeyboard()
-        sliding = Date().addingTimeInterval(0.9)
-        now = part
+        guide.go(part, hold: 0.9)
         withAnimation(.ftOut(0.55)) { jump(proxy, part) }
     }
-    /// 칩 줄(52) 아래 16 만큼 떨어진 자리에 묶음 제목이 오게
-    private func jump(_ proxy: ScrollViewProxy, _ part: ProEditPart) { proxy.scrollTo(part.id, anchor: UnitPoint(x: 0.5, y: 68 / max(300, size.height))) }
+    /// 머리(56) 바로 밑에 묶음 첫머리가 오게
+    private func jump(_ proxy: ScrollViewProxy, _ part: ProEditPart) { proxy.scrollTo(part.id, anchor: UnitPoint(x: 0.5, y: PE.head / max(300, size.height))) }
     /// 주소로 찾아온 묶음으로 — 그림 · 글이 들어와 높이가 바뀌므로 잠시 뒤 한 번 더
     private func arrive(_ proxy: ScrollViewProxy) {
-        guard let target, sliding == nil else { return }
-        sliding = Date().addingTimeInterval(1.6)
-        now = target
+        guard let target, !arrived else { return }
+        arrived = true
+        guide.go(target, hold: 1.6)
         Task {
             try? await Task.sleep(for: .milliseconds(30))
             jump(proxy, target)
             try? await Task.sleep(for: .milliseconds(900))
-            withAnimation(.ftOut(0.4)) { jump(proxy, target) }
+            if guide.isGoing { withAnimation(.ftOut(0.4)) { jump(proxy, target) } }
         }
     }
 
@@ -186,51 +183,5 @@ struct ProEditScreen: View {
             await FTSession.shared.signOut()
             nav.toast("회원 탈퇴가 완료되었습니다")
         } catch { if error.ftMessage != nil { nav.toast("탈퇴 처리에 실패했습니다", error: true) } }
-    }
-}
-
-private extension View {
-    /// 묶음의 시작 자리를 알려 주고, 오른쪽에서 차례로 들어오게 한다
-    func part(_ part: ProEditPart, _ i: Int, _ mark: @escaping (ProEditPart, Bool) -> Void) -> some View {
-        VStack(spacing: 0) {
-            Color.clear.frame(height: 0).id(part.id)
-                .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).minY < 84 } action: { mark(part, $0) }
-            self.mySlide(min(i, 4))
-        }
-    }
-}
-
-/// 위에 붙어 따라오는 칩 줄 — 켜진 칩이 줄 가운데로 온다
-private struct ProEditChips: View {
-    let now: ProEditPart
-    let pick: (ProEditPart) -> Void
-    @State private var at = ScrollPosition(idType: ProEditPart.self)
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(ProEditPart.allCases) { part in
-                    let on = part == now
-                    Button { pick(part) } label: {
-                        Text(part.label).ft(14, .semibold, on ? .white : .ftInk3).padding(.horizontal, 14).frame(height: 36)
-                            .background(on ? Color.ftInk : .ftFill, in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(FTPress(scale: 0.95))
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                    .id(part)
-                }
-            }
-            .scrollTargetLayout()
-            .padding(.horizontal, 24).padding(.vertical, 8)
-            .animation(.easeOut(duration: 0.18), value: now)
-        }
-        .scrollPosition($at)
-        .onChange(of: now) { _, next in withAnimation(.ftOut(0.4)) { at.scrollTo(id: next, anchor: .center) } }
-        .onAppear { if now != .basic { at.scrollTo(id: now, anchor: .center) } }
-        .registerFade()
-        .frame(height: 52)
-        .background(Color.white)
-        .overlay(alignment: .bottom) { Color.ftFill.frame(height: 1) }
     }
 }

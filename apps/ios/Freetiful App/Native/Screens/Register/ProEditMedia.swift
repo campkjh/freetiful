@@ -7,29 +7,28 @@ struct ProEditPhotos: View {
     let wide: Bool
     let retry: () -> Void
     @State private var adding = false
+    private static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
     @Environment(\.ftNav) private var nav
 
     var body: some View {
-        ProEditSection("프로필 사진", count: (model.photos.count, ProEditModel.mostPhotos)) {
-            VStack(alignment: .leading, spacing: 7) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: wide ? 4 : 3), spacing: 8) {
-                    Button(action: add) {
-                        VStack(spacing: 6) {
-                            if adding { ProgressView().tint(.ftHint).frame(height: 26) } else { FTIcon("ic-Camera", 26, .ftHint) }
-                            Text("여러 장 추가").ft(13, .semibold, .ftInk3).lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .aspectRatio(1, contentMode: .fit)
-                        .background(Color.ftFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .contentShape(Rectangle())
+        let gap: CGFloat = wide ? 12 : 8
+        ProEditSection(.photo, "프로필 사진", info: "여러 장을 한 번에 고를 수 있어요. ‘대표로’를 누르면 대표 사진이 바뀌어요.", aside: "\(model.photos.count) / \(ProEditModel.mostPhotos)") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: wide ? 4 : 3), spacing: gap) {
+                Button(action: add) {
+                    VStack(spacing: 6) {
+                        if adding { ProgressView().tint(.ftHint).frame(height: 26) } else { FTIcon("tm-TossCamera", 26, PE.icon) }
+                        Text("사진 추가").ft(14, .semibold, .ftInk3).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    .buttonStyle(FTPress(scale: 0.97))
-                    .disabled(adding || model.saving)
-                    ForEach(Array(model.photos.enumerated()), id: \.element.id) { i, photo in
-                        cell(photo, i).transition(.scale(scale: 0.92).combined(with: .opacity))
-                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .aspectRatio(1, contentMode: .fit)
+                    .background(Color.ftFill, in: Self.shape)
+                    .contentShape(Rectangle())
                 }
-                if !model.photos.isEmpty { Text("여러 장을 한 번에 고를 수 있어요. ‘대표로’를 누르면 대표 사진이 바뀌어요").ft(13, .regular, .ftHint, lh: 1.5).transition(.opacity) }
+                .buttonStyle(FTPress(scale: 0.97))
+                .disabled(adding || model.saving)
+                ForEach(Array(model.photos.enumerated()), id: \.element.id) { i, photo in
+                    cell(photo, i).transition(.scale(scale: 0.92).combined(with: .opacity))
+                }
             }
         }
     }
@@ -43,41 +42,33 @@ struct ProEditPhotos: View {
                 else { FTImage(photo.url, side: 200, anchor: UnitPoint(x: 0.5, y: 0.1)) }
             }
             .overlay { cover(photo.state) }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.ftBlue, lineWidth: 2).opacity(main ? 1 : 0).allowsHitTesting(false) }
+            .clipShape(Self.shape)
+            .overlay { Self.shape.strokeBorder(Color.ftBlue, lineWidth: 2.5).opacity(main ? 1 : 0).allowsHitTesting(false) }
             .accessibilityElement().accessibilityLabel(main ? "프로필 사진 \(i + 1), 대표" : "프로필 사진 \(i + 1)")
-            .overlay(alignment: .topLeading) {
-                if main {
-                    HStack(spacing: 2) { FTIcon("ic-Star", 10, .white); Text("대표").ft(11, .semibold, .white) }
-                        .padding(.horizontal, 8).padding(.vertical, 3).background(Color.ftBlue, in: Capsule())
-                        .padding(6).transition(.scale(scale: 0.5).combined(with: .opacity)).accessibilityHidden(true)
-                }
-            }
             .overlay(alignment: .topTrailing) {
-                if !model.saving { RegisterCross(label: "사진 삭제") { model.remove(photo) }.padding(-2).transition(.opacity) }
+                if !model.saving { RegisterCross(label: "사진 삭제") { model.remove(photo) }.transition(.opacity) }
             }
-            .overlay(alignment: .bottom) {
-                if photo.state == .failed {
-                    pill("다시", icon: "lu-RotateCcw", action: retry)
-                } else if !main, !model.saving {
-                    pill("대표로") { model.setMain(photo) }.transition(.scale(scale: 0.8).combined(with: .opacity))
-                }
+            .overlay(alignment: .bottomLeading) {
+                if photo.state == .failed { pill("다시", icon: "lu-RotateCcw", action: retry) }
+                else if main { mark("대표", .white, .ftBlue).accessibilityHidden(true).transition(.scale(scale: 0.8).combined(with: .opacity)) }
+                else if !model.saving { pill("대표로") { model.setMain(photo) }.transition(.scale(scale: 0.8).combined(with: .opacity)) }
             }
             .animation(.easeOut(duration: 0.2), value: photo.state)
             .animation(.easeOut(duration: 0.2), value: model.saving)
     }
-    private func pill(_ title: String, icon: String? = nil, action: @escaping () -> Void) -> some View {
-        Button { FTHaptic.select(); action() } label: {
-            HStack(spacing: 4) {
-                if let icon { FTIcon(icon, 11, .ftInk2) }
-                Text(title).ft(12, .semibold, .ftInk2).lineLimit(1)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 4)
-            .background(.white.opacity(0.9), in: Capsule()).shadow(color: .black.opacity(0.12), radius: 4, y: 2)
-            .padding(.vertical, 8).padding(.horizontal, 6).contentShape(Rectangle())
+    /// 사진 왼쪽 아래 이름표(26 · 모서리 9)
+    private func mark(_ title: String, _ fg: Color, _ bg: Color, icon: String? = nil) -> some View {
+        HStack(spacing: 4) {
+            if let icon { FTIcon(icon, 11, fg) }
+            Text(title).ft(13, .semibold, fg, ls: -0.26).lineLimit(1)
         }
-        .buttonStyle(FTPress(scale: 0.95))
-        .padding(.bottom, -2)
+        .padding(.horizontal, 9).frame(height: 26)
+        .background(bg, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(8)
+    }
+    private func pill(_ title: String, icon: String? = nil, action: @escaping () -> Void) -> some View {
+        Button { FTHaptic.select(); action() } label: { mark(title, .ftInk3, .white.opacity(0.92), icon: icon).contentShape(Rectangle()) }
+            .buttonStyle(FTPress(scale: 0.95))
     }
     /// 올라가는 정도(동그라미) · 못 올렸을 때 어둡게
     @ViewBuilder private func cover(_ state: ProEditModel.Photo.State) -> some View {
@@ -114,53 +105,53 @@ struct ProEditVideos: View {
     @Bindable var model: ProEditModel
     let tall: CGFloat
     @State private var link = ""
-    @FocusState private var focus: Bool?
     @Environment(\.ftNav) private var nav
 
     var body: some View {
-        let upload = model.upload
-        ProEditSection("소개영상") {
-            VStack(spacing: 10) {
+        let upload = model.upload, n = model.form.videos.count
+        ProEditSection(.video, "소개영상", info: "YouTube 링크를 붙여 넣거나, YouTube 에서 찾거나, 동영상 파일(100MB 이하)을 올릴 수 있어요.", aside: n > 0 ? "\(n)개" : nil) {
+            VStack(spacing: 12) {
                 ForEach(model.form.videos, id: \.self) { url in
                     RegisterVideoView(url: url, limit: tall)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(alignment: .topTrailing) {
-                            RegisterCross(size: 32, label: "영상 삭제") { withAnimation(.mySoft(0.28)) { model.form.videos.removeAll { $0 == url } } }.padding(2)
+                            RegisterCross(label: "영상 삭제") { withAnimation(.mySoft(0.28)) { model.form.videos.removeAll { $0 == url } } }
                         }
                         .transition(.offset(y: 8).combined(with: .opacity))
                 }
-                FTButton("영상 추가 (YouTube 검색)", .secondary) {
-                    ftHideKeyboard()
-                    RegisterYouTube.open(.init(edit: true, urls: { model.form.videos }, add: add), from: nav)
-                }
-                Button(action: pick) {
-                    HStack(spacing: 8) {
-                        if upload.progress != nil { ProgressView().controlSize(.small).tint(.ftBlueDeep) }
-                        Text(upload.progress == nil ? "동영상 파일 업로드 (100MB 이하)" : "업로드 중... \(upload.percent)%").ft(17, .semibold, .ftBlueDeep, ls: -0.2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                    .frame(maxWidth: .infinity).frame(height: FT.buttonHeight)
-                    .background(alignment: .leading) {
-                        GeometryReader { box in Color(ft: 0xC9E2FF).frame(width: box.size.width * (upload.progress ?? 0)).animation(.easeOut(duration: 0.3), value: upload.progress) }
-                    }
-                    .background(Color.ftBlueSoft)
-                    .clipShape(RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(FTPress(scale: 0.975))
-                .disabled(upload.progress != nil)
-                RegisterInput(placeholder: "또는 YouTube 링크 직접 입력", text: $link, key: true, focus: $focus, keyboard: .asciiCapable, content: .URL) {
+                ProEditAdd(placeholder: "YouTube 링크 붙여넣기", label: "영상 추가", text: $link) {
                     let url = link.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !url.isEmpty { FTHaptic.success(); add(url); link = "" }
                 }
+                HStack(spacing: FT.buttonGap) {
+                    FTButton("YouTube 찾기", .secondary) {
+                        ftHideKeyboard()
+                        RegisterYouTube.open(.init(edit: true, urls: { model.form.videos }, add: add), from: nav)
+                    }
+                    // 올라가는 만큼 단추가 진해진다
+                    if let done = upload.progress { sending(done, upload.percent) } else { FTButton("파일 올리기", .secondary, action: pick) }
+                }
+                .padding(.top, 6)
             }
         }
+    }
+    private func sending(_ done: Double, _ percent: Int) -> some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small).tint(.ftBlueDeep)
+            Text("올리는 중 \(percent)%").ft(17, .semibold, .ftBlueDeep, ls: -0.2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity).frame(height: FT.buttonHeight)
+        .background(alignment: .leading) {
+            GeometryReader { box in Color(ft: 0xD3E6FF).frame(width: box.size.width * done).animation(.easeOut(duration: 0.3), value: done) }
+        }
+        .background(Color.ftBlueSoft)
+        .clipShape(RoundedRectangle(cornerRadius: FT.buttonRadius, style: .continuous))
     }
     private func add(_ url: String) {
         guard !model.form.videos.contains(url) else { return }
         withAnimation(.mySoft(0.3)) { model.form.videos.append(url) }
     }
     private func pick() {
-        FTHaptic.tap()
         ftHideKeyboard()
         Task {
             do {
@@ -180,53 +171,32 @@ struct ProEditPress: View {
     @Bindable var model: ProEditModel
     @State private var link = ""
     @State private var reading = false
-    @FocusState private var focus: Bool?
     @Environment(\.ftNav) private var nav
 
     var body: some View {
-        ProEditSection("언론 기사", "기사 링크를 넣으면 카드로 보여요", count: (model.form.articles.count, ProEditModel.mostArticles)) {
-            VStack(spacing: 10) {
-                Button { FTHaptic.tap(); nav.push("/my/article-request") } label: {
-                    HStack(spacing: 12) {
-                        Image("icon-toss-document").resizable().scaledToFit().frame(width: 24, height: 24)
-                            .frame(width: 44, height: 44).background(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("행사 기사 작성 신청하기").ft(16, .bold, .ftInk)
-                            Text("행사 경력을 기사로 남겨보세요").ft(13.5, .regular, .ftHint)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ftMute)
-                    }
-                    .padding(16)
-                    .myCard()
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(FTPress(scale: 0.985))
+        ProEditSection(.press, "언론 기사", info: "기사 링크를 넣으면 카드로 보여요. 기사가 없으면 행사 기사 작성을 신청해 보세요.", aside: "\(model.form.articles.count) / \(ProEditModel.mostArticles)") {
+            VStack(spacing: 12) {
                 ForEach(model.form.articles) { one in
                     ProArticleCard(article: one)
                         .overlay(alignment: .topTrailing) {
-                            RegisterCross(size: 32, label: "기사 링크 삭제") { withAnimation(.mySoft(0.28)) { model.form.articles.removeAll { $0.url == one.url } } }.padding(2)
+                            RegisterCross(label: "기사 링크 삭제") { withAnimation(.mySoft(0.28)) { model.form.articles.removeAll { $0.url == one.url } } }
                         }
                         .transition(.offset(y: 8).combined(with: .opacity))
                 }
-                HStack(spacing: 8) {
-                    RegisterInput(placeholder: "기사 링크 붙여넣기 (https://…)", text: $link, key: true, focus: $focus, keyboard: .asciiCapable, content: .URL, enabled: model.articlesReady, onSubmit: add)
-                    Button(action: add) {
-                        ZStack {
-                            Text("추가").ft(16, .semibold, .ftBlue).opacity(reading ? 0 : 1)
-                            if reading { ProgressView().controlSize(.small).tint(.ftBlue) }
-                        }
-                        .padding(.horizontal, 18).frame(height: 52)
-                        .background(Color.ftBlueSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                ProEditAdd(placeholder: "기사 링크 붙여넣기", label: "기사 추가", text: $link, busy: reading, enabled: model.articlesReady, action: add)
+                Button { FTHaptic.tap(); nav.push("/my/article-request") } label: {
+                    HStack(spacing: 8) {
+                        Text("행사 기사 작성 신청하기").ft(16, .semibold, .ftInk, ls: -0.32)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ftMute)
                     }
-                    .buttonStyle(FTPress(scale: 0.97))
-                    .disabled(reading || empty || !model.articlesReady)
-                    .opacity(empty || !model.articlesReady ? 0.5 : 1)
+                    .frame(minHeight: 60).contentShape(Rectangle())
                 }
+                .buttonStyle(FTPress(scale: 0.985))
+                .padding(.bottom, -14)
             }
         }
     }
-    private var empty: Bool { link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func add() {
         let url = link.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -242,7 +212,7 @@ struct ProEditPress: View {
                 FTHaptic.success()
                 withAnimation(.mySoft(0.3)) { model.form.articles.append(one) }
                 link = ""
-                focus = nil
+                ftHideKeyboard()
             } catch {
                 guard error.ftMessage != nil else { return }   // 기다리는 사이 다른 계정으로 바뀌었다
                 FTHaptic.error()

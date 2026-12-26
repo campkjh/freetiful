@@ -6,7 +6,6 @@ struct MatchScreen: View {
     @Environment(\.ftScreen) private var screen
     @State private var store = MatchStore()
     @State private var pane = MatchPane()
-    @State private var canceling: MatchCard?
     @State private var scrolled = false
     /// 처음 들어온 순간에만 칸마다 차례로 들어온다
     @State private var entering = true
@@ -29,7 +28,6 @@ struct MatchScreen: View {
             }
         }
         .background(Color.white.ignoresSafeArea())
-        .ftSheet(item: $canceling) { card in cancelSheet(card) }
         .ftBar(style: .hidden, items: [.search { nav.push("/search") }])
         .matchAside(pane) { MatchSummary(store: store) }
         // 보는 동안 사회자가 답하면 저절로 바뀐다
@@ -60,7 +58,7 @@ struct MatchScreen: View {
         } else {
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, item in
                 // 거르면 사회자 줄만 추린다 — '몇 명에게 문의' · 진행 문구는 그 행사 전체 기준(한 명만 거절했는데 '모두 어려워요'가 되지 않게)
-                MatchSection(request: item, cards: filter == Self.all ? item.cards : item.cards.filter { $0.status.rawValue == filter }, opening: store.opening, open: pane.path, last: i == shown.count - 1 && !store.hasMore, onProfile: profile, onChat: chat, onCancel: { canceling = $0 })
+                MatchSection(request: item, cards: filter == Self.all ? item.cards : item.cards.filter { $0.status.rawValue == filter }, opening: store.opening, open: pane.path, last: i == shown.count - 1 && !store.hasMore, onProfile: profile, onChat: chat, onCancel: cancel)
                     .matchEnter(0.12 + Double(min(i, 5)) * 0.06, on: entering)
                     .transition(.opacity)
             }
@@ -84,16 +82,11 @@ struct MatchScreen: View {
         Task { if let room = await store.room(for: card) { nav.push("/chat/\(room)") } }
     }
 
-    private func cancelSheet(_ card: MatchCard) -> some View {
-        FTSheet("\(card.name) 사회자에게 보낸\n요청을 취소할까요?", desc: "취소하면 사회자의 새 요청 목록에서 빠져요.", footer: {
-            HStack(spacing: FT.buttonGap) {
-                FTButton("닫기", .secondary) { canceling = nil }
-                FTButton("요청 취소") {
-                    canceling = nil
-                    Task { await store.cancel(card) }
-                }
-            }
-        })
+    private func cancel(_ card: MatchCard) {
+        Task {
+            guard await nav.confirm("\(card.name) 사회자에게 보낸 요청을 취소할까요?", "취소하면 사회자의 새 요청 목록에서 빠져요.", ok: "요청 취소", cancel: "닫기") else { return }
+            await store.cancel(card)
+        }
     }
 }
 

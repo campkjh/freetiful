@@ -252,7 +252,11 @@ extension FTWebController: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
         let alert = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
         alert.addTextField { $0.text = defaultText }
         alert.addAction(UIAlertAction(title: "취소", style: .cancel) { _ in completionHandler(nil) })
-        alert.addAction(UIAlertAction(title: "확인", style: .default) { _ in completionHandler(alert.textFields?.first?.text) })
+        let ok = UIAlertAction(title: "확인", style: .default) { [weak alert] _ in completionHandler(alert?.textFields?.first?.text) }
+        alert.addAction(ok)
+        alert.preferredAction = ok
+        alert.overrideUserInterfaceStyle = .light
+        alert.view.tintColor = .ftBlue
         present(alert, animated: true)
     }
     /// 음성 입력 등 — 우리 주소면 시스템 허락만으로

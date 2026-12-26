@@ -1,7 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 위에서 톡 내려오는 알림 띠 — 웹 토스트와 같은 자리 · 글자(14/700). 어떤 창이 떠 있어도 그 위에 뜬다
+/// 위에서 톡 내려오는 알림 띠 — 웹 토스트와 같은 자리 · 글자(14/700). 어떤 창이 떠 있어도 그 위에 뜬다.
+/// 261226 사장 "모든 시스템 메시지 · 토스트 · 알럿은 네이티브 리퀴드 글래스" — 바탕은 덧칠 없는 시스템 유리(나타날 때 유리가 맺히는 것도 시스템 그대로).
+/// 띠에 단추가 있는 것(되돌리기)은 .ftToastGlass 를 쓴다
 @MainActor
 enum FTToast {
     private static var window: UIWindow?
@@ -26,15 +28,15 @@ enum FTToast {
         win.isHidden = false
         guard let host = win.rootViewController?.view else { return }
 
-        let glass = UIVisualEffectView(effect: LiquidGlassEffectFactory.bizSurfaceEffect(interactive: false))
+        let look = surface(), native = LiquidGlassEffectFactory.supportsNativeLiquidGlass
+        let glass = UIVisualEffectView(effect: native ? nil : look)
         glass.translatesAutoresizingMaskIntoConstraints = false
-        glass.layer.cornerRadius = 20
-        glass.layer.cornerCurve = .continuous
-        glass.clipsToBounds = true
-        let tint = UIView()
-        tint.backgroundColor = UIColor.white.withAlphaComponent(0.72)
-        tint.translatesAutoresizingMaskIntoConstraints = false
-        glass.contentView.addSubview(tint)
+        if #available(iOS 26.0, *) { glass.cornerConfiguration = .capsule(maximumRadius: 22) } else {
+            glass.layer.cornerRadius = 20
+            glass.layer.cornerCurve = .continuous
+            glass.clipsToBounds = true
+            glass.contentView.backgroundColor = UIColor.white.withAlphaComponent(0.72)
+        }
         let label = UILabel()
         label.text = text
         label.font = .ft(14, .bold)
@@ -46,15 +48,15 @@ enum FTToast {
 
         let box = UIView()
         box.translatesAutoresizingMaskIntoConstraints = false
-        box.layer.shadowColor = UIColor(ft: 0x0F172A).cgColor
-        box.layer.shadowOpacity = 0.14
-        box.layer.shadowRadius = 21
-        box.layer.shadowOffset = CGSize(width: 0, height: 14)
+        if !native {   // 시스템 유리는 제 그림자가 있다
+            box.layer.shadowColor = UIColor(ft: 0x0F172A).cgColor
+            box.layer.shadowOpacity = 0.14
+            box.layer.shadowRadius = 21
+            box.layer.shadowOffset = CGSize(width: 0, height: 14)
+        }
         box.addSubview(glass)
         host.addSubview(box)
         NSLayoutConstraint.activate([
-            tint.topAnchor.constraint(equalTo: glass.contentView.topAnchor), tint.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
-            tint.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor), tint.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
             label.topAnchor.constraint(equalTo: glass.contentView.topAnchor, constant: 13), label.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -13),
             label.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: 18), label.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -18),
             glass.topAnchor.constraint(equalTo: box.topAnchor), glass.bottomAnchor.constraint(equalTo: box.bottomAnchor),
@@ -68,15 +70,20 @@ enum FTToast {
         UIAccessibility.post(notification: .announcement, argument: text)
         if error { FTHaptic.error() }
 
-        box.alpha = 0
+        // 시스템 유리는 투명도로 띄우면 그동안 유리가 꺼진다 — effect 를 넣고 빼서 맺히고 풀리게 한다
+        let show: (Bool) -> Void = { on in
+            if native { glass.effect = on ? look : nil; label.alpha = on ? 1 : 0 } else { box.alpha = on ? 1 : 0 }
+        }
+        show(false)
         box.transform = CGAffineTransform(translationX: 0, y: -28).scaledBy(x: 0.9, y: 0.9)
+        host.layoutIfNeeded()
         UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.66, initialSpringVelocity: 0.4) {
-            box.alpha = 1
+            show(true)
             box.transform = .identity
         }
         let work = DispatchWorkItem {
             UIView.animate(withDuration: 0.28, delay: 0, options: .curveEaseIn) {
-                box.alpha = 0
+                show(false)
                 box.transform = CGAffineTransform(translationX: 0, y: -20).scaledBy(x: 0.96, y: 0.96)
             } completion: { _ in
                 box.removeFromSuperview()
@@ -87,11 +94,23 @@ enum FTToast {
         DispatchQueue.main.asyncAfter(deadline: .now() + max(2.2, Double(text.count) * 0.07), execute: work)
     }
 
+    private static func surface() -> UIVisualEffect {
+        if #available(iOS 26.0, *) { return UIGlassEffect(style: .regular) }
+        return UIBlurEffect(style: .systemThinMaterialLight)
+    }
+
     /// 누름은 모두 아래 화면으로 지나간다
     private final class PassWindow: UIWindow {
         override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
     }
     private final class PassView: UIView {
         override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
+    }
+}
+
+extension View {
+    /// 단추가 달린 알림 띠(되돌리기)의 바탕 — 토스트와 같은 시스템 유리
+    @ViewBuilder func ftToastGlass<S: InsettableShape>(_ shape: S) -> some View {
+        if #available(iOS 26.0, *) { glassEffect(.regular, in: shape) } else { ftGlass(shape, tint: .white.opacity(0.72)) }
     }
 }

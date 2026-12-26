@@ -37,7 +37,7 @@ extension View {
                     Text(item.text).ft(15, .semibold, .ftInk)
                     Button("되돌리기") { FTHaptic.tap(); item.undo.close(); item.undo.back() }.font(.ft(15, .bold)).foregroundStyle(Color.ftBlueDeep).frame(minHeight: 44)
                 }
-                .padding(.leading, 20).padding(.trailing, 18).frame(height: 48).ftGlass(Capsule(), interactive: true)
+                .padding(.leading, 20).padding(.trailing, 18).frame(height: 48).ftToastGlass(Capsule())
                 .padding(.bottom, 84).transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }

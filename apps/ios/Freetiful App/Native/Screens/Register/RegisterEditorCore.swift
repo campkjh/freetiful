@@ -7,8 +7,8 @@ import WebKit
 @MainActor
 @Observable
 final class RegisterEditorModel: NSObject {
-    /// 자리글 · 최소 높이 · 줄 간격(신청 화면과 프로필 수정이 다르다)
-    struct Look { let hint: String, least: CGFloat, line: CGFloat }
+    /// 자리글 · 최소 높이 · 줄 간격 · 글 좌우 여백(신청 화면과 프로필 수정이 다르다)
+    struct Look { let hint: String, least: CGFloat, line: CGFloat; var side: CGFloat = 18 }
     let look: Look
 
     private(set) var focused = false
@@ -105,7 +105,7 @@ final class RegisterEditorModel: NSObject {
         <style>
         @font-face{font-family:Pretendard;src:local("Pretendard-Regular");font-weight:400}@font-face{font-family:Pretendard;src:local("Pretendard-SemiBold");font-weight:600}@font-face{font-family:Pretendard;src:local("Pretendard-Bold");font-weight:700}
         *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;padding:0;background:transparent;-webkit-text-size-adjust:100%}
-        #e{min-height:\(Int(look.least))px;padding:16px 18px;outline:none;font:400 16px/\(look.line) Pretendard,-apple-system,sans-serif;color:#191F28;letter-spacing:-.32px;overflow-wrap:anywhere;caret-color:#3182F6}
+        #e{min-height:\(Int(look.least))px;padding:16px \(Int(look.side))px;outline:none;font:400 16px/\(look.line) Pretendard,-apple-system,sans-serif;color:#191F28;letter-spacing:-.32px;overflow-wrap:anywhere;caret-color:#3182F6}
         #e.blank::before{content:'\(look.hint)';color:#B0B8C1;position:absolute;pointer-events:none}
         p,h1,h2,h3,ul,ol,blockquote{margin:0}h3{font-size:18px;font-weight:700;margin-top:12px}b,strong{font-weight:700}a{color:#3182F6;text-decoration:underline}
         img,video,iframe{max-width:100%;height:auto;border-radius:12px;margin:8px 0;display:block}ul,ol{padding-left:20px}

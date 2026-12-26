@@ -201,7 +201,11 @@ extension PayWidget: WKNavigationDelegate, WKUIDelegate {
         guard let top = FTNav.shared.top else { done(false); return }
         let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
         if cancel { alert.addAction(UIAlertAction(title: "취소", style: .cancel) { _ in done(false) }) }
-        alert.addAction(UIAlertAction(title: "확인", style: .default) { _ in done(true) })
+        let ok = UIAlertAction(title: "확인", style: .default) { _ in done(true) }
+        alert.addAction(ok)
+        alert.preferredAction = ok
+        alert.overrideUserInterfaceStyle = .light
+        alert.view.tintColor = .ftBlue
         top.present(alert, animated: true)
     }
 }

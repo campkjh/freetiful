@@ -339,6 +339,6 @@ private struct CnUndoBand: View {
         .padding(.leading, 18).padding(.trailing, 9).padding(.vertical, 8)
         .frame(maxWidth: 440)
         .fixedSize(horizontal: false, vertical: true)
-        .ftGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), tint: .white.opacity(0.72))
+        .ftToastGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }

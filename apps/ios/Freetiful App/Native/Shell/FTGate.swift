@@ -37,7 +37,7 @@ final class FTGate {
         rows += [("조치", "프로필 노출 중지 · 새 요청·견적·결제 중지 · 채팅 메시지 전송 중지"),
                  ("패널티", "정지 해제 전까지 모든 거래 불가 · 직거래로 생긴 손해는 이용약관 제13조에 따라 배상 책임이 있을 수 있어요")]
         open = true
-        FTDialog.present(onDismiss: { [weak self] in self?.open = false }) { close in
+        FTDialog.present(glass: true, onDismiss: { [weak self] in self?.open = false }) { close in
             FTSheet("거래가 정지되었어요", desc: "이용약관 위반이 확인되어 프리티풀에서의 거래가 정지되었어요.") {
                 VStack(alignment: .leading, spacing: 12) {
                     FTGateRows(rows: rows, hot: ["사유", "패널티"], warm: false)
@@ -59,7 +59,7 @@ final class FTGate {
                  ("금지", "전화번호·SNS·카톡 아이디 공유, 외부 연락·직거래 유도, 개인 계좌 안내"),
                  ("다시 하면", "경고 없이 영구 거래 정지 · 직거래로 생긴 손해는 이용약관 제13조에 따라 배상 청구")]
         open = true
-        FTDialog.present(onDismiss: { [weak self] in self?.open = false }) { close in
+        FTDialog.present(glass: true, onDismiss: { [weak self] in self?.open = false }) { close in
             FTWarnSheet(rows: rows) {
                 do {
                     try await FTAPI.post("/users/me/standing/ack-warning")

@@ -19,6 +19,7 @@ struct FTSheet<Content: View, Footer: View>: View {
 
     @Environment(\.ftSheetHeight) private var report
     @Environment(\.ftSheetLarge) private var large
+    @Environment(\.ftSheetGlass) private var glass
     @State private var bodyHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
     /// 자판이 올라오면 창도 그만큼 떠오른다
@@ -61,7 +62,7 @@ struct FTSheet<Content: View, Footer: View>: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0; send() }
         }
         .ignoresSafeArea(.container, edges: free ? .horizontal : [])
-        .background(Color.white.ignoresSafeArea())
+        .background(Color.white.opacity(glass ? 0 : 1).ignoresSafeArea())
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
             guard FTLayout.shared.railClear > 0, let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             withAnimation(.ftOut(0.3)) { keyboard = max(0, frame.height - 34) }
@@ -106,6 +107,8 @@ extension EnvironmentValues {
     @Entry var ftSheetHeight: ((CGFloat) -> Void)?
     /// 늘 화면 끝까지 올라오는 시트인가(large: true)
     @Entry var ftSheetLarge = false
+    /// 바탕을 시스템 유리에 맡기는 시트인가(FTDialog.present(glass: true))
+    @Entry var ftSheetGlass = false
     @Entry var ftDismissSheet: () -> Void = {}
 }
 
@@ -149,33 +152,53 @@ extension View {
 /// 코드에서 바로 띄우는 시트 · 확인 창
 @MainActor
 enum FTDialog {
-    /// 확인 창 — 누른 값(닫기 = false)
+    /// 확인 창 — 누른 값(취소 = false)
     static func ask(_ title: String, _ message: String? = nil, ok: String = "확인", cancel: String? = "취소") async -> Bool {
+        await choose(title, message, [cancel, ok].compactMap { $0 }) == ok
+    }
+
+    /// 시스템 알림 창(iOS 26 부터 시스템 리퀴드 글래스) — 누른 단추의 글. 마지막 단추가 주 단추(파랑)다.
+    /// 누르지 않고 닫히면(로그아웃 · 알림으로 화면이 통째로 바뀜) nil
+    static func choose(_ title: String?, _ message: String? = nil, _ buttons: [String]) async -> String? {
         await withCheckedContinuation { done in
-            // 누른 값은 먼저 적어 두고, 창이 다 내려간 뒤 한 번만 돌려준다 — 닫힘 알림(onDismiss)이 close 뒤에 할 일보다 먼저 와서 늘 '취소'가 되던 것
-            var value = false, answered = false
-            present(onDismiss: {
-                guard !answered else { return }
-                answered = true
-                done.resume(returning: value)
-            }) { close in
-                FTSheet(title, desc: message, footer: {
-                    HStack(spacing: FT.buttonGap) {
-                        if let cancel { FTButton(cancel, .secondary) { close(nil) } }
-                        FTButton(ok) { value = true; close(nil) }
-                    }
-                })
+            let answer = Answer(done)
+            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            for (i, name) in buttons.enumerated() {
+                let main = i == buttons.count - 1
+                let action = UIAlertAction(title: name, style: main ? .default : .cancel) { _ in FTHaptic.tap(); answer.give(name) }
+                alert.addAction(action)
+                if main { alert.preferredAction = action }
             }
+            show(alert)
         }
+    }
+    /// 시스템 알림 창 띄우기 — 다른 창이 뜨거나 내려가는 중이면 끝난 뒤에
+    static func show(_ alert: UIAlertController, tries: Int = 0) {
+        alert.overrideUserInterfaceStyle = .light
+        alert.view.tintColor = .ftBlue
+        guard let top = FTNav.shared.top, tries < 40 else { return }
+        if top.isBeingPresented || top.presentedViewController != nil || top.viewIfLoaded?.window == nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { show(alert, tries: tries + 1) }
+            return
+        }
+        top.present(alert, animated: true)
+    }
+    /// 답은 꼭 한 번 — 단추를 누르지 않고 창이 사라지면(단추들이 놓아 줄 때) nil 로 답한다. 기다리던 쪽이 영영 멈추지 않게
+    private final class Answer: @unchecked Sendable {
+        private var done: CheckedContinuation<String?, Never>?
+        init(_ done: CheckedContinuation<String?, Never>) { self.done = done }
+        func give(_ name: String?) { done?.resume(returning: name); done = nil }
+        deinit { done?.resume(returning: nil) }
     }
 
     /// SwiftUI 내용을 시트로 — close(뒤에 할 일) 로 닫는다.
-    /// 부르는 차례: onDismiss 가 먼저, close 뒤에 할 일이 나중 — 누른 값을 돌려줄 때는 닫기 전에 적어 두고 onDismiss 에서 돌려줄 것(ask 처럼)
-    static func present<Content: View>(large: Bool = false, onDismiss: (() -> Void)? = nil, @ViewBuilder _ content: (_ close: @escaping ((() -> Void)?) -> Void) -> Content) {
+    /// 부르는 차례: onDismiss 가 먼저, close 뒤에 할 일이 나중 — 누른 값을 돌려줄 때는 닫기 전에 적어 두고 onDismiss 에서 돌려줄 것
+    /// glass = 알림 성격의 시트(거래 정지 · 경고) — 흰 바탕을 걷어 iOS 26 의 시스템 유리 시트로
+    static func present<Content: View>(large: Bool = false, glass: Bool = false, onDismiss: (() -> Void)? = nil, @ViewBuilder _ content: (_ close: @escaping ((() -> Void)?) -> Void) -> Content) {
         guard let top = FTNav.shared.top else { onDismiss?(); return }
         weak var shown: UIViewController?
         let close: ((() -> Void)?) -> Void = { then in shown?.dismiss(animated: true) { then?() } }
-        let host = SheetHost(content: AnyView(content(close)), large: large)
+        let host = SheetHost(content: AnyView(content(close)), large: large, glass: glass && LiquidGlassEffectFactory.supportsNativeLiquidGlass)
         host.onDismiss = onDismiss
         shown = host
         top.present(host, animated: true)
@@ -185,7 +208,7 @@ enum FTDialog {
         var onDismiss: (() -> Void)?
         private var height: CGFloat = 260
 
-        init(content: AnyView, large: Bool) {
+        init(content: AnyView, large: Bool, glass: Bool) {
             super.init(rootView: AnyView(EmptyView()))
             overrideUserInterfaceStyle = .light
             modalPresentationStyle = .pageSheet
@@ -194,8 +217,9 @@ enum FTDialog {
                 .environment(\.ftNav, FTNavProxy())
                 .environment(\.ftDismissSheet) { [weak self] in self?.dismiss(animated: true) }
                 .environment(\.ftSheetLarge, large)
+                .environment(\.ftSheetGlass, glass)
                 .environment(\.ftSheetHeight) { [weak self] next in self?.resize(next) })
-            view.backgroundColor = .white
+            view.backgroundColor = glass ? .clear : .white
             guard let sheet = sheetPresentationController else { return }
             sheet.delegate = self
             sheet.prefersGrabberVisible = true

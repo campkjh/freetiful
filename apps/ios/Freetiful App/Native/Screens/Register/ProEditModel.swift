@@ -35,7 +35,7 @@ final class ProEditModel {
     /// 서버가 기사 칸을 줬는가 — 아니면 저장할 때 열쇠를 아예 뺀다
     private(set) var articlesReady = false
     private(set) var saving = false
-    let editor = RegisterEditorModel(look: .init(hint: "상세 소개를 자유롭게 작성해 주세요", least: 220, line: 1.7))
+    let editor = RegisterEditorModel(look: .init(hint: "상세 소개를 자유롭게 작성해 주세요", least: 220, line: 1.7, side: 0))
     let upload = RegisterVideoUpload()
 
     /// 저장한 뒤 상세 화면이 새 값으로 준비됐는가

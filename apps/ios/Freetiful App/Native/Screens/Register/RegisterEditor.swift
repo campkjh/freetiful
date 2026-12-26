@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 상세설명 — 서식 막대 + 글 칸을 한 상자로(쓰는 중이면 파란 테두리)
+/// 상세설명 — 서식 막대 + 글 칸. 신청 화면은 한 상자로(쓰는 중이면 파란 테두리), 프로필 수정은 상자 없이 밑줄만(쓰는 중이면 파란 밑줄)
 struct RegisterEditor: View {
     let model: RegisterEditorModel
     /// 프로필 수정의 서식 묶음(취소선 · 제목/본문 · 링크가 더 있다)
@@ -18,9 +18,9 @@ struct RegisterEditor: View {
                     ForEach(group, id: \.self) { button($0).padding(.trailing, 2) }
                 } }
             }
-            .padding(.horizontal, 8).padding(.vertical, 6)
-            .background(Color.ftFillSoft)
-            .overlay(alignment: .bottom) { Color.ftFill.frame(height: 1) }
+            .padding(.horizontal, edit ? 0 : 8).padding(.top, edit ? 0 : 6).padding(.bottom, edit ? 8 : 6)
+            .background(edit ? .clear : Color.ftFillSoft)
+            .overlay(alignment: .bottom) { (edit ? Color.ftLine : .ftFill).frame(height: 1) }
             .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).maxY < 70 } action: { model.barGone = $0 }
             ZStack {
                 Color.white
@@ -28,8 +28,12 @@ struct RegisterEditor: View {
             }
             .frame(height: max(model.look.least, model.height))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(model.focused ? Color.ftBlue : .ftLine, lineWidth: 1.5).allowsHitTesting(false))
+        .clipShape(RoundedRectangle(cornerRadius: edit ? 0 : 16, style: .continuous))
+        .overlay(alignment: .bottom) {
+            let line = model.focused ? Color.ftBlue : .ftLine
+            if edit { line.frame(height: 1.5).allowsHitTesting(false) }
+            else { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(line, lineWidth: 1.5).allowsHitTesting(false) }
+        }
         .animation(.easeOut(duration: 0.15), value: model.focused)
         // 글 칸(웹 보기)은 만드는 데 시간이 걸려 화면이 다 들어온 뒤에 올린다
         .task(id: screen?.isVisible) {
