@@ -90,7 +90,7 @@ const fakeDb = (table = true) => {
     tmLink: {
       findUnique: async ({ where }: any) => { need(); const r = db.rows[where.id]; return r ? { ...r } : null; },
       upsert: async ({ create }: any) => { need(); db.rows[create.id] = { ...create }; },
-      deleteMany: async ({ where }: any) => { need(); if (db.rows[where.id]?.sealed === where.sealed) delete db.rows[where.id]; },
+      deleteMany: async ({ where }: any) => { need(); if (where.sealed === undefined || db.rows[where.id]?.sealed === where.sealed) delete db.rows[where.id]; },
     },
     $executeRawUnsafe: async () => { db.table = true; db.made++; },
   };
@@ -100,7 +100,7 @@ const fakeTm = (live: Set<string>, me: object = {}) => {
   const seen: string[] = [];
   let n = 0;
   return { seen, live, tm: {
-    login: async (b: any) => { if (b.password !== 'good') throw new TmError('login', '틀림'); const token = `t${++n}`; live.add(token); return { token, me: { admin: true, must: false, ...me } }; },
+    login: async (b: any) => { if (b.password !== 'good' && b.google !== 'good') throw new TmError('login', '틀림'); const token = `t${++n}`; live.add(token); return { token, me: { admin: true, must: false, ...me } }; },
     run: async (t: string, b: any) => { seen.push(`${t}:${b.action}`); if (!live.has(t)) throw new TmError('tm_auth', '끊김'); return { ok: true }; },
   } as any };
 };
@@ -141,6 +141,38 @@ test('한 번 연결하면 끊겨도 잠가 둔 계정으로 스스로 다시 �
   }
   assert.equal(t.live.size, 1); // 한꺼번에 와도 로그인은 한 번씩
   assert.ok(db.row);
+}));
+
+test('구글 — TM 서버에서 출입표로 바꿔 tm_google 을 부르고, 등록 안 된 이메일은 돌려보낸다', async () => {
+  const keep = globalThis.fetch, calls: Array<{ url: string; auth?: string; body: any }> = [];
+  let reply: unknown = { email: 'who@example.com' };
+  globalThis.fetch = (async (url: any, init: any) => {
+    calls.push({ url: String(url).replace(/^https?:\/\/[^/]+/, ''), auth: init.headers.Authorization, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify(String(url).includes('/auth/') ? { access_token: 'pass' } : reply), { status: 200 });
+  }) as any;
+  try {
+    const tm = new TmService();
+    await assert.rejects(tm.login({ google: 'a.b.c', nonce: 'n1' }), (e: any) => e.code === 'login' && /who@example\.com/.test(e.message));
+    assert.deepEqual(calls, [
+      { url: '/auth/v1/token?grant_type=id_token', auth: undefined, body: { provider: 'google', id_token: 'a.b.c', nonce: 'n1' } },
+      { url: '/rest/v1/rpc/tm_google', auth: 'Bearer pass', body: {} },
+    ]);
+    await assert.rejects(tm.login({ google: '엉뚱한 값', nonce: 'n1' }), { code: 'bad' });
+    assert.equal(calls.length, 2); // 모양이 틀리면 밖으로 보내지도 않는다
+    reply = { tok: 't9' };
+    await tm.login({ google: 'a.b.c', nonce: 'n1' }).catch(() => undefined);
+    assert.deepEqual(calls[4], { url: '/rest/v1/rpc/tm_load', auth: undefined, body: { p_tok: 't9' } });
+  } finally { globalThis.fetch = keep; }
+});
+
+test('구글로 연결하면 토큰만 두고, 끊기면 다른 계정으로 이어지지 않고 연결 카드로', () => withEnv({}, async () => {
+  const { db, prisma } = fakeDb(), t = fakeTm(new Set()), s = new TmShared(prisma, t.tm);
+  await s.login({ email: 'a', password: 'good', share: true });
+  const r = await s.login({ google: 'good', nonce: 'n', share: true });
+  assert.deepEqual([r.shared, Object.keys(db.rows)], [true, ['main']]);
+  await s.run(SHARED, { action: 'load' });
+  t.live.clear();
+  await assert.rejects(s.run(SHARED, { action: 'load' }), { code: 'tm_auth' });
 }));
 
 test('비밀번호가 바뀌면 지우고 연결 카드로, 내 토큰은 그대로 지나간다', () => withEnv({}, async () => {

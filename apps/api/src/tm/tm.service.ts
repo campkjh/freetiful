@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { TmDone, TmInvite, TmLoad, TmLoaded, TmLoadQuery, TmLoginResult, TmMe, TmPing, TmView } from './contract';
-import { bad, Conflict, rpc, signedOut, TmError } from './rpc';
+import { googleSession, bad, Conflict, rpc, signedOut, TmError } from './rpc';
 import { addSeat, ADMIN, anyStalled, assign, close, delSeat, diff, isAdm, label, onDuty, open, pay, reply, seat, seatIds, seatOf, seatPhone, setInfo, setMailAdmin, setMcName, sweep, type Raw, type Room, type Snap, type State } from './state';
 import { BRIEF_KEYS, memberOf, SITE, VIEWS } from './views';
 
@@ -28,10 +28,19 @@ export class TmService {
   /* ── 로그인 ── */
 
   async login(body: Body): Promise<TmLoginResult> {
+    if (body?.google !== undefined) return this.google(body.google, body.nonce);
     const { email, password } = body || {};
     if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) throw bad('이메일과 비밀번호를 입력해주세요');
     const o = await rpc<{ tok?: string } | null>('tm_login', { p_email: email.trim(), p_pw: password });
     if (!o?.tok) throw new TmError('login', '이메일 또는 비밀번호가 맞지 않아요');
+    return { token: o.tok, me: this.me(await this.claimFirstSeat(o.tok, await this.read(o.tok))) };
+  }
+
+  /** 구글로 — TM 직원 관리에 등록된 이메일인지는 TM 서버(tm_google)가 본다 */
+  private async google(credential: unknown, nonce: unknown): Promise<TmLoginResult> {
+    if (typeof credential !== 'string' || typeof nonce !== 'string' || !nonce || nonce.length > 200 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(credential) || credential.length > 8000) throw bad('구글 로그인을 다시 해주세요');
+    const o = await rpc<{ tok?: string; email?: string } | null>('tm_google', {}, await googleSession(credential, nonce));
+    if (!o?.tok) throw new TmError('login', `${o?.email ? `${o.email} 은(는)` : '이 구글 계정은'} TM 직원으로 등록돼 있지 않아요. TM 직원 관리에 등록된 구글 계정으로 다시 눌러주세요`);
     return { token: o.tok, me: this.me(await this.claimFirstSeat(o.tok, await this.read(o.tok))) };
   }
 

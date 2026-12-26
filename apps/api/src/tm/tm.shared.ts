@@ -1,7 +1,8 @@
-/* 우리 어드민이면 TM 로그인 없이(261226 사장) — TM 관리자가 딱 한 번 연결해 두면 서버가 대신 쓴다.
+/* 우리 어드민이면 TM 로그인 없이(261226 사장) — TM 관리자가 구글로 한 번 연결해 두면 서버가 대신 쓴다.
  *  · 앱 · 웹은 머리글 x-tm-token 에 SHARED 를 보낸다. 우리 관리자인지는 AdminGuard 가 이미 봤다.
  *  · 토큰(main)과 그 계정(account)을 JWT_SECRET 으로 잠가서 두 줄로 둔다(DB 만 새어 나가서는 못 연다). 계정은 밖으로 내보내지 않는다.
- *  · 토큰이 끊기면 그 계정으로 스스로 다시 연결한다. 비밀번호가 바뀌어 안 되면 계정 줄을 지우고 연결 카드로.
+ *  · 구글로 연결하면 토큰만 둔다(비밀번호가 없다). 끊기면 연결 카드에서 구글 버튼을 한 번 더.
+ *  · 이메일로 연결했으면 토큰이 끊겨도 그 계정으로 스스로 다시 연결한다. 비밀번호가 바뀌어 안 되면 계정 줄을 지우고 연결 카드로.
  *  · Railway 에 TM_LOGIN_EMAIL · TM_LOGIN_PASSWORD 를 넣어 두면 그것을 먼저 쓴다(카드도 필요 없다). */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
@@ -42,7 +43,7 @@ export function unseal(sealed: string): string | null {
   } catch { return null; }
 }
 
-const none = () => new TmError('tm_auth', 'TM 관리자 계정으로 딱 한 번만 연결해 주세요. 계정은 잠가서 보관하고 끊겨도 스스로 다시 연결해서, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요');
+const none = () => new TmError('tm_auth', 'TM 관리자의 구글 계정으로 한 번만 연결해 주세요. 그다음부터는 프리티풀 관리자 모두 TM 로그인 없이 열려요');
 const lost = (e: unknown) => e instanceof TmError && e.code === 'tm_auth';
 const noTable = (e: unknown) => (e as { code?: string })?.code === 'P2021';
 
@@ -61,7 +62,9 @@ export class TmShared {
     if (body?.share !== true || !r.me.admin || r.me.must) return { ...r, shared: false };
     try {
       await this.save(r.token);
-      await this.put(ACCOUNT, seal(JSON.stringify([body.email, body.password])));
+      // 구글로 연결했으면 옛 비밀번호 계정은 치운다 — 끊겼을 때 다른 계정으로 몰래 이어지지 않게
+      if (body.google !== undefined) await this.prisma.tmLink.deleteMany({ where: { id: ACCOUNT } });
+      else await this.put(ACCOUNT, seal(JSON.stringify([body.email, body.password])));
       return { ...r, shared: true };
     } catch (e) {
       this.log.error(`연결을 저장하지 못했어요: ${(e as Error)?.name || '오류'}`); // 이 기기만이라도 쓰게 한다

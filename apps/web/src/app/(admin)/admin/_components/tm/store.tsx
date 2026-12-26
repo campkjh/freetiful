@@ -37,7 +37,7 @@ type Store = {
   send: <T>(body: object) => Promise<T>;
   take: (res: TmLoaded) => void;
   /** share = 우리 관리자 모두가 로그인 없이 쓰게 연결한다 */
-  login: (email: string, password: string, share: boolean) => Promise<void>;
+  login: (by: { google: string; nonce: string } | { email: string; password: string }, share: boolean) => Promise<void>;
   /** 다른 TM 계정으로 — 로그인 카드를 연다 */
   signOut: () => void;
   /** 스스로 로그인 카드를 연 상태 */
@@ -105,8 +105,8 @@ export function TmProvider({ children }: { children: ReactNode }) {
     count.current = res.latest.count;
   }, []);
 
-  const login = useCallback(async (email: string, password: string, share: boolean) => {
-    const r: TmLoginResult = await adminFetch('POST', `${PATH}/login`, { email, password, share }, { timeout: WAIT, keepCache: true });
+  const login = useCallback(async (by: { google: string; nonce: string } | { email: string; password: string }, share: boolean) => {
+    const r: TmLoginResult = await adminFetch('POST', `${PATH}/login`, { ...by, share }, { timeout: WAIT, keepCache: true });
     drop(r.shared ? SHARED : r.token);
     writeToken(r.shared ? '' : r.token);
     if (share && !r.shared) toast(r.me.admin ? '이 브라우저에서만 로그인했어요' : 'TM 관리자 자리가 아니라 이 브라우저에서만 로그인했어요');

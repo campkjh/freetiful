@@ -15,7 +15,7 @@ export class TmController {
   @Post('login')
   @HttpCode(200)
   @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({ summary: 'TM 서비스 로그인 { email, password, share? } → { token, me, shared }' })
+  @ApiOperation({ summary: 'TM 서비스 로그인 { google, nonce, share? } 또는 { email, password, share? } → { token, me, shared }' })
   login(@Body() body: Record<string, unknown>) {
     return this.safe('login', () => this.tm.login(body));
   }

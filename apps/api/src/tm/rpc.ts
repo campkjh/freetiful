@@ -18,16 +18,29 @@ const unsure = () => new TmError('unsure', '저장됐는지 확인하지 못했�
 /** 판이 겹침 — 부른 쪽이 새로 읽고 다시 한다 */
 export class Conflict extends Error {}
 
-type Read = 'tm_login' | 'tm_load' | 'tm_ping';
+type Read = 'tm_login' | 'tm_google' | 'tm_load' | 'tm_ping';
 type Write = 'tm_save' | 'tm_invite' | 'tm_revoke' | 'tm_setpw';
-const READS = new Set<string>(['tm_login', 'tm_load', 'tm_ping']);
+const READS = new Set<string>(['tm_login', 'tm_google', 'tm_load', 'tm_ping']);
 
-export async function rpc<T>(fn: Read | Write, args: Record<string, unknown>): Promise<T> {
+/** 구글 ID 토큰 → TM 서버의 짧은 출입표(원본 login.html 과 같은 길). 이걸로 tm_google 만 부르고 버린다 */
+export async function googleSession(credential: string, nonce: string): Promise<string> {
+  let res: Response;
+  let body: any;
+  try {
+    res = await fetch(`${URL_()}/auth/v1/token?grant_type=id_token`, { method: 'POST', headers: { apikey: KEY(), 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'google', id_token: credential, nonce }), signal: AbortSignal.timeout(WAIT) });
+    body = await res.json().catch(() => null);
+  } catch { throw new TmError('slow', 'TM 서버의 답이 늦어요. 잠시 뒤 다시 시도해주세요'); }
+  if (typeof body?.access_token === 'string') return body.access_token;
+  if (res.status >= 500) throw new TmError('down', 'TM 서버에 문제가 있어요. 잠시 뒤 다시 시도해주세요');
+  throw new TmError('login', '구글 로그인을 확인하지 못했어요. 구글 버튼을 다시 눌러주세요');
+}
+
+export async function rpc<T>(fn: Read | Write, args: Record<string, unknown>, bearer?: string): Promise<T> {
   const read = READS.has(fn);
   let res: Response;
   let text: string;
   try {
-    res = await fetch(`${URL_()}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: KEY(), 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(WAIT) });
+    res = await fetch(`${URL_()}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: KEY(), 'Content-Type': 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) }, body: JSON.stringify(args), signal: AbortSignal.timeout(WAIT) });
     text = await res.text();
   } catch (e) {
     const cause = (e as { cause?: { code?: string } }).cause?.code || '';

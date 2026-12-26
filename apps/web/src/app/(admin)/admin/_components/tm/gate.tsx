@@ -1,7 +1,7 @@
 'use client';
 
-/* TM 상담 문 — 토큰이 없으면 로그인 카드, 임시 비밀번호면 새 비밀번호 카드, 자리가 없으면 안내 */
-import { useState, type FormEvent, type ReactNode } from 'react';
+/* TM 상담 문 — 토큰이 없으면 연결 카드(구글), 임시 비밀번호면 새 비밀번호 카드, 자리가 없으면 안내 */
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import toast from 'react-hot-toast';
@@ -12,27 +12,93 @@ function Card({ title, desc, children }: { title: string; desc: string; children
   return <div className="ad3-tm-gate"><div className="card"><h2>{title}</h2><p>{desc}</p>{children}</div></div>;
 }
 
+/** TM 서비스의 구글 로그인 id(원본 login.html 에 그대로 나오는 공개 값). 구글 쪽 '승인된 자바스크립트 원본'에 우리 주소가 있어야 단추가 그려진다 */
+const GOOGLE_ID = process.env.NEXT_PUBLIC_TM_GOOGLE_ID || '705229662056-860b0heilhfm905sc0ncjk4ud7veqms9.apps.googleusercontent.com';
+type Gsi = { initialize: (o: Record<string, unknown>) => void; renderButton: (el: HTMLElement, o: Record<string, unknown>) => void };
+const gsi = () => (window as unknown as { google?: { accounts?: { id?: Gsi } } }).google?.accounts?.id;
+let script: Promise<void> | null = null;
+const loadGoogle = () => (script ??= new Promise<void>((ok, no) => {
+  if (gsi()) { ok(); return; }
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client';
+  s.async = true;
+  s.onload = () => ok();
+  s.onerror = () => { script = null; no(new Error('구글을 불러오지 못했어요')); };
+  document.head.append(s);
+}));
+
+/** 구글이 그려 주는 단추 — 우리 주소가 등록돼 있지 않으면 빈 칸으로 남아서, 그때는 까닭을 보여 준다 */
+function GoogleButton({ onPass }: { onPass: (google: string, nonce: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const pass = useRef(onPass);
+  pass.current = onPass;
+  const [state, setState] = useState<'wait' | 'ok' | 'off'>('wait');
+  useEffect(() => {
+    let stop = false;
+    let timer = 0;
+    void (async () => {
+      try {
+        await loadGoogle();
+        const nonce = crypto.randomUUID();
+        const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce))), (b) => b.toString(16).padStart(2, '0')).join('');
+        const g = gsi();
+        if (stop || !box.current || !g) return;
+        g.initialize({ client_id: GOOGLE_ID, nonce: hash, callback: (r: { credential?: string }) => { if (r.credential) pass.current(r.credential, nonce); } });
+        g.renderButton(box.current, { theme: 'outline', size: 'large', text: 'signin_with', width: Math.min(352, box.current.clientWidth || 320), locale: 'ko' });
+        let left = 20;
+        const look = () => {
+          if (stop) return;
+          if ((box.current?.querySelector('iframe')?.getBoundingClientRect().height || 0) > 10) { setState('ok'); return; }
+          left -= 1;
+          if (left) timer = window.setTimeout(look, 300); else setState('off');
+        };
+        look();
+      } catch { if (!stop) setState('off'); }
+    })();
+    return () => { stop = true; window.clearTimeout(timer); };
+  }, []);
+  return (
+    <>
+      <div ref={box} className="google" hidden={state === 'off'} aria-busy={state === 'wait'} />
+      {state === 'off' && <p className="bad" role="alert">구글 버튼을 띄우지 못했어요. TM 구글 로그인 설정의 ‘승인된 자바스크립트 원본’에 {window.location.origin} 주소가 있어야 해요.</p>}
+    </>
+  );
+}
+
+/** TM 은 구글로 들어가는 서비스다(261226 사장) — 구글 단추가 먼저, 이메일은 접어 둔다 */
 function LoginCard() {
   const { login, why, switching, join } = useTmStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mail, setMail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState('');
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !password) { setBad('이메일과 비밀번호를 입력해 주세요'); return; }
+  const go = async (by: Parameters<typeof login>[0]) => {
     setBusy(true);
     setBad('');
-    try { await login(email, password, !switching); } catch (x) { setBad(failText(x, '로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요')); setBusy(false); }
+    try { await login(by, !switching); } catch (x) { setBad(failText(x, '연결하지 못했어요. 잠시 뒤 다시 시도해 주세요')); setBusy(false); }
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !password) { setBad('이메일과 비밀번호를 입력해 주세요'); return; }
+    void go({ email, password });
   };
   return (
-    <Card title={switching ? '다른 TM 계정으로' : 'TM 상담 연결하기'} desc={switching ? '이 브라우저에서만 그 계정으로 봐요.' : why || 'TM 관리자 계정으로 딱 한 번만 연결해 주세요. 계정은 잠가서 보관하고 끊겨도 스스로 다시 연결해서, 다음부터는 프리티풀 관리자 모두 로그인 없이 열려요.'}>
-      <form onSubmit={(e) => void submit(e)}>
-        <Field label="이메일"><Input type="email" autoComplete="username" value={email} placeholder="name@gmail.com" onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
-        <Field label="비밀번호"><Input type="password" autoComplete="current-password" value={password} placeholder="비밀번호" onChange={(e) => setPassword(e.target.value)} /></Field>
-        {bad && <p className="bad" role="alert">{bad}</p>}
-        <Foot>{switching && <button type="button" disabled={busy} onClick={join}>돌아가기</button>}<button type="submit" className="main" disabled={busy}>{switching ? (busy ? '로그인하는 중' : '로그인') : busy ? '연결하는 중' : '연결하기'}</button></Foot>
-      </form>
+    <Card title={switching ? '다른 TM 계정으로' : 'TM 상담 연결하기'} desc={switching ? '이 브라우저에서만 그 계정으로 봐요.' : why || 'TM 관리자의 구글 계정으로 한 번만 연결해 주세요. 그다음부터는 프리티풀 관리자 모두 TM 로그인 없이 열려요.'}>
+      <GoogleButton onPass={(google, nonce) => void go({ google, nonce })} />
+      {busy && !mail && <p className="wait" role="status">연결하는 중이에요</p>}
+      {mail && (
+        <form onSubmit={submit}>
+          <Field label="이메일"><Input type="email" autoComplete="username" value={email} placeholder="name@gmail.com" onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
+          <Field label="비밀번호"><Input type="password" autoComplete="current-password" value={password} placeholder="비밀번호" onChange={(e) => setPassword(e.target.value)} /></Field>
+          <Foot><button type="submit" className="main" disabled={busy}>{busy ? '연결하는 중' : switching ? '로그인' : '연결하기'}</button></Foot>
+        </form>
+      )}
+      {bad && <p className="bad" role="alert">{bad}</p>}
+      <div className="more">
+        {switching && <button type="button" className="ad3-link" disabled={busy} onClick={join}>돌아가기</button>}
+        {!mail && <button type="button" className="ad3-link" disabled={busy} onClick={() => setMail(true)}>이메일로 연결</button>}
+      </div>
     </Card>
   );
 }

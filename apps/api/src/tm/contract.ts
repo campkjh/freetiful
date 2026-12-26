@@ -5,7 +5,7 @@
  *
  * [부르는 법]
  *   모든 요청 = 어드민 로그인(Authorization: Bearer …). 어드민이 아니면 401 · 403(기존 어드민과 같다).
- *   POST /api/v1/admin/tm/login   { email, password, share? }              → TmLoginResult
+ *   POST /api/v1/admin/tm/login   { google, nonce, share? } | { email, password, share? }              → TmLoginResult
  *   POST /api/v1/admin/tm         머리글 x-tm-token: <token> + TmRequest   → TmLoad · TmDone · TmPing
  *   성공은 늘 200.
  *
@@ -38,7 +38,8 @@ export interface TmErrorBody { code: TmErrorCode; message: string }
 
 /* ── 로그인 ── */
 
-export interface TmLogin { email: string; password: string; share?: boolean }
+/** TM 의 원래 로그인은 구글이다(261226 사장) — google = 구글 버튼이 준 ID 토큰, nonce = 버튼을 그릴 때 쓴 값. 이메일 · 비밀번호는 보조 */
+export type TmLogin = ({ google: string; nonce: string } | { email: string; password: string }) & { share?: boolean };
 export interface TmLoginResult { token: string; me: TmMe; /** 우리 관리자 모두가 쓰는 연결로 저장됐다 */ shared?: boolean }
 
 /** 나 */
