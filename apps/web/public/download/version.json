@@ -1,14 +1,14 @@
 {
   "mac": {
-    "version": "2.1.0",
-    "url": "/download/FreetifulAdmin-mac-2.1.0.zip",
-    "sha256": "c9cde31857b15af7cb762da8fd5995ec42c380b40bf0d6d95600c831b4244fda",
-    "size": 43534165,
+    "version": "2.2.0",
+    "url": "/download/FreetifulAdmin-mac-2.2.0.zip",
+    "sha256": "338a5c04a60087c1432b5c046435c7b4e58041ac035280da7787caf6bf05d559",
+    "size": 43516641,
     "min": "15.0",
     "dmg": {
-      "url": "/download/FreetifulAdmin-mac-2.1.0.dmg",
-      "sha256": "b1b73afa924a8edd2ca28ef1fe22504186bb84a0618e4203586f1ae075ce88fa",
-      "size": 35409269
+      "url": "/download/FreetifulAdmin-mac-2.2.0.dmg",
+      "sha256": "83aafa17a523c18899291aea7e51cd1f88a9e6e3beec0314871591f61343a41b",
+      "size": 35397011
     }
   },
   "windows": {
@@ -17,5 +17,5 @@
     "sha256": "35cecb85973e880b930fdf5d7d7a67759453ce780455d678267b1c9c7a5c129e",
     "size": 2495935
   },
-  "notes": "화면을 원래 프리티풀 어드민 디자인 그대로 맞췄어요. TM 상담도 따로 로그인하지 않고 열려요."
+  "notes": "메뉴를 13개로 합치고 아이콘을 넣었어요. 화면 머리는 글자 메뉴로 바뀌었고, TM 상담은 한 번만 연결하면 계속 열려요."
 }
