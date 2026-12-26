@@ -47,6 +47,9 @@ const NOT_CAL_TAB = /출퇴근|근태|출근|퇴근/
 /** 부분 일치를 막는 말('담당자연락처'·'소요시간'·'진행자' 는 그 뜻이 아니다) */
 const NOT_PARTIAL = /연락처|번호|전화|메일|소요|횟수|인원|수량|사람|자$/
 
+/** 그 줄이 누구·어디인지 적는 칸 */
+const NAME_HEAD = /(업체|기관|상호|웨딩홀|예식장|식장|고객|의뢰인|신청자|회사|매장|지점|거래처)명$|성함$|^이름$/
+
 export type HeaderHit = { kind: WsColKind; exact: boolean; rank: number }
 export function headerHit(h: string): HeaderHit | null {
   const n = norm(h)
@@ -232,7 +235,9 @@ export function parseSheet(raw: RawSheet, todayIso: string): ParsedSheet {
     if (hits[c] ? shape[c].dateish : shape[c].strictDateish) kinds[c] = 'date'
   }
   for (let c = 0; c < width && !has('time'); c++) if (kinds[c] === 'text' && shape[c].timeish) kinds[c] = 'time'
-  // 제목이 없으면 = 날짜·숫자가 아닌 첫 글 칸
+  // 제목이 없으면 = 이름이라고 적힌 칸(웨딩홀명 · 업체명 · 성함) 먼저 — 영업 목록의 제목이 '강남구' 로 나오지 않게
+  for (let c = 0; c < width && !has('title'); c++) if (kinds[c] === 'text' && shape[c].filled && !shape[c].dateish && NAME_HEAD.test(norm(headers[c]))) kinds[c] = 'title'
+  // 그래도 없으면 = 날짜·숫자가 아닌 첫 글 칸
   if (!has('title')) {
     for (let c = 0; c < width; c++) {
       if (kinds[c] !== 'text' || hits[c]) continue

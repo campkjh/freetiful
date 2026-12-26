@@ -18,8 +18,9 @@ import { mediaAlbums, mediaPage, verifyFolderToken, forgetAlbum, folderTitle, DR
 import { announceUploads } from './workspace-notify'
 import { mentionPushPortFromEnv, messagePushPortFromEnv } from './lib/mention-server'
 import { parseSheet, calendarRows, colOf, rowTitle, isDone, personTokens, ownerMatches, wellFormed, type ParsedSheet, type RawSheet, type WsRow } from './workspace-parse'
+import { phoneOf, placeOf, stepsOf, usesOf, type WsStep, type WsUse } from './workspace-use'
 
-export const WS_ACTIONS = new Set(['ws_home', 'ws_role', 'ws_file', 'ws_row_save', 'ws_row_add', 'ws_row_delete', 'ws_setup', 'ws_connect', 'ws_browse', 'ws_source_add', 'ws_source_remove', 'ws_sync', 'ws_media', 'ws_media_list', 'ws_cal_targets'])
+export const WS_ACTIONS = new Set(['ws_home', 'ws_role', 'ws_file', 'ws_row', 'ws_row_save', 'ws_row_add', 'ws_row_delete', 'ws_setup', 'ws_connect', 'ws_browse', 'ws_source_add', 'ws_source_remove', 'ws_sync', 'ws_media', 'ws_media_list', 'ws_cal_targets'])
 export const WS_ROLES = ['CEO', 'COO', 'CSO', 'CTO', 'CMO', 'CPO', 'CFO', '본부장']
 
 const ROLE_COLORS: Record<string, string> = {
@@ -420,7 +421,11 @@ async function filesOf(db: DiQueryable, role: string): Promise<FileRow[]> {
 }
 const fileView = (f: FileRow) => ({ id: f.file_id, title: f.title || '이름 없는 시트', url: f.url || `https://docs.google.com/spreadsheets/d/${f.file_id}/edit`, role: f.role, folder: f.folder, updated_at: f.drive_updated_at, fetched_at: f.fetched_at, error: f.error })
 
-type RowRef = { file_id: string; file_title: string; role: string; sheet: string; r: number; title: string; date: string | null; time: string | null; status: string | null; owner: string | null }
+type RowRef = {
+  file_id: string; file_title: string; role: string; sheet: string; r: number; title: string; date: string | null; time: string | null; status: string | null; owner: string | null
+  /** 홈 목록에서 바로 누르는 체크 · 전화 · 장소(workspace-use.ts) */
+  steps: WsStep[]; phone: string | null; place: string | null
+}
 function refOf(fileId: string, fileTitle: string, role: string, s: ParsedSheet, row: WsRow): RowRef {
   const dc = colOf(s, 'date'), sc = colOf(s, 'status'), oc = colOf(s, 'owner'), tc = colOf(s, 'time')
   const d = dc != null ? row.d?.[dc] ?? null : null
@@ -430,16 +435,21 @@ function refOf(fileId: string, fileTitle: string, role: string, s: ParsedSheet, 
     time: tc != null && row.cells[tc].trim() ? row.cells[tc].trim().slice(0, 20) : d && d.length > 10 && d.slice(11, 16) !== '00:00' ? d.slice(11, 16) : null,
     status: sc != null ? row.cells[sc].trim() || null : null,
     owner: oc != null ? row.cells[oc].trim() || null : null,
+    steps: stepsOf(s, row, kstToday()), phone: phoneOf(s, row, kstToday()), place: placeOf(s, row),
   }
 }
 
-function sheetOut(s: ParsedSheet, canEdit: boolean, onlyRows?: Set<number>) {
-  const base = { name: s.name, header_row: s.header_row, headers: s.headers, kinds: s.kinds, truncated: s.truncated, can_edit: canEdit }
+/** onlyRows = 이 줄들만 · whole = 시트를 통째로 볼 수 있는 사람(아니면 고를 값도 보이는 줄에 있는 것만 — 남의 줄 값이 새지 않게) */
+function sheetOut(s: ParsedSheet, canEdit: boolean, onlyRows?: Set<number>, whole = !onlyRows) {
+  const uses = usesOf(s, kstToday())
+  const base = { name: s.name, header_row: s.header_row, headers: s.headers, kinds: s.kinds, uses, truncated: s.truncated, can_edit: canEdit }
   if (!onlyRows) return { ...base, rows: s.rows, formulas: s.formulas, statuses: s.statuses }
   const rows = s.rows.filter((r) => onlyRows.has(r.r))
+  if (whole) return { ...base, rows, formulas: s.formulas.filter((k) => onlyRows.has(Number(k.split(',')[0]))), statuses: s.statuses }
+  const seen = Object.fromEntries(Object.entries(uses).map(([c, u]): [string, WsUse] => [c, u.use !== 'choice' ? u : { use: 'choice', options: u.options.filter((o) => rows.some((r) => (r.cells[Number(c)] ?? '').trim() === o)) }]))
   const sc = colOf(s, 'status')
   return {
-    ...base, rows,
+    ...base, uses: seen, rows,
     formulas: s.formulas.filter((k) => onlyRows.has(Number(k.split(',')[0]))),
     statuses: sc == null ? [] : [...new Set(rows.map((r) => r.cells[sc].trim()).filter(Boolean))],
   }
@@ -461,6 +471,7 @@ export async function handleWorkspaceAction(action: string, db: DiDb, auth: Auth
       case 'ws_home': return await actHome(db, v)
       case 'ws_role': return await actRole(db, v, body)
       case 'ws_file': return await actFile(db, v, body)
+      case 'ws_row': return await actRow(db, v, body)
       case 'ws_row_save': return await actRowSave(db, v, body)
       case 'ws_row_add': return await actRowAdd(db, v, body)
       case 'ws_row_delete': return await actRowDelete(db, v, body)
@@ -638,6 +649,26 @@ async function actFile(db: DiDb, v: Viewer, body: Record<string, unknown>): Prom
     sheets,
     limited: !a.full,
     checking: busy,
+  })
+}
+
+/** 줄 하나만 — 홈 목록에서 눌렀을 때(큰 시트를 통째로 받지 않게). 보관본으로 답한다 */
+async function actRow(db: DiDb, v: Viewer, body: Record<string, unknown>): Promise<Response> {
+  const fileId = driveIdOf(str(body.file_id, 200))
+  const name = typeof body.sheet === 'string' ? noNul(body.sheet).slice(0, 200) : ''
+  const r = Number(body.r)
+  if (!fileId || !name || !Number.isInteger(r) || r < 1) return json(400, { ok: false, code: 'BAD_ROW', error: '시트 줄이 이상해요' })
+  const p = await parsedFor(db, fileId)
+  const acc = p ? await accessOf(db, v, fileId, p.sheets) : null
+  if (!p || !acc) return FORBID()
+  if (!acc.full && !acc.rows?.get(name)?.has(r)) return FORBID()
+  const s = p.sheets.find((x) => x.name === name)
+  if (!s || !s.rows.some((x) => x.r === r)) return json(404, { ok: false, code: 'NOT_FOUND', error: '그 줄을 찾지 못했어요' })
+  return json(200, {
+    ok: true,
+    file: fileView({ role: acc.role, file_id: fileId, title: p.meta.title, url: p.meta.url, folder: null, drive_updated_at: p.meta.drive_updated_at, fetched_at: p.meta.fetched_at, error: p.meta.error }),
+    sheet: sheetOut(s, true, new Set([r]), acc.full),
+    limited: !acc.full,
   })
 }
 
